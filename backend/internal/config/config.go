@@ -1,30 +1,83 @@
+// Package config carrega e valida a configuracao do backend a partir de
+// variaveis de ambiente. Toda variavel nova deve ser documentada em
+// backend/.env.example.
 package config
 
 import (
+	"crypto/rand"
+	"encoding/base64"
+	"errors"
+	"fmt"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/joho/godotenv"
-	"go.uber.org/zap"
 )
+
+// Ambientes aceitos em APP_ENV.
+const (
+	EnvDevelopment = "development"
+	EnvTest        = "test"
+	EnvStaging     = "staging"
+	EnvProduction  = "production"
+)
+
+// MinJWTSecretLen e o tamanho minimo do JWT_SECRET fora de development (D13).
+const MinJWTSecretLen = 32
+
+// knownInsecureSecrets sao valores que ja apareceram no codigo, no
+// .env.example ou na especificacao e nunca podem ser usados fora de dev.
+var knownInsecureSecrets = []string{
+	"chave-secreta-desenvolvimento",
+	"chave-secreta-segura-trocar-em-producao",
+	"changeme",
+	"secret",
+	"dev-only-insecure-jwt-secret-change-me-0000",
+}
 
 // Config armazena todas as configuracoes do backend eGranja.
 type Config struct {
+	AppEnv string
+
 	// Servidor HTTP
-	Port    string
-	GinMode string
+	Port            string
+	ShutdownTimeout time.Duration
+	MaxBodyBytes    int64
+	TrustedProxies  []string
+	CORSOrigins     []string
+
+	// Logs
+	LogLevel  string
+	LogFormat string // json | text
 
 	// Banco de Dados
-	DatabaseURL string
+	DatabaseURL    string
+	DBMaxOpenConns int
+	DBMaxIdleConns int
 
-	// JWT
-	JWTSecret       string
-	JWTAccessExpiry time.Duration
+	// JWT (D12)
+	JWTSecret        string
+	JWTIssuer        string
+	JWTAudience      string
+	JWTAccessExpiry  time.Duration
 	JWTRefreshExpiry time.Duration
 
 	// Bcrypt
 	BcryptCost int
+
+	// Rate limit (D15), em requisicoes por minuto por IP
+	RateLimitGeneral  int
+	RateLimitLogin    int
+	RateLimitRegister int
+	RateLimitRefresh  int
+	RateLimitForgot   int
+	LoginMaxFailures  int
+	LoginLockout      time.Duration
+
+	// Chave mestra de cifragem (D13/D40). Base64 de 32 bytes.
+	AIMasterKey string
 
 	// Storage (MinIO/S3)
 	StorageEndpoint  string
@@ -32,18 +85,28 @@ type Config struct {
 	StorageSecretKey string
 	StorageBucket    string
 	StorageUseSSL    bool
+	StoragePublicURL string
 
-	// Firebase
+	// Notificacoes push (ntfy, D42; usado pelo P2-C)
+	NtfyURL       string
+	NtfyPublicURL string
+	NtfyUser      string
+	NtfyPassword  string
+
+	// Clima (Open-Meteo, D44; usado pelo P2-C/P3-A)
+	OpenMeteoBaseURL string
+
+	// Firebase (sera removido pelo P2-C, D42)
 	FirebaseCredentialsFile string
 
 	// Gemini (IA)
-	GeminiAPIKey            string
-	GeminiModel             string
+	GeminiAPIKey             string
+	GeminiModel              string
 	GeminiMaxCallsPerUserDay int
 
 	// MQTT (IoT)
 	MQTTBrokerURL   string
-	MQTTUsername     string
+	MQTTUsername    string
 	MQTTPassword    string
 	MQTTTopicPrefix string
 
@@ -58,31 +121,71 @@ type Config struct {
 	SMTPUser string
 	SMTPPass string
 	SMTPFrom string
+
+	// generatedJWTSecret indica que o segredo foi gerado em memoria (dev).
+	generatedJWTSecret bool
 }
 
 // Load carrega as configuracoes a partir de variaveis de ambiente.
 // Tenta carregar .env se existir (sem erro se nao encontrar).
 func Load() *Config {
-	// Carrega .env silenciosamente
 	_ = godotenv.Load()
 
+	appEnv := strings.ToLower(getEnv("APP_ENV", EnvDevelopment))
+	dev := appEnv == EnvDevelopment
+
+	defaultDB := ""
+	if dev {
+		defaultDB = "postgres://egranja:egranja_dev@localhost:5432/egranja?sslmode=disable"
+	}
+
 	cfg := &Config{
-		Port:    getEnv("PORT", "8080"),
-		GinMode: getEnv("GIN_MODE", "debug"),
+		AppEnv: appEnv,
 
-		DatabaseURL: getEnv("DATABASE_URL", "postgres://postgres:postgres@localhost:5432/egranja?sslmode=disable"),
+		Port:            getEnv("PORT", "8080"),
+		ShutdownTimeout: parseDuration("SHUTDOWN_TIMEOUT", 15*time.Second),
+		MaxBodyBytes:    int64(getEnvInt("MAX_BODY_BYTES", 1<<20)),
+		TrustedProxies:  getEnvList("TRUSTED_PROXIES"),
+		CORSOrigins:     getEnvList("CORS_ALLOWED_ORIGINS"),
 
-		JWTSecret:        getEnv("JWT_SECRET", "chave-secreta-desenvolvimento"),
-		JWTAccessExpiry:  parseDuration("JWT_ACCESS_EXPIRY", 24*time.Hour),
-		JWTRefreshExpiry: parseDuration("JWT_REFRESH_EXPIRY", 720*time.Hour),
+		LogLevel:  strings.ToLower(getEnv("LOG_LEVEL", "info")),
+		LogFormat: strings.ToLower(getEnv("LOG_FORMAT", defaultLogFormat(dev))),
+
+		DatabaseURL:    getEnv("DATABASE_URL", defaultDB),
+		DBMaxOpenConns: getEnvInt("DB_MAX_OPEN_CONNS", 25),
+		DBMaxIdleConns: getEnvInt("DB_MAX_IDLE_CONNS", 10),
+
+		JWTSecret:        os.Getenv("JWT_SECRET"),
+		JWTIssuer:        getEnv("JWT_ISSUER", "egranja"),
+		JWTAudience:      getEnv("JWT_AUDIENCE", "egranja-api"),
+		JWTAccessExpiry:  parseDuration("JWT_ACCESS_EXPIRY", 30*time.Minute),
+		JWTRefreshExpiry: parseDuration("JWT_REFRESH_EXPIRY", 30*24*time.Hour),
 
 		BcryptCost: getEnvInt("BCRYPT_COST", 12),
 
+		RateLimitGeneral:  getEnvInt("RATE_LIMIT_GENERAL_PER_MIN", 300),
+		RateLimitLogin:    getEnvInt("RATE_LIMIT_LOGIN_PER_MIN", 10),
+		RateLimitRegister: getEnvInt("RATE_LIMIT_REGISTER_PER_MIN", 5),
+		RateLimitRefresh:  getEnvInt("RATE_LIMIT_REFRESH_PER_MIN", 30),
+		RateLimitForgot:   getEnvInt("RATE_LIMIT_FORGOT_PER_MIN", 3),
+		LoginMaxFailures:  getEnvInt("LOGIN_MAX_FAILURES", 5),
+		LoginLockout:      parseDuration("LOGIN_LOCKOUT", 15*time.Minute),
+
+		AIMasterKey: os.Getenv("AI_MASTER_KEY"),
+
 		StorageEndpoint:  getEnv("STORAGE_ENDPOINT", "localhost:9000"),
-		StorageAccessKey: getEnv("STORAGE_ACCESS_KEY", "minioadmin"),
-		StorageSecretKey: getEnv("STORAGE_SECRET_KEY", "minioadmin"),
+		StorageAccessKey: os.Getenv("STORAGE_ACCESS_KEY"),
+		StorageSecretKey: os.Getenv("STORAGE_SECRET_KEY"),
 		StorageBucket:    getEnv("STORAGE_BUCKET", "egranja-media"),
 		StorageUseSSL:    getEnvBool("STORAGE_USE_SSL", false),
+		StoragePublicURL: os.Getenv("STORAGE_PUBLIC_URL"),
+
+		NtfyURL:       os.Getenv("NTFY_URL"),
+		NtfyPublicURL: os.Getenv("NTFY_PUBLIC_URL"),
+		NtfyUser:      os.Getenv("NTFY_USER"),
+		NtfyPassword:  os.Getenv("NTFY_PASSWORD"),
+
+		OpenMeteoBaseURL: getEnv("OPEN_METEO_BASE_URL", "https://api.open-meteo.com"),
 
 		FirebaseCredentialsFile: getEnv("FIREBASE_CREDENTIALS_FILE", ""),
 
@@ -91,7 +194,7 @@ func Load() *Config {
 		GeminiMaxCallsPerUserDay: getEnvInt("GEMINI_MAX_CALLS_PER_USER_DAY", 100),
 
 		MQTTBrokerURL:   getEnv("MQTT_BROKER_URL", "tcp://localhost:1883"),
-		MQTTUsername:     getEnv("MQTT_USERNAME", ""),
+		MQTTUsername:    getEnv("MQTT_USERNAME", ""),
 		MQTTPassword:    getEnv("MQTT_PASSWORD", ""),
 		MQTTTopicPrefix: getEnv("MQTT_TOPIC_PREFIX", "egranja/"),
 
@@ -106,17 +209,114 @@ func Load() *Config {
 		SMTPFrom: getEnv("SMTP_FROM", "noreply@egranja.com.br"),
 	}
 
+	if dev {
+		if len(cfg.CORSOrigins) == 0 {
+			// Flutter web servido em qualquer porta local durante o desenvolvimento.
+			cfg.CORSOrigins = []string{"http://localhost:*", "http://127.0.0.1:*"}
+		}
+		if cfg.JWTSecret == "" {
+			// Segredo aleatorio por processo: nenhum valor fixo e conhecido (SEC-003).
+			cfg.JWTSecret = randomSecret()
+			cfg.generatedJWTSecret = true
+		}
+	}
+
 	return cfg
 }
 
-// Validate verifica campos obrigatorios em producao.
-func (c *Config) Validate(logger *zap.Logger) {
-	if c.JWTSecret == "chave-secreta-desenvolvimento" {
-		logger.Warn("JWT_SECRET usando valor padrao de desenvolvimento. Defina um segredo seguro em producao.")
+// IsDevelopment indica APP_ENV=development.
+func (c *Config) IsDevelopment() bool { return c.AppEnv == EnvDevelopment }
+
+// GeneratedJWTSecret indica que o JWT_SECRET foi gerado em memoria (so em dev).
+func (c *Config) GeneratedJWTSecret() bool { return c.generatedJWTSecret }
+
+// GinMode devolve o modo do Gin derivado do ambiente (debug so em dev).
+func (c *Config) GinMode() string {
+	if c.IsDevelopment() {
+		return "debug"
 	}
+	return "release"
+}
+
+// Validate verifica a configuracao. Fora de development, segredos ausentes,
+// fracos ou conhecidos impedem a subida do backend (D13, SEC-003).
+func (c *Config) Validate() error {
+	var errs []error
+
+	switch c.AppEnv {
+	case EnvDevelopment, EnvTest, EnvStaging, EnvProduction:
+	default:
+		errs = append(errs, fmt.Errorf("APP_ENV invalido %q (use development, test, staging ou production)", c.AppEnv))
+	}
+
 	if c.DatabaseURL == "" {
-		logger.Fatal("DATABASE_URL e obrigatorio")
+		errs = append(errs, errors.New("DATABASE_URL e obrigatorio"))
 	}
+	if c.JWTAccessExpiry <= 0 || c.JWTRefreshExpiry <= c.JWTAccessExpiry {
+		errs = append(errs, errors.New("JWT_ACCESS_EXPIRY deve ser > 0 e menor que JWT_REFRESH_EXPIRY"))
+	}
+	if c.LogFormat != "json" && c.LogFormat != "text" {
+		errs = append(errs, fmt.Errorf("LOG_FORMAT invalido %q (json ou text)", c.LogFormat))
+	}
+
+	if !c.IsDevelopment() {
+		if err := ValidateJWTSecret(c.JWTSecret); err != nil {
+			errs = append(errs, err)
+		}
+		if err := ValidateMasterKey(c.AIMasterKey); err != nil {
+			errs = append(errs, err)
+		}
+		for _, o := range c.CORSOrigins {
+			if o == "*" || strings.Contains(o, "*") {
+				errs = append(errs, fmt.Errorf("CORS_ALLOWED_ORIGINS nao aceita curinga fora de development: %q", o))
+			}
+		}
+	}
+
+	return errors.Join(errs...)
+}
+
+// ValidateJWTSecret rejeita segredo vazio, curto ou conhecido.
+func ValidateJWTSecret(secret string) error {
+	if secret == "" {
+		return errors.New("JWT_SECRET e obrigatorio fora de APP_ENV=development (gere com: openssl rand -base64 48)")
+	}
+	if len(secret) < MinJWTSecretLen {
+		return fmt.Errorf("JWT_SECRET deve ter no minimo %d bytes", MinJWTSecretLen)
+	}
+	for _, k := range knownInsecureSecrets {
+		if strings.EqualFold(secret, k) {
+			return errors.New("JWT_SECRET usa um valor publico conhecido; gere um novo")
+		}
+	}
+	return nil
+}
+
+// ValidateMasterKey exige base64 de exatamente 32 bytes (AES-256-GCM).
+func ValidateMasterKey(key string) error {
+	if key == "" {
+		return errors.New("AI_MASTER_KEY e obrigatoria fora de APP_ENV=development (gere com: openssl rand -base64 32)")
+	}
+	raw, err := base64.StdEncoding.DecodeString(key)
+	if err != nil || len(raw) != 32 {
+		return errors.New("AI_MASTER_KEY deve ser base64 de 32 bytes")
+	}
+	return nil
+}
+
+func defaultLogFormat(dev bool) string {
+	if dev {
+		return "text"
+	}
+	return "json"
+}
+
+func randomSecret() string {
+	b := make([]byte, 48)
+	if _, err := rand.Read(b); err != nil {
+		panic("falha ao gerar segredo aleatorio: " + err.Error())
+	}
+	return base64.RawURLEncoding.EncodeToString(b)
 }
 
 func getEnv(key, fallback string) string {
@@ -142,6 +342,21 @@ func getEnvBool(key string, fallback bool) bool {
 		}
 	}
 	return fallback
+}
+
+// getEnvList le uma lista separada por virgula, ignorando itens vazios.
+func getEnvList(key string) []string {
+	v := os.Getenv(key)
+	if v == "" {
+		return nil
+	}
+	var out []string
+	for _, p := range strings.Split(v, ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 func parseDuration(key string, fallback time.Duration) time.Duration {
