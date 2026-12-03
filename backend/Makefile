@@ -2,7 +2,7 @@
 # eGranja Backend - Makefile
 # =============================================================
 
-.PHONY: run build test lint migrate seed swagger docker-up docker-down clean help
+.PHONY: run build test lint migrate migrate-down migrate-version seed swagger docker-up docker-down clean help
 
 # Carrega .env se existir
 ifneq (,$(wildcard ./.env))
@@ -48,24 +48,21 @@ fmt:
 
 # ---- Banco de Dados ----
 
-## Executa as migrations SQL
+## Aplica as migrations pendentes (golang-migrate, arquivos embutidos)
 migrate:
-	@echo "Executando migrations..."
-	@for f in migrations/*.sql; do \
-		echo "Aplicando $$f..."; \
-		psql "$(DATABASE_URL)" -f "$$f"; \
-	done
-	@echo "Migrations concluidas."
+	go run ./cmd/migrate up
 
-## Executa o seed SQL de carga inicial
+## Reverte a ultima migration
+migrate-down:
+	go run ./cmd/migrate down 1
+
+## Mostra a versao do schema
+migrate-version:
+	go run ./cmd/migrate version
+
+## Cria contas de teste e dados de exemplo (so APP_ENV=development, D14)
 seed:
-	@echo "Executando seed..."
-	@if [ -f migrations/seed.sql ]; then \
-		psql "$(DATABASE_URL)" -f migrations/seed.sql; \
-		echo "Seed concluido."; \
-	else \
-		echo "Arquivo migrations/seed.sql nao encontrado."; \
-	fi
+	APP_ENV=development go run ./cmd/seed
 
 # ---- Documentacao ----
 
@@ -113,8 +110,8 @@ help:
 	@echo "  make test-coverage  - Testes com relatorio de cobertura"
 	@echo "  make lint           - Executa o linter"
 	@echo "  make fmt            - Formata o codigo"
-	@echo "  make migrate        - Executa migrations SQL"
-	@echo "  make seed           - Executa seed de carga inicial"
+	@echo "  make migrate        - Aplica migrations (golang-migrate)"
+	@echo "  make seed           - Contas de teste e dados de exemplo (dev)"
 	@echo "  make swagger        - Gera docs Swagger"
 	@echo "  make docker-up      - Sobe containers Docker"
 	@echo "  make docker-down    - Para containers Docker"

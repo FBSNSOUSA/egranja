@@ -14,7 +14,7 @@ type IotReading struct {
 	SensorTipo string    `gorm:"type:varchar(30);not null;index:idx_iot_galpao_tipo" json:"sensor_tipo" validate:"required,oneof=temperatura umidade nh3 co2 peso agua racao luminosidade"`
 	Valor      float64   `gorm:"type:numeric(12,3);not null" json:"valor" validate:"required"`
 	Unidade    string    `gorm:"type:varchar(10);not null" json:"unidade" validate:"required,max=10"`
-	Timestamp  time.Time `gorm:"type:timestamp;not null;default:now();index:idx_iot_galpao_tipo" json:"timestamp"`
+	Timestamp  time.Time `gorm:"type:timestamptz;not null;default:now();index:idx_iot_galpao_tipo" json:"timestamp"`
 
 	// Relacionamentos
 	Galpao Galpao `gorm:"foreignKey:GalpaoID" json:"-"`
