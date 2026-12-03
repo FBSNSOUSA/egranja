@@ -11,6 +11,8 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  # Fonte dos CupertinoIcons usados por dependencias (dash_chat_2).
+  cupertino_icons: ^1.0.8
 
   # State Management
   flutter_riverpod: ^2.6.1
