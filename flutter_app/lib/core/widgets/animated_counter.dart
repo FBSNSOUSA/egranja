@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../config/app_config.dart';
+
 /// A widget that smoothly animates between numeric values.
 ///
 /// When [value] changes, the displayed number transitions from the old value
@@ -50,7 +52,7 @@ class AnimatedCounter extends StatelessWidget {
   Widget build(BuildContext context) {
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(end: value),
-      duration: duration,
+      duration: AppConfig.disableAnimations ? Duration.zero : duration,
       curve: curve,
       builder: (context, animatedValue, child) {
         final displayText = formatter != null
