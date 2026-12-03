@@ -5,13 +5,14 @@ import (
 	"net/http"
 	"time"
 
+	"log/slog"
+
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
-	"go.uber.org/zap"
 )
 
 // AguaHandler gerencia os endpoints de consumo de agua.
@@ -19,11 +20,11 @@ type AguaHandler struct {
 	waterRepo *repository.WaterRepository
 	loteRepo  *repository.LoteRepository
 	validate  *validator.Validate
-	logger    *zap.Logger
+	logger    *slog.Logger
 }
 
 // NewAguaHandler cria uma nova instancia de AguaHandler.
-func NewAguaHandler(waterRepo *repository.WaterRepository, loteRepo *repository.LoteRepository, logger *zap.Logger) *AguaHandler {
+func NewAguaHandler(waterRepo *repository.WaterRepository, loteRepo *repository.LoteRepository, logger *slog.Logger) *AguaHandler {
 	return &AguaHandler{
 		waterRepo: waterRepo,
 		loteRepo:  loteRepo,
@@ -57,7 +58,7 @@ func (h *AguaHandler) List(c *gin.Context) {
 
 	consumptions, total, err := h.waterRepo.FindByLote(lote.ID, page, perPage)
 	if err != nil {
-		h.logger.Error("Erro ao listar consumos de agua", zap.Error(err))
+		h.logger.Error("Erro ao listar consumos de agua", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao listar consumos de agua.")
 		return
 	}
@@ -136,7 +137,7 @@ func (h *AguaHandler) Create(c *gin.Context) {
 	}
 
 	if err := h.waterRepo.Create(&consumption); err != nil {
-		h.logger.Error("Erro ao registrar consumo de agua", zap.Error(err))
+		h.logger.Error("Erro ao registrar consumo de agua", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao registrar consumo de agua.")
 		return
 	}

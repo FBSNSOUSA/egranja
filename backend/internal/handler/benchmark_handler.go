@@ -3,19 +3,20 @@ package handler
 import (
 	"net/http"
 
+	"log/slog"
+
 	"github.com/FBSNSOUSA/egranja/backend/internal/benchmark"
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/gin-gonic/gin"
-	"go.uber.org/zap"
 )
 
 // BenchmarkHandler gerencia os endpoints de benchmarks.
 type BenchmarkHandler struct {
-	logger *zap.Logger
+	logger *slog.Logger
 }
 
 // NewBenchmarkHandler cria uma nova instancia de BenchmarkHandler.
-func NewBenchmarkHandler(logger *zap.Logger) *BenchmarkHandler {
+func NewBenchmarkHandler(logger *slog.Logger) *BenchmarkHandler {
 	return &BenchmarkHandler{
 		logger: logger,
 	}

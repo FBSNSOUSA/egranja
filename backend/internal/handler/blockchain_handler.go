@@ -2,17 +2,16 @@ package handler
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
+
+	"log/slog"
 
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
 	"github.com/FBSNSOUSA/egranja/backend/internal/service"
 	"github.com/gin-gonic/gin"
-	"github.com/google/uuid"
-	"go.uber.org/zap"
 )
 
 // BlockchainHandler gerencia os endpoints de rastreabilidade blockchain.
@@ -20,11 +19,11 @@ type BlockchainHandler struct {
 	blockchainService *service.BlockchainService
 	loteRepo          *repository.LoteRepository
 	colaboradorRepo   *repository.GranjaColaboradorRepository
-	logger            *zap.Logger
+	logger            *slog.Logger
 }
 
 // NewBlockchainHandler cria uma nova instancia de BlockchainHandler.
-func NewBlockchainHandler(blockchainService *service.BlockchainService, loteRepo *repository.LoteRepository, colaboradorRepo *repository.GranjaColaboradorRepository, logger *zap.Logger) *BlockchainHandler {
+func NewBlockchainHandler(blockchainService *service.BlockchainService, loteRepo *repository.LoteRepository, colaboradorRepo *repository.GranjaColaboradorRepository, logger *slog.Logger) *BlockchainHandler {
 	return &BlockchainHandler{
 		blockchainService: blockchainService,
 		loteRepo:          loteRepo,
@@ -50,14 +49,14 @@ func (h *BlockchainHandler) GetRastreabilidade(c *gin.Context) {
 		return
 	}
 
-	loteID, err := h.getLoteIDAutenticado(c, userID)
+	loteID, err := loteIDAutorizado(c, userID)
 	if err != nil {
 		return
 	}
 
 	chains, integra, err := h.blockchainService.GetCadeia(loteID)
 	if err != nil {
-		h.logger.Error("Erro ao buscar cadeia de rastreabilidade", zap.Error(err))
+		h.logger.Error("Erro ao buscar cadeia de rastreabilidade", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao buscar rastreabilidade.")
 		return
 	}
@@ -99,14 +98,14 @@ func (h *BlockchainHandler) Verificar(c *gin.Context) {
 		return
 	}
 
-	loteID, err := h.getLoteIDAutenticado(c, userID)
+	loteID, err := loteIDAutorizado(c, userID)
 	if err != nil {
 		return
 	}
 
 	chains, integra, err := h.blockchainService.GetCadeia(loteID)
 	if err != nil {
-		h.logger.Error("Erro ao verificar cadeia", zap.Error(err))
+		h.logger.Error("Erro ao verificar cadeia", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao verificar integridade.")
 		return
 	}
@@ -159,14 +158,14 @@ func (h *BlockchainHandler) Certificado(c *gin.Context) {
 		return
 	}
 
-	loteID, err := h.getLoteIDAutenticado(c, userID)
+	loteID, err := loteIDAutorizado(c, userID)
 	if err != nil {
 		return
 	}
 
 	chains, integra, err := h.blockchainService.GetCadeia(loteID)
 	if err != nil {
-		h.logger.Error("Erro ao gerar certificado", zap.Error(err))
+		h.logger.Error("Erro ao gerar certificado", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao gerar certificado.")
 		return
 	}
@@ -204,39 +203,4 @@ func (h *BlockchainHandler) Certificado(c *gin.Context) {
 	}
 
 	dto.RespondSuccess(c, http.StatusOK, response)
-}
-
-// getLoteIDAutenticado busca um lote pelo ID do path e verifica pertence ao usuario.
-func (h *BlockchainHandler) getLoteIDAutenticado(c *gin.Context, userID uuid.UUID) (uuid.UUID, error) {
-	id, err := uuid.Parse(c.Param("id"))
-	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "ID invalido.")
-		return uuid.Nil, err
-	}
-
-	lote, err := h.loteRepo.FindByID(id)
-	if err != nil {
-		if errors.Is(err, repository.ErrLoteNotFound) {
-			dto.RespondNotFound(c, "Lote nao encontrado.")
-			return uuid.Nil, err
-		}
-		h.logger.Error("Erro ao buscar lote", zap.Error(err))
-		dto.RespondInternalError(c, "Erro ao buscar lote.")
-		return uuid.Nil, err
-	}
-
-	if lote.UsuarioID != userID {
-		if lote.Galpao.GranjaID != nil {
-			_, colabErr := h.colaboradorRepo.UsuarioTemAcesso(*lote.Galpao.GranjaID, userID)
-			if colabErr != nil {
-				dto.RespondForbidden(c, "Voce nao tem acesso a este lote.")
-				return uuid.Nil, errors.New("acesso negado")
-			}
-		} else {
-			dto.RespondForbidden(c, "Voce nao tem acesso a este lote.")
-			return uuid.Nil, errors.New("acesso negado")
-		}
-	}
-
-	return lote.ID, nil
 }

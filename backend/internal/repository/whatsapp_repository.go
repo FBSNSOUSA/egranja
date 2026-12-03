@@ -37,9 +37,9 @@ func (r *WhatsappRepository) FindRecipientsByLote(loteID uuid.UUID) ([]model.Wha
 	return recipients, nil
 }
 
-// DeleteRecipient remove um destinatario.
-func (r *WhatsappRepository) DeleteRecipient(id uuid.UUID) error {
-	result := r.db.Delete(&model.WhatsappRecipient{}, "id = ?", id)
+// DeleteRecipient remove um destinatario do lote informado (WA-002, SEC-011).
+func (r *WhatsappRepository) DeleteRecipient(loteID, id uuid.UUID) error {
+	result := r.db.Delete(&model.WhatsappRecipient{}, "id = ? AND lote_id = ?", id, loteID)
 	if result.Error != nil {
 		return result.Error
 	}
@@ -49,10 +49,26 @@ func (r *WhatsappRepository) DeleteRecipient(id uuid.UUID) error {
 	return nil
 }
 
-// FindRecipientByID busca um destinatario pelo ID.
-func (r *WhatsappRepository) FindRecipientByID(id uuid.UUID) (*model.WhatsappRecipient, error) {
+// PertenceAoLote informa se o registro (pesagens ou mortalidades) e do lote.
+// ID nil e aceito (campo opcional).
+func (r *WhatsappRepository) PertenceAoLote(loteID uuid.UUID, tabela string, id *uuid.UUID) bool {
+	if id == nil {
+		return true
+	}
+	if tabela != "pesagens" && tabela != "mortalidades" {
+		return false
+	}
+	var n int64
+	if err := r.db.Table(tabela).Where("id = ? AND lote_id = ?", *id, loteID).Count(&n).Error; err != nil {
+		return false
+	}
+	return n == 1
+}
+
+// FindRecipientByID busca um destinatario do lote pelo ID.
+func (r *WhatsappRepository) FindRecipientByID(loteID, id uuid.UUID) (*model.WhatsappRecipient, error) {
 	var recipient model.WhatsappRecipient
-	result := r.db.Where("id = ?", id).First(&recipient)
+	result := r.db.Where("id = ? AND lote_id = ?", id, loteID).First(&recipient)
 	if result.Error != nil {
 		if errors.Is(result.Error, gorm.ErrRecordNotFound) {
 			return nil, ErrWhatsappRecipientNotFound

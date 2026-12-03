@@ -1,8 +1,9 @@
 package handler
 
 import (
-	"errors"
 	"net/http"
+
+	"log/slog"
 
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
@@ -10,7 +11,6 @@ import (
 	"github.com/FBSNSOUSA/egranja/backend/internal/service"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
-	"go.uber.org/zap"
 )
 
 // ClimaHandler gerencia os endpoints de previsao do tempo.
@@ -18,11 +18,11 @@ type ClimaHandler struct {
 	climaService    *service.ClimaService
 	galpaoRepo      *repository.GalpaoRepository
 	colaboradorRepo *repository.GranjaColaboradorRepository
-	logger          *zap.Logger
+	logger          *slog.Logger
 }
 
 // NewClimaHandler cria uma nova instancia de ClimaHandler.
-func NewClimaHandler(climaService *service.ClimaService, galpaoRepo *repository.GalpaoRepository, colaboradorRepo *repository.GranjaColaboradorRepository, logger *zap.Logger) *ClimaHandler {
+func NewClimaHandler(climaService *service.ClimaService, galpaoRepo *repository.GalpaoRepository, colaboradorRepo *repository.GranjaColaboradorRepository, logger *slog.Logger) *ClimaHandler {
 	return &ClimaHandler{
 		climaService:    climaService,
 		galpaoRepo:      galpaoRepo,
@@ -49,7 +49,7 @@ func (h *ClimaHandler) Previsao(c *gin.Context) {
 		return
 	}
 
-	galpao, err := h.getGalpaoAutenticado(c, userID)
+	galpao, err := galpaoAutorizado(c, userID)
 	if err != nil {
 		return
 	}
@@ -61,7 +61,7 @@ func (h *ClimaHandler) Previsao(c *gin.Context) {
 
 	previsao, err := h.climaService.BuscarPrevisao(c.Request.Context(), *galpao.Latitude, *galpao.Longitude)
 	if err != nil {
-		h.logger.Error("Erro ao buscar previsao do tempo", zap.Error(err))
+		h.logger.Error("Erro ao buscar previsao do tempo", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao buscar previsao do tempo.")
 		return
 	}
@@ -70,7 +70,7 @@ func (h *ClimaHandler) Previsao(c *gin.Context) {
 	if galpao.GranjaID != nil {
 		go func() {
 			if err := h.climaService.SalvarPrevisao(*galpao.GranjaID, previsao); err != nil {
-				h.logger.Error("Erro ao salvar previsao em cache", zap.Error(err))
+				h.logger.Error("Erro ao salvar previsao em cache", slog.Any("error", err))
 			}
 		}()
 	}
@@ -96,7 +96,7 @@ func (h *ClimaHandler) Alertas(c *gin.Context) {
 		return
 	}
 
-	galpao, err := h.getGalpaoAutenticado(c, userID)
+	galpao, err := galpaoAutorizado(c, userID)
 	if err != nil {
 		return
 	}
@@ -108,7 +108,7 @@ func (h *ClimaHandler) Alertas(c *gin.Context) {
 
 	previsao, err := h.climaService.BuscarPrevisao(c.Request.Context(), *galpao.Latitude, *galpao.Longitude)
 	if err != nil {
-		h.logger.Error("Erro ao buscar previsao do tempo para alertas", zap.Error(err))
+		h.logger.Error("Erro ao buscar previsao do tempo para alertas", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao buscar previsao do tempo.")
 		return
 	}
@@ -125,44 +125,4 @@ type galpaoResult struct {
 	GranjaID  *uuid.UUID
 	Latitude  *float64
 	Longitude *float64
-}
-
-// getGalpaoAutenticado busca um galpao pelo ID do path e verifica pertence ao usuario.
-func (h *ClimaHandler) getGalpaoAutenticado(c *gin.Context, userID uuid.UUID) (*galpaoResult, error) {
-	id, err := uuid.Parse(c.Param("id"))
-	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "ID invalido.")
-		return nil, err
-	}
-
-	galpao, err := h.galpaoRepo.FindByID(id)
-	if err != nil {
-		if errors.Is(err, repository.ErrGalpaoNotFound) {
-			dto.RespondNotFound(c, "Galpao nao encontrado.")
-			return nil, err
-		}
-		h.logger.Error("Erro ao buscar galpao", zap.Error(err))
-		dto.RespondInternalError(c, "Erro ao buscar galpao.")
-		return nil, err
-	}
-
-	if galpao.UsuarioID != userID {
-		if galpao.GranjaID != nil {
-			_, colabErr := h.colaboradorRepo.UsuarioTemAcesso(*galpao.GranjaID, userID)
-			if colabErr != nil {
-				dto.RespondForbidden(c, "Voce nao tem acesso a este galpao.")
-				return nil, errors.New("acesso negado")
-			}
-		} else {
-			dto.RespondForbidden(c, "Voce nao tem acesso a este galpao.")
-			return nil, errors.New("acesso negado")
-		}
-	}
-
-	return &galpaoResult{
-		ID:        galpao.ID,
-		GranjaID:  galpao.GranjaID,
-		Latitude:  galpao.Latitude,
-		Longitude: galpao.Longitude,
-	}, nil
 }

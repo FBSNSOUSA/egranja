@@ -4,24 +4,25 @@ import (
 	"errors"
 	"net/http"
 
+	"log/slog"
+
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
-	"go.uber.org/zap"
 )
 
 // WhatsappHandler gerencia os endpoints de WhatsApp.
 type WhatsappHandler struct {
 	whatsappRepo *repository.WhatsappRepository
 	loteRepo     *repository.LoteRepository
-	logger       *zap.Logger
+	logger       *slog.Logger
 }
 
 // NewWhatsappHandler cria uma nova instancia de WhatsappHandler.
-func NewWhatsappHandler(whatsappRepo *repository.WhatsappRepository, loteRepo *repository.LoteRepository, logger *zap.Logger) *WhatsappHandler {
+func NewWhatsappHandler(whatsappRepo *repository.WhatsappRepository, loteRepo *repository.LoteRepository, logger *slog.Logger) *WhatsappHandler {
 	return &WhatsappHandler{
 		whatsappRepo: whatsappRepo,
 		loteRepo:     loteRepo,
@@ -58,7 +59,7 @@ func (h *WhatsappHandler) ListRecipients(c *gin.Context) {
 
 	recipients, err := h.whatsappRepo.FindRecipientsByLote(lote.ID)
 	if err != nil {
-		h.logger.Error("Erro ao listar destinatarios", zap.Error(err))
+		h.logger.Error("Erro ao listar destinatarios", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao listar destinatarios.")
 		return
 	}
@@ -102,7 +103,7 @@ func (h *WhatsappHandler) CreateRecipient(c *gin.Context) {
 	}
 
 	if err := h.whatsappRepo.CreateRecipient(&recipient); err != nil {
-		h.logger.Error("Erro ao adicionar destinatario", zap.Error(err))
+		h.logger.Error("Erro ao adicionar destinatario", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao adicionar destinatario.")
 		return
 	}
@@ -127,7 +128,7 @@ func (h *WhatsappHandler) DeleteRecipient(c *gin.Context) {
 		return
 	}
 
-	_, err := getLoteAutenticadoHelper(c, h.loteRepo, userID, h.logger)
+	lote, err := getLoteAutenticadoHelper(c, h.loteRepo, userID, h.logger)
 	if err != nil {
 		return
 	}
@@ -138,12 +139,12 @@ func (h *WhatsappHandler) DeleteRecipient(c *gin.Context) {
 		return
 	}
 
-	if err := h.whatsappRepo.DeleteRecipient(rid); err != nil {
+	if err := h.whatsappRepo.DeleteRecipient(lote.ID, rid); err != nil {
 		if errors.Is(err, repository.ErrWhatsappRecipientNotFound) {
 			dto.RespondNotFound(c, "Destinatario nao encontrado.")
 			return
 		}
-		h.logger.Error("Erro ao remover destinatario", zap.Error(err))
+		h.logger.Error("Erro ao remover destinatario", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao remover destinatario.")
 		return
 	}
@@ -168,22 +169,38 @@ func (h *WhatsappHandler) EnviarWhatsapp(c *gin.Context) {
 		return
 	}
 
-	_, err := getLoteAutenticadoHelper(c, h.loteRepo, userID, h.logger)
+	lote, err := getLoteAutenticadoHelper(c, h.loteRepo, userID, h.logger)
 	if err != nil {
 		return
 	}
 
 	type EnviarRequest struct {
-		RecipientID uuid.UUID  `json:"recipient_id" binding:"required"`
-		TipoEnvio   string     `json:"tipo_envio" binding:"required"`
-		Mensagem    string     `json:"mensagem" binding:"required"`
-		PesagemID   *uuid.UUID `json:"pesagem_id,omitempty"`
+		RecipientID   uuid.UUID  `json:"recipient_id" binding:"required"`
+		TipoEnvio     string     `json:"tipo_envio" binding:"required"`
+		Mensagem      string     `json:"mensagem" binding:"required"`
+		PesagemID     *uuid.UUID `json:"pesagem_id,omitempty"`
 		MortalidadeID *uuid.UUID `json:"mortalidade_id,omitempty"`
 	}
 
 	var req EnviarRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Corpo da requisicao invalido.")
+		return
+	}
+
+	// SEC-011: destinatario, pesagem e mortalidade precisam ser do lote do path.
+	if _, err := h.whatsappRepo.FindRecipientByID(lote.ID, req.RecipientID); err != nil {
+		if errors.Is(err, repository.ErrWhatsappRecipientNotFound) {
+			dto.RespondNotFound(c, "Destinatario nao encontrado neste lote.")
+			return
+		}
+		h.logger.Error("Erro ao buscar destinatario", slog.Any("error", err))
+		dto.RespondInternalError(c, "Erro ao registrar envio.")
+		return
+	}
+	if !h.whatsappRepo.PertenceAoLote(lote.ID, "pesagens", req.PesagemID) ||
+		!h.whatsappRepo.PertenceAoLote(lote.ID, "mortalidades", req.MortalidadeID) {
+		dto.RespondNotFound(c, "Pesagem ou mortalidade nao encontrada neste lote.")
 		return
 	}
 
@@ -197,7 +214,7 @@ func (h *WhatsappHandler) EnviarWhatsapp(c *gin.Context) {
 	}
 
 	if err := h.whatsappRepo.CreateSendHistory(&history); err != nil {
-		h.logger.Error("Erro ao registrar envio WhatsApp", zap.Error(err))
+		h.logger.Error("Erro ao registrar envio WhatsApp", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao registrar envio.")
 		return
 	}

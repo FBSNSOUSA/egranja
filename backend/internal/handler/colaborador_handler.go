@@ -4,6 +4,8 @@ import (
 	"errors"
 	"net/http"
 
+	"log/slog"
+
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
@@ -11,7 +13,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
 	"github.com/google/uuid"
-	"go.uber.org/zap"
 )
 
 // ColaboradorHandler gerencia os endpoints de colaboradores de granjas.
@@ -20,7 +21,7 @@ type ColaboradorHandler struct {
 	granjaRepo      *repository.GranjaRepository
 	usuarioRepo     *repository.UsuarioRepository
 	validate        *validator.Validate
-	logger          *zap.Logger
+	logger          *slog.Logger
 }
 
 // NewColaboradorHandler cria uma nova instancia de ColaboradorHandler.
@@ -28,7 +29,7 @@ func NewColaboradorHandler(
 	colaboradorRepo *repository.GranjaColaboradorRepository,
 	granjaRepo *repository.GranjaRepository,
 	usuarioRepo *repository.UsuarioRepository,
-	logger *zap.Logger,
+	logger *slog.Logger,
 ) *ColaboradorHandler {
 	return &ColaboradorHandler{
 		colaboradorRepo: colaboradorRepo,
@@ -49,7 +50,7 @@ func NewColaboradorHandler(
 // @Success      200 {object} dto.SuccessResponse{data=[]dto.ColaboradorResponse}
 // @Router       /granjas/{id}/colaboradores [get]
 func (h *ColaboradorHandler) List(c *gin.Context) {
-	userID, ok := middleware.GetUserIDFromContext(c)
+	_, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
 		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
 		return
@@ -68,19 +69,19 @@ func (h *ColaboradorHandler) List(c *gin.Context) {
 			dto.RespondNotFound(c, "Granja nao encontrada.")
 			return
 		}
-		h.logger.Error("Erro ao buscar granja", zap.Error(err))
+		h.logger.Error("Erro ao buscar granja", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao buscar granja.")
 		return
 	}
 
-	if granja.UsuarioID != userID {
+	if !granjaGerenciavel(c, granja) {
 		dto.RespondForbidden(c, "Apenas o proprietario pode gerenciar colaboradores.")
 		return
 	}
 
 	colabs, err := h.colaboradorRepo.FindByGranja(granjaID)
 	if err != nil {
-		h.logger.Error("Erro ao listar colaboradores", zap.Error(err))
+		h.logger.Error("Erro ao listar colaboradores", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao listar colaboradores.")
 		return
 	}
@@ -131,12 +132,12 @@ func (h *ColaboradorHandler) Add(c *gin.Context) {
 			dto.RespondNotFound(c, "Granja nao encontrada.")
 			return
 		}
-		h.logger.Error("Erro ao buscar granja", zap.Error(err))
+		h.logger.Error("Erro ao buscar granja", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao buscar granja.")
 		return
 	}
 
-	if granja.UsuarioID != userID {
+	if !granjaGerenciavel(c, granja) {
 		dto.RespondForbidden(c, "Apenas o proprietario pode adicionar colaboradores.")
 		return
 	}
@@ -189,7 +190,7 @@ func (h *ColaboradorHandler) Add(c *gin.Context) {
 			dto.RespondError(c, http.StatusConflict, "CONFLICT", "Este usuario ja e colaborador desta granja.")
 			return
 		}
-		h.logger.Error("Erro ao adicionar colaborador", zap.Error(err))
+		h.logger.Error("Erro ao adicionar colaborador", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao adicionar colaborador.")
 		return
 	}
@@ -217,7 +218,7 @@ func (h *ColaboradorHandler) Add(c *gin.Context) {
 // @Success      200 {object} dto.SuccessResponse
 // @Router       /granjas/{id}/colaboradores/{uid} [delete]
 func (h *ColaboradorHandler) Remove(c *gin.Context) {
-	userID, ok := middleware.GetUserIDFromContext(c)
+	_, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
 		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
 		return
@@ -242,12 +243,12 @@ func (h *ColaboradorHandler) Remove(c *gin.Context) {
 			dto.RespondNotFound(c, "Granja nao encontrada.")
 			return
 		}
-		h.logger.Error("Erro ao buscar granja", zap.Error(err))
+		h.logger.Error("Erro ao buscar granja", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao buscar granja.")
 		return
 	}
 
-	if granja.UsuarioID != userID {
+	if !granjaGerenciavel(c, granja) {
 		dto.RespondForbidden(c, "Apenas o proprietario pode remover colaboradores.")
 		return
 	}
@@ -257,7 +258,7 @@ func (h *ColaboradorHandler) Remove(c *gin.Context) {
 			dto.RespondNotFound(c, "Colaborador nao encontrado nesta granja.")
 			return
 		}
-		h.logger.Error("Erro ao remover colaborador", zap.Error(err))
+		h.logger.Error("Erro ao remover colaborador", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao remover colaborador.")
 		return
 	}

@@ -5,13 +5,14 @@ import (
 	"net/http"
 	"time"
 
+	"log/slog"
+
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
-	"go.uber.org/zap"
 )
 
 // RacaoHandler gerencia os endpoints de racao (recebimentos e consumos).
@@ -19,11 +20,11 @@ type RacaoHandler struct {
 	feedRepo *repository.FeedRepository
 	loteRepo *repository.LoteRepository
 	validate *validator.Validate
-	logger   *zap.Logger
+	logger   *slog.Logger
 }
 
 // NewRacaoHandler cria uma nova instancia de RacaoHandler.
-func NewRacaoHandler(feedRepo *repository.FeedRepository, loteRepo *repository.LoteRepository, logger *zap.Logger) *RacaoHandler {
+func NewRacaoHandler(feedRepo *repository.FeedRepository, loteRepo *repository.LoteRepository, logger *slog.Logger) *RacaoHandler {
 	return &RacaoHandler{
 		feedRepo: feedRepo,
 		loteRepo: loteRepo,
@@ -57,7 +58,7 @@ func (h *RacaoHandler) ListReceipts(c *gin.Context) {
 
 	receipts, total, err := h.feedRepo.FindReceiptsByLote(lote.ID, page, perPage)
 	if err != nil {
-		h.logger.Error("Erro ao listar recebimentos de racao", zap.Error(err))
+		h.logger.Error("Erro ao listar recebimentos de racao", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao listar recebimentos de racao.")
 		return
 	}
@@ -151,7 +152,7 @@ func (h *RacaoHandler) CreateReceipt(c *gin.Context) {
 	}
 
 	if err := h.feedRepo.CreateReceipt(&receipt); err != nil {
-		h.logger.Error("Erro ao registrar recebimento de racao", zap.Error(err))
+		h.logger.Error("Erro ao registrar recebimento de racao", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao registrar recebimento de racao.")
 		return
 	}
@@ -196,7 +197,7 @@ func (h *RacaoHandler) ListConsumptions(c *gin.Context) {
 
 	consumptions, total, err := h.feedRepo.FindConsumptionsByLote(lote.ID, page, perPage)
 	if err != nil {
-		h.logger.Error("Erro ao listar consumos de racao", zap.Error(err))
+		h.logger.Error("Erro ao listar consumos de racao", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao listar consumos de racao.")
 		return
 	}
@@ -275,7 +276,7 @@ func (h *RacaoHandler) CreateConsumption(c *gin.Context) {
 	}
 
 	if err := h.feedRepo.CreateConsumption(&consumption); err != nil {
-		h.logger.Error("Erro ao registrar consumo de racao", zap.Error(err))
+		h.logger.Error("Erro ao registrar consumo de racao", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao registrar consumo de racao.")
 		return
 	}
@@ -314,7 +315,7 @@ func (h *RacaoHandler) Saldo(c *gin.Context) {
 
 	recebido, consumido, err := h.feedRepo.SaldoAtual(lote.ID)
 	if err != nil {
-		h.logger.Error("Erro ao calcular saldo de racao", zap.Error(err))
+		h.logger.Error("Erro ao calcular saldo de racao", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao calcular saldo de racao.")
 		return
 	}

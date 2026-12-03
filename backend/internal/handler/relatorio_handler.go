@@ -4,23 +4,24 @@ import (
 	"fmt"
 	"net/http"
 
+	"log/slog"
+
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
 	"github.com/FBSNSOUSA/egranja/backend/internal/service"
 	"github.com/gin-gonic/gin"
-	"go.uber.org/zap"
 )
 
 // RelatorioHandler gerencia os endpoints de relatorios.
 type RelatorioHandler struct {
 	relatorioService *service.RelatorioService
 	loteRepo         *repository.LoteRepository
-	logger           *zap.Logger
+	logger           *slog.Logger
 }
 
 // NewRelatorioHandler cria uma nova instancia de RelatorioHandler.
-func NewRelatorioHandler(relatorioService *service.RelatorioService, loteRepo *repository.LoteRepository, logger *zap.Logger) *RelatorioHandler {
+func NewRelatorioHandler(relatorioService *service.RelatorioService, loteRepo *repository.LoteRepository, logger *slog.Logger) *RelatorioHandler {
 	return &RelatorioHandler{
 		relatorioService: relatorioService,
 		loteRepo:         loteRepo,
@@ -55,7 +56,7 @@ func (h *RelatorioHandler) Fechamento(c *gin.Context) {
 	if format == "pdf" {
 		pdfBytes, err := h.relatorioService.GerarRelatorioPDF(lote)
 		if err != nil {
-			h.logger.Error("Erro ao gerar PDF", zap.Error(err))
+			h.logger.Error("Erro ao gerar PDF", slog.Any("error", err))
 			dto.RespondInternalError(c, "Erro ao gerar relatorio PDF.")
 			return
 		}
@@ -68,7 +69,7 @@ func (h *RelatorioHandler) Fechamento(c *gin.Context) {
 
 	fechamento, err := h.relatorioService.GerarFechamento(lote)
 	if err != nil {
-		h.logger.Error("Erro ao gerar fechamento", zap.Error(err))
+		h.logger.Error("Erro ao gerar fechamento", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao gerar relatorio de fechamento.")
 		return
 	}
@@ -99,7 +100,7 @@ func (h *RelatorioHandler) Comparativo(c *gin.Context) {
 
 	comparativo, err := h.relatorioService.GerarComparativo(lote)
 	if err != nil {
-		h.logger.Error("Erro ao gerar comparativo", zap.Error(err))
+		h.logger.Error("Erro ao gerar comparativo", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao gerar comparativo.")
 		return
 	}
@@ -130,7 +131,7 @@ func (h *RelatorioHandler) ExportCSV(c *gin.Context) {
 
 	csvBytes, err := h.relatorioService.ExportarCSV(lote)
 	if err != nil {
-		h.logger.Error("Erro ao exportar CSV", zap.Error(err))
+		h.logger.Error("Erro ao exportar CSV", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao exportar CSV.")
 		return
 	}
@@ -163,7 +164,7 @@ func (h *RelatorioHandler) Pesagens(c *gin.Context) {
 
 	dados, err := h.relatorioService.RelatorioPesagens(lote)
 	if err != nil {
-		h.logger.Error("Erro ao gerar relatorio de pesagens", zap.Error(err))
+		h.logger.Error("Erro ao gerar relatorio de pesagens", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao gerar relatorio de pesagens.")
 		return
 	}
@@ -198,7 +199,7 @@ func (h *RelatorioHandler) Mortalidade(c *gin.Context) {
 
 	dados, err := h.relatorioService.RelatorioMortalidade(lote)
 	if err != nil {
-		h.logger.Error("Erro ao gerar relatorio de mortalidade", zap.Error(err))
+		h.logger.Error("Erro ao gerar relatorio de mortalidade", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao gerar relatorio de mortalidade.")
 		return
 	}
@@ -233,7 +234,7 @@ func (h *RelatorioHandler) ConversaoAlimentar(c *gin.Context) {
 
 	dados, err := h.relatorioService.RelatorioConversaoAlimentar(lote)
 	if err != nil {
-		h.logger.Error("Erro ao gerar relatorio de conversao", zap.Error(err))
+		h.logger.Error("Erro ao gerar relatorio de conversao", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao gerar relatorio de conversao alimentar.")
 		return
 	}
@@ -264,7 +265,7 @@ func (h *RelatorioHandler) Consumo(c *gin.Context) {
 
 	dados, err := h.relatorioService.RelatorioConsumo(lote)
 	if err != nil {
-		h.logger.Error("Erro ao gerar relatorio de consumo", zap.Error(err))
+		h.logger.Error("Erro ao gerar relatorio de consumo", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao gerar relatorio de consumo.")
 		return
 	}

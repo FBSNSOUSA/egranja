@@ -6,6 +6,9 @@ import (
 	"net/http"
 	"time"
 
+	"log/slog"
+
+	"github.com/FBSNSOUSA/egranja/backend/internal/authz"
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
@@ -14,7 +17,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
 	"github.com/google/uuid"
-	"go.uber.org/zap"
 )
 
 // SanidadeHandler gerencia os endpoints de sanidade (vacinacoes, medicamentos, visitantes, rastreabilidade).
@@ -27,7 +29,7 @@ type SanidadeHandler struct {
 	colaboradorRepo *repository.GranjaColaboradorRepository
 	blockchain      *service.BlockchainService
 	validate        *validator.Validate
-	logger          *zap.Logger
+	logger          *slog.Logger
 }
 
 // NewSanidadeHandler cria uma nova instancia de SanidadeHandler.
@@ -39,7 +41,7 @@ func NewSanidadeHandler(
 	loteRepo *repository.LoteRepository,
 	colaboradorRepo *repository.GranjaColaboradorRepository,
 	blockchain *service.BlockchainService,
-	logger *zap.Logger,
+	logger *slog.Logger,
 ) *SanidadeHandler {
 	return &SanidadeHandler{
 		vacinacaoRepo:   vacinacaoRepo,
@@ -54,13 +56,11 @@ func NewSanidadeHandler(
 	}
 }
 
-// granjaAcessivel verifica se o usuario e proprietario ou colaborador da granja.
-func (h *SanidadeHandler) granjaAcessivel(granja *model.Granja, userID uuid.UUID) bool {
-	if granja.UsuarioID == userID {
-		return true
-	}
-	_, err := h.colaboradorRepo.UsuarioTemAcesso(granja.ID, userID)
-	return err == nil
+// granjaAcessivel confirma que a granja foi autorizada pelo middleware da rota
+// (authz.GranjaParam). A acao exigida (leitura ou escrita) e definida na rota.
+func (h *SanidadeHandler) granjaAcessivel(c *gin.Context, granja *model.Granja) bool {
+	g, ok := authz.GranjaFrom(c)
+	return ok && g.ID == granja.ID
 }
 
 // ListVacinacoes godoc
@@ -86,7 +86,7 @@ func (h *SanidadeHandler) ListVacinacoes(c *gin.Context) {
 
 	vacinacoes, err := h.vacinacaoRepo.FindByLote(lote.ID)
 	if err != nil {
-		h.logger.Error("Erro ao listar vacinacoes", zap.Error(err))
+		h.logger.Error("Erro ao listar vacinacoes", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao listar vacinacoes.")
 		return
 	}
@@ -169,7 +169,7 @@ func (h *SanidadeHandler) CreateVacinacao(c *gin.Context) {
 	}
 
 	if err := h.vacinacaoRepo.Create(&vacinacao); err != nil {
-		h.logger.Error("Erro ao registrar vacinacao", zap.Error(err))
+		h.logger.Error("Erro ao registrar vacinacao", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao registrar vacinacao.")
 		return
 	}
@@ -212,7 +212,7 @@ func (h *SanidadeHandler) ListMedicamentos(c *gin.Context) {
 
 	medicamentos, err := h.medicamentoRepo.FindByLote(lote.ID)
 	if err != nil {
-		h.logger.Error("Erro ao listar medicamentos", zap.Error(err))
+		h.logger.Error("Erro ao listar medicamentos", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao listar medicamentos.")
 		return
 	}
@@ -299,7 +299,7 @@ func (h *SanidadeHandler) CreateMedicamento(c *gin.Context) {
 	}
 
 	if err := h.medicamentoRepo.Create(&med); err != nil {
-		h.logger.Error("Erro ao registrar medicamento", zap.Error(err))
+		h.logger.Error("Erro ao registrar medicamento", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao registrar medicamento.")
 		return
 	}
@@ -329,7 +329,7 @@ func (h *SanidadeHandler) CreateMedicamento(c *gin.Context) {
 // @Success      200 {object} dto.SuccessResponse{data=[]dto.VisitanteResponse}
 // @Router       /granjas/{id}/visitantes [get]
 func (h *SanidadeHandler) ListVisitantes(c *gin.Context) {
-	userID, ok := middleware.GetUserIDFromContext(c)
+	_, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
 		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
 		return
@@ -346,7 +346,7 @@ func (h *SanidadeHandler) ListVisitantes(c *gin.Context) {
 		dto.RespondNotFound(c, "Granja nao encontrada.")
 		return
 	}
-	if !h.granjaAcessivel(granja, userID) {
+	if !h.granjaAcessivel(c, granja) {
 		dto.RespondForbidden(c, "Acesso negado.")
 		return
 	}
@@ -355,7 +355,7 @@ func (h *SanidadeHandler) ListVisitantes(c *gin.Context) {
 
 	visitantes, total, err := h.visitanteRepo.FindByGranja(granjaID, page, perPage)
 	if err != nil {
-		h.logger.Error("Erro ao listar visitantes", zap.Error(err))
+		h.logger.Error("Erro ao listar visitantes", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao listar visitantes.")
 		return
 	}
@@ -386,7 +386,7 @@ func (h *SanidadeHandler) ListVisitantes(c *gin.Context) {
 // @Success      201 {object} dto.SuccessResponse{data=dto.VisitanteResponse}
 // @Router       /granjas/{id}/visitantes [post]
 func (h *SanidadeHandler) CreateVisitante(c *gin.Context) {
-	userID, ok := middleware.GetUserIDFromContext(c)
+	_, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
 		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
 		return
@@ -403,7 +403,7 @@ func (h *SanidadeHandler) CreateVisitante(c *gin.Context) {
 		dto.RespondNotFound(c, "Granja nao encontrada.")
 		return
 	}
-	if !h.granjaAcessivel(granja, userID) {
+	if !h.granjaAcessivel(c, granja) {
 		dto.RespondForbidden(c, "Acesso negado.")
 		return
 	}
@@ -456,7 +456,7 @@ func (h *SanidadeHandler) CreateVisitante(c *gin.Context) {
 	}
 
 	if err := h.visitanteRepo.Create(&visitante); err != nil {
-		h.logger.Error("Erro ao registrar visitante", zap.Error(err))
+		h.logger.Error("Erro ao registrar visitante", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao registrar visitante.")
 		return
 	}
@@ -481,7 +481,7 @@ func (h *SanidadeHandler) CreateVisitante(c *gin.Context) {
 // @Success      200 {object} dto.SuccessResponse
 // @Router       /granjas/{id}/visitantes/{vid}/saida [patch]
 func (h *SanidadeHandler) RegistrarSaidaVisitante(c *gin.Context) {
-	userID, ok := middleware.GetUserIDFromContext(c)
+	_, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
 		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
 		return
@@ -498,7 +498,7 @@ func (h *SanidadeHandler) RegistrarSaidaVisitante(c *gin.Context) {
 		dto.RespondNotFound(c, "Granja nao encontrada.")
 		return
 	}
-	if !h.granjaAcessivel(granja, userID) {
+	if !h.granjaAcessivel(c, granja) {
 		dto.RespondForbidden(c, "Acesso negado.")
 		return
 	}
@@ -509,12 +509,12 @@ func (h *SanidadeHandler) RegistrarSaidaVisitante(c *gin.Context) {
 		return
 	}
 
-	if err := h.visitanteRepo.RegistrarSaida(vid); err != nil {
+	if err := h.visitanteRepo.RegistrarSaida(vid, granja.ID); err != nil {
 		if errors.Is(err, repository.ErrVisitanteNotFound) {
 			dto.RespondNotFound(c, "Visitante nao encontrado.")
 			return
 		}
-		h.logger.Error("Erro ao registrar saida", zap.Error(err))
+		h.logger.Error("Erro ao registrar saida", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao registrar saida.")
 		return
 	}
@@ -545,7 +545,7 @@ func (h *SanidadeHandler) GetRastreabilidade(c *gin.Context) {
 
 	chains, integra, err := h.blockchain.GetCadeia(lote.ID)
 	if err != nil {
-		h.logger.Error("Erro ao buscar rastreabilidade", zap.Error(err))
+		h.logger.Error("Erro ao buscar rastreabilidade", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao buscar rastreabilidade.")
 		return
 	}
@@ -603,17 +603,17 @@ func (h *SanidadeHandler) GetGTA(c *gin.Context) {
 	avesVivas := lote.Quantidade - mortalidadeTotal
 
 	gtaData := map[string]interface{}{
-		"lote_id":           lote.ID,
-		"galpao":            lote.Galpao.Nome,
-		"data_alojamento":   lote.DataAlojamento.Format("02/01/2006"),
-		"tipo":              lote.Tipo,
-		"linhagem":          lote.Linhagem,
-		"aves_alojadas":     lote.Quantidade,
-		"aves_vivas":        avesVivas,
-		"total_vacinacoes":  len(vacinacoes),
+		"lote_id":            lote.ID,
+		"galpao":             lote.Galpao.Nome,
+		"data_alojamento":    lote.DataAlojamento.Format("02/01/2006"),
+		"tipo":               lote.Tipo,
+		"linhagem":           lote.Linhagem,
+		"aves_alojadas":      lote.Quantidade,
+		"aves_vivas":         avesVivas,
+		"total_vacinacoes":   len(vacinacoes),
 		"total_medicamentos": len(medicamentos),
-		"vacinacoes":        vacinacoes,
-		"medicamentos":      medicamentos,
+		"vacinacoes":         vacinacoes,
+		"medicamentos":       medicamentos,
 	}
 
 	dto.RespondSuccess(c, http.StatusOK, gtaData)

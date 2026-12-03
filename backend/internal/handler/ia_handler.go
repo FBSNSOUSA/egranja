@@ -4,6 +4,8 @@ import (
 	"errors"
 	"net/http"
 
+	"log/slog"
+
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
@@ -11,8 +13,6 @@ import (
 	"github.com/FBSNSOUSA/egranja/backend/internal/service"
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
-	"github.com/google/uuid"
-	"go.uber.org/zap"
 )
 
 // IAHandler gerencia os endpoints de IA (assistente virtual Gemini).
@@ -22,7 +22,7 @@ type IAHandler struct {
 	loteRepo        *repository.LoteRepository
 	colaboradorRepo *repository.GranjaColaboradorRepository
 	validate        *validator.Validate
-	logger          *zap.Logger
+	logger          *slog.Logger
 	maxCalls        int
 }
 
@@ -33,7 +33,7 @@ func NewIAHandler(
 	loteRepo *repository.LoteRepository,
 	colaboradorRepo *repository.GranjaColaboradorRepository,
 	maxCalls int,
-	logger *zap.Logger,
+	logger *slog.Logger,
 ) *IAHandler {
 	return &IAHandler{
 		iaService:       iaService,
@@ -66,7 +66,7 @@ func (h *IAHandler) Consultar(c *gin.Context) {
 		return
 	}
 
-	lote, err := h.getLoteAutenticado(c, userID)
+	lote, err := loteAutorizado(c, userID)
 	if err != nil {
 		return
 	}
@@ -74,7 +74,7 @@ func (h *IAHandler) Consultar(c *gin.Context) {
 	// Verificar limite diario
 	count, err := h.iaRepo.CountByUsuarioHoje(userID)
 	if err != nil {
-		h.logger.Error("Erro ao verificar limite de IA", zap.Error(err))
+		h.logger.Error("Erro ao verificar limite de IA", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao verificar limite de uso.")
 		return
 	}
@@ -112,7 +112,7 @@ func (h *IAHandler) Consultar(c *gin.Context) {
 	// Consultar IA
 	resposta, tokens, err := h.iaService.Consultar(c.Request.Context(), req.Pergunta, contextoLote)
 	if err != nil {
-		h.logger.Error("Erro ao consultar IA", zap.Error(err))
+		h.logger.Error("Erro ao consultar IA", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao consultar assistente de IA.")
 		return
 	}
@@ -129,7 +129,7 @@ func (h *IAHandler) Consultar(c *gin.Context) {
 	}
 
 	if err := h.iaRepo.Create(interacao); err != nil {
-		h.logger.Error("Erro ao salvar interacao IA", zap.Error(err))
+		h.logger.Error("Erro ao salvar interacao IA", slog.Any("error", err))
 		// Nao retorna erro, pois a resposta ja foi obtida
 	}
 
@@ -155,14 +155,14 @@ func (h *IAHandler) Analisar(c *gin.Context) {
 		return
 	}
 
-	lote, err := h.getLoteAutenticado(c, userID)
+	lote, err := loteAutorizado(c, userID)
 	if err != nil {
 		return
 	}
 
 	resposta, tokens, err := h.iaService.AnalisarIndicadores(c.Request.Context(), lote.ID, nil)
 	if err != nil {
-		h.logger.Error("Erro ao analisar indicadores via IA", zap.Error(err))
+		h.logger.Error("Erro ao analisar indicadores via IA", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao gerar analise de IA.")
 		return
 	}
@@ -180,7 +180,7 @@ func (h *IAHandler) Analisar(c *gin.Context) {
 	}
 
 	if err := h.iaRepo.Create(interacao); err != nil {
-		h.logger.Error("Erro ao salvar interacao IA", zap.Error(err))
+		h.logger.Error("Erro ao salvar interacao IA", slog.Any("error", err))
 	}
 
 	dto.RespondSuccess(c, http.StatusOK, dto.IAAnaliseResponse{
@@ -207,7 +207,7 @@ func (h *IAHandler) Historico(c *gin.Context) {
 		return
 	}
 
-	lote, err := h.getLoteAutenticado(c, userID)
+	lote, err := loteAutorizado(c, userID)
 	if err != nil {
 		return
 	}
@@ -216,7 +216,7 @@ func (h *IAHandler) Historico(c *gin.Context) {
 
 	interacoes, total, err := h.iaRepo.FindByLoteID(lote.ID, page, perPage)
 	if err != nil {
-		h.logger.Error("Erro ao buscar historico IA", zap.Error(err))
+		h.logger.Error("Erro ao buscar historico IA", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao buscar historico de interacoes.")
 		return
 	}
@@ -244,40 +244,4 @@ func (h *IAHandler) Historico(c *gin.Context) {
 
 	meta := dto.NewPaginationMeta(page, perPage, total)
 	dto.RespondSuccessWithPagination(c, response, meta)
-}
-
-// getLoteAutenticado busca um lote pelo ID do path e verifica pertence ao usuario.
-func (h *IAHandler) getLoteAutenticado(c *gin.Context, userID uuid.UUID) (*model.Lote, error) {
-	id, err := uuid.Parse(c.Param("id"))
-	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "ID invalido.")
-		return nil, err
-	}
-
-	lote, err := h.loteRepo.FindByID(id)
-	if err != nil {
-		if errors.Is(err, repository.ErrLoteNotFound) {
-			dto.RespondNotFound(c, "Lote nao encontrado.")
-			return nil, err
-		}
-		h.logger.Error("Erro ao buscar lote", zap.Error(err))
-		dto.RespondInternalError(c, "Erro ao buscar lote.")
-		return nil, err
-	}
-
-	if lote.UsuarioID != userID {
-		// Verificar acesso via colaboracao
-		if lote.Galpao.GranjaID != nil {
-			_, colabErr := h.colaboradorRepo.UsuarioTemAcesso(*lote.Galpao.GranjaID, userID)
-			if colabErr != nil {
-				dto.RespondForbidden(c, "Voce nao tem acesso a este lote.")
-				return nil, errors.New("acesso negado")
-			}
-		} else {
-			dto.RespondForbidden(c, "Voce nao tem acesso a este lote.")
-			return nil, errors.New("acesso negado")
-		}
-	}
-
-	return lote, nil
 }

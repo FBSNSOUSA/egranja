@@ -3,21 +3,22 @@ package handler
 import (
 	"net/http"
 
+	"log/slog"
+
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
 	"github.com/FBSNSOUSA/egranja/backend/internal/service"
 	"github.com/gin-gonic/gin"
-	"go.uber.org/zap"
 )
 
 // UploadHandler gerencia os endpoints de upload de midia.
 type UploadHandler struct {
 	uploadService *service.UploadService
-	logger        *zap.Logger
+	logger        *slog.Logger
 }
 
 // NewUploadHandler cria uma nova instancia de UploadHandler.
-func NewUploadHandler(uploadService *service.UploadService, logger *zap.Logger) *UploadHandler {
+func NewUploadHandler(uploadService *service.UploadService, logger *slog.Logger) *UploadHandler {
 	return &UploadHandler{
 		uploadService: uploadService,
 		logger:        logger,

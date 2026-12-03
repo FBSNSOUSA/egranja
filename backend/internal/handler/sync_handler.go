@@ -3,21 +3,22 @@ package handler
 import (
 	"net/http"
 
+	"log/slog"
+
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
 	"github.com/gin-gonic/gin"
-	"go.uber.org/zap"
 	"gorm.io/gorm"
 )
 
 // SyncHandler gerencia o endpoint de sincronizacao offline.
 type SyncHandler struct {
 	db     *gorm.DB
-	logger *zap.Logger
+	logger *slog.Logger
 }
 
 // NewSyncHandler cria uma nova instancia de SyncHandler.
-func NewSyncHandler(db *gorm.DB, logger *zap.Logger) *SyncHandler {
+func NewSyncHandler(db *gorm.DB, logger *slog.Logger) *SyncHandler {
 	return &SyncHandler{
 		db:     db,
 		logger: logger,
@@ -26,12 +27,12 @@ func NewSyncHandler(db *gorm.DB, logger *zap.Logger) *SyncHandler {
 
 // SyncOperation representa uma operacao individual de sync.
 type SyncOperation struct {
-	Tipo      string      `json:"tipo" binding:"required"`       // pesagem, mortalidade, feed_receipt, feed_consumption, water_consumption, checklist
-	Acao      string      `json:"acao" binding:"required"`       // create, update, delete
+	Tipo      string      `json:"tipo" binding:"required"` // pesagem, mortalidade, feed_receipt, feed_consumption, water_consumption, checklist
+	Acao      string      `json:"acao" binding:"required"` // create, update, delete
 	LoteID    string      `json:"lote_id" binding:"required"`
 	Dados     interface{} `json:"dados" binding:"required"`
-	Timestamp string      `json:"timestamp" binding:"required"`  // ISO 8601
-	ClientID  string      `json:"client_id"`                      // UUID gerado pelo cliente
+	Timestamp string      `json:"timestamp" binding:"required"` // ISO 8601
+	ClientID  string      `json:"client_id"`                    // UUID gerado pelo cliente
 }
 
 // SyncRequest representa o payload de sincronizacao em lote.
@@ -83,10 +84,10 @@ func (h *SyncHandler) Sync(c *gin.Context) {
 		// Por simplicidade, registramos que a operacao foi recebida.
 		// Em producao, cada tipo/acao seria roteado para o repository correto.
 		h.logger.Info("Sync: operacao recebida",
-			zap.String("tipo", op.Tipo),
-			zap.String("acao", op.Acao),
-			zap.String("lote_id", op.LoteID),
-			zap.String("client_id", op.ClientID),
+			slog.String("tipo", op.Tipo),
+			slog.String("acao", op.Acao),
+			slog.String("lote_id", op.LoteID),
+			slog.String("client_id", op.ClientID),
 		)
 
 		results = append(results, result)

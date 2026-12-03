@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"time"
 
+	"log/slog"
+
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
@@ -12,7 +14,6 @@ import (
 	"github.com/FBSNSOUSA/egranja/backend/internal/service"
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
-	"go.uber.org/zap"
 )
 
 // MortalidadeHandler gerencia os endpoints de mortalidade.
@@ -21,11 +22,11 @@ type MortalidadeHandler struct {
 	loteRepo        *repository.LoteRepository
 	blockchain      *service.BlockchainService
 	validate        *validator.Validate
-	logger          *zap.Logger
+	logger          *slog.Logger
 }
 
 // NewMortalidadeHandler cria uma nova instancia de MortalidadeHandler.
-func NewMortalidadeHandler(mortalidadeRepo *repository.MortalidadeRepository, loteRepo *repository.LoteRepository, blockchain *service.BlockchainService, logger *zap.Logger) *MortalidadeHandler {
+func NewMortalidadeHandler(mortalidadeRepo *repository.MortalidadeRepository, loteRepo *repository.LoteRepository, blockchain *service.BlockchainService, logger *slog.Logger) *MortalidadeHandler {
 	return &MortalidadeHandler{
 		mortalidadeRepo: mortalidadeRepo,
 		loteRepo:        loteRepo,
@@ -78,7 +79,7 @@ func (h *MortalidadeHandler) List(c *gin.Context) {
 
 	mortalidades, total, err := h.mortalidadeRepo.FindByLote(lote.ID, dataInicio, dataFim, page, perPage)
 	if err != nil {
-		h.logger.Error("Erro ao listar mortalidade", zap.Error(err))
+		h.logger.Error("Erro ao listar mortalidade", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao listar mortalidade.")
 		return
 	}
@@ -166,7 +167,7 @@ func (h *MortalidadeHandler) Create(c *gin.Context) {
 	}
 
 	if err := h.mortalidadeRepo.Create(&mortalidade); err != nil {
-		h.logger.Error("Erro ao registrar mortalidade", zap.Error(err))
+		h.logger.Error("Erro ao registrar mortalidade", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao registrar mortalidade.")
 		return
 	}

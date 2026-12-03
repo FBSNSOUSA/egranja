@@ -5,6 +5,9 @@ import (
 	"net/http"
 	"time"
 
+	"log/slog"
+
+	"github.com/FBSNSOUSA/egranja/backend/internal/authz"
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
@@ -12,8 +15,6 @@ import (
 	"github.com/FBSNSOUSA/egranja/backend/internal/service"
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
-	"github.com/google/uuid"
-	"go.uber.org/zap"
 )
 
 // LoteHandler gerencia os endpoints de lotes.
@@ -25,7 +26,8 @@ type LoteHandler struct {
 	indicadores     *service.IndicadoresService
 	blockchain      *service.BlockchainService
 	validate        *validator.Validate
-	logger          *zap.Logger
+	az              *authz.Authorizer
+	logger          *slog.Logger
 }
 
 // NewLoteHandler cria uma nova instancia de LoteHandler.
@@ -36,7 +38,7 @@ func NewLoteHandler(
 	colaboradorRepo *repository.GranjaColaboradorRepository,
 	indicadores *service.IndicadoresService,
 	blockchain *service.BlockchainService,
-	logger *zap.Logger,
+	logger *slog.Logger,
 ) *LoteHandler {
 	return &LoteHandler{
 		loteRepo:        loteRepo,
@@ -76,7 +78,7 @@ func (h *LoteHandler) List(c *gin.Context) {
 
 	lotes, total, err := h.loteRepo.FindAcessiveis(userID, granjaIDs, status, page, perPage)
 	if err != nil {
-		h.logger.Error("Erro ao listar lotes", zap.Error(err))
+		h.logger.Error("Erro ao listar lotes", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao listar lotes.")
 		return
 	}
@@ -133,19 +135,10 @@ func (h *LoteHandler) Create(c *gin.Context) {
 		return
 	}
 
-	// Verificar se o galpao pertence ao usuario ou a uma granja colaborada
-	galpao, err := h.galpaoRepo.FindByID(req.GalpaoID)
+	// Criar lote exige escrita no galpao (dono ou editor da granja).
+	galpao, _, err := h.az.Galpao(c.Request.Context(), userID, req.GalpaoID, authz.Write)
 	if err != nil {
-		if errors.Is(err, repository.ErrGalpaoNotFound) {
-			dto.RespondNotFound(c, "Galpao nao encontrado.")
-			return
-		}
-		h.logger.Error("Erro ao buscar galpao", zap.Error(err))
-		dto.RespondInternalError(c, "Erro ao verificar galpao.")
-		return
-	}
-	if !h.usuarioTemAcessoGalpao(galpao, userID, "editor") {
-		dto.RespondForbidden(c, "Voce nao tem permissao para criar lotes neste galpao.")
+		authz.Respond(c, err, h.logger)
 		return
 	}
 
@@ -162,7 +155,7 @@ func (h *LoteHandler) Create(c *gin.Context) {
 	}
 
 	lote := model.Lote{
-		UsuarioID:         userID,
+		UsuarioID:         galpao.UsuarioID, // dono da granja, mesmo quando um editor cria
 		GalpaoID:          req.GalpaoID,
 		DataAlojamento:    dataAlojamento,
 		DataPrevistaAbate: dataPrevistaAbate,
@@ -176,7 +169,7 @@ func (h *LoteHandler) Create(c *gin.Context) {
 	}
 
 	if err := h.loteRepo.Create(&lote); err != nil {
-		h.logger.Error("Erro ao criar lote", zap.Error(err))
+		h.logger.Error("Erro ao criar lote", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao criar lote.")
 		return
 	}
@@ -216,7 +209,7 @@ func (h *LoteHandler) Get(c *gin.Context) {
 		return
 	}
 
-	lote, err := h.getLoteAutenticado(c, userID)
+	lote, err := loteAutorizado(c, userID)
 	if err != nil {
 		return // erro ja respondido
 	}
@@ -244,7 +237,7 @@ func (h *LoteHandler) Finalizar(c *gin.Context) {
 		return
 	}
 
-	lote, err := h.getLoteAutenticado(c, userID)
+	lote, err := loteAutorizado(c, userID)
 	if err != nil {
 		return
 	}
@@ -277,7 +270,7 @@ func (h *LoteHandler) Finalizar(c *gin.Context) {
 	lote.PesoTotalEntregue = &req.PesoTotalEntregue
 
 	if err := h.loteRepo.Update(lote); err != nil {
-		h.logger.Error("Erro ao finalizar lote", zap.Error(err))
+		h.logger.Error("Erro ao finalizar lote", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao finalizar lote.")
 		return
 	}
@@ -286,72 +279,13 @@ func (h *LoteHandler) Finalizar(c *gin.Context) {
 	if h.blockchain != nil {
 		_ = h.blockchain.RegistrarEvento(lote.ID, "finalizacao", map[string]interface{}{
 			"data_finalizacao":    dataFinalizacao.Format("2006-01-02"),
-			"aves_entregues":     req.AvesEntregues,
+			"aves_entregues":      req.AvesEntregues,
 			"peso_total_entregue": req.PesoTotalEntregue,
 		})
 	}
 
 	resp := h.buildLoteResponse(lote)
 	dto.RespondSuccess(c, http.StatusOK, resp)
-}
-
-// getLoteAutenticado busca um lote pelo ID do path e verifica se o usuario
-// e proprietario ou colaborador da granja a qual o galpao do lote pertence.
-func (h *LoteHandler) getLoteAutenticado(c *gin.Context, userID uuid.UUID) (*model.Lote, error) {
-	id, err := uuid.Parse(c.Param("id"))
-	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "ID invalido.")
-		return nil, err
-	}
-
-	lote, err := h.loteRepo.FindByID(id)
-	if err != nil {
-		if errors.Is(err, repository.ErrLoteNotFound) {
-			dto.RespondNotFound(c, "Lote nao encontrado.")
-			return nil, err
-		}
-		h.logger.Error("Erro ao buscar lote", zap.Error(err))
-		dto.RespondInternalError(c, "Erro ao buscar lote.")
-		return nil, err
-	}
-
-	// Proprietario direto do lote
-	if lote.UsuarioID == userID {
-		return lote, nil
-	}
-
-	// Verificar se e colaborador da granja do galpao
-	if lote.Galpao.GranjaID != nil {
-		_, colabErr := h.colaboradorRepo.UsuarioTemAcesso(*lote.Galpao.GranjaID, userID)
-		if colabErr == nil {
-			return lote, nil
-		}
-	}
-
-	dto.RespondForbidden(c, "Voce nao tem acesso a este lote.")
-	return nil, errors.New("acesso negado")
-}
-
-// usuarioTemAcessoGalpao verifica se o usuario tem acesso a um galpao.
-// Para escrita (editor), verifica se e proprietario ou editor da granja.
-// Para leitura, aceita qualquer permissao de colaborador.
-func (h *LoteHandler) usuarioTemAcessoGalpao(galpao *model.Galpao, userID uuid.UUID, permissaoMinima string) bool {
-	// Proprietario direto
-	if galpao.UsuarioID == userID {
-		return true
-	}
-	// Verificar via granja
-	if galpao.GranjaID != nil {
-		perm, err := h.colaboradorRepo.UsuarioTemAcesso(*galpao.GranjaID, userID)
-		if err != nil {
-			return false
-		}
-		if permissaoMinima == "editor" {
-			return perm == "editor"
-		}
-		return true // visualizador ou editor
-	}
-	return false
 }
 
 // buildLoteResponse constroi a resposta de um lote.

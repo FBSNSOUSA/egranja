@@ -6,13 +6,14 @@ import (
 	"net/http"
 	"time"
 
+	"log/slog"
+
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
-	"go.uber.org/zap"
 )
 
 // ChecklistHandler gerencia os endpoints de checklists.
@@ -20,11 +21,11 @@ type ChecklistHandler struct {
 	checklistRepo *repository.ChecklistRepository
 	loteRepo      *repository.LoteRepository
 	validate      *validator.Validate
-	logger        *zap.Logger
+	logger        *slog.Logger
 }
 
 // NewChecklistHandler cria uma nova instancia de ChecklistHandler.
-func NewChecklistHandler(checklistRepo *repository.ChecklistRepository, loteRepo *repository.LoteRepository, logger *zap.Logger) *ChecklistHandler {
+func NewChecklistHandler(checklistRepo *repository.ChecklistRepository, loteRepo *repository.LoteRepository, logger *slog.Logger) *ChecklistHandler {
 	return &ChecklistHandler{
 		checklistRepo: checklistRepo,
 		loteRepo:      loteRepo,
@@ -58,7 +59,7 @@ func (h *ChecklistHandler) List(c *gin.Context) {
 
 	checklists, total, err := h.checklistRepo.FindByLotePeriodo(lote.ID, page, perPage)
 	if err != nil {
-		h.logger.Error("Erro ao listar checklists", zap.Error(err))
+		h.logger.Error("Erro ao listar checklists", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao listar checklists.")
 		return
 	}
@@ -165,7 +166,7 @@ func (h *ChecklistHandler) Create(c *gin.Context) {
 		existing.Completado = allComplete
 
 		if err := h.checklistRepo.Update(existing); err != nil {
-			h.logger.Error("Erro ao atualizar checklist", zap.Error(err))
+			h.logger.Error("Erro ao atualizar checklist", slog.Any("error", err))
 			dto.RespondInternalError(c, "Erro ao atualizar checklist.")
 			return
 		}
@@ -201,7 +202,7 @@ func (h *ChecklistHandler) Create(c *gin.Context) {
 	}
 
 	if err := h.checklistRepo.Create(&checklist); err != nil {
-		h.logger.Error("Erro ao criar checklist", zap.Error(err))
+		h.logger.Error("Erro ao criar checklist", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao criar checklist.")
 		return
 	}
@@ -257,7 +258,7 @@ func (h *ChecklistHandler) UpdateByData(c *gin.Context) {
 			dto.RespondNotFound(c, "Checklist nao encontrado para esta data.")
 			return
 		}
-		h.logger.Error("Erro ao buscar checklist", zap.Error(err))
+		h.logger.Error("Erro ao buscar checklist", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao buscar checklist.")
 		return
 	}
@@ -292,7 +293,7 @@ func (h *ChecklistHandler) UpdateByData(c *gin.Context) {
 	checklist.Completado = allComplete
 
 	if err := h.checklistRepo.Update(checklist); err != nil {
-		h.logger.Error("Erro ao atualizar checklist", zap.Error(err))
+		h.logger.Error("Erro ao atualizar checklist", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao atualizar checklist.")
 		return
 	}

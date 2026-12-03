@@ -1,16 +1,15 @@
 package handler
 
 import (
-	"errors"
 	"net/http"
 	"time"
+
+	"log/slog"
 
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
 	"github.com/gin-gonic/gin"
-	"github.com/google/uuid"
-	"go.uber.org/zap"
 )
 
 // IoTHandler gerencia os endpoints de leituras IoT.
@@ -18,11 +17,11 @@ type IoTHandler struct {
 	iotRepo         *repository.IoTRepository
 	galpaoRepo      *repository.GalpaoRepository
 	colaboradorRepo *repository.GranjaColaboradorRepository
-	logger          *zap.Logger
+	logger          *slog.Logger
 }
 
 // NewIoTHandler cria uma nova instancia de IoTHandler.
-func NewIoTHandler(iotRepo *repository.IoTRepository, galpaoRepo *repository.GalpaoRepository, colaboradorRepo *repository.GranjaColaboradorRepository, logger *zap.Logger) *IoTHandler {
+func NewIoTHandler(iotRepo *repository.IoTRepository, galpaoRepo *repository.GalpaoRepository, colaboradorRepo *repository.GranjaColaboradorRepository, logger *slog.Logger) *IoTHandler {
 	return &IoTHandler{
 		iotRepo:         iotRepo,
 		galpaoRepo:      galpaoRepo,
@@ -51,7 +50,7 @@ func (h *IoTHandler) ListReadings(c *gin.Context) {
 		return
 	}
 
-	galpao, err := h.getGalpaoAutenticado(c, userID)
+	galpao, err := galpaoAutorizado(c, userID)
 	if err != nil {
 		return
 	}
@@ -76,7 +75,7 @@ func (h *IoTHandler) ListReadings(c *gin.Context) {
 
 	readings, total, err := h.iotRepo.FindByGalpaoID(galpao.ID, from, to, page, perPage)
 	if err != nil {
-		h.logger.Error("Erro ao listar leituras IoT", zap.Error(err))
+		h.logger.Error("Erro ao listar leituras IoT", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao listar leituras IoT.")
 		return
 	}
@@ -113,14 +112,14 @@ func (h *IoTHandler) Latest(c *gin.Context) {
 		return
 	}
 
-	galpao, err := h.getGalpaoAutenticado(c, userID)
+	galpao, err := galpaoAutorizado(c, userID)
 	if err != nil {
 		return
 	}
 
 	readings, err := h.iotRepo.FindLatestByGalpao(galpao.ID)
 	if err != nil {
-		h.logger.Error("Erro ao buscar ultimas leituras IoT", zap.Error(err))
+		h.logger.Error("Erro ao buscar ultimas leituras IoT", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao buscar ultimas leituras.")
 		return
 	}
@@ -163,7 +162,7 @@ func (h *IoTHandler) Historico(c *gin.Context) {
 		return
 	}
 
-	galpao, err := h.getGalpaoAutenticado(c, userID)
+	galpao, err := galpaoAutorizado(c, userID)
 	if err != nil {
 		return
 	}
@@ -198,7 +197,7 @@ func (h *IoTHandler) Historico(c *gin.Context) {
 
 	agregados, err := h.iotRepo.FindAgregado(galpao.ID, from, to, intervalo)
 	if err != nil {
-		h.logger.Error("Erro ao buscar historico agregado IoT", zap.Error(err))
+		h.logger.Error("Erro ao buscar historico agregado IoT", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao buscar historico agregado.")
 		return
 	}
@@ -221,42 +220,4 @@ func (h *IoTHandler) Historico(c *gin.Context) {
 	}
 
 	dto.RespondSuccess(c, http.StatusOK, response)
-}
-
-// getGalpaoAutenticado busca um galpao pelo ID do path e verifica pertence ao usuario.
-func (h *IoTHandler) getGalpaoAutenticado(c *gin.Context, userID uuid.UUID) (*struct {
-	ID uuid.UUID
-}, error) {
-	id, err := uuid.Parse(c.Param("id"))
-	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "ID invalido.")
-		return nil, err
-	}
-
-	galpao, err := h.galpaoRepo.FindByID(id)
-	if err != nil {
-		if errors.Is(err, repository.ErrGalpaoNotFound) {
-			dto.RespondNotFound(c, "Galpao nao encontrado.")
-			return nil, err
-		}
-		h.logger.Error("Erro ao buscar galpao", zap.Error(err))
-		dto.RespondInternalError(c, "Erro ao buscar galpao.")
-		return nil, err
-	}
-
-	if galpao.UsuarioID != userID {
-		// Verificar acesso via colaboracao
-		if galpao.GranjaID != nil {
-			_, colabErr := h.colaboradorRepo.UsuarioTemAcesso(*galpao.GranjaID, userID)
-			if colabErr != nil {
-				dto.RespondForbidden(c, "Voce nao tem acesso a este galpao.")
-				return nil, errors.New("acesso negado")
-			}
-		} else {
-			dto.RespondForbidden(c, "Voce nao tem acesso a este galpao.")
-			return nil, errors.New("acesso negado")
-		}
-	}
-
-	return &struct{ ID uuid.UUID }{ID: galpao.ID}, nil
 }

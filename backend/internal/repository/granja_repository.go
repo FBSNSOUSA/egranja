@@ -88,8 +88,14 @@ func (r *GranjaRepository) FindAcessiveis(usuarioID uuid.UUID) ([]GranjaComPermi
 		SELECT g.*, gc.permissao FROM granjas g
 		JOIN granja_colaboradores gc ON gc.granja_id = g.id
 		WHERE gc.usuario_id = ?
+		UNION ALL
+		SELECT g.*, 'tecnico' AS permissao FROM granjas g
+		JOIN tecnico_produtores tp ON tp.produtor_id = g.usuario_id
+		JOIN usuarios t ON t.id = tp.tecnico_id AND t.ativo AND t.tipo = 'tecnico'
+		WHERE tp.tecnico_id = ?
+		  AND NOT EXISTS (SELECT 1 FROM granja_colaboradores gc2 WHERE gc2.granja_id = g.id AND gc2.usuario_id = ?)
 		ORDER BY nome ASC
-	`, usuarioID, usuarioID).Scan(&granjas)
+	`, usuarioID, usuarioID, usuarioID, usuarioID).Scan(&granjas)
 
 	if result.Error != nil {
 		return nil, result.Error

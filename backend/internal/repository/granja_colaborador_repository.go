@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"database/sql"
 	"errors"
 
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
@@ -80,13 +81,18 @@ func (r *GranjaColaboradorRepository) UsuarioTemAcesso(granjaID, usuarioID uuid.
 	return colab.Permissao, nil
 }
 
-// FindGranjaIDsAcessiveis retorna os IDs de granjas onde o usuario e colaborador.
+// FindGranjaIDsAcessiveis retorna os IDs de granjas de terceiros que o usuario
+// pode ler: as que colabora e, se for tecnico ativo, as dos produtores
+// vinculados (mesma regra de internal/authz).
 func (r *GranjaColaboradorRepository) FindGranjaIDsAcessiveis(usuarioID uuid.UUID) ([]uuid.UUID, error) {
 	var ids []uuid.UUID
-	result := r.db.
-		Model(&model.GranjaColaborador{}).
-		Where("usuario_id = ?", usuarioID).
-		Pluck("granja_id", &ids)
+	result := r.db.Raw(`
+		SELECT granja_id FROM granja_colaboradores WHERE usuario_id = @u
+		UNION
+		SELECT g.id FROM granjas g
+		  JOIN tecnico_produtores tp ON tp.produtor_id = g.usuario_id
+		  JOIN usuarios t ON t.id = tp.tecnico_id AND t.ativo AND t.tipo = 'tecnico'
+		 WHERE tp.tecnico_id = @u`, sql.Named("u", usuarioID)).Scan(&ids)
 	if result.Error != nil {
 		return nil, result.Error
 	}
