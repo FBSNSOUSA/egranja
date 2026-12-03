@@ -53,6 +53,7 @@
 | P3-A Mapa de tempo | 000600–000699 | pg-p3a |
 | P3-B IA de campo | 000700–000799 | pg-p3b |
 | P3-C Requisitos pendentes e UX | 000800–000899 | pg-p3c |
+| P3-D Lacunas do benchmark | 000900–000999 | pg-p3d |
 
 ## 4. Pacotes
 
@@ -136,6 +137,21 @@ Modelos baixados no build da imagem, com licença registrada. Se um peso pré-tr
 - o chat em tempo real e o mapa de galpões no `flutter_map`;
 - revisão de UX dos fluxos diários (poucos toques, alvos ≥ 48 dp, contraste, pt-BR).
 
+**P3-D — Lacunas do benchmark (Avetech).** Implementa os itens recomendados na seção 7 de `docs/refatoracao/diagnostico/benchmark-avetech.md`:
+- L5: cloro e higienização da caixa d'água;
+- L4: pragas e roedores;
+- L2: simulador de resultado do lote, com motor de fórmula reutilizável;
+- L3: tarefas da equipe, papel `operador` e linha do tempo do lote;
+- L7: modo terminal para tablet, com PIN e offline;
+- L1: caixa geral com rateio por lote;
+- L6: importação de NF-e (XML e chave), com parser OSS;
+- L12: PDF de auditoria sanitária;
+- I1: ciclo do galpão e vazio sanitário;
+- I2: romaneio de apanha e entrega, que alimenta o fechamento (D22);
+- I3: registro por voz, via IA Registry.
+
+As entidades novas entram no sync conforme o padrão do P2-B. Os limiares (cloro, vazio sanitário, periodicidade de pragas) são marcados como "a validar pelo veterinário".
+
 ### Fase 4 — Ambiente, testes de uso humano e documentação
 
 **P4 — Validação final** (Tech Lead + agente de QA):
@@ -150,7 +166,7 @@ Modelos baixados no build da imagem, com licença registrada. Se um peso pré-tr
 
 | Modelo | Pacotes |
 |---|---|
-| **Sonnet** (mecânicos) | P2-E (LGPD, trilha, sanidade), P3-C (requisitos pendentes e UX), P4 (suíte E2E e documentação) |
+| **Sonnet** (mecânicos) | P2-E (LGPD, trilha, sanidade), P3-C (requisitos pendentes e UX), P3-D (lacunas do benchmark), P4 (suíte E2E e documentação) |
 | **Opus** (risco alto ou complexidade) | P1-A, P1-B, P1-C (já iniciados), P2-A (domínio), P2-B (sync), P2-C (integrações), P2-D (IA Registry + WhatsApp), P3-A (mapa), P3-B (IA de campo) |
 
 A revisão final (Code Reviewer) e a integração das branches ficam com o Tech Lead.
