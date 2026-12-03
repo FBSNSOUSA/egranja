@@ -52,7 +52,7 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      expect(find.text('Sem conexao com a internet'), findsOneWidget);
+      expect(find.text('Sem conexão com a internet'), findsOneWidget);
     });
 
     testWidgets('exibe icone wifi_off quando offline', (tester) async {
@@ -84,7 +84,7 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      expect(find.text('Sem conexao com a internet'), findsNothing);
+      expect(find.text('Sem conexão com a internet'), findsNothing);
       expect(find.text('Sincronizando dados...'), findsNothing);
     });
 
@@ -119,7 +119,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text('Os dados serao sincronizados quando a conexao retornar'),
+        find.text('Novos registros não serão salvos até a conexão voltar.'),
         findsOneWidget,
       );
     });

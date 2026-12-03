@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:egranja_flutter/core/di/provider_cache.dart';
 
 import 'package:egranja_flutter/core/network/api_client.dart';
 import 'package:egranja_flutter/core/network/api_response.dart';
@@ -75,7 +76,7 @@ class RacaoNotifier extends StateNotifier<RacaoState> {
       final recebimentosResponse =
           await _api.apiGet<List<RecebimentoRacao>>(
         '/lotes/$_loteId/feed_receipts',
-        queryParams: {'page': 1, 'per_page': 50},
+        queryParams: {'page': 1, 'page_size': 50},
         fromJson: (json) => (json as List<dynamic>?)
                 ?.map((e) =>
                     RecebimentoRacao.fromJson(e as Map<String, dynamic>))
@@ -85,7 +86,7 @@ class RacaoNotifier extends StateNotifier<RacaoState> {
 
       final consumosResponse = await _api.apiGet<List<ConsumoRacao>>(
         '/lotes/$_loteId/feed_consumptions',
-        queryParams: {'page': 1, 'per_page': 50},
+        queryParams: {'page': 1, 'page_size': 50},
         fromJson: (json) => (json as List<dynamic>?)
                 ?.map(
                     (e) => ConsumoRacao.fromJson(e as Map<String, dynamic>))
@@ -156,9 +157,9 @@ class RacaoNotifier extends StateNotifier<RacaoState> {
       if (!mounted) return false;
       state = state.copyWith(
         isSaving: false,
-        successMessage: 'Salvo localmente. Sera sincronizado quando online.',
+        errorMessage: kMsgNaoSalvoSemConexao,
       );
-      return true;
+      return false;
     } catch (e) {
       debugPrint('[RacaoNotifier] Erro ao criar recebimento: $e');
       if (!mounted) return false;
@@ -199,9 +200,9 @@ class RacaoNotifier extends StateNotifier<RacaoState> {
       if (!mounted) return false;
       state = state.copyWith(
         isSaving: false,
-        successMessage: 'Salvo localmente. Sera sincronizado quando online.',
+        errorMessage: kMsgNaoSalvoSemConexao,
       );
-      return true;
+      return false;
     } catch (e) {
       debugPrint('[RacaoNotifier] Erro ao criar consumo: $e');
       if (!mounted) return false;
@@ -221,8 +222,9 @@ class RacaoNotifier extends StateNotifier<RacaoState> {
 // ── Provider ────────────────────────────────────────────────────────────
 
 final racaoProvider =
-    StateNotifierProvider.family<RacaoNotifier, RacaoState, String>(
+    StateNotifierProvider.autoDispose.family<RacaoNotifier, RacaoState, String>(
   (ref, loteId) {
+    ref.cacheForScreen();
     final api = ref.watch(apiClientProvider);
     return RacaoNotifier(api: api, loteId: loteId);
   },

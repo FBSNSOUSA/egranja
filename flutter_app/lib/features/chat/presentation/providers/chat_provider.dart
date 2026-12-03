@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:egranja_flutter/core/di/provider_cache.dart';
 
 import 'package:egranja_flutter/features/chat/domain/entities/mensagem.dart';
 import 'package:egranja_flutter/features/chat/domain/repositories/chat_repository.dart';
@@ -271,8 +272,9 @@ class ChatNotifier extends StateNotifier<ChatState> {
 ///
 /// Cada chat tem sua propria instancia de estado.
 final chatProvider =
-    StateNotifierProvider.family<ChatNotifier, ChatState, String>(
+    StateNotifierProvider.autoDispose.family<ChatNotifier, ChatState, String>(
   (ref, loteId) {
+    ref.cacheForScreen();
     final repository = ref.watch(chatRepositoryProvider);
     return ChatNotifier(repository: repository, loteId: loteId);
   },

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:egranja_flutter/core/di/provider_cache.dart';
 
 import 'package:egranja_flutter/core/di/providers.dart';
 import 'package:egranja_flutter/core/error/exceptions.dart';
@@ -161,9 +162,10 @@ class IoTHistoricoNotifier extends StateNotifier<IoTHistoricoState> {
 // ── Provider ────────────────────────────────────────────────────────────
 
 /// Provider do [IoTHistoricoNotifier] parametrizado por galpaoId.
-final iotHistoricoProvider = StateNotifierProvider.family<
+final iotHistoricoProvider = StateNotifierProvider.autoDispose.family<
     IoTHistoricoNotifier, IoTHistoricoState, String>(
   (ref, galpaoId) {
+    ref.cacheForScreen();
     final api = ref.watch(apiClientProvider);
     return IoTHistoricoNotifier(api: api, galpaoId: galpaoId);
   },

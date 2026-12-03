@@ -1,50 +1,61 @@
-// Tipos de resposta padronizados da API eGranja.
+// Tipos de resposta padronizados da API eGranja (convenção v2, seção 2 do
+// prompt de execução e D12).
 //
-// Espelham o formato do backend Go:
-// - Sucesso: `{ "success": true, "data": T, "meta"?: PaginationMeta }`
-// - Erro: `{ "success": false, "error": ApiError }`
+// - Sucesso:   `{ "data": T, "meta"?: { "page", "page_size", "total" } }`
+// - Erro:      `{ "error": { "code": "SNAKE_CASE", "message": "pt-BR",
+//                            "details": { ... } } }`
+//
+// O parser também aceita o formato legado do backend (`success`, `per_page`,
+// `total_pages` e `details` como lista de `{field, message}`), porque a
+// migração do backend (P1-A) acontece em paralelo.
 
-/// Metadados de paginacao.
+/// Metadados de paginação (`?page=&page_size=`).
 class PaginationMeta {
   final int page;
-  final int perPage;
+  final int pageSize;
   final int total;
-  final int totalPages;
 
   const PaginationMeta({
     required this.page,
-    required this.perPage,
+    required this.pageSize,
     required this.total,
-    required this.totalPages,
   });
 
-  factory PaginationMeta.fromJson(Map<String, dynamic> json) {
-    return PaginationMeta(
-      page: (json['page'] as num).toInt(),
-      perPage: (json['per_page'] as num).toInt(),
-      total: (json['total'] as num).toInt(),
-      totalPages: (json['total_pages'] as num).toInt(),
-    );
+  /// Total de páginas, calculado a partir de [total] e [pageSize].
+  int get totalPages {
+    if (pageSize <= 0) return total > 0 ? 1 : 0;
+    return (total + pageSize - 1) ~/ pageSize;
   }
 
-  Map<String, dynamic> toJson() {
-    return {
-      'page': page,
-      'per_page': perPage,
-      'total': total,
-      'total_pages': totalPages,
-    };
+  /// Indica se existe uma próxima página.
+  bool get hasMore => page < totalPages;
+
+  factory PaginationMeta.fromJson(Map<String, dynamic> json) {
+    final page = (json['page'] as num?)?.toInt() ?? 1;
+    final pageSize =
+        ((json['page_size'] ?? json['per_page']) as num?)?.toInt() ?? 0;
+    var total = (json['total'] as num?)?.toInt() ?? 0;
+    // Formato legado sem `total` confiável: deriva de total_pages.
+    final legacyTotalPages = (json['total_pages'] as num?)?.toInt();
+    if (json['total'] == null && legacyTotalPages != null) {
+      total = legacyTotalPages * pageSize;
+    }
+    return PaginationMeta(page: page, pageSize: pageSize, total: total);
   }
+
+  Map<String, dynamic> toJson() => {
+        'page': page,
+        'page_size': pageSize,
+        'total': total,
+      };
 }
 
-/// Resposta de sucesso padrao da API.
+/// Resposta de sucesso da API.
 class SuccessResponse<T> {
-  final bool success;
   final T data;
   final PaginationMeta? meta;
 
   const SuccessResponse({
-    this.success = true,
     required this.data,
     this.meta,
   });
@@ -53,17 +64,15 @@ class SuccessResponse<T> {
     Map<String, dynamic> json,
     T Function(dynamic json) fromJsonT,
   ) {
+    final meta = json['meta'];
     return SuccessResponse<T>(
-      success: json['success'] as bool? ?? true,
       data: fromJsonT(json['data']),
-      meta: json['meta'] != null
-          ? PaginationMeta.fromJson(json['meta'] as Map<String, dynamic>)
-          : null,
+      meta: meta is Map<String, dynamic> ? PaginationMeta.fromJson(meta) : null,
     );
   }
 }
 
-/// Detalhe de erro de validacao por campo.
+/// Erro de validação de um campo.
 class FieldError {
   final String field;
   final String message;
@@ -80,68 +89,104 @@ class FieldError {
     );
   }
 
-  Map<String, dynamic> toJson() {
-    return {
-      'field': field,
-      'message': message,
-    };
-  }
+  Map<String, dynamic> toJson() => {'field': field, 'message': message};
 }
 
-/// Corpo de erro da API.
+/// Corpo de erro da API: `{code, message, details}`.
 class ApiError {
   final String code;
   final String message;
-  final List<FieldError>? details;
+
+  /// Detalhes livres enviados pelo backend (objeto JSON).
+  final Map<String, dynamic> details;
 
   const ApiError({
     required this.code,
     required this.message,
-    this.details,
+    this.details = const {},
   });
 
   factory ApiError.fromJson(Map<String, dynamic> json) {
+    final rawDetails = json['details'];
+    Map<String, dynamic> details;
+    if (rawDetails is Map<String, dynamic>) {
+      details = rawDetails;
+    } else if (rawDetails is List) {
+      // Formato legado: lista de {field, message}.
+      details = {
+        'fields': {
+          for (final e in rawDetails.whereType<Map<String, dynamic>>())
+            if (e['field'] is String) e['field'] as String: e['message'],
+        },
+      };
+    } else {
+      details = const {};
+    }
     return ApiError(
-      code: json['code'] as String,
-      message: json['message'] as String,
-      details: json['details'] != null
-          ? (json['details'] as List<dynamic>)
-              .map((e) => FieldError.fromJson(e as Map<String, dynamic>))
-              .toList()
-          : null,
+      code: (json['code'] as String?) ?? 'UNKNOWN_ERROR',
+      message: (json['message'] as String?) ??
+          'Ocorreu um erro inesperado. Tente novamente.',
+      details: details,
     );
   }
 
-  Map<String, dynamic> toJson() {
-    return {
-      'code': code,
-      'message': message,
-      if (details != null) 'details': details!.map((e) => e.toJson()).toList(),
-    };
+  /// Tenta extrair um [ApiError] de um corpo de resposta qualquer.
+  /// Retorna `null` se o corpo não estiver no formato `{"error": {...}}`.
+  static ApiError? tryParse(dynamic body) {
+    if (body is! Map<String, dynamic>) return null;
+    final error = body['error'];
+    if (error is! Map<String, dynamic>) return null;
+    try {
+      return ApiError.fromJson(error);
+    } catch (_) {
+      return null;
+    }
   }
+
+  /// Erros por campo (`campo → mensagem`).
+  ///
+  /// Aceita `details.fields` como objeto ou lista de `{field, message}`, e
+  /// também `details` diretamente como `campo → mensagem`.
+  List<FieldError> get fieldErrors {
+    final fields = details['fields'];
+    if (fields is Map) {
+      return [
+        for (final e in fields.entries)
+          if (e.value is String)
+            FieldError(field: e.key.toString(), message: e.value as String),
+      ];
+    }
+    if (fields is List) {
+      return [
+        for (final e in fields.whereType<Map<String, dynamic>>())
+          if (e['field'] is String && e['message'] is String)
+            FieldError.fromJson(e),
+      ];
+    }
+    return [
+      for (final e in details.entries)
+        if (e.value is String) FieldError(field: e.key, message: e.value as String),
+    ];
+  }
+
+  Map<String, dynamic> toJson() => {
+        'code': code,
+        'message': message,
+        if (details.isNotEmpty) 'details': details,
+      };
 }
 
-/// Resposta de erro padrao da API.
+/// Resposta de erro padrão da API: `{"error": {...}}`.
 class ErrorResponse {
-  final bool success;
   final ApiError error;
 
-  const ErrorResponse({
-    this.success = false,
-    required this.error,
-  });
+  const ErrorResponse({required this.error});
 
   factory ErrorResponse.fromJson(Map<String, dynamic> json) {
     return ErrorResponse(
-      success: json['success'] as bool? ?? false,
       error: ApiError.fromJson(json['error'] as Map<String, dynamic>),
     );
   }
 
-  Map<String, dynamic> toJson() {
-    return {
-      'success': success,
-      'error': error.toJson(),
-    };
-  }
+  Map<String, dynamic> toJson() => {'error': error.toJson()};
 }

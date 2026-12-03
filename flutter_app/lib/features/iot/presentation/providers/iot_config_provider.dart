@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:egranja_flutter/core/di/provider_cache.dart';
 
 import 'package:egranja_flutter/core/di/providers.dart';
 import 'package:egranja_flutter/core/error/exceptions.dart';
@@ -92,7 +93,7 @@ class IoTConfigNotifier extends StateNotifier<IoTConfigState> {
       );
     } on ServerException catch (e) {
       // Se o endpoint nao existir (404), usar fallback com dados mock
-      if (e.code == 'HTTP_404') {
+      if (e.statusCode == 404 || e.code == 'HTTP_404') {
         if (!mounted) return;
         state = state.copyWith(
           devices: _mockDevices(),
@@ -359,8 +360,9 @@ class IoTConfigNotifier extends StateNotifier<IoTConfigState> {
 
 /// Provider do [IoTConfigNotifier] e seu [IoTConfigState].
 final iotConfigProvider =
-    StateNotifierProvider<IoTConfigNotifier, IoTConfigState>(
+    StateNotifierProvider.autoDispose<IoTConfigNotifier, IoTConfigState>(
   (ref) {
+    ref.cacheForScreen();
     final api = ref.watch(apiClientProvider);
     return IoTConfigNotifier(api: api);
   },

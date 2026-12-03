@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:egranja_flutter/core/di/provider_cache.dart';
 
 import 'package:egranja_flutter/core/network/api_client.dart';
 import 'package:egranja_flutter/core/network/api_response.dart';
@@ -144,7 +145,7 @@ class CustosNotifier extends StateNotifier<CustosState> {
     try {
       final response = await _api.apiGet<List<Custo>>(
         '/lotes/$_loteId/custos',
-        queryParams: {'page': 1, 'per_page': 20},
+        queryParams: {'page': 1, 'page_size': 20},
         fromJson: (json) => json == null
             ? <Custo>[]
             : (json as List<dynamic>)
@@ -184,7 +185,7 @@ class CustosNotifier extends StateNotifier<CustosState> {
     try {
       final response = await _api.apiGet<List<Custo>>(
         '/lotes/$_loteId/custos',
-        queryParams: {'page': nextPage, 'per_page': 20},
+        queryParams: {'page': nextPage, 'page_size': 20},
         fromJson: (json) => json == null
             ? <Custo>[]
             : (json as List<dynamic>)
@@ -229,9 +230,9 @@ class CustosNotifier extends StateNotifier<CustosState> {
       if (!mounted) return false;
       state = state.copyWith(
         isSaving: false,
-        successMessage: 'Salvo localmente. Sera sincronizado quando online.',
+        errorMessage: kMsgNaoSalvoSemConexao,
       );
-      return true;
+      return false;
     } catch (e) {
       debugPrint('[CustosNotifier] Erro ao criar custo: $e');
       if (!mounted) return false;
@@ -333,25 +334,28 @@ class RemuneracaoNotifier extends StateNotifier<RemuneracaoState> {
 // PROVIDERS
 // ═══════════════════════════════════════════════════════════════════════
 
-final resumoFinanceiroProvider = StateNotifierProvider.family<
+final resumoFinanceiroProvider = StateNotifierProvider.autoDispose.family<
     ResumoFinanceiroNotifier, ResumoFinanceiroState, String>(
   (ref, loteId) {
+    ref.cacheForScreen();
     final api = ref.watch(apiClientProvider);
     return ResumoFinanceiroNotifier(api: api, loteId: loteId);
   },
 );
 
 final custosProvider =
-    StateNotifierProvider.family<CustosNotifier, CustosState, String>(
+    StateNotifierProvider.autoDispose.family<CustosNotifier, CustosState, String>(
   (ref, loteId) {
+    ref.cacheForScreen();
     final api = ref.watch(apiClientProvider);
     return CustosNotifier(api: api, loteId: loteId);
   },
 );
 
-final remuneracaoProvider = StateNotifierProvider.family<RemuneracaoNotifier,
+final remuneracaoProvider = StateNotifierProvider.autoDispose.family<RemuneracaoNotifier,
     RemuneracaoState, String>(
   (ref, loteId) {
+    ref.cacheForScreen();
     final api = ref.watch(apiClientProvider);
     return RemuneracaoNotifier(api: api, loteId: loteId);
   },

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:egranja_flutter/core/di/provider_cache.dart';
 
 import 'package:egranja_flutter/core/network/api_client.dart';
 import 'package:egranja_flutter/core/network/api_response.dart';
@@ -70,7 +71,7 @@ class MortalidadeNotifier extends StateNotifier<MortalidadeState> {
     try {
       final response = await _api.apiGet<List<Mortalidade>>(
         '/lotes/$_loteId/mortalidades',
-        queryParams: {'page': 1, 'per_page': 20},
+        queryParams: {'page': 1, 'page_size': 20},
         fromJson: (json) => (json as List<dynamic>?)
                 ?.map((e) => Mortalidade.fromJson(e as Map<String, dynamic>))
                 .toList() ??
@@ -109,7 +110,7 @@ class MortalidadeNotifier extends StateNotifier<MortalidadeState> {
     try {
       final response = await _api.apiGet<List<Mortalidade>>(
         '/lotes/$_loteId/mortalidades',
-        queryParams: {'page': nextPage, 'per_page': 20},
+        queryParams: {'page': nextPage, 'page_size': 20},
         fromJson: (json) => (json as List<dynamic>?)
                 ?.map((e) => Mortalidade.fromJson(e as Map<String, dynamic>))
                 .toList() ??
@@ -163,9 +164,9 @@ class MortalidadeNotifier extends StateNotifier<MortalidadeState> {
       if (!mounted) return false;
       state = state.copyWith(
         isSaving: false,
-        successMessage: 'Salvo localmente. Sera sincronizado quando online.',
+        errorMessage: kMsgNaoSalvoSemConexao,
       );
-      return true;
+      return false;
     } catch (e) {
       debugPrint('[MortalidadeNotifier] Erro ao criar mortalidade: $e');
       if (!mounted) return false;
@@ -184,9 +185,10 @@ class MortalidadeNotifier extends StateNotifier<MortalidadeState> {
 
 // ── Provider ────────────────────────────────────────────────────────────
 
-final mortalidadeProvider = StateNotifierProvider.family<MortalidadeNotifier,
+final mortalidadeProvider = StateNotifierProvider.autoDispose.family<MortalidadeNotifier,
     MortalidadeState, String>(
   (ref, loteId) {
+    ref.cacheForScreen();
     final api = ref.watch(apiClientProvider);
     return MortalidadeNotifier(api: api, loteId: loteId);
   },

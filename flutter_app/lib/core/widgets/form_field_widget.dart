@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// Campo de formulario padrao com suporte a multiplas configuracoes.
 ///
@@ -30,6 +31,7 @@ class FormFieldWidget extends StatelessWidget {
     this.focusNode,
     this.textInputAction,
     this.onFieldSubmitted,
+    this.inputFormatters,
   });
 
   /// Rotulo do campo.
@@ -95,6 +97,9 @@ class FormFieldWidget extends StatelessWidget {
   /// Callback ao submeter o campo.
   final ValueChanged<String>? onFieldSubmitted;
 
+  /// Formatadores de entrada (ex.: [NumericInput.decimal] para pt-BR).
+  final List<TextInputFormatter>? inputFormatters;
+
   @override
   Widget build(BuildContext context) {
     final displayLabel = required ? '$label *' : label;
@@ -115,6 +120,7 @@ class FormFieldWidget extends StatelessWidget {
         textInputAction: textInputAction,
         onFieldSubmitted: onFieldSubmitted,
         validator: validator,
+        inputFormatters: inputFormatters,
         decoration: InputDecoration(
           labelText: displayLabel,
           hintText: placeholder,

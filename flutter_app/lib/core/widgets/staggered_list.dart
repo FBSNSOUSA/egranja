@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../config/app_config.dart';
+
 /// A list view that animates its children with staggered fade + slide-up
 /// transitions when first built.
 ///
@@ -64,7 +66,11 @@ class _StaggeredListViewState extends State<StaggeredListView>
       duration: Duration(milliseconds: totalMs),
     );
 
-    _controller.forward();
+    if (AppConfig.disableAnimations) {
+      _controller.value = 1;
+    } else {
+      _controller.forward();
+    }
   }
 
   @override
@@ -80,7 +86,11 @@ class _StaggeredListViewState extends State<StaggeredListView>
               widget.itemDuration.inMilliseconds;
 
       _controller.duration = Duration(milliseconds: totalMs);
-      _controller.forward(from: 0);
+      if (AppConfig.disableAnimations) {
+        _controller.value = 1;
+      } else {
+        _controller.forward(from: 0);
+      }
     }
   }
 

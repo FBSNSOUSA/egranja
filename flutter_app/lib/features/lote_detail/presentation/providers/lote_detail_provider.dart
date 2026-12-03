@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:egranja_flutter/core/di/provider_cache.dart';
 
 import 'package:egranja_flutter/core/di/providers.dart';
 import 'package:egranja_flutter/core/network/api_client.dart';
@@ -131,7 +132,7 @@ class LoteDetailNotifier extends StateNotifier<LoteDetailState> {
     try {
       final response = await _api.apiGet<List<Pesagem>>(
         '/lotes/$_loteId/pesagens',
-        queryParams: {'per_page': 100},
+        queryParams: {'page_size': 100},
         fromJson: (json) => (json as List<dynamic>?)
                 ?.map((e) => Pesagem.fromJson(e as Map<String, dynamic>))
                 .toList() ??
@@ -169,7 +170,7 @@ class LoteDetailNotifier extends StateNotifier<LoteDetailState> {
     try {
       final response = await _api.apiGet<List<Mortalidade>>(
         '/lotes/$_loteId/mortalidades',
-        queryParams: {'per_page': 100},
+        queryParams: {'page_size': 100},
         fromJson: (json) => (json as List<dynamic>?)
                 ?.map(
                     (e) => Mortalidade.fromJson(e as Map<String, dynamic>))
@@ -232,9 +233,9 @@ class LoteDetailNotifier extends StateNotifier<LoteDetailState> {
       if (!mounted) return false;
       state = state.copyWith(
         isFinalizando: false,
-        successMessage: 'Salvo localmente. Sera sincronizado quando online.',
+        errorMessage: kMsgNaoSalvoSemConexao,
       );
-      return true;
+      return false;
     } catch (e) {
       debugPrint('[LoteDetailNotifier] Erro ao finalizar lote: $e');
       if (!mounted) return false;
@@ -260,9 +261,10 @@ class LoteDetailNotifier extends StateNotifier<LoteDetailState> {
 
 // ── Provider ────────────────────────────────────────────────────────────
 
-final loteDetailProvider = StateNotifierProvider.family<LoteDetailNotifier,
+final loteDetailProvider = StateNotifierProvider.autoDispose.family<LoteDetailNotifier,
     LoteDetailState, String>(
   (ref, loteId) {
+    ref.cacheForScreen();
     final api = ref.watch(apiClientProvider);
     return LoteDetailNotifier(api: api, loteId: loteId);
   },

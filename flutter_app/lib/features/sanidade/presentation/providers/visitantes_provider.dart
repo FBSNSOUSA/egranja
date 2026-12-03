@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:egranja_flutter/core/di/provider_cache.dart';
 
 import 'package:egranja_flutter/core/network/api_client.dart';
 import 'package:egranja_flutter/core/network/api_response.dart';
@@ -14,7 +15,8 @@ import 'package:egranja_flutter/features/sanidade/domain/entities/visitante.dart
 ///
 /// Usado pelo seletor de granja na tela de visitantes.
 /// Chama GET /granjas e retorna lista de [Granja].
-final granjasProvider = FutureProvider<List<Granja>>((ref) async {
+final granjasProvider = FutureProvider.autoDispose<List<Granja>>((ref) async {
+  ref.cacheForScreen();
   final api = ref.watch(apiClientProvider);
   final response = await api.apiGet<List<Granja>>(
     '/granjas',
@@ -91,7 +93,7 @@ class VisitantesNotifier extends StateNotifier<VisitantesState> {
     try {
       final response = await _api.apiGet<List<Visitante>>(
         '/granjas/$_granjaId/visitantes',
-        queryParams: {'page': 1, 'per_page': 20},
+        queryParams: {'page': 1, 'page_size': 20},
         fromJson: (json) => json == null
             ? <Visitante>[]
             : (json as List<dynamic>)
@@ -131,7 +133,7 @@ class VisitantesNotifier extends StateNotifier<VisitantesState> {
     try {
       final response = await _api.apiGet<List<Visitante>>(
         '/granjas/$_granjaId/visitantes',
-        queryParams: {'page': nextPage, 'per_page': 20},
+        queryParams: {'page': nextPage, 'page_size': 20},
         fromJson: (json) => json == null
             ? <Visitante>[]
             : (json as List<dynamic>)
@@ -206,9 +208,9 @@ class VisitantesNotifier extends StateNotifier<VisitantesState> {
       if (!mounted) return false;
       state = state.copyWith(
         isSaving: false,
-        successMessage: 'Salvo localmente. Sera sincronizado quando online.',
+        errorMessage: kMsgNaoSalvoSemConexao,
       );
-      return true;
+      return false;
     } catch (e) {
       debugPrint('[VisitantesNotifier] Erro ao criar visitante: $e');
       if (!mounted) return false;
@@ -257,9 +259,10 @@ class VisitantesNotifier extends StateNotifier<VisitantesState> {
 
 /// Provider do [VisitantesNotifier] parametrizado por granjaId.
 /// Note: The parameter is granjaId, not loteId.
-final visitantesProvider = StateNotifierProvider.family<VisitantesNotifier,
+final visitantesProvider = StateNotifierProvider.autoDispose.family<VisitantesNotifier,
     VisitantesState, String>(
   (ref, granjaId) {
+    ref.cacheForScreen();
     final api = ref.watch(apiClientProvider);
     return VisitantesNotifier(api: api, granjaId: granjaId);
   },

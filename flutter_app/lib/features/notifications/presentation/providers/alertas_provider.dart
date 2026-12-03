@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:egranja_flutter/core/di/provider_cache.dart';
 
 import 'package:egranja_flutter/core/di/providers.dart';
 import 'package:egranja_flutter/features/notifications/data/repositories/alertas_repository.dart';
@@ -102,7 +103,8 @@ class AlertasNotifier extends StateNotifier<AlertasState> {
 
 /// Provider do [AlertasNotifier] e seu [AlertasState].
 final alertasProvider =
-    StateNotifierProvider<AlertasNotifier, AlertasState>((ref) {
+    StateNotifierProvider.autoDispose<AlertasNotifier, AlertasState>((ref) {
+  ref.cacheForScreen();
   final repository = ref.watch(alertasRepositoryProvider);
   return AlertasNotifier(repository: repository);
 });
@@ -111,7 +113,7 @@ final alertasProvider =
 ///
 /// Usado pelo badge do sino no AppBar para exibir o numero sem
 /// precisar reconstruir toda a tela.
-final alertasCountProvider = Provider<int>((ref) {
+final alertasCountProvider = Provider.autoDispose<int>((ref) {
   final state = ref.watch(alertasProvider);
   return state.alertas.length;
 });

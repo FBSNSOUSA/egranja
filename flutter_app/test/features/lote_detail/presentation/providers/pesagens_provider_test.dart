@@ -28,9 +28,8 @@ void main() {
 
   final fakePagination = const PaginationMeta(
     page: 1,
-    perPage: 20,
+    pageSize: 20,
     total: 1,
-    totalPages: 1,
   );
 
   setUp(() {
@@ -98,9 +97,8 @@ void main() {
               data: [fakePesagem],
               meta: const PaginationMeta(
                 page: 1,
-                perPage: 20,
+                pageSize: 20,
                 total: 40,
-                totalPages: 2,
               ),
             ));
 
@@ -127,9 +125,8 @@ void main() {
               data: [fakePesagem2],
               meta: const PaginationMeta(
                 page: 2,
-                perPage: 20,
+                pageSize: 20,
                 total: 40,
-                totalPages: 2,
               ),
             ));
 
@@ -198,7 +195,7 @@ void main() {
         expect(notifier.state.isSaving, false);
       });
 
-      test('NetworkException: retorna true (offline) e seta successMessage offline', () async {
+      test('NetworkException: retorna false e avisa que NAO salvou [SYNC-001]', () async {
         when(() => mockApi.apiPost<Pesagem>(
               any(),
               data: any(named: 'data'),
@@ -212,10 +209,10 @@ void main() {
           ],
         );
 
-        expect(result, true);
+        expect(result, false);
         expect(notifier.state.isSaving, false);
-        expect(notifier.state.successMessage,
-            'Salvo localmente. Sera sincronizado quando online.');
+        expect(notifier.state.successMessage, isNull);
+        expect(notifier.state.errorMessage, kMsgNaoSalvoSemConexao);
       });
 
       test('erro generico: retorna false e seta errorMessage', () async {
@@ -248,7 +245,7 @@ void main() {
             )).thenThrow(const NetworkException());
 
         await notifier.criar(data: '2024-01-15', items: []);
-        expect(notifier.state.successMessage, isNotNull);
+        expect(notifier.state.errorMessage, isNotNull);
 
         notifier.clearMessages();
 

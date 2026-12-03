@@ -12,7 +12,7 @@ import 'package:egranja_flutter/features/auth/presentation/providers/auth_provid
 /// - Subtitulo "Gestao completa de aviarios"
 /// - Campos de login e senha com icones
 /// - Botao "Entrar" com estado de loading
-/// - Auto-login na inicializacao se houver token valido
+/// - A sessao salva e verificada no boot do app (splash), nao aqui
 /// - Todos os textos em portugues brasileiro
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -29,17 +29,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _passwordFocusNode = FocusNode();
 
   bool _obscurePassword = true;
-  bool _hasCheckedAuth = false;
   bool _isManualLogin = false;
-
-  @override
-  void initState() {
-    super.initState();
-    // Verificar auto-login apos o primeiro frame
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _checkAutoLogin();
-    });
-  }
 
   @override
   void dispose() {
@@ -48,26 +38,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     _usernameFocusNode.dispose();
     _passwordFocusNode.dispose();
     super.dispose();
-  }
-
-  /// Verifica se ha sessao valida para auto-login.
-  /// Usa timeout de 5 segundos para evitar travar na web.
-  Future<void> _checkAutoLogin() async {
-    if (_hasCheckedAuth) return;
-    _hasCheckedAuth = true;
-
-    try {
-      await ref
-          .read(authNotifierProvider.notifier)
-          .checkAuth()
-          .timeout(const Duration(seconds: 5));
-    } catch (e) {
-      // Timeout ou erro: prosseguir sem auto-login
-      debugPrint('[LoginScreen] Auto-login falhou ou timeout: $e');
-      if (mounted) {
-        ref.read(authNotifierProvider.notifier).clearError();
-      }
-    }
   }
 
   /// Submete o formulario de login.
@@ -94,8 +64,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final authState = ref.watch(authNotifierProvider);
     // Campos desabilitados APENAS durante login manual, nao durante auto-login
     final isLoading = _isManualLogin && authState.status == AuthStatus.loading;
-    final isInitialOrLoading = authState.status == AuthStatus.initial ||
-        (authState.status == AuthStatus.loading && !_hasCheckedAuth);
 
     // Exibir SnackBar para erros
     ref.listen<AuthState>(authNotifierProvider, (previous, next) {
@@ -117,15 +85,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           );
       }
     });
-
-    // Tela de loading enquanto verifica auto-login
-    if (isInitialOrLoading && !_hasCheckedAuth) {
-      return const Scaffold(
-        body: Center(
-          child: CircularProgressIndicator(),
-        ),
-      );
-    }
 
     return Scaffold(
       body: SafeArea(
@@ -184,10 +143,27 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 color: AppColors.textSecondary,
                               ),
                     ),
+                    if (authState.status == AuthStatus.unauthenticated &&
+                        authState.errorMessage != null) ...[
+                      const SizedBox(height: 16),
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          authState.errorMessage!,
+                          key: const Key('login_aviso_sessao'),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: AppColors.danger,
+                            fontSize: 16,
+                          ),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 48),
 
                     // ── Campo Login ───────────────────────────────────
                     TextFormField(
+                      key: const Key('login_usuario'),
                       controller: _usernameController,
                       focusNode: _usernameFocusNode,
                       enabled: !isLoading,
@@ -214,6 +190,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
                     // ── Campo Senha ───────────────────────────────────
                     TextFormField(
+                      key: const Key('login_senha'),
                       controller: _passwordController,
                       focusNode: _passwordFocusNode,
                       enabled: !isLoading,
@@ -286,6 +263,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     SizedBox(
                       height: 48,
                       child: ElevatedButton(
+                        key: const Key('login_entrar'),
                         onPressed: isLoading ? null : _handleLogin,
                         child: isLoading
                             ? const SizedBox(

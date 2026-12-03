@@ -30,23 +30,20 @@ Lote createLote(String id) => Lote(
 
 const paginationPage1 = PaginationMeta(
   page: 1,
-  perPage: 10,
+  pageSize: 10,
   total: 25,
-  totalPages: 3,
 );
 
 const paginationPage2 = PaginationMeta(
   page: 2,
-  perPage: 10,
+  pageSize: 10,
   total: 25,
-  totalPages: 3,
 );
 
 const paginationLastPage = PaginationMeta(
   page: 3,
-  perPage: 10,
+  pageSize: 10,
   total: 25,
-  totalPages: 3,
 );
 
 void main() {

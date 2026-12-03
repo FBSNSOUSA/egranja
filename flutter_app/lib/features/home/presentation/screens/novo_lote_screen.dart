@@ -5,6 +5,9 @@ import 'package:intl/intl.dart';
 
 import 'package:egranja_flutter/core/di/providers.dart';
 import 'package:egranja_flutter/core/theme/app_colors.dart';
+import 'package:egranja_flutter/core/utils/decimal_input.dart';
+import 'package:egranja_flutter/core/utils/number_utils.dart';
+import 'package:egranja_flutter/core/utils/validators.dart';
 import 'package:egranja_flutter/core/widgets/date_picker_field.dart';
 import 'package:egranja_flutter/core/widgets/dropdown_field.dart';
 import 'package:egranja_flutter/core/widgets/form_field_widget.dart';
@@ -71,11 +74,10 @@ class _NovoLoteScreenState extends ConsumerState<NovoLoteScreen> {
             DateFormat('yyyy-MM-dd').format(_dataAlojamento),
         dataPrevistaAbate:
             DateFormat('yyyy-MM-dd').format(_dataPrevistaAbate),
-        quantidade: int.parse(_quantidadeController.text.trim()),
+        quantidade: NumberUtils.parseInt(_quantidadeController.text)!,
         tipo: _tipo,
         linhagem: _linhagem,
-        pesoInicialG:
-            double.parse(_pesoController.text.trim().replaceAll(',', '.')),
+        pesoInicialG: NumberUtils.parseDecimal(_pesoController.text)!,
       );
 
       final repository = ref.read(homeRepositoryProvider);
@@ -241,19 +243,11 @@ class _NovoLoteScreenState extends ConsumerState<NovoLoteScreen> {
             label: 'Quantidade de Aves',
             controller: _quantidadeController,
             required: true,
-            keyboardType: TextInputType.number,
+            keyboardType: NumericInput.integerKeyboard,
+            inputFormatters: NumericInput.integer(),
             leftIcon: Icons.pets_outlined,
             placeholder: 'Ex: 25000',
-            validator: (value) {
-              if (value == null || value.trim().isEmpty) {
-                return 'Informe a quantidade de aves';
-              }
-              final qty = int.tryParse(value.trim());
-              if (qty == null || qty <= 0) {
-                return 'A quantidade deve ser maior que zero';
-              }
-              return null;
-            },
+            validator: Validators.integer(),
           ),
           const SizedBox(height: 24),
 
@@ -309,22 +303,12 @@ class _NovoLoteScreenState extends ConsumerState<NovoLoteScreen> {
             label: 'Peso Inicial',
             controller: _pesoController,
             required: true,
-            keyboardType:
-                const TextInputType.numberWithOptions(decimal: true),
+            keyboardType: NumericInput.decimalKeyboard,
+            inputFormatters: NumericInput.decimal(decimalDigits: 1),
             suffix: 'g',
             leftIcon: Icons.monitor_weight_outlined,
             helperText: 'Peso medio dos pintainhos ao alojar',
-            validator: (value) {
-              if (value == null || value.trim().isEmpty) {
-                return 'Informe o peso inicial';
-              }
-              final peso =
-                  double.tryParse(value.trim().replaceAll(',', '.'));
-              if (peso == null || peso <= 0) {
-                return 'O peso deve ser maior que zero';
-              }
-              return null;
-            },
+            validator: Validators.decimal(unit: 'g'),
           ),
           const SizedBox(height: 32),
 

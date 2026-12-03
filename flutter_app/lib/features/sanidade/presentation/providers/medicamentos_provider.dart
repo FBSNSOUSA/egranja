@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:egranja_flutter/core/di/provider_cache.dart';
 
 import 'package:egranja_flutter/core/network/api_client.dart';
 import 'package:egranja_flutter/core/network/api_response.dart';
@@ -70,7 +71,7 @@ class MedicamentosNotifier extends StateNotifier<MedicamentosState> {
     try {
       final response = await _api.apiGet<List<Medicamento>>(
         '/lotes/$_loteId/medicamentos',
-        queryParams: {'page': 1, 'per_page': 20},
+        queryParams: {'page': 1, 'page_size': 20},
         fromJson: (json) => json == null
             ? <Medicamento>[]
             : (json as List<dynamic>)
@@ -110,7 +111,7 @@ class MedicamentosNotifier extends StateNotifier<MedicamentosState> {
     try {
       final response = await _api.apiGet<List<Medicamento>>(
         '/lotes/$_loteId/medicamentos',
-        queryParams: {'page': nextPage, 'per_page': 20},
+        queryParams: {'page': nextPage, 'page_size': 20},
         fromJson: (json) => json == null
             ? <Medicamento>[]
             : (json as List<dynamic>)
@@ -186,9 +187,9 @@ class MedicamentosNotifier extends StateNotifier<MedicamentosState> {
       if (!mounted) return false;
       state = state.copyWith(
         isSaving: false,
-        successMessage: 'Salvo localmente. Sera sincronizado quando online.',
+        errorMessage: kMsgNaoSalvoSemConexao,
       );
-      return true;
+      return false;
     } catch (e) {
       debugPrint('[MedicamentosNotifier] Erro ao criar medicamento: $e');
       if (!mounted) return false;
@@ -207,9 +208,10 @@ class MedicamentosNotifier extends StateNotifier<MedicamentosState> {
 
 // ── Provider ────────────────────────────────────────────────────────────
 
-final medicamentosProvider = StateNotifierProvider.family<MedicamentosNotifier,
+final medicamentosProvider = StateNotifierProvider.autoDispose.family<MedicamentosNotifier,
     MedicamentosState, String>(
   (ref, loteId) {
+    ref.cacheForScreen();
     final api = ref.watch(apiClientProvider);
     return MedicamentosNotifier(api: api, loteId: loteId);
   },

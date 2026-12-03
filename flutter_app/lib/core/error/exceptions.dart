@@ -1,24 +1,31 @@
-// Excecoes customizadas do eGranja.
+// Exceções do eGranja.
 //
-// Cada excecao carrega um [code] maquina-legivel e uma [message] amigavel
-// para o usuario. Sao lancadas na camada de dados e convertidas em
-// [Failure] na camada de dominio.
+// Cada exceção carrega um [code] legível por máquina (o `error.code` da API,
+// quando houver) e uma [message] amigável em pt-BR para o usuário.
 
-/// Excecao para erros do servidor (HTTP 5xx ou respostas inesperadas).
+/// Erro devolvido pelo servidor (HTTP 4xx/5xx ou resposta inesperada).
 class ServerException implements Exception {
   final String code;
   final String message;
 
+  /// Status HTTP, quando houve resposta.
+  final int? statusCode;
+
+  /// `error.details` da API (objeto JSON livre).
+  final Map<String, dynamic> details;
+
   const ServerException({
     this.code = 'SERVER_ERROR',
     this.message = 'Erro interno do servidor. Tente novamente mais tarde.',
+    this.statusCode,
+    this.details = const {},
   });
 
   @override
   String toString() => 'ServerException($code: $message)';
 }
 
-/// Excecao para erros de cache/armazenamento local.
+/// Erro de cache/armazenamento local.
 class CacheException implements Exception {
   final String code;
   final String message;
@@ -32,7 +39,10 @@ class CacheException implements Exception {
   String toString() => 'CacheException($code: $message)';
 }
 
-/// Excecao para erros de rede (sem conexao, timeout).
+/// Erro de rede (sem conexão, timeout).
+///
+/// [code] é `NETWORK_ERROR` quando não houve conexão e `TIMEOUT` quando a
+/// requisição saiu mas a resposta não chegou (o servidor pode ter gravado).
 class NetworkException implements Exception {
   final String code;
   final String message;
@@ -40,23 +50,30 @@ class NetworkException implements Exception {
   const NetworkException({
     this.code = 'NETWORK_ERROR',
     this.message =
-        'Sem conexao com a internet. Verifique sua conexao e tente novamente.',
+        'Sem conexão com a internet. Verifique sua conexão e tente novamente.',
   });
 
   @override
   String toString() => 'NetworkException($code: $message)';
 }
 
-/// Excecao para erros de autenticacao (401, sessao expirada).
+/// Erro de autenticação (401, sessão expirada).
 class AuthException implements Exception {
   final String code;
   final String message;
 
   const AuthException({
     this.code = 'AUTH_ERROR',
-    this.message = 'Erro de autenticacao.',
+    this.message = 'Erro de autenticação.',
   });
 
   @override
   String toString() => 'AuthException($code: $message)';
 }
+
+/// Mensagem usada quando uma gravação falha por falta de conexão.
+///
+/// Enquanto a fila offline (P2-B) não existir, o registro **não** é salvo e
+/// o usuário precisa saber disso. [SYNC-001, UX-002]
+const String kMsgNaoSalvoSemConexao =
+    'Sem conexão: o registro NÃO foi salvo. Tente novamente quando houver sinal.';

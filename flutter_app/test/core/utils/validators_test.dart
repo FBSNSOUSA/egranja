@@ -5,15 +5,15 @@ void main() {
   group('Validators', () {
     group('requiredField', () {
       test('retorna erro quando valor e null', () {
-        expect(Validators.requiredField(null), 'Campo obrigatorio');
+        expect(Validators.requiredField(null), Validators.msgObrigatorio);
       });
 
       test('retorna erro quando valor e vazio', () {
-        expect(Validators.requiredField(''), 'Campo obrigatorio');
+        expect(Validators.requiredField(''), Validators.msgObrigatorio);
       });
 
       test('retorna erro quando valor e apenas espacos', () {
-        expect(Validators.requiredField('   '), 'Campo obrigatorio');
+        expect(Validators.requiredField('   '), Validators.msgObrigatorio);
       });
 
       test('retorna null quando valor e valido', () {
@@ -23,15 +23,15 @@ void main() {
 
     group('positiveNumber', () {
       test('retorna erro quando valor e null', () {
-        expect(Validators.positiveNumber(null), 'Campo obrigatorio');
+        expect(Validators.positiveNumber(null), Validators.msgObrigatorio);
       });
 
       test('retorna erro quando valor e vazio', () {
-        expect(Validators.positiveNumber(''), 'Campo obrigatorio');
+        expect(Validators.positiveNumber(''), Validators.msgObrigatorio);
       });
 
       test('retorna erro quando valor nao e numero', () {
-        expect(Validators.positiveNumber('abc'), 'Valor invalido');
+        expect(Validators.positiveNumber('abc'), Validators.msgNumeroInvalido);
       });
 
       test('retorna erro quando valor e zero', () {
@@ -54,12 +54,12 @@ void main() {
     group('minLength', () {
       test('retorna erro quando valor e null', () {
         final validator = Validators.minLength(6);
-        expect(validator(null), 'Campo obrigatorio');
+        expect(validator(null), Validators.msgObrigatorio);
       });
 
       test('retorna erro quando valor e curto demais', () {
         final validator = Validators.minLength(6);
-        expect(validator('abc'), 'Minimo 6 caracteres');
+        expect(validator('abc'), 'Mínimo de 6 caracteres');
       });
 
       test('retorna null quando valor tem comprimento exato', () {
@@ -75,15 +75,15 @@ void main() {
 
     group('email', () {
       test('retorna erro quando valor e null', () {
-        expect(Validators.email(null), 'Campo obrigatorio');
+        expect(Validators.email(null), Validators.msgObrigatorio);
       });
 
       test('retorna erro quando formato e invalido', () {
-        expect(Validators.email('emailinvalido'), 'E-mail invalido');
+        expect(Validators.email('emailinvalido'), 'E-mail inválido');
       });
 
       test('retorna erro quando falta dominio', () {
-        expect(Validators.email('user@'), 'E-mail invalido');
+        expect(Validators.email('user@'), 'E-mail inválido');
       });
 
       test('retorna null quando email e valido', () {
@@ -93,11 +93,11 @@ void main() {
 
     group('numericValue', () {
       test('retorna erro quando valor e null', () {
-        expect(Validators.numericValue(null), 'Campo obrigatorio');
+        expect(Validators.numericValue(null), Validators.msgObrigatorio);
       });
 
       test('retorna erro quando valor nao e numero', () {
-        expect(Validators.numericValue('nao-numero'), 'Valor invalido');
+        expect(Validators.numericValue('nao-numero'), Validators.msgNumeroInvalido);
       });
 
       test('retorna null quando valor e numero valido', () {

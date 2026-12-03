@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:egranja_flutter/core/di/provider_cache.dart';
 
 import 'package:egranja_flutter/core/network/api_client.dart';
 import 'package:egranja_flutter/core/network/api_response.dart';
@@ -70,7 +71,7 @@ class PesagensNotifier extends StateNotifier<PesagensState> {
     try {
       final response = await _api.apiGet<List<Pesagem>>(
         '/lotes/$_loteId/pesagens',
-        queryParams: {'page': 1, 'per_page': 20},
+        queryParams: {'page': 1, 'page_size': 20},
         fromJson: (json) => (json as List<dynamic>?)
                 ?.map((e) => Pesagem.fromJson(e as Map<String, dynamic>))
                 .toList() ??
@@ -109,7 +110,7 @@ class PesagensNotifier extends StateNotifier<PesagensState> {
     try {
       final response = await _api.apiGet<List<Pesagem>>(
         '/lotes/$_loteId/pesagens',
-        queryParams: {'page': nextPage, 'per_page': 20},
+        queryParams: {'page': nextPage, 'page_size': 20},
         fromJson: (json) => (json as List<dynamic>?)
                 ?.map((e) => Pesagem.fromJson(e as Map<String, dynamic>))
                 .toList() ??
@@ -155,9 +156,9 @@ class PesagensNotifier extends StateNotifier<PesagensState> {
       if (!mounted) return false;
       state = state.copyWith(
         isSaving: false,
-        successMessage: 'Salvo localmente. Sera sincronizado quando online.',
+        errorMessage: kMsgNaoSalvoSemConexao,
       );
-      return true;
+      return false;
     } catch (e) {
       debugPrint('[PesagensNotifier] Erro ao criar pesagem: $e');
       if (!mounted) return false;
@@ -177,9 +178,10 @@ class PesagensNotifier extends StateNotifier<PesagensState> {
 
 // ── Provider ────────────────────────────────────────────────────────────
 
-final pesagensProvider = StateNotifierProvider.family<PesagensNotifier,
+final pesagensProvider = StateNotifierProvider.autoDispose.family<PesagensNotifier,
     PesagensState, String>(
   (ref, loteId) {
+    ref.cacheForScreen();
     final api = ref.watch(apiClientProvider);
     return PesagensNotifier(api: api, loteId: loteId);
   },

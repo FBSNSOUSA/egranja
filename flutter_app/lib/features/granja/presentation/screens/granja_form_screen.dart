@@ -6,6 +6,9 @@ import 'package:image_picker/image_picker.dart';
 
 import 'package:egranja_flutter/core/di/providers.dart';
 import 'package:egranja_flutter/core/theme/app_colors.dart';
+import 'package:egranja_flutter/core/utils/decimal_input.dart';
+import 'package:egranja_flutter/core/utils/number_utils.dart';
+import 'package:egranja_flutter/core/utils/validators.dart';
 import 'package:egranja_flutter/features/granja/domain/entities/granja_form.dart';
 import 'package:egranja_flutter/features/granja/presentation/providers/granja_provider.dart';
 
@@ -57,10 +60,12 @@ class _GranjaFormScreenState extends ConsumerState<GranjaFormScreen> {
         _cidadeController.text = granja.cidade ?? '';
         _estadoController.text = granja.estado ?? 'MG';
         if (granja.latitude != null) {
-          _latitudeController.text = granja.latitude!.toString();
+          _latitudeController.text =
+              NumberUtils.formatInput(granja.latitude, maxDecimals: 6);
         }
         if (granja.longitude != null) {
-          _longitudeController.text = granja.longitude!.toString();
+          _longitudeController.text =
+              NumberUtils.formatInput(granja.longitude, maxDecimals: 6);
         }
       });
     } catch (e) {
@@ -156,10 +161,10 @@ class _GranjaFormScreenState extends ConsumerState<GranjaFormScreen> {
             ? null
             : _estadoController.text.trim().toUpperCase(),
         latitude: _latitudeController.text.trim().isNotEmpty
-            ? double.tryParse(_latitudeController.text.trim())
+            ? NumberUtils.parseDecimal(_latitudeController.text)
             : null,
         longitude: _longitudeController.text.trim().isNotEmpty
-            ? double.tryParse(_longitudeController.text.trim())
+            ? NumberUtils.parseDecimal(_longitudeController.text)
             : null,
       );
 
@@ -405,25 +410,23 @@ class _GranjaFormScreenState extends ConsumerState<GranjaFormScreen> {
                               controller: _latitudeController,
                               decoration: const InputDecoration(
                                 labelText: 'Latitude',
-                                hintText: '-20.1389',
+                                hintText: '-20,1389',
                               ),
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
+                              keyboardType: const TextInputType.numberWithOptions(
                                 decimal: true,
                                 signed: true,
                               ),
-                              validator: (v) {
-                                if (v != null && v.isNotEmpty) {
-                                  final val = double.tryParse(v);
-                                  if (val == null) {
-                                    return 'Valor invalido';
-                                  }
-                                  if (val < -90 || val > 90) {
-                                    return '-90 a 90';
-                                  }
-                                }
-                                return null;
-                              },
+                              inputFormatters: NumericInput.decimal(
+                                decimalDigits: 6,
+                                allowNegative: true,
+                              ),
+                              validator: Validators.decimal(
+                                required: false,
+                                allowZero: true,
+                                allowNegative: true,
+                                min: -90,
+                                max: 90,
+                              ),
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -432,25 +435,23 @@ class _GranjaFormScreenState extends ConsumerState<GranjaFormScreen> {
                               controller: _longitudeController,
                               decoration: const InputDecoration(
                                 labelText: 'Longitude',
-                                hintText: '-44.8841',
+                                hintText: '-44,8841',
                               ),
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
+                              keyboardType: const TextInputType.numberWithOptions(
                                 decimal: true,
                                 signed: true,
                               ),
-                              validator: (v) {
-                                if (v != null && v.isNotEmpty) {
-                                  final val = double.tryParse(v);
-                                  if (val == null) {
-                                    return 'Valor invalido';
-                                  }
-                                  if (val < -180 || val > 180) {
-                                    return '-180 a 180';
-                                  }
-                                }
-                                return null;
-                              },
+                              inputFormatters: NumericInput.decimal(
+                                decimalDigits: 6,
+                                allowNegative: true,
+                              ),
+                              validator: Validators.decimal(
+                                required: false,
+                                allowZero: true,
+                                allowNegative: true,
+                                min: -180,
+                                max: 180,
+                              ),
                             ),
                           ),
                         ],

@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:egranja_flutter/core/theme/app_colors.dart';
+import 'package:egranja_flutter/core/utils/decimal_input.dart';
+import 'package:egranja_flutter/core/utils/number_utils.dart';
+import 'package:egranja_flutter/core/utils/validators.dart';
 import 'package:egranja_flutter/core/widgets/form_field_widget.dart';
 import 'package:egranja_flutter/core/widgets/date_picker_field.dart';
 import '../../providers/agua_provider.dart';
@@ -35,7 +38,7 @@ class _NovoConsumoAguaScreenState
         .read(aguaProvider(widget.loteId).notifier)
         .criar(
           data: dataFormatted,
-          quantidadeLitros: double.parse(_quantidadeController.text),
+          quantidadeLitros: NumberUtils.parseDecimal(_quantidadeController.text)!,
         );
 
     if (success && mounted) {
@@ -109,20 +112,12 @@ class _NovoConsumoAguaScreenState
           FormFieldWidget(
             label: 'Quantidade',
             placeholder: 'Quantidade em litros',
-            keyboardType:
-                const TextInputType.numberWithOptions(decimal: true),
+            keyboardType: NumericInput.decimalKeyboard,
+            inputFormatters: NumericInput.decimal(decimalDigits: 2),
             suffix: 'L',
             controller: _quantidadeController,
             required: true,
-            validator: (v) {
-              if (v == null || v.isEmpty) {
-                return 'Informe a quantidade';
-              }
-              if (double.tryParse(v) == null || double.parse(v) <= 0) {
-                return 'Quantidade invalida';
-              }
-              return null;
-            },
+            validator: Validators.decimal(),
           ),
           const SizedBox(height: 24),
 

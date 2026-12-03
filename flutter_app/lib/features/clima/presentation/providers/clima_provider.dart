@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:egranja_flutter/core/di/provider_cache.dart';
 
 import 'package:egranja_flutter/core/network/api_client.dart';
 import 'package:egranja_flutter/core/error/exceptions.dart';
@@ -225,8 +226,9 @@ class ClimaNotifier extends StateNotifier<ClimaState> {
 ///
 /// Cada galpao possui seu proprio estado de clima independente.
 final climaProvider =
-    StateNotifierProvider.family<ClimaNotifier, ClimaState, String>(
+    StateNotifierProvider.autoDispose.family<ClimaNotifier, ClimaState, String>(
   (ref, galpaoId) {
+    ref.cacheForScreen();
     final api = ref.watch(apiClientProvider);
     return ClimaNotifier(api: api, galpaoId: galpaoId);
   },

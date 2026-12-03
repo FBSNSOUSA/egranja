@@ -33,6 +33,8 @@ class FakeAuthNotifier extends StateNotifier<AuthState>
   @override
   Future<void> checkAuth() async {}
   @override
+  void forceLogout([String message = '']) {}
+  @override
   void clearError() {}
 }
 

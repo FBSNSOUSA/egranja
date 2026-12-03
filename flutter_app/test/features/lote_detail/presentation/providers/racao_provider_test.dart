@@ -38,16 +38,14 @@ void main() {
 
   final fakePaginationRec = const PaginationMeta(
     page: 1,
-    perPage: 50,
+    pageSize: 50,
     total: 1,
-    totalPages: 1,
   );
 
   final fakePaginationCons = const PaginationMeta(
     page: 1,
-    perPage: 50,
+    pageSize: 50,
     total: 1,
-    totalPages: 1,
   );
 
   setUp(() {
@@ -141,7 +139,7 @@ void main() {
         expect(notifier.state.isSaving, false);
       });
 
-      test('NetworkException: retorna true (offline)', () async {
+      test('NetworkException: retorna false e avisa que NAO salvou [SYNC-001]', () async {
         when(() => mockApi.apiPost<RecebimentoRacao>(
               any(),
               data: any(named: 'data'),
@@ -155,9 +153,9 @@ void main() {
           origem: 'compra',
         );
 
-        expect(result, true);
-        expect(notifier.state.successMessage,
-            'Salvo localmente. Sera sincronizado quando online.');
+        expect(result, false);
+        expect(notifier.state.successMessage, isNull);
+        expect(notifier.state.errorMessage, kMsgNaoSalvoSemConexao);
       });
 
       test('erro generico: retorna false e seta errorMessage', () async {
@@ -201,7 +199,7 @@ void main() {
         expect(notifier.state.isSaving, false);
       });
 
-      test('NetworkException: retorna true (offline)', () async {
+      test('NetworkException: retorna false e avisa que NAO salvou [SYNC-001]', () async {
         when(() => mockApi.apiPost<ConsumoRacao>(
               any(),
               data: any(named: 'data'),
@@ -213,9 +211,9 @@ void main() {
           quantidadeKg: 250.5,
         );
 
-        expect(result, true);
-        expect(notifier.state.successMessage,
-            'Salvo localmente. Sera sincronizado quando online.');
+        expect(result, false);
+        expect(notifier.state.successMessage, isNull);
+        expect(notifier.state.errorMessage, kMsgNaoSalvoSemConexao);
       });
 
       test('erro generico: retorna false e seta errorMessage', () async {

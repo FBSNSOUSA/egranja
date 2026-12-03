@@ -29,9 +29,8 @@ void main() {
 
   final fakePagination = const PaginationMeta(
     page: 1,
-    perPage: 20,
+    pageSize: 20,
     total: 1,
-    totalPages: 1,
   );
 
   setUp(() {
@@ -116,7 +115,7 @@ void main() {
         expect(notifier.state.isSaving, false);
       });
 
-      test('NetworkException: retorna true (offline)', () async {
+      test('NetworkException: retorna false e avisa que NAO salvou [SYNC-001]', () async {
         when(() => mockApi.apiPost<Mortalidade>(
               any(),
               data: any(named: 'data'),
@@ -129,9 +128,9 @@ void main() {
           causa: 'morte_subita',
         );
 
-        expect(result, true);
-        expect(notifier.state.successMessage,
-            'Salvo localmente. Sera sincronizado quando online.');
+        expect(result, false);
+        expect(notifier.state.successMessage, isNull);
+        expect(notifier.state.errorMessage, kMsgNaoSalvoSemConexao);
       });
 
       test('erro generico: retorna false e seta errorMessage', () async {

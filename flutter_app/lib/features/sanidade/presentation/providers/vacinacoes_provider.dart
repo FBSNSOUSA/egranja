@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:egranja_flutter/core/di/provider_cache.dart';
 
 import 'package:egranja_flutter/core/network/api_client.dart';
 import 'package:egranja_flutter/core/network/api_response.dart';
@@ -70,7 +71,7 @@ class VacinacoesNotifier extends StateNotifier<VacinacoesState> {
     try {
       final response = await _api.apiGet<List<Vacinacao>>(
         '/lotes/$_loteId/vacinacoes',
-        queryParams: {'page': 1, 'per_page': 20},
+        queryParams: {'page': 1, 'page_size': 20},
         fromJson: (json) => json == null
             ? <Vacinacao>[]
             : (json as List<dynamic>)
@@ -110,7 +111,7 @@ class VacinacoesNotifier extends StateNotifier<VacinacoesState> {
     try {
       final response = await _api.apiGet<List<Vacinacao>>(
         '/lotes/$_loteId/vacinacoes',
-        queryParams: {'page': nextPage, 'per_page': 20},
+        queryParams: {'page': nextPage, 'page_size': 20},
         fromJson: (json) => json == null
             ? <Vacinacao>[]
             : (json as List<dynamic>)
@@ -179,9 +180,9 @@ class VacinacoesNotifier extends StateNotifier<VacinacoesState> {
       if (!mounted) return false;
       state = state.copyWith(
         isSaving: false,
-        successMessage: 'Salvo localmente. Sera sincronizado quando online.',
+        errorMessage: kMsgNaoSalvoSemConexao,
       );
-      return true;
+      return false;
     } catch (e) {
       debugPrint('[VacinacoesNotifier] Erro ao criar vacinacao: $e');
       if (!mounted) return false;
@@ -200,9 +201,10 @@ class VacinacoesNotifier extends StateNotifier<VacinacoesState> {
 
 // ── Provider ────────────────────────────────────────────────────────────
 
-final vacinacoesProvider = StateNotifierProvider.family<VacinacoesNotifier,
+final vacinacoesProvider = StateNotifierProvider.autoDispose.family<VacinacoesNotifier,
     VacinacoesState, String>(
   (ref, loteId) {
+    ref.cacheForScreen();
     final api = ref.watch(apiClientProvider);
     return VacinacoesNotifier(api: api, loteId: loteId);
   },

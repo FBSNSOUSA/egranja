@@ -153,13 +153,46 @@ void main() {
     });
 
     group('marcarComoLida', () {
-      test('chama repository marcarComoLida', () async {
-        when(() => mockRepository.marcarComoLida(loteId))
+      // O backend marca por mensagem (PATCH /mensagens/{id}/lida); o teste
+      // antigo esperava o id do lote, que nao corresponde a API.
+      test('marca cada mensagem nao lida pelo id da mensagem', () async {
+        final lida = Mensagem(
+          id: 'msg-lida',
+          loteId: loteId,
+          tipo: MensagemTipo.texto,
+          conteudo: 'ja lida',
+          remetenteId: 'user-2',
+          remetenteNome: 'Carlos',
+          remetenteTipo: 'tecnico',
+          lida: true,
+          createdAt: DateTime(2025, 6, 15, 9, 0),
+        );
+        when(() => mockRepository.fetchMensagens(loteId, page: 1))
+            .thenAnswer((_) async => ([fakeMensagem, lida, fakeMensagem2], false));
+        when(() => mockRepository.marcarComoLida(any()))
             .thenAnswer((_) async {});
 
+        await notifier.fetchMensagens();
         await notifier.marcarComoLida();
 
-        verify(() => mockRepository.marcarComoLida(loteId)).called(1);
+        verify(() => mockRepository.marcarComoLida('msg-1')).called(1);
+        verify(() => mockRepository.marcarComoLida('msg-2')).called(1);
+        verifyNever(() => mockRepository.marcarComoLida('msg-lida'));
+        verifyNever(() => mockRepository.marcarComoLida(loteId));
+      });
+
+      test('erro em uma mensagem nao impede as demais', () async {
+        when(() => mockRepository.fetchMensagens(loteId, page: 1))
+            .thenAnswer((_) async => ([fakeMensagem, fakeMensagem2], false));
+        when(() => mockRepository.marcarComoLida('msg-1'))
+            .thenThrow(Exception('falha'));
+        when(() => mockRepository.marcarComoLida('msg-2'))
+            .thenAnswer((_) async {});
+
+        await notifier.fetchMensagens();
+        await notifier.marcarComoLida();
+
+        verify(() => mockRepository.marcarComoLida('msg-2')).called(1);
       });
     });
   });

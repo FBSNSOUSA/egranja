@@ -14,7 +14,10 @@ enum AuthStatus {
   /// Estado inicial antes de qualquer verificacao.
   initial,
 
-  /// Verificacao ou login em andamento.
+  /// Verificando a sessao salva no boot do app (splash). [FLT-004]
+  checking,
+
+  /// Login, cadastro ou recuperacao de senha em andamento.
   loading,
 
   /// Usuario autenticado com sucesso.
@@ -108,7 +111,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
   /// Chamado na inicializacao do app para auto-login.
   /// Se o token for valido, transiciona para [AuthStatus.authenticated].
   Future<void> checkAuth() async {
-    state = state.copyWith(status: AuthStatus.loading);
+    state = state.copyWith(status: AuthStatus.checking);
 
     try {
       final isAuth = await _repository.isAuthenticated();
@@ -267,6 +270,22 @@ class AuthNotifier extends StateNotifier<AuthState> {
     state = const AuthState(status: AuthStatus.unauthenticated);
   }
 
+  /// Encerra a sessao localmente quando o servidor recusa o refresh token
+  /// (sessao expirada ou revogada). O router redireciona para o login.
+  /// [FLT-002]
+  void forceLogout([
+    String message = 'Sua sessão expirou. Entre novamente.',
+  ]) {
+    if (!mounted) return;
+    if (state.status == AuthStatus.unauthenticated && state.user == null) {
+      return;
+    }
+    state = AuthState(
+      status: AuthStatus.unauthenticated,
+      errorMessage: message,
+    );
+  }
+
   /// Limpa a mensagem de erro ou estado de loading travado,
   /// retornando para unauthenticated.
   void clearError() {
@@ -286,5 +305,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
 final authNotifierProvider =
     StateNotifierProvider<AuthNotifier, AuthState>((ref) {
   final repository = ref.watch(authRepositoryProvider);
-  return AuthNotifier(repository: repository);
+  final notifier = AuthNotifier(repository: repository);
+  // Sessao expirada no meio do uso (refresh recusado) → volta ao login.
+  final sub = ref.watch(authServiceProvider).events.listen((event) {
+    if (event == AuthEvent.sessionExpired) notifier.forceLogout();
+  });
+  ref.onDispose(sub.cancel);
+  return notifier;
 });

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:egranja_flutter/core/di/provider_cache.dart';
 
 import 'package:egranja_flutter/core/network/api_client.dart';
 import 'package:egranja_flutter/core/network/api_response.dart';
@@ -70,7 +71,7 @@ class AguaNotifier extends StateNotifier<AguaState> {
     try {
       final response = await _api.apiGet<List<ConsumoAgua>>(
         '/lotes/$_loteId/water_consumptions',
-        queryParams: {'page': 1, 'per_page': 50},
+        queryParams: {'page': 1, 'page_size': 50},
         fromJson: (json) => (json as List<dynamic>?)
                 ?.map(
                     (e) => ConsumoAgua.fromJson(e as Map<String, dynamic>))
@@ -110,7 +111,7 @@ class AguaNotifier extends StateNotifier<AguaState> {
     try {
       final response = await _api.apiGet<List<ConsumoAgua>>(
         '/lotes/$_loteId/water_consumptions',
-        queryParams: {'page': nextPage, 'per_page': 50},
+        queryParams: {'page': nextPage, 'page_size': 50},
         fromJson: (json) => (json as List<dynamic>?)
                 ?.map(
                     (e) => ConsumoAgua.fromJson(e as Map<String, dynamic>))
@@ -160,9 +161,9 @@ class AguaNotifier extends StateNotifier<AguaState> {
       if (!mounted) return false;
       state = state.copyWith(
         isSaving: false,
-        successMessage: 'Salvo localmente. Sera sincronizado quando online.',
+        errorMessage: kMsgNaoSalvoSemConexao,
       );
-      return true;
+      return false;
     } catch (e) {
       debugPrint('[AguaNotifier] Erro ao criar consumo de agua: $e');
       if (!mounted) return false;
@@ -182,8 +183,9 @@ class AguaNotifier extends StateNotifier<AguaState> {
 // ── Provider ────────────────────────────────────────────────────────────
 
 final aguaProvider =
-    StateNotifierProvider.family<AguaNotifier, AguaState, String>(
+    StateNotifierProvider.autoDispose.family<AguaNotifier, AguaState, String>(
   (ref, loteId) {
+    ref.cacheForScreen();
     final api = ref.watch(apiClientProvider);
     return AguaNotifier(api: api, loteId: loteId);
   },

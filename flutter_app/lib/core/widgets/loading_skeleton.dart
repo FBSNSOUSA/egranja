@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../config/app_config.dart';
+
 import '../theme/app_colors.dart';
 
 /// Efeito shimmer animado para placeholders de carregamento.
@@ -29,7 +31,8 @@ class _ShimmerEffectState extends State<ShimmerEffect>
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1500),
-    )..repeat();
+    );
+    if (!AppConfig.disableAnimations) _controller.repeat();
   }
 
   @override

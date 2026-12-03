@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:egranja_flutter/core/theme/app_colors.dart';
+import 'package:egranja_flutter/core/utils/decimal_input.dart';
+import 'package:egranja_flutter/core/utils/number_utils.dart';
+import 'package:egranja_flutter/core/utils/validators.dart';
 import 'package:egranja_flutter/core/utils/whatsapp_utils.dart';
 import 'package:egranja_flutter/core/widgets/form_field_widget.dart';
 import 'package:egranja_flutter/core/widgets/date_picker_field.dart';
@@ -60,7 +63,7 @@ class _NovaMortalidadeScreenState
         .read(mortalidadeProvider(widget.loteId).notifier)
         .criar(
           data: dataFormatted,
-          quantidade: int.parse(_quantidadeController.text),
+          quantidade: NumberUtils.parseInt(_quantidadeController.text)!,
           causa: _causa!,
           observacao: _observacaoController.text.isNotEmpty
               ? _observacaoController.text
@@ -100,7 +103,7 @@ class _NovaMortalidadeScreenState
         final mes = _data.month.toString().padLeft(2, '0');
         final ano = _data.year;
         final dataDisplay = '$dia/$mes/$ano';
-        final quantidade = int.tryParse(_quantidadeController.text) ?? 0;
+        final quantidade = NumberUtils.parseInt(_quantidadeController.text) ?? 0;
 
         final shouldShare = await showDialog<bool>(
           context: context,
@@ -206,18 +209,11 @@ class _NovaMortalidadeScreenState
           FormFieldWidget(
             label: 'Quantidade',
             placeholder: 'Numero de aves mortas',
-            keyboardType: TextInputType.number,
+            keyboardType: NumericInput.integerKeyboard,
+            inputFormatters: NumericInput.integer(),
             controller: _quantidadeController,
             required: true,
-            validator: (v) {
-              if (v == null || v.isEmpty) {
-                return 'Informe a quantidade';
-              }
-              if (int.tryParse(v) == null || int.parse(v) <= 0) {
-                return 'Quantidade invalida';
-              }
-              return null;
-            },
+            validator: Validators.integer(),
           ),
           const SizedBox(height: 16),
 

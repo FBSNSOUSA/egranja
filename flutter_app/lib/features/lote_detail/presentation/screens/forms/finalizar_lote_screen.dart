@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:egranja_flutter/core/theme/app_colors.dart';
+import 'package:egranja_flutter/core/utils/decimal_input.dart';
+import 'package:egranja_flutter/core/utils/number_utils.dart';
+import 'package:egranja_flutter/core/utils/validators.dart';
 import 'package:egranja_flutter/core/widgets/form_field_widget.dart';
 import 'package:egranja_flutter/core/widgets/date_picker_field.dart';
 import 'package:egranja_flutter/features/lote_detail/domain/entities/finalizar_lote_payload.dart';
@@ -67,13 +70,13 @@ class _FinalizarLoteScreenState
         '${_dataFinalizacao.year}-${_dataFinalizacao.month.toString().padLeft(2, '0')}-${_dataFinalizacao.day.toString().padLeft(2, '0')}';
 
     final sobraRacao = _sobraRacaoController.text.isNotEmpty
-        ? double.tryParse(_sobraRacaoController.text)
+        ? NumberUtils.parseDecimal(_sobraRacaoController.text)
         : null;
 
     final payload = FinalizarLotePayload(
       dataFinalizacao: dataFormatted,
-      avesEntregues: int.parse(_avesController.text),
-      pesoTotalEntregue: double.parse(_pesoTotalController.text),
+      avesEntregues: NumberUtils.parseInt(_avesController.text)!,
+      pesoTotalEntregue: NumberUtils.parseDecimal(_pesoTotalController.text)!,
       sobraRacaoKg: sobraRacao,
     );
 
@@ -178,56 +181,34 @@ class _FinalizarLoteScreenState
           FormFieldWidget(
             label: 'Aves Entregues',
             placeholder: 'Quantidade de aves entregues ao abate',
-            keyboardType: TextInputType.number,
+            keyboardType: NumericInput.integerKeyboard,
+            inputFormatters: NumericInput.integer(),
             controller: _avesController,
             required: true,
-            validator: (v) {
-              if (v == null || v.isEmpty) {
-                return 'Informe a quantidade de aves';
-              }
-              if (int.tryParse(v) == null || int.parse(v) <= 0) {
-                return 'Quantidade invalida';
-              }
-              return null;
-            },
+            validator: Validators.integer(),
           ),
           const SizedBox(height: 16),
 
           FormFieldWidget(
             label: 'Peso Total Entregue',
             placeholder: 'Peso total em kg',
-            keyboardType:
-                const TextInputType.numberWithOptions(decimal: true),
+            keyboardType: NumericInput.decimalKeyboard,
+            inputFormatters: NumericInput.decimal(decimalDigits: 2),
             suffix: 'kg',
             controller: _pesoTotalController,
             required: true,
-            validator: (v) {
-              if (v == null || v.isEmpty) {
-                return 'Informe o peso total';
-              }
-              if (double.tryParse(v) == null || double.parse(v) <= 0) {
-                return 'Peso invalido';
-              }
-              return null;
-            },
+            validator: Validators.decimal(),
           ),
           const SizedBox(height: 16),
 
           FormFieldWidget(
             label: 'Sobra de Racao',
             placeholder: 'Quantidade em kg (opcional)',
-            keyboardType:
-                const TextInputType.numberWithOptions(decimal: true),
+            keyboardType: NumericInput.decimalKeyboard,
+            inputFormatters: NumericInput.decimal(decimalDigits: 2),
             suffix: 'kg',
             controller: _sobraRacaoController,
-            validator: (v) {
-              if (v != null && v.isNotEmpty) {
-                if (double.tryParse(v) == null || double.parse(v) < 0) {
-                  return 'Valor invalido';
-                }
-              }
-              return null;
-            },
+            validator: Validators.decimal(required: false, allowZero: true),
           ),
           const SizedBox(height: 24),
 

@@ -45,7 +45,7 @@ class FinanceiroRepositoryImpl implements FinanceiroRepository {
   }) async {
     final response = await _apiClient.apiGet<List<Custo>>(
       '/lotes/$loteId/custos',
-      queryParams: {'page': page, 'per_page': _perPage},
+      queryParams: {'page': page, 'page_size': _perPage},
       fromJson: (json) => json == null
           ? <Custo>[]
           : (json as List<dynamic>)

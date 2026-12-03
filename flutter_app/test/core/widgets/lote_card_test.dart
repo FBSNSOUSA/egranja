@@ -78,8 +78,8 @@ void main() {
       );
       await tester.pumpWidget(buildTestWidget(LoteCard(data: data)));
 
-      // avesVivas = 30000 - 500 = 29500
-      expect(find.text('29500'), findsOneWidget);
+      // avesVivas = 30000 - 500 = 29500, exibido com milhar pt-BR [UX-003]
+      expect(find.text('29.500'), findsOneWidget);
       expect(find.text('Aves vivas'), findsOneWidget);
     });
 
@@ -91,7 +91,7 @@ void main() {
       );
       await tester.pumpWidget(buildTestWidget(LoteCard(data: data)));
 
-      expect(find.text('29400'), findsOneWidget);
+      expect(find.text('29.400'), findsOneWidget);
       expect(find.text('Aves vivas'), findsOneWidget);
     });
 
@@ -145,8 +145,8 @@ void main() {
       );
       await tester.pumpWidget(buildTestWidget(LoteCard(data: data)));
 
-      expect(find.text('150'), findsOneWidget);
-      expect(find.text('Mortalidade'), findsOneWidget);
+      expect(find.text('150 mortes'), findsOneWidget);
+      expect(find.text('Mort. %'), findsOneWidget);
     });
   });
 

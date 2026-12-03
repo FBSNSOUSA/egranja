@@ -27,9 +27,8 @@ void main() {
 
   final fakePagination = const PaginationMeta(
     page: 1,
-    perPage: 50,
+    pageSize: 50,
     total: 1,
-    totalPages: 1,
   );
 
   setUp(() {
@@ -97,9 +96,8 @@ void main() {
               data: [fakeConsumo],
               meta: const PaginationMeta(
                 page: 1,
-                perPage: 50,
+                pageSize: 50,
                 total: 100,
-                totalPages: 2,
               ),
             ));
 
@@ -124,9 +122,8 @@ void main() {
               data: [fakeConsumo2],
               meta: const PaginationMeta(
                 page: 2,
-                perPage: 50,
+                pageSize: 50,
                 total: 100,
-                totalPages: 2,
               ),
             ));
 
@@ -186,7 +183,7 @@ void main() {
         expect(notifier.state.isSaving, false);
       });
 
-      test('NetworkException: retorna true (offline)', () async {
+      test('NetworkException: retorna false e avisa que NAO salvou [SYNC-001]', () async {
         when(() => mockApi.apiPost<ConsumoAgua>(
               any(),
               data: any(named: 'data'),
@@ -198,9 +195,9 @@ void main() {
           quantidadeLitros: 1500.0,
         );
 
-        expect(result, true);
-        expect(notifier.state.successMessage,
-            'Salvo localmente. Sera sincronizado quando online.');
+        expect(result, false);
+        expect(notifier.state.successMessage, isNull);
+        expect(notifier.state.errorMessage, kMsgNaoSalvoSemConexao);
       });
 
       test('erro generico: retorna false e seta errorMessage', () async {

@@ -41,7 +41,7 @@ class ChecklistRepositoryImpl implements ChecklistRepository {
     try {
       final response = await _apiClient.apiGet<List<ChecklistModel>>(
         '/lotes/$loteId/checklists',
-        queryParams: {'page': 1, 'per_page': 100},
+        queryParams: {'page': 1, 'page_size': 100},
         fromJson: (json) {
           if (json == null) return <ChecklistModel>[];
           final list = json as List<dynamic>;

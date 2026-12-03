@@ -31,7 +31,7 @@ class SanidadeRepositoryImpl implements SanidadeRepository {
   }) async {
     final response = await _apiClient.apiGet<List<Vacinacao>>(
       '/lotes/$loteId/vacinacoes',
-      queryParams: {'page': page, 'per_page': _perPage},
+      queryParams: {'page': page, 'page_size': _perPage},
       fromJson: (json) => json == null
           ? <Vacinacao>[]
           : (json as List<dynamic>)
@@ -65,7 +65,7 @@ class SanidadeRepositoryImpl implements SanidadeRepository {
   }) async {
     final response = await _apiClient.apiGet<List<Medicamento>>(
       '/lotes/$loteId/medicamentos',
-      queryParams: {'page': page, 'per_page': _perPage},
+      queryParams: {'page': page, 'page_size': _perPage},
       fromJson: (json) => json == null
           ? <Medicamento>[]
           : (json as List<dynamic>)
@@ -99,7 +99,7 @@ class SanidadeRepositoryImpl implements SanidadeRepository {
   }) async {
     final response = await _apiClient.apiGet<List<Visitante>>(
       '/granjas/$granjaId/visitantes',
-      queryParams: {'page': page, 'per_page': _perPage},
+      queryParams: {'page': page, 'page_size': _perPage},
       fromJson: (json) => json == null
           ? <Visitante>[]
           : (json as List<dynamic>)

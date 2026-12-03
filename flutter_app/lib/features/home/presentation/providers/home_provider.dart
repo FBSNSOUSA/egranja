@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:egranja_flutter/core/di/provider_cache.dart';
 
 import 'package:egranja_flutter/core/di/providers.dart';
 import 'package:egranja_flutter/core/network/api_response.dart';
@@ -168,7 +169,8 @@ class HomeNotifier extends StateNotifier<HomeState> {
 // ── Provider principal ──────────────────────────────────────────────────
 
 /// Provider do [HomeNotifier] e seu [HomeState].
-final homeProvider = StateNotifierProvider<HomeNotifier, HomeState>((ref) {
+final homeProvider = StateNotifierProvider.autoDispose<HomeNotifier, HomeState>((ref) {
+  ref.cacheForScreen();
   final repository = ref.watch(homeRepositoryProvider);
   return HomeNotifier(repository: repository);
 });
@@ -176,7 +178,8 @@ final homeProvider = StateNotifierProvider<HomeNotifier, HomeState>((ref) {
 // ── Provider de galpoes ─────────────────────────────────────────────────
 
 /// Provider que busca a lista de galpoes disponiveis.
-final galpaosProvider = FutureProvider<List<Galpao>>((ref) async {
+final galpaosProvider = FutureProvider.autoDispose<List<Galpao>>((ref) async {
+  ref.cacheForScreen();
   final repository = ref.watch(homeRepositoryProvider);
   return repository.fetchGalpaos();
 });
