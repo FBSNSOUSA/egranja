@@ -145,3 +145,12 @@ Modelos baixados no build da imagem, com licença registrada. Se um peso pré-tr
 4. Corrigir o que falhar e repetir até ficar verde.
 5. Documentação: `README.md`, `SUBIR_AMBIENTE.md`, OpenAPI versionado (`docs/api/openapi.yaml`), ADRs em `docs/adr/`, `CHANGELOG.md`, especificação atualizada (`docs/especificacao-v2-delta.md`) e `docs/refatoracao/RELATORIO_FINAL.md` (achados fechados, abertos e aceitos, métricas de antes e depois).
 6. `docs/refatoracao/CREDENCIAIS_TESTE.md` com URLs e contas.
+
+## 5. Modelo por pacote (decisão do usuário: reduzir custo)
+
+| Modelo | Pacotes |
+|---|---|
+| **Sonnet** (mecânicos) | P2-E (LGPD, trilha, sanidade), P3-C (requisitos pendentes e UX), P4 (suíte E2E e documentação) |
+| **Opus** (risco alto ou complexidade) | P1-A, P1-B, P1-C (já iniciados), P2-A (domínio), P2-B (sync), P2-C (integrações), P2-D (IA Registry + WhatsApp), P3-A (mapa), P3-B (IA de campo) |
+
+A revisão final (Code Reviewer) e a integração das branches ficam com o Tech Lead.
