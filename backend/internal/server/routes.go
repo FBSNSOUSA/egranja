@@ -1,0 +1,237 @@
+package server
+
+import (
+	"database/sql"
+
+	"github.com/FBSNSOUSA/egranja/backend/internal/auth"
+	"github.com/FBSNSOUSA/egranja/backend/internal/authz"
+	"github.com/FBSNSOUSA/egranja/backend/internal/handler"
+	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
+	"github.com/FBSNSOUSA/egranja/backend/internal/service"
+	"github.com/gin-gonic/gin"
+)
+
+// routes monta o roteador. Regra (D11): toda rota com :id de granja, galpao
+// ou lote passa pelo middleware de authz com a acao explicita; o handler so
+// le o recurso autorizado do contexto.
+func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
+	cfg, log, r := s.cfg, s.logger, s.repos
+
+	// ── Servicos ────────────────────────────────────────────────────────
+	guard := auth.NewLoginGuard(cfg.LoginMaxFailures, cfg.LoginLockout)
+	authService := service.NewAuthService(r.usuario, r.refresh, s.Tokens, guard, cfg, log)
+	adminService := service.NewAdminService(r.usuario, r.refresh, cfg.BcryptCost)
+	indicadoresService := service.NewIndicadoresService(r.lote, log)
+	blockchainService := service.NewBlockchainService(r.rastreab, log)
+	uploadService := service.NewUploadService(log)
+	relatorioService := service.NewRelatorioService(
+		r.lote, r.mortalidade, r.pesagem, r.feed, r.water,
+		r.custo, r.remuneracao, indicadoresService, log,
+	)
+	alertaService := service.NewAlertaService(
+		r.lote, r.mortalidade, r.pesagem, r.water, r.feed,
+		r.checklist, indicadoresService, r.usuario, log,
+	)
+	s.ia = service.NewIAService(cfg.GeminiAPIKey, cfg.GeminiModel, r.ia, r.lote, log)
+	s.clima = service.NewClimaService(r.clima, log)
+
+	az := authz.New(s.db)
+	tickets := auth.NewTicketStore(auth.WSTicketTTL)
+
+	// ── Handlers ────────────────────────────────────────────────────────
+	authH := handler.NewAuthHandler(authService, log)
+	adminH := handler.NewAdminHandler(adminService, log)
+	healthH := handler.NewHealthHandler(sqlDB, expectedVersion, log)
+	granjaH := handler.NewGranjaHandler(r.granja, r.lote, r.colaborador, log)
+	galpaoH := handler.NewGalpaoHandler(r.galpao, r.granja, r.colaborador, log).WithAuthz(az)
+	loteH := handler.NewLoteHandler(r.lote, r.galpao, r.granja, r.colaborador, indicadoresService, blockchainService, log).WithAuthz(az)
+	colabH := handler.NewColaboradorHandler(r.colaborador, r.granja, r.usuario, log)
+	pesagemH := handler.NewPesagemHandler(r.pesagem, r.lote, blockchainService, log)
+	mortH := handler.NewMortalidadeHandler(r.mortalidade, r.lote, blockchainService, log)
+	racaoH := handler.NewRacaoHandler(r.feed, r.lote, log)
+	aguaH := handler.NewAguaHandler(r.water, r.lote, log)
+	ambH := handler.NewAmbienciaHandler(r.ambiencia, r.lote, log)
+	indH := handler.NewIndicadoresHandler(indicadoresService, r.lote, log)
+	checkH := handler.NewChecklistHandler(r.checklist, r.lote, log)
+	msgH := handler.NewMensagemHandler(r.mensagem, r.lote, log).WithAuthz(az)
+	waH := handler.NewWhatsappHandler(r.whatsapp, r.lote, log)
+	benchH := handler.NewBenchmarkHandler(log)
+	sanH := handler.NewSanidadeHandler(r.vacinacao, r.medicamento, r.visitante, r.granja, r.lote, r.colaborador, blockchainService, log)
+	finH := handler.NewFinanceiroHandler(r.custo, r.remuneracao, r.lote, log)
+	relH := handler.NewRelatorioHandler(relatorioService, r.lote, log)
+	tecH := handler.NewTecnicoHandler(r.lote, r.usuario, indicadoresService, log)
+	syncH := handler.NewSyncHandler(s.db, log)
+	uploadH := handler.NewUploadHandler(uploadService, log)
+	tipoRacaoH := handler.NewTipoRacaoHandler(r.tipoRacao, log)
+	wsH := handler.NewWSHandler(s.Hub, r.mensagem, az, tickets, cfg.CORSOrigins, log)
+	alertaH := handler.NewAlertaHandler(alertaService, r.lote, r.colaborador, log)
+	iaH := handler.NewIAHandler(s.ia, r.ia, r.lote, r.colaborador, cfg.GeminiMaxCallsPerUserDay, log)
+	iotH := handler.NewIoTHandler(r.iot, r.galpao, r.colaborador, log)
+	climaH := handler.NewClimaHandler(s.clima, r.galpao, r.colaborador, log)
+	bcH := handler.NewBlockchainHandler(blockchainService, r.lote, r.colaborador, log)
+
+	// ── Router e middlewares globais ────────────────────────────────────
+	gin.SetMode(cfg.GinMode())
+	router := gin.New()
+	router.HandleMethodNotAllowed = true
+	// D15: sem TRUSTED_PROXIES, X-Forwarded-For e ignorado (ClientIP = conexao).
+	if err := router.SetTrustedProxies(cfg.TrustedProxies); err != nil {
+		log.Error("TRUSTED_PROXIES invalido; nenhum proxy sera confiavel", "error", err)
+		_ = router.SetTrustedProxies(nil)
+	}
+	router.Use(
+		middleware.RequestID(),
+		middleware.Recovery(log),
+		middleware.RequestLogger(log),
+		middleware.SecurityHeaders(),
+		middleware.CORSMiddleware(cfg.CORSOrigins),
+	)
+	router.NoRoute(middleware.NotFound())
+	router.NoMethod(middleware.MethodNotAllowed())
+
+	router.GET("/health", healthH.Check)
+	router.GET("/ready", healthH.Ready)
+
+	// WebSocket: autenticado por ticket de uso unico (IOT-003), nunca por JWT na URL.
+	router.GET("/ws/lotes/:id", wsH.HandleWebSocket)
+
+	api := router.Group("/api/v1")
+	api.Use(s.limiter(cfg.RateLimitGeneral).Middleware(), middleware.BodyLimit(cfg.MaxBodyBytes, map[string]int64{"/api/v1/upload": 6 << 20}))
+
+	// ── Auth publica (limites proprios, D15) ────────────────────────────
+	pub := api.Group("/auth")
+	pub.POST("/login", s.limiter(cfg.RateLimitLogin).Middleware(), authH.Login)
+	pub.POST("/register", s.limiter(cfg.RateLimitRegister).Middleware(), authH.Register)
+	pub.POST("/refresh", s.limiter(cfg.RateLimitRefresh).Middleware(), authH.Refresh)
+	forgot := s.limiter(cfg.RateLimitForgot).Middleware()
+	pub.POST("/forgot-password", forgot, authH.ForgotPassword)
+	pub.POST("/reset-password", forgot, authH.ResetPassword)
+
+	p := api.Group("")
+	p.Use(middleware.AuthMiddleware(s.Tokens, log))
+
+	// Atalhos de autorizacao por acao.
+	loteR := az.LoteParam(authz.Read, log)
+	loteW := az.LoteParam(authz.Write, log)
+	loteC := az.LoteParam(authz.Chat, log)
+	granjaR := az.GranjaParam(authz.Read, log)
+	granjaW := az.GranjaParam(authz.Write, log)
+	granjaM := az.GranjaParam(authz.Manage, log)
+	galpaoR := az.GalpaoParam(authz.Read, log)
+
+	// Conta e sessao
+	p.POST("/auth/logout", authH.Logout)
+	p.GET("/auth/profile", authH.GetProfile)
+	p.PATCH("/auth/profile", authH.UpdateProfile)
+	p.POST("/ws/ticket", wsH.IssueTicket)
+
+	// Administracao (D10)
+	adm := p.Group("/admin", middleware.RequireTipo(middleware.TipoAdmin))
+	adm.GET("/tecnicos", adminH.ListTecnicos)
+	adm.POST("/tecnicos", adminH.CreateTecnico)
+	adm.GET("/tecnicos/:id", adminH.GetTecnico)
+	adm.PATCH("/tecnicos/:id", adminH.UpdateTecnico)
+	adm.DELETE("/tecnicos/:id", adminH.DeleteTecnico)
+	adm.GET("/tecnicos/:id/produtores", adminH.ListProdutoresDoTecnico)
+	adm.POST("/tecnicos/:id/produtores", adminH.VincularProdutor)
+	adm.DELETE("/tecnicos/:id/produtores/:pid", adminH.DesvincularProdutor)
+	adm.GET("/produtores", adminH.ListProdutores)
+
+	// Listagens: o escopo vem dos repositorios (proprio + colaborado + vinculado).
+	p.GET("/granjas", granjaH.List)
+	p.POST("/granjas", granjaH.Create)
+	p.GET("/granjas/dashboard", granjaH.Dashboard)
+	p.GET("/granjas/comparativo", granjaH.Comparativo)
+	p.GET("/galpaos", galpaoH.List)
+	p.POST("/galpaos", galpaoH.Create) // authz no corpo (granja_id, Write)
+	p.GET("/lotes", loteH.List)
+	p.POST("/lotes", loteH.Create) // authz no corpo (galpao_id, Write)
+	p.GET("/tipos_racao", tipoRacaoH.List)
+	p.GET("/benchmarks/:linhagem", benchH.Get)
+	p.GET("/alertas", alertaH.ListAll)
+	p.PATCH("/mensagens/:mid/lida", msgH.MarcarLida) // authz pela mensagem -> lote
+
+	// Granja
+	p.GET("/granjas/:id", granjaR, granjaH.Get)
+	p.GET("/granjas/:id/colaboradores", granjaM, colabH.List)
+	p.POST("/granjas/:id/colaboradores", granjaM, colabH.Add)
+	p.DELETE("/granjas/:id/colaboradores/:uid", granjaM, colabH.Remove)
+	p.GET("/granjas/:id/visitantes", granjaR, sanH.ListVisitantes)
+	p.POST("/granjas/:id/visitantes", granjaW, sanH.CreateVisitante)
+	p.PATCH("/granjas/:id/visitantes/:vid/saida", granjaW, sanH.RegistrarSaidaVisitante)
+
+	// Galpao
+	p.GET("/galpoes/:id/iot/readings", galpaoR, iotH.ListReadings)
+	p.GET("/galpoes/:id/iot/latest", galpaoR, iotH.Latest)
+	p.GET("/galpoes/:id/iot/historico", galpaoR, iotH.Historico)
+	p.GET("/galpoes/:id/clima/previsao", galpaoR, climaH.Previsao)
+	p.GET("/galpoes/:id/clima/alertas", galpaoR, climaH.Alertas)
+
+	// Lote e filhos
+	l := p.Group("/lotes/:id")
+	l.GET("", loteR, loteH.Get)
+	l.PATCH("/finalizar", loteW, loteH.Finalizar)
+	l.GET("/indicadores", loteR, indH.Get)
+	l.GET("/pesagens", loteR, pesagemH.List)
+	l.POST("/pesagens", loteW, pesagemH.Create)
+	l.GET("/pesagens/:pid", loteR, pesagemH.Get)
+	l.GET("/mortalidades", loteR, mortH.List)
+	l.POST("/mortalidades", loteW, mortH.Create)
+	l.GET("/feed_receipts", loteR, racaoH.ListReceipts)
+	l.POST("/feed_receipts", loteW, racaoH.CreateReceipt)
+	l.GET("/feed_consumptions", loteR, racaoH.ListConsumptions)
+	l.POST("/feed_consumptions", loteW, racaoH.CreateConsumption)
+	l.GET("/racao/saldo", loteR, racaoH.Saldo)
+	l.GET("/water_consumptions", loteR, aguaH.List)
+	l.POST("/water_consumptions", loteW, aguaH.Create)
+	l.GET("/ambiencia", loteR, ambH.List)
+	l.POST("/ambiencia", loteW, ambH.Create)
+	l.GET("/checklists", loteR, checkH.List)
+	l.POST("/checklists", loteW, checkH.Create)
+	l.PATCH("/checklists/:data", loteW, checkH.UpdateByData)
+	l.GET("/mensagens", loteR, msgH.List)
+	l.POST("/mensagens", loteC, msgH.Create)
+	l.POST("/visitas", loteC, msgH.CriarVisita)
+	l.GET("/alertas", loteR, alertaH.ListByLote)
+	l.GET("/whatsapp_recipients", loteR, waH.ListRecipients)
+	l.POST("/whatsapp_recipients", loteW, waH.CreateRecipient)
+	l.DELETE("/whatsapp_recipients/:rid", loteW, waH.DeleteRecipient)
+	l.POST("/enviar_whatsapp", loteW, waH.EnviarWhatsapp)
+	l.GET("/vacinacoes", loteR, sanH.ListVacinacoes)
+	l.POST("/vacinacoes", loteW, sanH.CreateVacinacao)
+	l.GET("/medicamentos", loteR, sanH.ListMedicamentos)
+	l.POST("/medicamentos", loteW, sanH.CreateMedicamento)
+	l.GET("/gta", loteR, sanH.GetGTA)
+	l.GET("/rastreabilidade", loteR, sanH.GetRastreabilidade)
+	l.GET("/custos", loteR, finH.ListCustos)
+	l.POST("/custos", loteW, finH.CreateCusto)
+	l.DELETE("/custos/:cid", loteW, finH.DeleteCusto)
+	l.POST("/remuneracao", loteW, finH.CreateRemuneracao)
+	l.GET("/financeiro/resumo", loteR, finH.ResumoFinanceiro)
+	l.GET("/financeiro/relatorio", loteR, finH.RelatorioFinanceiro)
+	l.GET("/relatorio/fechamento", loteR, relH.Fechamento)
+	l.GET("/relatorio/comparativo", loteR, relH.Comparativo)
+	l.GET("/relatorio/pesagens", loteR, relH.Pesagens)
+	l.GET("/relatorio/mortalidade", loteR, relH.Mortalidade)
+	l.GET("/relatorio/conversao", loteR, relH.ConversaoAlimentar)
+	l.GET("/relatorio/consumo", loteR, relH.Consumo)
+	l.GET("/exportar/csv", loteR, relH.ExportCSV)
+	l.POST("/ia/consultar", loteC, iaH.Consultar)
+	l.POST("/ia/analisar", loteC, iaH.Analisar)
+	l.GET("/ia/historico", loteR, iaH.Historico)
+	l.GET("/rastreabilidade/completa", loteR, bcH.GetRastreabilidade)
+	l.GET("/rastreabilidade/verificar", loteR, bcH.Verificar)
+	l.GET("/rastreabilidade/certificado", loteR, bcH.Certificado)
+
+	// Tecnico (lista dos produtores vinculados)
+	tec := p.Group("/tecnico", middleware.RequireTipo(middleware.TipoTecnico))
+	tec.GET("/lotes", tecH.ListLotes)
+	tec.GET("/alertas", tecH.ListAlertas)
+
+	// Sync (stub; protocolo e autorizacao por operacao ficam com o P2-B, SEC-022)
+	p.POST("/sync", syncH.Sync)
+	// Upload (stub; storage real e validacao ficam com o P2-C, SEC-016)
+	p.POST("/upload", uploadH.Upload)
+
+	return router
+}

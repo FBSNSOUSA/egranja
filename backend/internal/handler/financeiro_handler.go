@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"time"
 
+	"log/slog"
+
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
@@ -12,7 +14,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
 	"github.com/google/uuid"
-	"go.uber.org/zap"
 )
 
 // FinanceiroHandler gerencia os endpoints financeiros.
@@ -21,7 +22,7 @@ type FinanceiroHandler struct {
 	remuneracaoRepo *repository.RemuneracaoRepository
 	loteRepo        *repository.LoteRepository
 	validate        *validator.Validate
-	logger          *zap.Logger
+	logger          *slog.Logger
 }
 
 // NewFinanceiroHandler cria uma nova instancia de FinanceiroHandler.
@@ -29,7 +30,7 @@ func NewFinanceiroHandler(
 	custoRepo *repository.CustoRepository,
 	remuneracaoRepo *repository.RemuneracaoRepository,
 	loteRepo *repository.LoteRepository,
-	logger *zap.Logger,
+	logger *slog.Logger,
 ) *FinanceiroHandler {
 	return &FinanceiroHandler{
 		custoRepo:       custoRepo,
@@ -63,7 +64,7 @@ func (h *FinanceiroHandler) ListCustos(c *gin.Context) {
 
 	custos, err := h.custoRepo.FindByLote(lote.ID)
 	if err != nil {
-		h.logger.Error("Erro ao listar custos", zap.Error(err))
+		h.logger.Error("Erro ao listar custos", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao listar custos.")
 		return
 	}
@@ -138,7 +139,7 @@ func (h *FinanceiroHandler) CreateCusto(c *gin.Context) {
 	}
 
 	if err := h.custoRepo.Create(&custo); err != nil {
-		h.logger.Error("Erro ao registrar custo", zap.Error(err))
+		h.logger.Error("Erro ao registrar custo", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao registrar custo.")
 		return
 	}
@@ -167,7 +168,7 @@ func (h *FinanceiroHandler) DeleteCusto(c *gin.Context) {
 		return
 	}
 
-	_, err := getLoteAutenticadoHelper(c, h.loteRepo, userID, h.logger)
+	lote, err := getLoteAutenticadoHelper(c, h.loteRepo, userID, h.logger)
 	if err != nil {
 		return
 	}
@@ -178,12 +179,12 @@ func (h *FinanceiroHandler) DeleteCusto(c *gin.Context) {
 		return
 	}
 
-	if err := h.custoRepo.Delete(cid); err != nil {
+	if err := h.custoRepo.Delete(lote.ID, cid); err != nil {
 		if errors.Is(err, repository.ErrCustoNotFound) {
 			dto.RespondNotFound(c, "Custo nao encontrado.")
 			return
 		}
-		h.logger.Error("Erro ao remover custo", zap.Error(err))
+		h.logger.Error("Erro ao remover custo", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao remover custo.")
 		return
 	}
@@ -249,7 +250,7 @@ func (h *FinanceiroHandler) CreateRemuneracao(c *gin.Context) {
 	}
 
 	if err := h.remuneracaoRepo.Create(&remuneracao); err != nil {
-		h.logger.Error("Erro ao registrar remuneracao", zap.Error(err))
+		h.logger.Error("Erro ao registrar remuneracao", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao registrar remuneracao.")
 		return
 	}
@@ -284,14 +285,14 @@ func (h *FinanceiroHandler) ResumoFinanceiro(c *gin.Context) {
 
 	custoTotal, err := h.custoRepo.TotalByLote(lote.ID)
 	if err != nil {
-		h.logger.Error("Erro ao calcular custo total", zap.Error(err))
+		h.logger.Error("Erro ao calcular custo total", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao calcular resumo financeiro.")
 		return
 	}
 
 	receitaTotal, err := h.remuneracaoRepo.TotalByLote(lote.ID)
 	if err != nil {
-		h.logger.Error("Erro ao calcular receita total", zap.Error(err))
+		h.logger.Error("Erro ao calcular receita total", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao calcular resumo financeiro.")
 		return
 	}

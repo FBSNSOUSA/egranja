@@ -2,105 +2,70 @@ package middleware
 
 import (
 	"net/http"
+	"strconv"
 	"strings"
 
+	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/gin-gonic/gin"
 )
 
-// CORSConfig define as opcoes de configuracao do CORS.
-type CORSConfig struct {
-	AllowOrigins     []string
-	AllowMethods     []string
-	AllowHeaders     []string
-	ExposeHeaders    []string
-	AllowCredentials bool
-	MaxAge           int // em segundos
-}
+const (
+	corsAllowMethods  = "GET, POST, PUT, PATCH, DELETE, OPTIONS"
+	corsAllowHeaders  = "Origin, Content-Type, Accept, Authorization, X-Requested-With, X-Request-Id"
+	corsExposeHeaders = "Content-Length, Content-Type, X-Request-Id, Retry-After"
+	corsMaxAgeSeconds = 86400
+)
 
-// DefaultCORSConfig retorna a configuracao padrao do CORS para o eGranja.
-func DefaultCORSConfig() CORSConfig {
-	return CORSConfig{
-		AllowOrigins: []string{"*"},
-		AllowMethods: []string{
-			http.MethodGet,
-			http.MethodPost,
-			http.MethodPut,
-			http.MethodPatch,
-			http.MethodDelete,
-			http.MethodOptions,
-		},
-		AllowHeaders: []string{
-			"Origin",
-			"Content-Type",
-			"Content-Length",
-			"Accept",
-			"Accept-Encoding",
-			"Authorization",
-			"X-Requested-With",
-			"X-API-Key",
-		},
-		ExposeHeaders: []string{
-			"Content-Length",
-			"Content-Type",
-			"X-Request-Id",
-		},
-		AllowCredentials: true,
-		MaxAge:           86400, // 24 horas
+// OriginAllowed verifica a origem contra a allowlist (SEC-023).
+// Aceita entradas exatas ("https://app.egranja.com.br") e curinga de porta
+// ("http://localhost:*"), este ultimo so aceito em development pela config.
+func OriginAllowed(origin string, allowed []string) bool {
+	if origin == "" {
+		return false
 	}
-}
-
-// CORSMiddleware retorna o middleware de CORS para o Gin.
-func CORSMiddleware(cfg ...CORSConfig) gin.HandlerFunc {
-	config := DefaultCORSConfig()
-	if len(cfg) > 0 {
-		config = cfg[0]
-	}
-
-	allowOrigins := strings.Join(config.AllowOrigins, ", ")
-	allowMethods := strings.Join(config.AllowMethods, ", ")
-	allowHeaders := strings.Join(config.AllowHeaders, ", ")
-	exposeHeaders := strings.Join(config.ExposeHeaders, ", ")
-
-	return func(c *gin.Context) {
-		origin := c.GetHeader("Origin")
-
-		// Verificar se a origem e permitida
-		if allowOrigins == "*" || isOriginAllowed(origin, config.AllowOrigins) {
-			if allowOrigins == "*" {
-				c.Header("Access-Control-Allow-Origin", "*")
-			} else {
-				c.Header("Access-Control-Allow-Origin", origin)
-			}
-		}
-
-		c.Header("Access-Control-Allow-Methods", allowMethods)
-		c.Header("Access-Control-Allow-Headers", allowHeaders)
-		c.Header("Access-Control-Expose-Headers", exposeHeaders)
-
-		if config.AllowCredentials {
-			c.Header("Access-Control-Allow-Credentials", "true")
-		}
-
-		if config.MaxAge > 0 {
-			c.Header("Access-Control-Max-Age", string(rune(config.MaxAge)))
-		}
-
-		// Responder preflight requests
-		if c.Request.Method == http.MethodOptions {
-			c.AbortWithStatus(http.StatusNoContent)
-			return
-		}
-
-		c.Next()
-	}
-}
-
-// isOriginAllowed verifica se a origem esta na lista de origens permitidas.
-func isOriginAllowed(origin string, allowed []string) bool {
 	for _, a := range allowed {
-		if a == "*" || a == origin {
+		if a == origin {
 			return true
+		}
+		if strings.HasSuffix(a, ":*") {
+			prefix := strings.TrimSuffix(a, "*") // "http://localhost:"
+			if strings.HasPrefix(origin, prefix) {
+				port := strings.TrimPrefix(origin, prefix)
+				if _, err := strconv.Atoi(port); err == nil {
+					return true
+				}
+			}
 		}
 	}
 	return false
+}
+
+// CORSMiddleware aplica CORS por allowlist (CORS_ALLOWED_ORIGINS). Nunca
+// devolve "*" e nao envia Allow-Credentials: a autenticacao e por Bearer.
+func CORSMiddleware(allowed []string) gin.HandlerFunc {
+	maxAge := strconv.Itoa(corsMaxAgeSeconds)
+	return func(c *gin.Context) {
+		origin := c.GetHeader("Origin")
+		c.Writer.Header().Add("Vary", "Origin")
+
+		ok := OriginAllowed(origin, allowed)
+		if ok {
+			h := c.Writer.Header()
+			h.Set("Access-Control-Allow-Origin", origin)
+			h.Set("Access-Control-Allow-Methods", corsAllowMethods)
+			h.Set("Access-Control-Allow-Headers", corsAllowHeaders)
+			h.Set("Access-Control-Expose-Headers", corsExposeHeaders)
+			h.Set("Access-Control-Max-Age", maxAge)
+		}
+
+		if c.Request.Method == http.MethodOptions && c.GetHeader("Access-Control-Request-Method") != "" {
+			if !ok {
+				dto.AbortError(c, http.StatusForbidden, dto.CodeForbidden, "Origem nao permitida.")
+				return
+			}
+			c.AbortWithStatus(http.StatusNoContent)
+			return
+		}
+		c.Next()
+	}
 }

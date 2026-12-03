@@ -4,14 +4,14 @@ import (
 	"errors"
 	"net/http"
 
+	"log/slog"
+
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
-	"github.com/google/uuid"
-	"go.uber.org/zap"
 )
 
 // GranjaHandler gerencia os endpoints de granjas.
@@ -20,7 +20,7 @@ type GranjaHandler struct {
 	loteRepo        *repository.LoteRepository
 	colaboradorRepo *repository.GranjaColaboradorRepository
 	validate        *validator.Validate
-	logger          *zap.Logger
+	logger          *slog.Logger
 }
 
 // NewGranjaHandler cria uma nova instancia de GranjaHandler.
@@ -28,7 +28,7 @@ func NewGranjaHandler(
 	granjaRepo *repository.GranjaRepository,
 	loteRepo *repository.LoteRepository,
 	colaboradorRepo *repository.GranjaColaboradorRepository,
-	logger *zap.Logger,
+	logger *slog.Logger,
 ) *GranjaHandler {
 	return &GranjaHandler{
 		granjaRepo:      granjaRepo,
@@ -57,7 +57,7 @@ func (h *GranjaHandler) List(c *gin.Context) {
 
 	granjas, err := h.granjaRepo.FindAcessiveis(userID)
 	if err != nil {
-		h.logger.Error("Erro ao listar granjas", zap.Error(err))
+		h.logger.Error("Erro ao listar granjas", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao listar granjas.")
 		return
 	}
@@ -146,7 +146,7 @@ func (h *GranjaHandler) Create(c *gin.Context) {
 	}
 
 	if err := h.granjaRepo.Create(&granja); err != nil {
-		h.logger.Error("Erro ao criar granja", zap.Error(err))
+		h.logger.Error("Erro ao criar granja", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao criar granja.")
 		return
 	}
@@ -179,35 +179,11 @@ func (h *GranjaHandler) Create(c *gin.Context) {
 // @Failure      404 {object} dto.ErrorResponse
 // @Router       /granjas/{id} [get]
 func (h *GranjaHandler) Get(c *gin.Context) {
-	userID, ok := middleware.GetUserIDFromContext(c)
-	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
-		return
-	}
-
-	id, err := uuid.Parse(c.Param("id"))
+	granja, decisao, err := granjaAutorizada(c)
 	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "ID invalido.")
 		return
 	}
-
-	granja, err := h.granjaRepo.FindByID(id)
-	if err != nil {
-		if errors.Is(err, repository.ErrGranjaNotFound) {
-			dto.RespondNotFound(c, "Granja nao encontrada.")
-			return
-		}
-		h.logger.Error("Erro ao buscar granja", zap.Error(err))
-		dto.RespondInternalError(c, "Erro ao buscar granja.")
-		return
-	}
-
-	// Verificar acesso: proprietario ou colaborador
-	permissao := h.getPermissaoGranja(granja, userID)
-	if permissao == "" {
-		dto.RespondForbidden(c, "Voce nao tem acesso a esta granja.")
-		return
-	}
+	permissao := decisao.Papel()
 
 	lotesAtivos, _ := h.granjaRepo.CountLotesAtivos(granja.ID)
 
@@ -247,7 +223,7 @@ func (h *GranjaHandler) Dashboard(c *gin.Context) {
 
 	granjas, err := h.granjaRepo.FindAcessiveis(userID)
 	if err != nil {
-		h.logger.Error("Erro ao buscar granjas para dashboard", zap.Error(err))
+		h.logger.Error("Erro ao buscar granjas para dashboard", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao gerar dashboard.")
 		return
 	}
@@ -291,7 +267,7 @@ func (h *GranjaHandler) Comparativo(c *gin.Context) {
 
 	granjas, err := h.granjaRepo.FindAcessiveis(userID)
 	if err != nil {
-		h.logger.Error("Erro ao buscar granjas para comparativo", zap.Error(err))
+		h.logger.Error("Erro ao buscar granjas para comparativo", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao gerar comparativo.")
 		return
 	}
@@ -310,17 +286,4 @@ func (h *GranjaHandler) Comparativo(c *gin.Context) {
 	}
 
 	dto.RespondSuccess(c, http.StatusOK, resp)
-}
-
-// getPermissaoGranja retorna a permissao do usuario na granja.
-// Retorna "proprietario", "editor", "visualizador" ou "" se sem acesso.
-func (h *GranjaHandler) getPermissaoGranja(granja *model.Granja, userID uuid.UUID) string {
-	if granja.UsuarioID == userID {
-		return "proprietario"
-	}
-	permissao, err := h.colaboradorRepo.UsuarioTemAcesso(granja.ID, userID)
-	if err != nil {
-		return ""
-	}
-	return permissao
 }

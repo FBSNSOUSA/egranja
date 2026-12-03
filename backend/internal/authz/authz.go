@@ -1,0 +1,239 @@
+// Package authz e o ponto unico de autorizacao por objeto (D11, ADR-002).
+//
+// Toda rota com recurso (granja, galpao, lote e filhos do lote) passa por aqui.
+// A cadeia e sempre: filho -> lote -> galpao -> granja -> dono. Sobre a granja,
+// o usuario pode ser:
+//
+//	dono          le, escreve, conversa e administra
+//	editor        le, escreve e conversa       (granja_colaboradores)
+//	visualizador  so le                        (granja_colaboradores)
+//	tecnico       le e conversa                (tecnico_produtores, vinculado ao dono pelo admin)
+//
+// Papeis acumulam: um tecnico vinculado que tambem e editor pode escrever.
+// O admin da plataforma (D10) administra usuarios e vinculos, mas nao recebe
+// acesso implicito aos dados das granjas (minimizacao, LGPD).
+//
+// Sem nenhum acesso de leitura, a resposta e 404 (nao confirma que o recurso
+// existe). Com leitura mas sem a acao pedida, 403.
+package authz
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+
+	"github.com/FBSNSOUSA/egranja/backend/internal/model"
+	"github.com/google/uuid"
+	"gorm.io/gorm"
+)
+
+// Action e a operacao pretendida sobre o recurso.
+type Action int
+
+const (
+	// Read le dados da granja, galpoes, lotes e registros.
+	Read Action = iota
+	// Write cria ou altera registros (pesagem, racao, custos, finalizar...).
+	Write
+	// Chat envia mensagens no chat do lote e solicita visitas.
+	Chat
+	// Manage administra a granja (colaboradores). So o dono.
+	Manage
+)
+
+func (a Action) String() string {
+	switch a {
+	case Read:
+		return "read"
+	case Write:
+		return "write"
+	case Chat:
+		return "chat"
+	case Manage:
+		return "manage"
+	}
+	return "unknown"
+}
+
+var (
+	// ErrNotFound: recurso inexistente ou sem nenhum acesso do usuario.
+	ErrNotFound = errors.New("recurso nao encontrado")
+	// ErrForbidden: o usuario le o recurso, mas nao pode executar a acao.
+	ErrForbidden = errors.New("acao nao permitida")
+)
+
+// Permissoes de colaborador.
+const (
+	PermEditor       = "editor"
+	PermVisualizador = "visualizador"
+)
+
+// Decision descreve a relacao do usuario com uma granja.
+type Decision struct {
+	GranjaID     uuid.UUID
+	OwnerID      uuid.UUID
+	Owner        bool
+	Colaborador  string // "", "editor" ou "visualizador"
+	TecnicoAtivo bool   // tecnico vinculado ao dono da granja
+}
+
+// Can informa se a relacao permite a acao.
+func (d Decision) Can(a Action) bool {
+	if d.Owner {
+		return true
+	}
+	switch a {
+	case Read:
+		return d.Colaborador != "" || d.TecnicoAtivo
+	case Write:
+		return d.Colaborador == PermEditor
+	case Chat:
+		return d.Colaborador == PermEditor || d.TecnicoAtivo
+	default: // Manage
+		return false
+	}
+}
+
+// Papel devolve um rotulo para a UI: proprietario, editor, tecnico, visualizador ou "".
+func (d Decision) Papel() string {
+	switch {
+	case d.Owner:
+		return "proprietario"
+	case d.Colaborador == PermEditor:
+		return PermEditor
+	case d.TecnicoAtivo:
+		return "tecnico"
+	case d.Colaborador == PermVisualizador:
+		return PermVisualizador
+	}
+	return ""
+}
+
+func (d Decision) check(a Action) error {
+	if !d.Can(Read) {
+		return ErrNotFound
+	}
+	if !d.Can(a) {
+		return ErrForbidden
+	}
+	return nil
+}
+
+// Authorizer resolve permissoes consultando o banco.
+type Authorizer struct {
+	db *gorm.DB
+}
+
+// New cria um Authorizer.
+func New(db *gorm.DB) *Authorizer {
+	return &Authorizer{db: db}
+}
+
+const decisionSQL = `
+SELECT g.usuario_id,
+       COALESCE((SELECT gc.permissao FROM granja_colaboradores gc
+                  JOIN usuarios cu ON cu.id = gc.usuario_id AND cu.ativo
+                 WHERE gc.granja_id = g.id AND gc.usuario_id = @user), '') AS permissao,
+       EXISTS (SELECT 1 FROM tecnico_produtores tp
+                 JOIN usuarios t ON t.id = tp.tecnico_id AND t.ativo AND t.tipo = 'tecnico'
+                WHERE tp.tecnico_id = @user AND tp.produtor_id = g.usuario_id) AS tecnico
+  FROM granjas g
+ WHERE g.id = @granja`
+
+// DecisionForGranja calcula a relacao do usuario com a granja.
+// Granja inexistente devolve ErrNotFound.
+func (a *Authorizer) DecisionForGranja(ctx context.Context, userID, granjaID uuid.UUID) (Decision, error) {
+	var row struct {
+		UsuarioID uuid.UUID
+		Permissao string
+		Tecnico   bool
+	}
+	res := a.db.WithContext(ctx).Raw(decisionSQL,
+		sql.Named("user", userID), sql.Named("granja", granjaID)).Scan(&row)
+	if res.Error != nil {
+		return Decision{}, res.Error
+	}
+	if res.RowsAffected == 0 {
+		return Decision{}, ErrNotFound
+	}
+	return Decision{
+		GranjaID:     granjaID,
+		OwnerID:      row.UsuarioID,
+		Owner:        row.UsuarioID == userID,
+		Colaborador:  row.Permissao,
+		TecnicoAtivo: row.Tecnico,
+	}, nil
+}
+
+// Granja carrega a granja e verifica a acao.
+func (a *Authorizer) Granja(ctx context.Context, userID, granjaID uuid.UUID, act Action) (*model.Granja, Decision, error) {
+	d, err := a.DecisionForGranja(ctx, userID, granjaID)
+	if err != nil {
+		return nil, d, err
+	}
+	if err := d.check(act); err != nil {
+		return nil, d, err
+	}
+	var g model.Granja
+	if err := a.db.WithContext(ctx).Preload("Galpaos").First(&g, "id = ?", granjaID).Error; err != nil {
+		return nil, d, mapNotFound(err)
+	}
+	return &g, d, nil
+}
+
+// Galpao carrega o galpao e verifica a acao na granja dele.
+func (a *Authorizer) Galpao(ctx context.Context, userID, galpaoID uuid.UUID, act Action) (*model.Galpao, Decision, error) {
+	var g model.Galpao
+	if err := a.db.WithContext(ctx).First(&g, "id = ?", galpaoID).Error; err != nil {
+		return nil, Decision{}, mapNotFound(err)
+	}
+	if g.GranjaID == nil {
+		return nil, Decision{}, ErrNotFound
+	}
+	d, err := a.DecisionForGranja(ctx, userID, *g.GranjaID)
+	if err != nil {
+		return nil, d, err
+	}
+	if err := d.check(act); err != nil {
+		return nil, d, err
+	}
+	return &g, d, nil
+}
+
+// Lote carrega o lote (com o galpao) e verifica a acao na granja do galpao.
+func (a *Authorizer) Lote(ctx context.Context, userID, loteID uuid.UUID, act Action) (*model.Lote, Decision, error) {
+	var l model.Lote
+	if err := a.db.WithContext(ctx).Preload("Galpao").First(&l, "id = ?", loteID).Error; err != nil {
+		return nil, Decision{}, mapNotFound(err)
+	}
+	if l.Galpao.GranjaID == nil {
+		return nil, Decision{}, ErrNotFound
+	}
+	d, err := a.DecisionForGranja(ctx, userID, *l.Galpao.GranjaID)
+	if err != nil {
+		return nil, d, err
+	}
+	if err := d.check(act); err != nil {
+		return nil, d, err
+	}
+	return &l, d, nil
+}
+
+// Mensagem carrega a mensagem e verifica a acao no lote dela.
+func (a *Authorizer) Mensagem(ctx context.Context, userID, mensagemID uuid.UUID, act Action) (*model.Mensagem, error) {
+	var m model.Mensagem
+	if err := a.db.WithContext(ctx).First(&m, "id = ?", mensagemID).Error; err != nil {
+		return nil, mapNotFound(err)
+	}
+	if _, _, err := a.Lote(ctx, userID, m.LoteID, act); err != nil {
+		return nil, err
+	}
+	return &m, nil
+}
+
+func mapNotFound(err error) error {
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return ErrNotFound
+	}
+	return err
+}

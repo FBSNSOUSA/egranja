@@ -1,39 +1,32 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"time"
 
+	"github.com/FBSNSOUSA/egranja/backend/internal/auth"
+	"github.com/FBSNSOUSA/egranja/backend/internal/authz"
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
 	ws "github.com/FBSNSOUSA/egranja/backend/internal/websocket"
 	"github.com/gin-gonic/gin"
-	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
-	"go.uber.org/zap"
 )
-
-var upgrader = websocket.Upgrader{
-	ReadBufferSize:  1024,
-	WriteBufferSize: 1024,
-	CheckOrigin: func(r *http.Request) bool {
-		// Em producao, restringir origens permitidas
-		return true
-	},
-}
 
 // WSHandler gerencia conexoes WebSocket para chat em tempo real.
 type WSHandler struct {
-	hub             *ws.Hub
-	mensagemRepo    *repository.MensagemRepository
-	loteRepo        *repository.LoteRepository
-	colaboradorRepo *repository.GranjaColaboradorRepository
-	jwtSecret       string
-	logger          *zap.Logger
+	hub          *ws.Hub
+	mensagemRepo *repository.MensagemRepository
+	az           *authz.Authorizer
+	tickets      *auth.TicketStore
+	upgrader     websocket.Upgrader
+	logger       *slog.Logger
 }
 
 // WSMessageData representa os dados de uma mensagem recebida via WebSocket.
@@ -45,116 +38,102 @@ type WSMessageData struct {
 	SolicitacaoPrazo  *string `json:"solicitacao_prazo,omitempty"`
 }
 
-// NewWSHandler cria uma nova instancia de WSHandler.
+// NewWSHandler cria o handler. allowedOrigins e a mesma allowlist do CORS:
+// navegadores so conectam a partir dela; clientes nativos (sem Origin) passam
+// pela autenticacao por ticket normalmente (GO-011, SEC-014).
 func NewWSHandler(
 	hub *ws.Hub,
 	mensagemRepo *repository.MensagemRepository,
-	loteRepo *repository.LoteRepository,
-	colaboradorRepo *repository.GranjaColaboradorRepository,
-	jwtSecret string,
-	logger *zap.Logger,
+	az *authz.Authorizer,
+	tickets *auth.TicketStore,
+	allowedOrigins []string,
+	logger *slog.Logger,
 ) *WSHandler {
 	h := &WSHandler{
-		hub:             hub,
-		mensagemRepo:    mensagemRepo,
-		loteRepo:        loteRepo,
-		colaboradorRepo: colaboradorRepo,
-		jwtSecret:       jwtSecret,
-		logger:          logger,
+		hub:          hub,
+		mensagemRepo: mensagemRepo,
+		az:           az,
+		tickets:      tickets,
+		logger:       logger,
 	}
-
-	// Configurar o callback de mensagens no hub
+	h.upgrader = websocket.Upgrader{
+		ReadBufferSize:  1024,
+		WriteBufferSize: 1024,
+		CheckOrigin: func(r *http.Request) bool {
+			origin := r.Header.Get("Origin")
+			return origin == "" || middleware.OriginAllowed(origin, allowedOrigins)
+		},
+	}
 	hub.SetOnMessage(h.handleIncomingMessage)
-
 	return h
 }
 
-// HandleWebSocket faz o upgrade HTTP para WebSocket e registra o client no hub.
-// Autentica via query param "token" (JWT).
-// Rota: GET /ws/lotes/:id
+// IssueTicket godoc
+// @Summary      Ticket de WebSocket
+// @Description  Emite um ticket opaco de uso unico (30 s) para abrir /ws/lotes/:id?ticket=
+// @Tags         websocket
+// @Produce      json
+// @Security     BearerAuth
+// @Success      201 {object} dto.SuccessResponse
+// @Router       /ws/ticket [post]
+func (h *WSHandler) IssueTicket(c *gin.Context) {
+	userID, ok := middleware.GetUserIDFromContext(c)
+	if !ok {
+		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		return
+	}
+	tipo, _ := middleware.GetUserTipoFromContext(c)
+	ticket, ttl, err := h.tickets.Issue(userID, tipo)
+	if err != nil {
+		h.logger.Error("erro ao emitir ticket de WebSocket", slog.Any("error", err))
+		dto.RespondInternalError(c, "Erro ao emitir ticket.")
+		return
+	}
+	dto.RespondSuccess(c, http.StatusCreated, gin.H{"ticket": ticket, "expires_in": int(ttl.Seconds())})
+}
+
+// HandleWebSocket faz o upgrade para WebSocket.
+// Rota: GET /ws/lotes/:id?ticket=<ticket de POST /api/v1/ws/ticket>
+// Conectar exige leitura do lote; enviar mensagens exige a acao Chat (authz).
 func (h *WSHandler) HandleWebSocket(c *gin.Context) {
-	// Extrair e validar o token JWT do query param
-	tokenString := c.Query("token")
-	if tokenString == "" {
-		dto.RespondUnauthorized(c, "Token de autenticacao nao fornecido.")
+	t, ok := h.tickets.Consume(c.Query("ticket"))
+	if !ok {
+		dto.RespondError(c, http.StatusUnauthorized, dto.CodeTokenInvalid, "Ticket de WebSocket invalido ou expirado.")
 		return
 	}
 
-	// Validar JWT
-	claims := &middleware.JWTClaims{}
-	token, err := jwt.ParseWithClaims(tokenString, claims, func(token *jwt.Token) (interface{}, error) {
-		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
-			return nil, jwt.ErrSignatureInvalid
-		}
-		return []byte(h.jwtSecret), nil
-	})
-	if err != nil || !token.Valid {
-		dto.RespondUnauthorized(c, "Token invalido ou expirado.")
-		return
-	}
-
-	userID := claims.UserID
-
-	// Extrair e validar o lote_id da URL
-	loteIDStr := c.Param("id")
-	loteID, err := uuid.Parse(loteIDStr)
+	loteID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "ID do lote invalido.")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "ID do lote invalido.")
 		return
 	}
 
-	// Verificar se o lote existe e se o usuario tem acesso
-	lote, err := h.loteRepo.FindByID(loteID)
+	// SEC-001 / GO-002: tecnico so entra se vinculado ao dono (authz central).
+	if _, _, err := h.az.Lote(c.Request.Context(), t.UserID, loteID, authz.Read); err != nil {
+		authz.Respond(c, err, h.logger)
+		return
+	}
+
+	conn, err := h.upgrader.Upgrade(c.Writer, c.Request, nil)
 	if err != nil {
-		if err == repository.ErrLoteNotFound {
-			dto.RespondNotFound(c, "Lote nao encontrado.")
-			return
-		}
-		h.logger.Error("Erro ao buscar lote para WebSocket", zap.Error(err))
-		dto.RespondInternalError(c, "Erro ao buscar lote.")
+		h.logger.Warn("falha no upgrade WebSocket", slog.String("user_id", t.UserID.String()), slog.Any("error", err))
 		return
 	}
 
-	// Verificar acesso: produtor do lote, tecnico vinculado ou colaborador
-	if lote.UsuarioID != userID {
-		acessoOk := false
-		// Verificar se e tecnico
-		if claims.Tipo == "tecnico" {
-			acessoOk = true
-		}
-		// Verificar se e colaborador da granja
-		if !acessoOk && lote.Galpao.GranjaID != nil {
-			_, colabErr := h.colaboradorRepo.UsuarioTemAcesso(*lote.Galpao.GranjaID, userID)
-			acessoOk = colabErr == nil
-		}
-		if !acessoOk {
-			dto.RespondForbidden(c, "Voce nao tem acesso a este lote.")
-			return
-		}
-	}
-
-	// Fazer upgrade para WebSocket
-	conn, err := upgrader.Upgrade(c.Writer, c.Request, nil)
-	if err != nil {
-		h.logger.Error("Erro ao fazer upgrade WebSocket",
-			zap.String("user_id", userID.String()),
-			zap.Error(err),
-		)
-		return
-	}
-
-	// Criar e registrar o client
-	client := ws.NewClient(h.hub, conn, userID.String(), loteIDStr, h.logger)
-
+	client := ws.NewClient(h.hub, conn, t.UserID.String(), loteID.String(), h.logger)
 	h.hub.Register(client)
-
-	// Iniciar goroutines de leitura e escrita
 	go client.WritePump()
 	go client.ReadPump()
 }
 
-// handleIncomingMessage processa mensagens recebidas via WebSocket.
-// Salva no banco e faz broadcast para os outros clients do lote.
+// podeConversar revalida, a cada mensagem, se o usuario ainda pode conversar no lote.
+func (h *WSHandler) podeConversar(userID, loteID uuid.UUID) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_, _, err := h.az.Lote(ctx, userID, loteID, authz.Chat)
+	return err == nil
+}
+
 func (h *WSHandler) handleIncomingMessage(client *ws.Client, data json.RawMessage) {
 	userID := ws.GetClientUserID(client)
 	loteID := ws.GetClientLoteID(client)
@@ -163,8 +142,8 @@ func (h *WSHandler) handleIncomingMessage(client *ws.Client, data json.RawMessag
 	var msgData WSMessageData
 	if err := json.Unmarshal(data, &msgData); err != nil {
 		h.logger.Warn("Dados de mensagem WebSocket invalidos",
-			zap.String("user_id", userID),
-			zap.Error(err),
+			slog.String("user_id", userID),
+			slog.Any("error", err),
 		)
 		return
 	}
@@ -175,8 +154,8 @@ func (h *WSHandler) handleIncomingMessage(client *ws.Client, data json.RawMessag
 	}
 	if !validTypes[msgData.Tipo] {
 		h.logger.Warn("Tipo de mensagem invalido via WebSocket",
-			zap.String("tipo", msgData.Tipo),
-			zap.String("user_id", userID),
+			slog.String("tipo", msgData.Tipo),
+			slog.String("user_id", userID),
 		)
 		return
 	}
@@ -184,12 +163,19 @@ func (h *WSHandler) handleIncomingMessage(client *ws.Client, data json.RawMessag
 	// Converter IDs
 	parsedUserID, err := uuid.Parse(userID)
 	if err != nil {
-		h.logger.Error("Erro ao parsear user_id do WebSocket", zap.Error(err))
+		h.logger.Error("Erro ao parsear user_id do WebSocket", slog.Any("error", err))
 		return
 	}
 	parsedLoteID, err := uuid.Parse(loteID)
 	if err != nil {
-		h.logger.Error("Erro ao parsear lote_id do WebSocket", zap.Error(err))
+		h.logger.Error("Erro ao parsear lote_id do WebSocket", slog.Any("error", err))
+		return
+	}
+
+	// Visualizador le, mas nao escreve; acesso revogado durante a conexao tambem bloqueia.
+	if !h.podeConversar(parsedUserID, parsedLoteID) {
+		h.logger.Warn("mensagem WebSocket recusada pela autorizacao",
+			slog.String("user_id", userID), slog.String("lote_id", loteID))
 		return
 	}
 
@@ -216,9 +202,9 @@ func (h *WSHandler) handleIncomingMessage(client *ws.Client, data json.RawMessag
 
 	if err := h.mensagemRepo.Create(&mensagem); err != nil {
 		h.logger.Error("Erro ao salvar mensagem via WebSocket",
-			zap.String("user_id", userID),
-			zap.String("lote_id", loteID),
-			zap.Error(err),
+			slog.String("user_id", userID),
+			slog.String("lote_id", loteID),
+			slog.Any("error", err),
 		)
 		return
 	}
@@ -251,8 +237,8 @@ func (h *WSHandler) handleIncomingMessage(client *ws.Client, data json.RawMessag
 	h.hub.BroadcastToLote(loteID, "message", response, "")
 
 	h.logger.Debug("Mensagem WebSocket processada",
-		zap.String("user_id", userID),
-		zap.String("lote_id", loteID),
-		zap.String("tipo", msgData.Tipo),
+		slog.String("user_id", userID),
+		slog.String("lote_id", loteID),
+		slog.String("tipo", msgData.Tipo),
 	)
 }

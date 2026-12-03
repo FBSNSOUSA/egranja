@@ -4,13 +4,14 @@ import (
 	"net/http"
 	"time"
 
+	"log/slog"
+
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
 	"github.com/FBSNSOUSA/egranja/backend/internal/service"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
-	"go.uber.org/zap"
 )
 
 // TecnicoHandler gerencia os endpoints exclusivos para tecnicos.
@@ -18,7 +19,7 @@ type TecnicoHandler struct {
 	loteRepo    *repository.LoteRepository
 	usuarioRepo *repository.UsuarioRepository
 	indicadores *service.IndicadoresService
-	logger      *zap.Logger
+	logger      *slog.Logger
 }
 
 // NewTecnicoHandler cria uma nova instancia de TecnicoHandler.
@@ -26,7 +27,7 @@ func NewTecnicoHandler(
 	loteRepo *repository.LoteRepository,
 	usuarioRepo *repository.UsuarioRepository,
 	indicadores *service.IndicadoresService,
-	logger *zap.Logger,
+	logger *slog.Logger,
 ) *TecnicoHandler {
 	return &TecnicoHandler{
 		loteRepo:    loteRepo,
@@ -38,12 +39,12 @@ func NewTecnicoHandler(
 
 // AlertaDTO representa um alerta para o tecnico.
 type AlertaDTO struct {
-	LoteID      uuid.UUID `json:"lote_id"`
-	GalpaoNome  string    `json:"galpao_nome"`
-	Tipo        string    `json:"tipo"`
-	Mensagem    string    `json:"mensagem"`
-	Prioridade  string    `json:"prioridade"`
-	DiasDeVida  int       `json:"dias_de_vida"`
+	LoteID     uuid.UUID `json:"lote_id"`
+	GalpaoNome string    `json:"galpao_nome"`
+	Tipo       string    `json:"tipo"`
+	Mensagem   string    `json:"mensagem"`
+	Prioridade string    `json:"prioridade"`
+	DiasDeVida int       `json:"dias_de_vida"`
 }
 
 // ListLotes godoc
@@ -64,7 +65,7 @@ func (h *TecnicoHandler) ListLotes(c *gin.Context) {
 	// Buscar produtores vinculados ao tecnico
 	produtores, err := h.usuarioRepo.FindProdutoresByTecnicoID(userID)
 	if err != nil {
-		h.logger.Error("Erro ao buscar produtores do tecnico", zap.Error(err))
+		h.logger.Error("Erro ao buscar produtores do tecnico", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao buscar produtores.")
 		return
 	}
@@ -81,7 +82,7 @@ func (h *TecnicoHandler) ListLotes(c *gin.Context) {
 
 	lotes, err := h.loteRepo.FindAtivosByUsuarios(produtorIDs)
 	if err != nil {
-		h.logger.Error("Erro ao listar lotes dos produtores", zap.Error(err))
+		h.logger.Error("Erro ao listar lotes dos produtores", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao listar lotes.")
 		return
 	}
@@ -133,7 +134,7 @@ func (h *TecnicoHandler) ListAlertas(c *gin.Context) {
 
 	produtores, err := h.usuarioRepo.FindProdutoresByTecnicoID(userID)
 	if err != nil {
-		h.logger.Error("Erro ao buscar produtores do tecnico", zap.Error(err))
+		h.logger.Error("Erro ao buscar produtores do tecnico", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao buscar produtores.")
 		return
 	}
@@ -150,7 +151,7 @@ func (h *TecnicoHandler) ListAlertas(c *gin.Context) {
 
 	lotes, err := h.loteRepo.FindAtivosByUsuarios(produtorIDs)
 	if err != nil {
-		h.logger.Error("Erro ao buscar lotes para alertas", zap.Error(err))
+		h.logger.Error("Erro ao buscar lotes para alertas", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao buscar alertas.")
 		return
 	}

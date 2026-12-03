@@ -4,9 +4,10 @@ import (
 	"context"
 	"time"
 
+	"log/slog"
+
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
 	"github.com/robfig/cron/v3"
-	"go.uber.org/zap"
 )
 
 // SchedulerService gerencia tarefas periodicas agendadas via cron.
@@ -17,7 +18,7 @@ type SchedulerService struct {
 	galpaoRepo   *repository.GalpaoRepository
 	loteRepo     *repository.LoteRepository
 	granjaRepo   *repository.GranjaRepository
-	logger       *zap.Logger
+	logger       *slog.Logger
 }
 
 // NewSchedulerService cria uma nova instancia de SchedulerService.
@@ -27,7 +28,7 @@ func NewSchedulerService(
 	galpaoRepo *repository.GalpaoRepository,
 	loteRepo *repository.LoteRepository,
 	granjaRepo *repository.GranjaRepository,
-	logger *zap.Logger,
+	logger *slog.Logger,
 ) *SchedulerService {
 	c := cron.New(cron.WithLocation(time.FixedZone("BRT", -3*60*60)))
 
@@ -47,24 +48,24 @@ func (s *SchedulerService) Start() {
 	// A cada 1h: buscar previsao do tempo para granjas com coordenadas
 	_, err := s.cron.AddFunc("0 * * * *", s.tarefaPrevisaoTempo)
 	if err != nil {
-		s.logger.Error("Erro ao agendar tarefa de previsao do tempo", zap.Error(err))
+		s.logger.Error("Erro ao agendar tarefa de previsao do tempo", slog.Any("error", err))
 	}
 
 	// A cada 6h: analise proativa de IA para lotes ativos
 	_, err = s.cron.AddFunc("0 */6 * * *", s.tarefaAnaliseIA)
 	if err != nil {
-		s.logger.Error("Erro ao agendar tarefa de analise IA", zap.Error(err))
+		s.logger.Error("Erro ao agendar tarefa de analise IA", slog.Any("error", err))
 	}
 
 	// A cada 24h as 06:00: gerar checklist diario (placeholder)
 	_, err = s.cron.AddFunc("0 6 * * *", s.tarefaChecklistDiario)
 	if err != nil {
-		s.logger.Error("Erro ao agendar tarefa de checklist diario", zap.Error(err))
+		s.logger.Error("Erro ao agendar tarefa de checklist diario", slog.Any("error", err))
 	}
 
 	s.cron.Start()
 	s.logger.Info("Scheduler de tarefas iniciado",
-		zap.Int("tarefas_agendadas", len(s.cron.Entries())),
+		slog.Int("tarefas_agendadas", len(s.cron.Entries())),
 	)
 }
 

@@ -1,113 +1,154 @@
 package config
 
 import (
-	"os"
+	"encoding/base64"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
-func TestLoadConfig_Defaults(t *testing.T) {
-	// Limpar variaveis de ambiente que poderiam interferir
-	envVars := []string{
-		"PORT", "GIN_MODE", "DATABASE_URL", "JWT_SECRET",
-		"JWT_ACCESS_EXPIRY", "JWT_REFRESH_EXPIRY", "BCRYPT_COST",
-		"STORAGE_ENDPOINT", "STORAGE_ACCESS_KEY", "STORAGE_SECRET_KEY",
-		"STORAGE_BUCKET", "STORAGE_USE_SSL", "GEMINI_API_KEY",
-		"GEMINI_MODEL", "GEMINI_MAX_CALLS_PER_USER_DAY",
-		"MQTT_BROKER_URL", "MQTT_TOPIC_PREFIX",
-		"WEATHER_PROVIDER", "WEATHER_CRON_SCHEDULE",
-	}
-	origValues := make(map[string]string)
-	for _, key := range envVars {
-		origValues[key] = os.Getenv(key)
-		os.Unsetenv(key)
-	}
-	defer func() {
-		for _, key := range envVars {
-			if v, ok := origValues[key]; ok && v != "" {
-				os.Setenv(key, v)
-			}
-		}
-	}()
-
-	cfg := Load()
-
-	assert.Equal(t, "8080", cfg.Port)
-	assert.Equal(t, "debug", cfg.GinMode)
-	assert.Equal(t, "postgres://postgres:postgres@localhost:5432/egranja?sslmode=disable", cfg.DatabaseURL)
-	assert.Equal(t, "chave-secreta-desenvolvimento", cfg.JWTSecret)
-	assert.Equal(t, 24*time.Hour, cfg.JWTAccessExpiry)
-	assert.Equal(t, 720*time.Hour, cfg.JWTRefreshExpiry)
-	assert.Equal(t, 12, cfg.BcryptCost)
-	assert.Equal(t, "localhost:9000", cfg.StorageEndpoint)
-	assert.Equal(t, "minioadmin", cfg.StorageAccessKey)
-	assert.Equal(t, "minioadmin", cfg.StorageSecretKey)
-	assert.Equal(t, "egranja-media", cfg.StorageBucket)
-	assert.False(t, cfg.StorageUseSSL)
-	assert.Equal(t, "gemini-2.0-flash", cfg.GeminiModel)
-	assert.Equal(t, 100, cfg.GeminiMaxCallsPerUserDay)
-	assert.Equal(t, "tcp://localhost:1883", cfg.MQTTBrokerURL)
-	assert.Equal(t, "egranja/", cfg.MQTTTopicPrefix)
-	assert.Equal(t, "open-meteo", cfg.WeatherProvider)
-	assert.Equal(t, "0 6,18 * * *", cfg.WeatherCronSchedule)
+var envKeys = []string{
+	"APP_ENV", "PORT", "DATABASE_URL", "JWT_SECRET", "JWT_ACCESS_EXPIRY", "JWT_REFRESH_EXPIRY",
+	"BCRYPT_COST", "STORAGE_ACCESS_KEY", "STORAGE_SECRET_KEY", "STORAGE_USE_SSL",
+	"GEMINI_MAX_CALLS_PER_USER_DAY", "CORS_ALLOWED_ORIGINS", "TRUSTED_PROXIES", "AI_MASTER_KEY",
+	"LOG_FORMAT", "LOG_LEVEL",
 }
 
-func TestLoadConfig_FromEnv(t *testing.T) {
-	// Configurar variaveis de ambiente customizadas
-	os.Setenv("PORT", "3000")
-	os.Setenv("GIN_MODE", "release")
-	os.Setenv("JWT_SECRET", "meu-segredo-producao")
-	os.Setenv("JWT_ACCESS_EXPIRY", "1h")
-	os.Setenv("JWT_REFRESH_EXPIRY", "168h")
-	os.Setenv("BCRYPT_COST", "14")
-	os.Setenv("STORAGE_USE_SSL", "true")
-	os.Setenv("GEMINI_MAX_CALLS_PER_USER_DAY", "50")
+// cleanEnv zera as variaveis usadas pelo Load durante o teste.
+func cleanEnv(t *testing.T) {
+	t.Helper()
+	for _, k := range envKeys {
+		t.Setenv(k, "")
+	}
+}
 
-	defer func() {
-		os.Unsetenv("PORT")
-		os.Unsetenv("GIN_MODE")
-		os.Unsetenv("JWT_SECRET")
-		os.Unsetenv("JWT_ACCESS_EXPIRY")
-		os.Unsetenv("JWT_REFRESH_EXPIRY")
-		os.Unsetenv("BCRYPT_COST")
-		os.Unsetenv("STORAGE_USE_SSL")
-		os.Unsetenv("GEMINI_MAX_CALLS_PER_USER_DAY")
-	}()
+func validMasterKey() string {
+	return base64.StdEncoding.EncodeToString([]byte(strings.Repeat("k", 32)))
+}
 
+func TestLoad_DevelopmentDefaults(t *testing.T) {
+	cleanEnv(t)
 	cfg := Load()
 
+	assert.Equal(t, EnvDevelopment, cfg.AppEnv)
+	assert.Equal(t, "8080", cfg.Port)
+	assert.Equal(t, "debug", cfg.GinMode())
+	assert.Equal(t, 30*time.Minute, cfg.JWTAccessExpiry, "D12: access de 30 min")
+	assert.Equal(t, 30*24*time.Hour, cfg.JWTRefreshExpiry, "D12: refresh de 30 dias")
+	assert.Equal(t, "text", cfg.LogFormat)
+	assert.NotEmpty(t, cfg.DatabaseURL)
+	// SEC-003: em dev sem JWT_SECRET, o segredo e aleatorio (nenhum default fixo).
+	assert.True(t, cfg.GeneratedJWTSecret())
+	assert.GreaterOrEqual(t, len(cfg.JWTSecret), MinJWTSecretLen)
+	assert.NotEqual(t, cfg.JWTSecret, Load().JWTSecret, "cada processo gera um segredo diferente")
+	// SEC-008: sem credencial padrao de storage.
+	assert.Empty(t, cfg.StorageAccessKey)
+	assert.Empty(t, cfg.StorageSecretKey)
+	assert.Equal(t, []string{"http://localhost:*", "http://127.0.0.1:*"}, cfg.CORSOrigins)
+	require.NoError(t, cfg.Validate())
+}
+
+func TestLoad_FromEnv(t *testing.T) {
+	cleanEnv(t)
+	t.Setenv("PORT", "3000")
+	t.Setenv("JWT_ACCESS_EXPIRY", "15m")
+	t.Setenv("JWT_REFRESH_EXPIRY", "168h")
+	t.Setenv("BCRYPT_COST", "14")
+	t.Setenv("STORAGE_USE_SSL", "true")
+	t.Setenv("CORS_ALLOWED_ORIGINS", "https://app.egranja.com.br, https://admin.egranja.com.br ,")
+	t.Setenv("TRUSTED_PROXIES", "10.0.0.1,10.0.0.2")
+
+	cfg := Load()
 	assert.Equal(t, "3000", cfg.Port)
-	assert.Equal(t, "release", cfg.GinMode)
-	assert.Equal(t, "meu-segredo-producao", cfg.JWTSecret)
-	assert.Equal(t, 1*time.Hour, cfg.JWTAccessExpiry)
+	assert.Equal(t, 15*time.Minute, cfg.JWTAccessExpiry)
 	assert.Equal(t, 168*time.Hour, cfg.JWTRefreshExpiry)
 	assert.Equal(t, 14, cfg.BcryptCost)
 	assert.True(t, cfg.StorageUseSSL)
-	assert.Equal(t, 50, cfg.GeminiMaxCallsPerUserDay)
+	assert.Equal(t, []string{"https://app.egranja.com.br", "https://admin.egranja.com.br"}, cfg.CORSOrigins)
+	assert.Equal(t, []string{"10.0.0.1", "10.0.0.2"}, cfg.TrustedProxies)
 }
 
-func TestGetEnvInt_InvalidValue(t *testing.T) {
-	os.Setenv("TEST_INT", "abc")
-	defer os.Unsetenv("TEST_INT")
+func TestValidate_ProductionRequiresSecrets(t *testing.T) {
+	cleanEnv(t)
+	t.Setenv("APP_ENV", "production")
+	cfg := Load()
 
-	result := getEnvInt("TEST_INT", 42)
-	assert.Equal(t, 42, result)
+	err := cfg.Validate()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "JWT_SECRET")
+	assert.Contains(t, err.Error(), "DATABASE_URL")
+	assert.Contains(t, err.Error(), "AI_MASTER_KEY")
+	assert.Equal(t, "release", cfg.GinMode())
+	assert.Equal(t, "json", cfg.LogFormat)
+	assert.False(t, cfg.GeneratedJWTSecret())
 }
 
-func TestGetEnvBool_InvalidValue(t *testing.T) {
-	os.Setenv("TEST_BOOL", "nao")
-	defer os.Unsetenv("TEST_BOOL")
+func TestValidate_ProductionOK(t *testing.T) {
+	cleanEnv(t)
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("DATABASE_URL", "postgres://u:p@db:5432/egranja")
+	t.Setenv("JWT_SECRET", strings.Repeat("x", 48))
+	t.Setenv("AI_MASTER_KEY", validMasterKey())
+	t.Setenv("CORS_ALLOWED_ORIGINS", "https://app.egranja.com.br")
 
-	result := getEnvBool("TEST_BOOL", true)
-	assert.True(t, result)
+	require.NoError(t, Load().Validate())
 }
 
-func TestParseDuration_InvalidValue(t *testing.T) {
-	os.Setenv("TEST_DUR", "invalido")
-	defer os.Unsetenv("TEST_DUR")
+func TestValidate_RejectsWildcardCORSOutsideDev(t *testing.T) {
+	cleanEnv(t)
+	t.Setenv("APP_ENV", "staging")
+	t.Setenv("DATABASE_URL", "postgres://u:p@db:5432/egranja")
+	t.Setenv("JWT_SECRET", strings.Repeat("x", 48))
+	t.Setenv("AI_MASTER_KEY", validMasterKey())
+	t.Setenv("CORS_ALLOWED_ORIGINS", "*")
 
-	result := parseDuration("TEST_DUR", 5*time.Minute)
-	assert.Equal(t, 5*time.Minute, result)
+	err := Load().Validate()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "CORS_ALLOWED_ORIGINS")
+}
+
+func TestValidate_InvalidAppEnv(t *testing.T) {
+	cleanEnv(t)
+	t.Setenv("APP_ENV", "prod")
+	err := Load().Validate()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "APP_ENV")
+}
+
+func TestValidateJWTSecret(t *testing.T) {
+	cases := map[string]bool{
+		"":                              false,
+		"curto":                         false,
+		"chave-secreta-desenvolvimento": false,
+		"chave-secreta-segura-trocar-em-producao": false,
+		strings.Repeat("a", 31):                   false,
+		strings.Repeat("a", 32):                   true,
+	}
+	for secret, ok := range cases {
+		err := ValidateJWTSecret(secret)
+		if ok {
+			assert.NoError(t, err, "segredo %q deveria passar", secret)
+		} else {
+			assert.Error(t, err, "segredo %q deveria falhar", secret)
+		}
+	}
+}
+
+func TestValidateMasterKey(t *testing.T) {
+	assert.NoError(t, ValidateMasterKey(validMasterKey()))
+	assert.Error(t, ValidateMasterKey(""))
+	assert.Error(t, ValidateMasterKey("nao-e-base64!!"))
+	assert.Error(t, ValidateMasterKey(base64.StdEncoding.EncodeToString([]byte("16-bytes-apenas!"))))
+}
+
+func TestEnvParsersFallback(t *testing.T) {
+	t.Setenv("TEST_INT", "abc")
+	t.Setenv("TEST_BOOL", "nao")
+	t.Setenv("TEST_DUR", "invalido")
+	assert.Equal(t, 42, getEnvInt("TEST_INT", 42))
+	assert.True(t, getEnvBool("TEST_BOOL", true))
+	assert.Equal(t, 5*time.Minute, parseDuration("TEST_DUR", 5*time.Minute))
 }

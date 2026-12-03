@@ -5,21 +5,22 @@ import (
 	"fmt"
 	"time"
 
+	"log/slog"
+
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
 	mqtt "github.com/eclipse/paho.mqtt.golang"
 	"github.com/google/uuid"
-	"go.uber.org/zap"
 )
 
 // SensorPayload representa o payload JSON recebido de um sensor IoT.
 type SensorPayload struct {
-	Temperatura   *float64  `json:"temperatura,omitempty"`
-	Umidade       *float64  `json:"umidade,omitempty"`
-	CO2           *float64  `json:"co2,omitempty"`
-	Amonia        *float64  `json:"amonia,omitempty"`
-	Luminosidade  *float64  `json:"luminosidade,omitempty"`
-	Timestamp     string    `json:"timestamp,omitempty"`
+	Temperatura  *float64 `json:"temperatura,omitempty"`
+	Umidade      *float64 `json:"umidade,omitempty"`
+	CO2          *float64 `json:"co2,omitempty"`
+	Amonia       *float64 `json:"amonia,omitempty"`
+	Luminosidade *float64 `json:"luminosidade,omitempty"`
+	Timestamp    string   `json:"timestamp,omitempty"`
 }
 
 // AlertaIoT representa um alerta gerado por leitura IoT fora do range.
@@ -32,14 +33,14 @@ type AlertaIoT struct {
 
 // MQTTService gerencia a conexao MQTT para leitura de sensores IoT.
 type MQTTService struct {
-	client   mqtt.Client
-	iotRepo  *repository.IoTRepository
-	logger   *zap.Logger
+	client      mqtt.Client
+	iotRepo     *repository.IoTRepository
+	logger      *slog.Logger
 	topicPrefix string
 }
 
 // NewMQTTService cria uma nova instancia de MQTTService e conecta ao broker.
-func NewMQTTService(broker, user, pass, topicPrefix string, iotRepo *repository.IoTRepository, logger *zap.Logger) *MQTTService {
+func NewMQTTService(broker, user, pass, topicPrefix string, iotRepo *repository.IoTRepository, logger *slog.Logger) *MQTTService {
 	svc := &MQTTService{
 		iotRepo:     iotRepo,
 		logger:      logger,
@@ -58,7 +59,7 @@ func NewMQTTService(broker, user, pass, topicPrefix string, iotRepo *repository.
 		SetConnectRetry(true).
 		SetConnectRetryInterval(10 * time.Second).
 		SetConnectionLostHandler(func(_ mqtt.Client, err error) {
-			logger.Warn("Conexao MQTT perdida", zap.Error(err))
+			logger.Warn("Conexao MQTT perdida", slog.Any("error", err))
 		}).
 		SetOnConnectHandler(func(c mqtt.Client) {
 			logger.Info("Conectado ao broker MQTT")
@@ -72,13 +73,13 @@ func NewMQTTService(broker, user, pass, topicPrefix string, iotRepo *repository.
 
 	client := mqtt.NewClient(opts)
 	token := client.Connect()
-	if token.WaitTimeout(10 * time.Second) && token.Error() != nil {
-		logger.Error("Erro ao conectar ao broker MQTT", zap.Error(token.Error()))
+	if token.WaitTimeout(10*time.Second) && token.Error() != nil {
+		logger.Error("Erro ao conectar ao broker MQTT", slog.Any("error", token.Error()))
 		return svc
 	}
 
 	svc.client = client
-	logger.Info("Servico MQTT inicializado", zap.String("broker", broker))
+	logger.Info("Servico MQTT inicializado", slog.String("broker", broker))
 
 	return svc
 }
@@ -88,33 +89,33 @@ func (s *MQTTService) subscribe(c mqtt.Client) {
 	topic := s.topicPrefix + "+/+/sensors"
 	token := c.Subscribe(topic, 1, s.handleMessage)
 	if token.WaitTimeout(5*time.Second) && token.Error() != nil {
-		s.logger.Error("Erro ao inscrever no topico MQTT", zap.String("topic", topic), zap.Error(token.Error()))
+		s.logger.Error("Erro ao inscrever no topico MQTT", slog.String("topic", topic), slog.Any("error", token.Error()))
 		return
 	}
-	s.logger.Info("Inscrito no topico MQTT", zap.String("topic", topic))
+	s.logger.Info("Inscrito no topico MQTT", slog.String("topic", topic))
 }
 
 // handleMessage processa mensagens recebidas dos sensores.
 func (s *MQTTService) handleMessage(_ mqtt.Client, msg mqtt.Message) {
-	s.logger.Debug("Mensagem MQTT recebida", zap.String("topic", msg.Topic()), zap.ByteString("payload", msg.Payload()))
+	s.logger.Debug("Mensagem MQTT recebida", slog.String("topic", msg.Topic()), slog.Int("bytes", len(msg.Payload())))
 
 	// Extrair galpaoID do topico: egranja/{galpaoID}/{sensorType}/sensors
 	parts := splitTopic(msg.Topic())
 	if len(parts) < 4 {
-		s.logger.Warn("Topico MQTT com formato invalido", zap.String("topic", msg.Topic()))
+		s.logger.Warn("Topico MQTT com formato invalido", slog.String("topic", msg.Topic()))
 		return
 	}
 
 	galpaoIDStr := parts[1]
 	galpaoID, err := uuid.Parse(galpaoIDStr)
 	if err != nil {
-		s.logger.Warn("GalpaoID invalido no topico MQTT", zap.String("galpao_id", galpaoIDStr))
+		s.logger.Warn("GalpaoID invalido no topico MQTT", slog.String("galpao_id", galpaoIDStr))
 		return
 	}
 
 	var payload SensorPayload
 	if err := json.Unmarshal(msg.Payload(), &payload); err != nil {
-		s.logger.Warn("Payload MQTT invalido", zap.Error(err))
+		s.logger.Warn("Payload MQTT invalido", slog.Any("error", err))
 		return
 	}
 
@@ -156,7 +157,7 @@ func (s *MQTTService) handleMessage(_ mqtt.Client, msg mqtt.Message) {
 		}
 
 		if err := s.iotRepo.Create(reading); err != nil {
-			s.logger.Error("Erro ao salvar leitura IoT", zap.Error(err), zap.String("sensor", tipo))
+			s.logger.Error("Erro ao salvar leitura IoT", slog.Any("error", err), slog.String("sensor", tipo))
 			continue
 		}
 
@@ -164,10 +165,10 @@ func (s *MQTTService) handleMessage(_ mqtt.Client, msg mqtt.Message) {
 		alertas := s.verificarAlertasSensor(tipo, *valor)
 		for _, alerta := range alertas {
 			s.logger.Warn("Alerta IoT detectado",
-				zap.String("galpao_id", galpaoID.String()),
-				zap.String("sensor", alerta.SensorTipo),
-				zap.Float64("valor", alerta.Valor),
-				zap.String("mensagem", alerta.Mensagem),
+				slog.String("galpao_id", galpaoID.String()),
+				slog.String("sensor", alerta.SensorTipo),
+				slog.Float64("valor", alerta.Valor),
+				slog.String("mensagem", alerta.Mensagem),
 			)
 		}
 	}

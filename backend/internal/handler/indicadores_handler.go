@@ -3,23 +3,24 @@ package handler
 import (
 	"net/http"
 
+	"log/slog"
+
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
 	"github.com/FBSNSOUSA/egranja/backend/internal/service"
 	"github.com/gin-gonic/gin"
-	"go.uber.org/zap"
 )
 
 // IndicadoresHandler gerencia os endpoints de indicadores zootecnicos.
 type IndicadoresHandler struct {
 	indicadores *service.IndicadoresService
 	loteRepo    *repository.LoteRepository
-	logger      *zap.Logger
+	logger      *slog.Logger
 }
 
 // NewIndicadoresHandler cria uma nova instancia de IndicadoresHandler.
-func NewIndicadoresHandler(indicadores *service.IndicadoresService, loteRepo *repository.LoteRepository, logger *zap.Logger) *IndicadoresHandler {
+func NewIndicadoresHandler(indicadores *service.IndicadoresService, loteRepo *repository.LoteRepository, logger *slog.Logger) *IndicadoresHandler {
 	return &IndicadoresHandler{
 		indicadores: indicadores,
 		loteRepo:    loteRepo,
@@ -51,7 +52,7 @@ func (h *IndicadoresHandler) Get(c *gin.Context) {
 
 	indicadores, err := h.indicadores.Calcular(lote)
 	if err != nil {
-		h.logger.Error("Erro ao calcular indicadores", zap.Error(err))
+		h.logger.Error("Erro ao calcular indicadores", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao calcular indicadores.")
 		return
 	}

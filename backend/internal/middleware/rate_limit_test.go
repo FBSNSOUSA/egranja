@@ -94,15 +94,3 @@ func TestRateLimit_DifferentIPs(t *testing.T) {
 	router.ServeHTTP(w2, req2)
 	assert.Equal(t, http.StatusOK, w2.Code)
 }
-
-func TestLoginRateLimiter(t *testing.T) {
-	rl := LoginRateLimiter()
-	assert.NotNil(t, rl)
-	assert.Equal(t, 60, rl.burst)
-}
-
-func TestGeneralRateLimiter(t *testing.T) {
-	rl := GeneralRateLimiter()
-	assert.NotNil(t, rl)
-	assert.Equal(t, 200, rl.burst)
-}

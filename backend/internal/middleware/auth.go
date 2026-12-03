@@ -1,13 +1,15 @@
 package middleware
 
 import (
+	"errors"
+	"log/slog"
 	"net/http"
 	"strings"
 
+	"github.com/FBSNSOUSA/egranja/backend/internal/auth"
+	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/gin-gonic/gin"
-	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
-	"go.uber.org/zap"
 )
 
 const (
@@ -17,89 +19,42 @@ const (
 	ContextKeyUserTipo = "user_tipo"
 )
 
-// JWTClaims representa os claims do JWT do eGranja.
-type JWTClaims struct {
-	UserID uuid.UUID `json:"user_id"`
-	Tipo   string    `json:"tipo"`
-	jwt.RegisteredClaims
-}
+// Tipos de usuario (D10).
+const (
+	TipoAdmin    = "admin"
+	TipoProdutor = "produtor"
+	TipoTecnico  = "tecnico"
+)
 
-// AuthMiddleware retorna um middleware Gin que valida o token JWT
-// no header Authorization (Bearer <token>).
-func AuthMiddleware(jwtSecret string, logger *zap.Logger) gin.HandlerFunc {
+// AuthMiddleware valida o access token no header Authorization (Bearer).
+// Refresh tokens e tokens de outro emissor/audiencia sao recusados (D12, SEC-004).
+func AuthMiddleware(tm *auth.TokenManager, logger *slog.Logger) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		authHeader := c.GetHeader("Authorization")
 		if authHeader == "" {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
-				"success": false,
-				"error": gin.H{
-					"code":    "UNAUTHORIZED",
-					"message": "Token de autenticacao nao fornecido.",
-				},
-			})
+			dto.AbortError(c, http.StatusUnauthorized, dto.CodeUnauthorized, "Token de autenticacao nao fornecido.")
 			return
 		}
 
-		// Extrair o token do header "Bearer <token>"
 		parts := strings.SplitN(authHeader, " ", 2)
-		if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
-				"success": false,
-				"error": gin.H{
-					"code":    "UNAUTHORIZED",
-					"message": "Formato de token invalido. Use: Bearer <token>.",
-				},
-			})
+		if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") || strings.TrimSpace(parts[1]) == "" {
+			dto.AbortError(c, http.StatusUnauthorized, dto.CodeUnauthorized, "Formato de token invalido. Use: Bearer <token>.")
 			return
 		}
 
-		tokenString := parts[1]
-
-		// Parsear e validar o token
-		claims := &JWTClaims{}
-		token, err := jwt.ParseWithClaims(tokenString, claims, func(token *jwt.Token) (interface{}, error) {
-			// Validar o metodo de assinatura
-			if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
-				return nil, jwt.ErrSignatureInvalid
-			}
-			return []byte(jwtSecret), nil
-		})
-
+		claims, err := tm.ParseAccess(strings.TrimSpace(parts[1]))
 		if err != nil {
-			logger.Debug("Falha ao validar JWT", zap.Error(err))
-			code := "TOKEN_INVALID"
-			message := "Token invalido."
-
-			if err == jwt.ErrTokenExpired {
-				code = "TOKEN_EXPIRED"
-				message = "Token expirado. Renove usando o refresh token."
+			if errors.Is(err, auth.ErrTokenExpired) {
+				dto.AbortError(c, http.StatusUnauthorized, dto.CodeTokenExpired, "Token expirado. Renove usando o refresh token.")
+				return
 			}
-
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
-				"success": false,
-				"error": gin.H{
-					"code":    code,
-					"message": message,
-				},
-			})
+			logger.Debug("access token recusado", slog.String("motivo", err.Error()))
+			dto.AbortError(c, http.StatusUnauthorized, dto.CodeTokenInvalid, "Token invalido.")
 			return
 		}
 
-		if !token.Valid {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
-				"success": false,
-				"error": gin.H{
-					"code":    "TOKEN_INVALID",
-					"message": "Token invalido.",
-				},
-			})
-			return
-		}
-
-		// Setar o user_id e tipo no contexto do Gin
 		c.Set(ContextKeyUserID, claims.UserID)
 		c.Set(ContextKeyUserTipo, claims.Tipo)
-
 		c.Next()
 	}
 }
@@ -124,34 +79,20 @@ func GetUserTipoFromContext(c *gin.Context) (string, bool) {
 	return tipo, ok
 }
 
-// RequireTipo retorna um middleware que exige um tipo especifico de usuario.
+// RequireTipo exige um dos tipos de usuario informados.
 func RequireTipo(tipos ...string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		tipo, ok := GetUserTipoFromContext(c)
 		if !ok {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
-				"success": false,
-				"error": gin.H{
-					"code":    "UNAUTHORIZED",
-					"message": "Usuario nao autenticado.",
-				},
-			})
+			dto.AbortError(c, http.StatusUnauthorized, dto.CodeUnauthorized, "Usuario nao autenticado.")
 			return
 		}
-
 		for _, t := range tipos {
 			if tipo == t {
 				c.Next()
 				return
 			}
 		}
-
-		c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
-			"success": false,
-			"error": gin.H{
-				"code":    "FORBIDDEN",
-				"message": "Acesso nao permitido para seu tipo de usuario.",
-			},
-		})
+		dto.AbortError(c, http.StatusForbidden, dto.CodeForbidden, "Acesso nao permitido para seu tipo de usuario.")
 	}
 }

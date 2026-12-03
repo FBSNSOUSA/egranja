@@ -38,8 +38,8 @@ func (r *CustoRepository) FindByLote(loteID uuid.UUID) ([]model.CustoLote, error
 }
 
 // Delete remove um custo pelo ID.
-func (r *CustoRepository) Delete(id uuid.UUID) error {
-	result := r.db.Delete(&model.CustoLote{}, "id = ?", id)
+func (r *CustoRepository) Delete(loteID, id uuid.UUID) error {
+	result := r.db.Delete(&model.CustoLote{}, "id = ? AND lote_id = ?", id, loteID)
 	if result.Error != nil {
 		return result.Error
 	}

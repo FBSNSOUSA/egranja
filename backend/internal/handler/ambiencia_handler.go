@@ -4,23 +4,24 @@ import (
 	"net/http"
 	"time"
 
+	"log/slog"
+
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
 	"github.com/gin-gonic/gin"
-	"go.uber.org/zap"
 )
 
 // AmbienciaHandler gerencia os endpoints de registros ambientais.
 type AmbienciaHandler struct {
 	ambienciaRepo *repository.AmbienciaRepository
 	loteRepo      *repository.LoteRepository
-	logger        *zap.Logger
+	logger        *slog.Logger
 }
 
 // NewAmbienciaHandler cria uma nova instancia de AmbienciaHandler.
-func NewAmbienciaHandler(ambienciaRepo *repository.AmbienciaRepository, loteRepo *repository.LoteRepository, logger *zap.Logger) *AmbienciaHandler {
+func NewAmbienciaHandler(ambienciaRepo *repository.AmbienciaRepository, loteRepo *repository.LoteRepository, logger *slog.Logger) *AmbienciaHandler {
 	return &AmbienciaHandler{
 		ambienciaRepo: ambienciaRepo,
 		loteRepo:      loteRepo,
@@ -63,7 +64,7 @@ func (h *AmbienciaHandler) List(c *gin.Context) {
 
 	registros, total, err := h.ambienciaRepo.FindByLote(lote.ID, page, perPage)
 	if err != nil {
-		h.logger.Error("Erro ao listar registros ambientais", zap.Error(err))
+		h.logger.Error("Erro ao listar registros ambientais", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao listar registros ambientais.")
 		return
 	}
@@ -121,7 +122,7 @@ func (h *AmbienciaHandler) Create(c *gin.Context) {
 	}
 
 	if err := h.ambienciaRepo.Create(&registro); err != nil {
-		h.logger.Error("Erro ao registrar ambiencia", zap.Error(err))
+		h.logger.Error("Erro ao registrar ambiencia", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao registrar ambiencia.")
 		return
 	}

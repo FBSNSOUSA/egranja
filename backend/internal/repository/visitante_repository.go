@@ -66,10 +66,10 @@ func (r *VisitanteRepository) FindByGranja(granjaID uuid.UUID, page, perPage int
 	return visitantes, total, nil
 }
 
-// RegistrarSaida registra a saida de um visitante.
-func (r *VisitanteRepository) RegistrarSaida(id uuid.UUID) error {
+// RegistrarSaida registra a saida de um visitante da granja informada (SEC-012).
+func (r *VisitanteRepository) RegistrarSaida(id, granjaID uuid.UUID) error {
 	now := time.Now()
-	result := r.db.Model(&model.Visitante{}).Where("id = ?", id).Update("data_saida", now)
+	result := r.db.Model(&model.Visitante{}).Where("id = ? AND granja_id = ?", id, granjaID).Update("data_saida", now)
 	if result.Error != nil {
 		return result.Error
 	}

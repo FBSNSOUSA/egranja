@@ -1,0 +1,427 @@
+// Package seed cria as contas de teste e dados de exemplo do ambiente de
+// desenvolvimento (D14). As credenciais estao em
+// docs/refatoracao/CREDENCIAIS_TESTE.md e sao exclusivamente de desenvolvimento.
+//
+// Nunca roda fora de APP_ENV=development (cmd/seed recusa) e nao faz parte
+// das migrations.
+package seed
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"math"
+	"math/rand"
+	"time"
+
+	"github.com/FBSNSOUSA/egranja/backend/internal/model"
+	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
+	"github.com/FBSNSOUSA/egranja/backend/internal/service"
+	"github.com/google/uuid"
+	"gorm.io/gorm"
+)
+
+// Conta descreve uma conta de teste.
+type Conta struct {
+	Papel string
+	Nome  string
+	Email string
+	Senha string
+	Tipo  string
+}
+
+// Contas de desenvolvimento. NAO usar em nenhum outro ambiente.
+var (
+	Admin         = Conta{"admin", "Administradora eGranja", "admin@egranja.dev", "Admin@Dev2026", model.TipoAdmin}
+	Produtor1     = Conta{"produtor (A)", "Joao Produtor", "joao.produtor@egranja.dev", "Produtor1@Dev2026", model.TipoProdutor}
+	Produtor2     = Conta{"produtor (B)", "Maria Produtora", "maria.produtora@egranja.dev", "Produtor2@Dev2026", model.TipoProdutor}
+	Tecnico       = Conta{"tecnico vinculado ao produtor A", "Carlos Tecnico", "carlos.tecnico@egranja.dev", "Tecnico@Dev2026", model.TipoTecnico}
+	Visualizadora = Conta{"colaboradora visualizadora da granja do produtor A", "Ana Visualizadora", "ana.visualizadora@egranja.dev", "Visual@Dev2026", model.TipoProdutor}
+)
+
+// Todas lista as contas na ordem do documento de credenciais.
+func Todas() []Conta { return []Conta{Admin, Produtor1, Produtor2, Tecnico, Visualizadora} }
+
+// ErrJaAplicado indica que o seed ja existe no banco.
+var ErrJaAplicado = errors.New("seed de desenvolvimento ja aplicado")
+
+// Resultado expoe os IDs criados (usado pelos testes de integracao).
+type Resultado struct {
+	Usuarios      map[string]uuid.UUID // por e-mail
+	GranjaA       uuid.UUID
+	GranjaB       uuid.UUID
+	GalpaoA1      uuid.UUID
+	GalpaoA2      uuid.UUID
+	GalpaoB1      uuid.UUID
+	LoteAtivoA    uuid.UUID
+	LoteFinalA    uuid.UUID
+	LoteAtivoB    uuid.UUID
+	PesagemA      uuid.UUID // uma pesagem do lote ativo de A
+	PesagemB      uuid.UUID // uma pesagem do lote ativo de B
+	MensagemA     uuid.UUID // mensagem do tecnico no lote de A
+	VisitanteA    uuid.UUID
+	VisitanteB    uuid.UUID
+	CustoA        uuid.UUID
+	CustoB        uuid.UUID
+	RecipientA    uuid.UUID
+	RecipientB    uuid.UUID
+	DiasLoteAtivo int
+}
+
+// Options ajusta o seed.
+type Options struct {
+	// BcryptCost (padrao 10; os testes usam 4 para ficar rapido).
+	BcryptCost int
+	// Hoje permite fixar a data de referencia (padrao: data atual UTC).
+	Hoje time.Time
+}
+
+// Run cria tudo numa transacao. Se a conta admin ja existir, devolve ErrJaAplicado.
+func Run(ctx context.Context, db *gorm.DB, opt Options) (*Resultado, error) {
+	if opt.BcryptCost == 0 {
+		opt.BcryptCost = 10
+	}
+	if opt.Hoje.IsZero() {
+		opt.Hoje = time.Now().UTC()
+	}
+	hoje := time.Date(opt.Hoje.Year(), opt.Hoje.Month(), opt.Hoje.Day(), 0, 0, 0, 0, time.UTC)
+
+	var n int64
+	if err := db.WithContext(ctx).Model(&model.Usuario{}).Where("lower(login) = ?", Admin.Email).Count(&n).Error; err != nil {
+		return nil, err
+	}
+	if n > 0 {
+		return nil, ErrJaAplicado
+	}
+
+	res := &Resultado{Usuarios: map[string]uuid.UUID{}}
+	err := db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		s := &seeder{tx: tx, res: res, rnd: rand.New(rand.NewSource(20261203)), hoje: hoje}
+		return s.run(opt.BcryptCost)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return res, nil
+}
+
+type seeder struct {
+	tx   *gorm.DB
+	res  *Resultado
+	rnd  *rand.Rand
+	hoje time.Time
+}
+
+func (s *seeder) create(v interface{}) error { return s.tx.Create(v).Error }
+
+func (s *seeder) run(cost int) error {
+	// ── Usuarios ────────────────────────────────────────────────────────
+	tel := map[string]string{
+		Produtor1.Email: "(49) 99900-0001", Produtor2.Email: "(49) 99900-0002",
+		Tecnico.Email: "(49) 99900-0003", Visualizadora.Email: "(49) 99900-0004",
+	}
+	for _, c := range Todas() {
+		u := model.Usuario{Login: c.Email, Email: c.Email, Nome: c.Nome, Tipo: c.Tipo, Ativo: true, Telefone: tel[c.Email]}
+		if err := u.SetPassword(c.Senha, cost); err != nil {
+			return err
+		}
+		if err := s.create(&u); err != nil {
+			return fmt.Errorf("usuario %s: %w", c.Email, err)
+		}
+		s.res.Usuarios[c.Email] = u.ID
+	}
+	pA, pB := s.res.Usuarios[Produtor1.Email], s.res.Usuarios[Produtor2.Email]
+	tec, vis := s.res.Usuarios[Tecnico.Email], s.res.Usuarios[Visualizadora.Email]
+
+	if err := s.create(&model.TecnicoProdutor{TecnicoID: tec, ProdutorID: pA}); err != nil {
+		return err
+	}
+
+	// ── Granjas e galpoes (com GPS) ─────────────────────────────────────
+	f := func(v float64) *float64 { return &v }
+	i := func(v int) *int { return &v }
+	str := func(v string) *string { return &v }
+
+	gA := model.Granja{UsuarioID: pA, Nome: "Granja Boa Vista", Endereco: "Linha Sao Roque, km 12", Cidade: "Chapeco", Estado: "SC", Latitude: f(-27.0964), Longitude: f(-52.6183)}
+	gB := model.Granja{UsuarioID: pB, Nome: "Granja Santa Rita", Endereco: "Estrada Geral Tamandua, s/n", Cidade: "Concordia", Estado: "SC", Latitude: f(-27.2335), Longitude: f(-52.0278)}
+	for _, g := range []*model.Granja{&gA, &gB} {
+		if err := s.create(g); err != nil {
+			return err
+		}
+	}
+	s.res.GranjaA, s.res.GranjaB = gA.ID, gB.ID
+
+	if err := s.create(&model.GranjaColaborador{GranjaID: gA.ID, UsuarioID: vis, Permissao: "visualizador", ConvidadoPor: pA}); err != nil {
+		return err
+	}
+
+	galpao := func(dono uuid.UUID, granja uuid.UUID, nome string, lat, lon float64, cap int, vent string) (*model.Galpao, error) {
+		g := &model.Galpao{
+			UsuarioID: dono, GranjaID: &granja, Nome: nome, Capacidade: i(cap),
+			Latitude: f(lat), Longitude: f(lon), OrientacaoGraus: i(90),
+			ComprimentoM: f(150), LarguraM: f(16), TipoVentilacao: str(vent), LadoCortinas: str("ambos"),
+		}
+		return g, s.create(g)
+	}
+	a1, err := galpao(pA, gA.ID, "Aviario 1", -27.09612, -52.61795, 28000, "tunel")
+	if err != nil {
+		return err
+	}
+	a2, err := galpao(pA, gA.ID, "Aviario 2", -27.09668, -52.61860, 28000, "dark_house")
+	if err != nil {
+		return err
+	}
+	b1, err := galpao(pB, gB.ID, "Aviario Principal", -27.23331, -52.02755, 22000, "convencional")
+	if err != nil {
+		return err
+	}
+	s.res.GalpaoA1, s.res.GalpaoA2, s.res.GalpaoB1 = a1.ID, a2.ID, b1.ID
+
+	// ── Lotes ────────────────────────────────────────────────────────────
+	const diasAtivo = 24
+	s.res.DiasLoteAtivo = diasAtivo
+	loteAtivoA, err := s.lote(pA, a1.ID, s.hoje.AddDate(0, 0, -diasAtivo), 25000, "Cobb 500", "Misto")
+	if err != nil {
+		return err
+	}
+	s.res.LoteAtivoA = loteAtivoA.ID
+	if s.res.PesagemA, err = s.registrosDiarios(loteAtivoA, diasAtivo, true); err != nil {
+		return err
+	}
+
+	alojFinal := s.hoje.AddDate(0, 0, -95)
+	loteFinalA, err := s.lote(pA, a2.ID, alojFinal, 26000, "Ross 308", "Macho")
+	if err != nil {
+		return err
+	}
+	s.res.LoteFinalA = loteFinalA.ID
+	if _, err := s.registrosDiarios(loteFinalA, 42, false); err != nil {
+		return err
+	}
+	if err := s.finalizar(loteFinalA, 42); err != nil {
+		return err
+	}
+
+	loteAtivoB, err := s.lote(pB, b1.ID, s.hoje.AddDate(0, 0, -10), 20000, "Ross 308", "Femea")
+	if err != nil {
+		return err
+	}
+	s.res.LoteAtivoB = loteAtivoB.ID
+	if s.res.PesagemB, err = s.registrosDiarios(loteAtivoB, 10, false); err != nil {
+		return err
+	}
+
+	// ── Dados de apoio (chat, visitantes, custos, WhatsApp) ─────────────
+	return s.apoio(loteAtivoA, loteAtivoB, gA.ID, gB.ID, pA, tec)
+}
+
+func (s *seeder) lote(dono, galpao uuid.UUID, aloj time.Time, qtd int, linhagem, sexo string) (*model.Lote, error) {
+	l := &model.Lote{
+		UsuarioID: dono, GalpaoID: galpao, DataAlojamento: aloj, DataPrevistaAbate: aloj.AddDate(0, 0, 42),
+		Quantidade: qtd, Tipo: sexo, Linhagem: &linhagem, PesoInicialG: 42, Status: "ativo",
+	}
+	return l, s.create(l)
+}
+
+// pesoAlvo aproxima a curva de crescimento de frango de corte (gramas).
+func pesoAlvo(dia int) float64 {
+	// Gompertz ajustada para ~2,9 kg aos 42 dias.
+	return 42 + 4200*math.Exp(-math.Exp(-0.048*(float64(dia)-31.5)))
+}
+
+// consumoDiaG e o consumo de racao por ave no dia (gramas).
+func consumoDiaG(dia int) float64 {
+	return math.Min(15+5.3*float64(dia), 230)
+}
+
+// registrosDiarios cria mortalidade, racao, agua, ambiencia e checklist de cada
+// dia, pesagens ave a ave nos dias 7, 14, 21... e entregas de racao. Devolve o
+// ID da ultima pesagem criada.
+func (s *seeder) registrosDiarios(l *model.Lote, dias int, checklist bool) (uuid.UUID, error) {
+	vivas := l.Quantidade
+	var ultimaPesagem uuid.UUID
+	causas := []string{"Indefinida", "Refugo", "Morte Subita", "Problemas Locomotores", "Ascite", "Onfalite"}
+
+	// Entregas de racao: inicial, crescimento e (se o lote passar de 21 dias) finalizacao.
+	entregas := []struct {
+		dia int
+		kg  float64
+		tp  string
+	}{{0, 18000, "Pre-Inicial"}, {8, 32000, "Inicial"}, {20, 45000, "Crescimento"}}
+	if dias > 30 {
+		entregas = append(entregas, struct {
+			dia int
+			kg  float64
+			tp  string
+		}{30, 60000, "Finalizacao"})
+	}
+	for _, e := range entregas {
+		if e.dia > dias {
+			continue
+		}
+		var tipo model.TipoRacao
+		var tipoID *uuid.UUID
+		if err := s.tx.Where("nome = ?", e.tp).First(&tipo).Error; err == nil {
+			tipoID = &tipo.ID
+		}
+		forn, lr := "Cooperativa Alfa Racoes", fmt.Sprintf("RC-%s-%02d", l.ID.String()[:4], e.dia)
+		fr := model.FeedReceipt{LoteID: l.ID, TipoRacaoID: tipoID, QuantidadeKg: e.kg, DataRecebimento: l.DataAlojamento.AddDate(0, 0, e.dia), Fornecedor: &forn, LoteRacao: &lr, Origem: "compra"}
+		if err := s.create(&fr); err != nil {
+			return uuid.Nil, err
+		}
+	}
+
+	for d := 1; d <= dias; d++ {
+		data := l.DataAlojamento.AddDate(0, 0, d)
+
+		// Mortalidade: mais alta na 1a semana, depois ~0,03-0,06%/dia.
+		taxa := 0.0004
+		if d <= 7 {
+			taxa = 0.0012
+		}
+		mortos := int(math.Round(float64(vivas) * taxa * (0.6 + 0.8*s.rnd.Float64())))
+		if mortos > 0 {
+			obs := "Registro de rotina"
+			m := model.Mortalidade{LoteID: l.ID, Data: data, Quantidade: mortos, Causa: causas[s.rnd.Intn(len(causas))], Observacao: &obs}
+			if err := s.create(&m); err != nil {
+				return uuid.Nil, err
+			}
+			vivas -= mortos
+		}
+
+		consumoKg := math.Round(consumoDiaG(d)*float64(vivas)/1000*100) / 100
+		if err := s.create(&model.FeedConsumption{LoteID: l.ID, Data: data, QuantidadeKg: consumoKg}); err != nil {
+			return uuid.Nil, err
+		}
+		if err := s.create(&model.WaterConsumption{LoteID: l.ID, Data: data, QuantidadeLitros: math.Round(consumoKg*1.8*100) / 100}); err != nil {
+			return uuid.Nil, err
+		}
+
+		tAlvo := math.Max(33-0.4*float64(d), 21)
+		tmin, tmax := tAlvo-1.5-s.rnd.Float64(), tAlvo+1.5+s.rnd.Float64()
+		umin, umax := 55+5*s.rnd.Float64(), 68+6*s.rnd.Float64()
+		amb := model.RegistroAmbiental{LoteID: l.ID, Data: data, TemperaturaMin: &tmin, TemperaturaMax: &tmax, UmidadeMin: &umin, UmidadeMax: &umax, Origem: "manual"}
+		if err := s.create(&amb); err != nil {
+			return uuid.Nil, err
+		}
+
+		if checklist {
+			itens, _ := json.Marshal([]map[string]interface{}{
+				{"descricao": "Verificar bebedouros", "completado": true},
+				{"descricao": "Verificar comedouros", "completado": true},
+				{"descricao": "Revirar cama nas areas umidas", "completado": d%3 != 0},
+				{"descricao": "Conferir temperatura e cortinas", "completado": true},
+			})
+			if err := s.create(&model.Checklist{LoteID: l.ID, Data: data, Itens: itens, Completado: d%3 != 0}); err != nil {
+				return uuid.Nil, err
+			}
+		}
+
+		if d%7 == 0 || d == dias {
+			id, err := s.pesagemAveAAve(l.ID, data, d)
+			if err != nil {
+				return uuid.Nil, err
+			}
+			ultimaPesagem = id
+		}
+	}
+	return ultimaPesagem, nil
+}
+
+// pesagemAveAAve cria 50 itens individuais (quantidade 1, peso em gramas) com
+// dispersao de ~8% em torno da curva, o que permite CV e uniformidade (D24).
+func (s *seeder) pesagemAveAAve(loteID uuid.UUID, data time.Time, dia int) (uuid.UUID, error) {
+	alvo := pesoAlvo(dia)
+	p := model.Pesagem{LoteID: loteID, Data: data}
+	for k := 0; k < 50; k++ {
+		peso := math.Round(alvo * (1 + 0.08*s.rnd.NormFloat64()))
+		if peso < 30 {
+			peso = 30
+		}
+		p.Items = append(p.Items, model.PesagemItem{Quantidade: 1, Peso: peso, PesoMedio: peso})
+		p.QuantidadeTotal++
+		p.PesoTotal += peso
+	}
+	p.CalculaPesoMedio()
+	return p.ID, s.create(&p)
+}
+
+func (s *seeder) finalizar(l *model.Lote, idade int) error {
+	var mortos int64
+	if err := s.tx.Model(&model.Mortalidade{}).Where("lote_id = ?", l.ID).Select("COALESCE(SUM(quantidade),0)").Scan(&mortos).Error; err != nil {
+		return err
+	}
+	entregues := l.Quantidade - int(mortos) - 35 // refugos no carregamento
+	data := l.DataAlojamento.AddDate(0, 0, idade)
+	pesoTotal := math.Round(float64(entregues)*pesoAlvo(idade)/1000*1000) / 1000 // kg
+	return s.tx.Model(l).Updates(map[string]interface{}{
+		"status": "finalizado", "data_finalizacao": data,
+		"aves_entregues": entregues, "peso_total_entregue": pesoTotal,
+	}).Error
+}
+
+func (s *seeder) apoio(la, lb *model.Lote, gA, gB, pA, tec uuid.UUID) error {
+	txt := func(v string) *string { return &v }
+	agora := s.hoje.Add(9 * time.Hour)
+
+	msgs := []model.Mensagem{
+		{LoteID: la.ID, RemetenteID: pA, Tipo: "texto", Conteudo: txt("Bom dia, Carlos. A mortalidade subiu um pouco ontem no fundo do aviario."), CreatedAt: agora.Add(-26 * time.Hour)},
+		{LoteID: la.ID, RemetenteID: tec, Tipo: "texto", Conteudo: txt("Bom dia, Joao. Confira a temperatura no fundo e a altura dos bebedouros. Passo ai amanha."), CreatedAt: agora.Add(-25 * time.Hour)},
+	}
+	for k := range msgs {
+		if err := s.create(&msgs[k]); err != nil {
+			return err
+		}
+	}
+	s.res.MensagemA = msgs[1].ID
+
+	doc := "***.***.789-01"
+	va := model.Visitante{GranjaID: gA, Nome: "Pedro Assistencia Tecnica", Documento: &doc, Origem: txt("Cooperativa Alfa"), Motivo: txt("Visita tecnica"), DataEntrada: agora.Add(-48 * time.Hour)}
+	vb := model.Visitante{GranjaID: gB, Nome: "Transportadora Rapida", Origem: txt("Concordia"), Motivo: txt("Entrega de racao"), DataEntrada: agora.Add(-72 * time.Hour)}
+	for _, v := range []*model.Visitante{&va, &vb} {
+		if err := s.create(v); err != nil {
+			return err
+		}
+	}
+	s.res.VisitanteA, s.res.VisitanteB = va.ID, vb.ID
+
+	data := s.hoje.AddDate(0, 0, -5)
+	ca := model.CustoLote{LoteID: la.ID, Categoria: "energia", Descricao: txt("Conta de energia"), Valor: 2850.40, Data: &data}
+	cb := model.CustoLote{LoteID: lb.ID, Categoria: "cama", Descricao: txt("Maravalha"), Valor: 1900.00, Data: &data}
+	for _, c := range []*model.CustoLote{&ca, &cb} {
+		if err := s.create(c); err != nil {
+			return err
+		}
+	}
+	s.res.CustoA, s.res.CustoB = ca.ID, cb.ID
+
+	ra := model.WhatsappRecipient{LoteID: la.ID, Numero: "5549999000101", Nome: txt("Integradora Alfa")}
+	rb := model.WhatsappRecipient{LoteID: lb.ID, Numero: "5549999000202", Nome: txt("Integradora Beta")}
+	for _, r := range []*model.WhatsappRecipient{&ra, &rb} {
+		if err := s.create(r); err != nil {
+			return err
+		}
+	}
+	s.res.RecipientA, s.res.RecipientB = ra.ID, rb.ID
+
+	resp := "Joao Produtor"
+	vac := model.Vacinacao{LoteID: la.ID, Data: la.DataAlojamento.AddDate(0, 0, 7), Vacina: "Gumboro (D78)", ViaAdministracao: txt("agua"), Responsavel: &resp}
+	if err := s.create(&vac); err != nil {
+		return err
+	}
+
+	// Trilha de auditoria: evento de alojamento dos lotes ativos (como faz o POST /lotes).
+	bc := service.NewBlockchainService(repository.NewRastreabilidadeRepository(s.tx), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	for _, l := range []*model.Lote{la, lb} {
+		if err := bc.RegistrarEvento(l.ID, "alojamento", map[string]interface{}{
+			"quantidade": l.Quantidade, "tipo": l.Tipo, "linhagem": l.Linhagem,
+			"data_alojamento": l.DataAlojamento.Format("2006-01-02"), "peso_inicial_g": l.PesoInicialG,
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
+}

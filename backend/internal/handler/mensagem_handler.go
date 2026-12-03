@@ -6,6 +6,9 @@ import (
 	"net/http"
 	"time"
 
+	"log/slog"
+
+	"github.com/FBSNSOUSA/egranja/backend/internal/authz"
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
@@ -13,7 +16,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
 	"github.com/google/uuid"
-	"go.uber.org/zap"
 )
 
 // MensagemHandler gerencia os endpoints de mensagens (chat).
@@ -21,11 +23,12 @@ type MensagemHandler struct {
 	mensagemRepo *repository.MensagemRepository
 	loteRepo     *repository.LoteRepository
 	validate     *validator.Validate
-	logger       *zap.Logger
+	az           *authz.Authorizer
+	logger       *slog.Logger
 }
 
 // NewMensagemHandler cria uma nova instancia de MensagemHandler.
-func NewMensagemHandler(mensagemRepo *repository.MensagemRepository, loteRepo *repository.LoteRepository, logger *zap.Logger) *MensagemHandler {
+func NewMensagemHandler(mensagemRepo *repository.MensagemRepository, loteRepo *repository.LoteRepository, logger *slog.Logger) *MensagemHandler {
 	return &MensagemHandler{
 		mensagemRepo: mensagemRepo,
 		loteRepo:     loteRepo,
@@ -61,7 +64,7 @@ func (h *MensagemHandler) List(c *gin.Context) {
 
 	mensagens, total, err := h.mensagemRepo.FindByLote(lote.ID, page, perPage)
 	if err != nil {
-		h.logger.Error("Erro ao listar mensagens", zap.Error(err))
+		h.logger.Error("Erro ao listar mensagens", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao listar mensagens.")
 		return
 	}
@@ -142,7 +145,7 @@ func (h *MensagemHandler) Create(c *gin.Context) {
 	}
 
 	if err := h.mensagemRepo.Create(&mensagem); err != nil {
-		h.logger.Error("Erro ao enviar mensagem", zap.Error(err))
+		h.logger.Error("Erro ao enviar mensagem", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao enviar mensagem.")
 		return
 	}
@@ -168,7 +171,7 @@ func (h *MensagemHandler) Create(c *gin.Context) {
 // @Success      200 {object} dto.SuccessResponse
 // @Router       /mensagens/{mid}/lida [patch]
 func (h *MensagemHandler) MarcarLida(c *gin.Context) {
-	_, ok := middleware.GetUserIDFromContext(c)
+	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
 		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
 		return
@@ -180,12 +183,23 @@ func (h *MensagemHandler) MarcarLida(c *gin.Context) {
 		return
 	}
 
-	if err := h.mensagemRepo.MarcarLida(mid); err != nil {
+	// SEC-025: so quem le o lote marca a mensagem, e nunca a propria.
+	msg, err := h.az.Mensagem(c.Request.Context(), userID, mid, authz.Read)
+	if err != nil {
+		authz.Respond(c, err, h.logger)
+		return
+	}
+	if msg.RemetenteID == userID {
+		dto.RespondError(c, http.StatusUnprocessableEntity, "OWN_MESSAGE", "O remetente nao marca a propria mensagem como lida.")
+		return
+	}
+
+	if err := h.mensagemRepo.MarcarLida(msg.ID); err != nil {
 		if errors.Is(err, repository.ErrMensagemNotFound) {
 			dto.RespondNotFound(c, "Mensagem nao encontrada.")
 			return
 		}
-		h.logger.Error("Erro ao marcar mensagem como lida", zap.Error(err))
+		h.logger.Error("Erro ao marcar mensagem como lida", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao marcar mensagem como lida.")
 		return
 	}
@@ -235,7 +249,7 @@ func (h *MensagemHandler) CriarVisita(c *gin.Context) {
 	}
 
 	if err := h.mensagemRepo.Create(&mensagem); err != nil {
-		h.logger.Error("Erro ao registrar visita", zap.Error(err))
+		h.logger.Error("Erro ao registrar visita", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao registrar visita.")
 		return
 	}

@@ -7,9 +7,10 @@ import (
 	"strconv"
 	"time"
 
+	"log/slog"
+
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
-	"go.uber.org/zap"
 )
 
 // RelatorioService gerencia a geracao de relatorios.
@@ -22,7 +23,7 @@ type RelatorioService struct {
 	custoRepo       *repository.CustoRepository
 	remuneracaoRepo *repository.RemuneracaoRepository
 	indicadores     *IndicadoresService
-	logger          *zap.Logger
+	logger          *slog.Logger
 }
 
 // NewRelatorioService cria uma nova instancia de RelatorioService.
@@ -35,7 +36,7 @@ func NewRelatorioService(
 	custoRepo *repository.CustoRepository,
 	remuneracaoRepo *repository.RemuneracaoRepository,
 	indicadores *IndicadoresService,
-	logger *zap.Logger,
+	logger *slog.Logger,
 ) *RelatorioService {
 	return &RelatorioService{
 		loteRepo:        loteRepo,
@@ -78,7 +79,7 @@ func (s *RelatorioService) GerarFechamento(lote *model.Lote) (*FechamentoData, e
 	// Indicadores
 	indicadores, err := s.indicadores.Calcular(lote)
 	if err != nil {
-		s.logger.Error("Erro ao calcular indicadores para fechamento", zap.Error(err))
+		s.logger.Error("Erro ao calcular indicadores para fechamento", slog.Any("error", err))
 		return nil, err
 	}
 

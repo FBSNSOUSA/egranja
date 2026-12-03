@@ -8,11 +8,12 @@ import (
 	"net/http"
 	"time"
 
+	"log/slog"
+
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
 	"github.com/google/uuid"
-	"go.uber.org/zap"
 )
 
 // PrevisaoTempo contém os dados brutos da previsão do tempo.
@@ -85,11 +86,11 @@ type openMeteoResponse struct {
 type ClimaService struct {
 	httpClient *http.Client
 	climaRepo  *repository.ClimaRepository
-	logger     *zap.Logger
+	logger     *slog.Logger
 }
 
 // NewClimaService cria uma nova instancia de ClimaService.
-func NewClimaService(climaRepo *repository.ClimaRepository, logger *zap.Logger) *ClimaService {
+func NewClimaService(climaRepo *repository.ClimaRepository, logger *slog.Logger) *ClimaService {
 	return &ClimaService{
 		httpClient: &http.Client{
 			Timeout: 10 * time.Second,
@@ -197,7 +198,7 @@ func (s *ClimaService) SalvarPrevisao(granjaID uuid.UUID, previsao *PrevisaoTemp
 	for _, d := range previsao.Diaria {
 		data, err := time.Parse("2006-01-02", d.Data)
 		if err != nil {
-			s.logger.Warn("Data invalida na previsao", zap.String("data", d.Data))
+			s.logger.Warn("Data invalida na previsao", slog.String("data", d.Data))
 			continue
 		}
 
@@ -212,7 +213,7 @@ func (s *ClimaService) SalvarPrevisao(granjaID uuid.UUID, previsao *PrevisaoTemp
 		}
 
 		if err := s.climaRepo.Upsert(p); err != nil {
-			s.logger.Error("Erro ao salvar previsao do tempo", zap.Error(err))
+			s.logger.Error("Erro ao salvar previsao do tempo", slog.Any("error", err))
 			continue
 		}
 	}

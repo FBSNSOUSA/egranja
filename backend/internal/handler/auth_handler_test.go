@@ -5,205 +5,100 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"reflect"
 	"testing"
 
-	ut "github.com/go-playground/universal-translator"
+	"github.com/FBSNSOUSA/egranja/backend/internal/logging"
+	"github.com/FBSNSOUSA/egranja/backend/internal/service"
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
-func init() {
-	gin.SetMode(gin.TestMode)
+// Estes testes usam o AuthHandler real (QA-002). Os casos que chegam ao banco
+// (login, refresh, logout, cadastro) estao em internal/server, com Postgres.
+
+func init() { gin.SetMode(gin.TestMode) }
+
+type errBody struct {
+	Error struct {
+		Code    string                 `json:"code"`
+		Message string                 `json:"message"`
+		Details map[string]interface{} `json:"details"`
+	} `json:"error"`
 }
 
-func TestLoginHandler_BadRequest_EmptyBody(t *testing.T) {
-	router := gin.New()
-	router.POST("/auth/login", func(c *gin.Context) {
-		var req struct {
-			Login string `json:"login"`
-			Senha string `json:"senha"`
-		}
+func authRouter() *gin.Engine {
+	// O service nao e alcancado nos casos de validacao abaixo.
+	h := NewAuthHandler(&service.AuthService{}, logging.Discard())
+	r := gin.New()
+	r.POST("/login", h.Login)
+	r.POST("/register", h.Register)
+	r.POST("/reset", h.ResetPassword)
+	return r
+}
 
-		if err := c.ShouldBindJSON(&req); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{
-				"success": false,
-				"error": gin.H{
-					"code":    "BAD_REQUEST",
-					"message": "Corpo da requisicao invalido.",
-				},
-			})
-			return
-		}
-	})
-
-	req, _ := http.NewRequest("POST", "/auth/login", bytes.NewBufferString("invalid json"))
+func post(t *testing.T, r *gin.Engine, path, body string) (*httptest.ResponseRecorder, errBody) {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodPost, path, bytes.NewBufferString(body))
 	req.Header.Set("Content-Type", "application/json")
-
 	w := httptest.NewRecorder()
-	router.ServeHTTP(w, req)
+	r.ServeHTTP(w, req)
+	var eb errBody
+	_ = json.Unmarshal(w.Body.Bytes(), &eb)
+	return w, eb
+}
 
+func TestLogin_CorpoInvalido(t *testing.T) {
+	w, eb := post(t, authRouter(), "/login", "nao-e-json")
 	assert.Equal(t, http.StatusBadRequest, w.Code)
-
-	var resp map[string]interface{}
-	err := json.Unmarshal(w.Body.Bytes(), &resp)
-	assert.NoError(t, err)
-	assert.Equal(t, false, resp["success"])
+	assert.Equal(t, "BAD_REQUEST", eb.Error.Code)
+	assert.NotEmpty(t, eb.Error.Message)
+	assert.NotContains(t, w.Body.String(), `"success"`, "erro segue o formato {error:{...}}")
 }
 
-func TestLoginHandler_BadRequest_MissingFields(t *testing.T) {
-	router := gin.New()
-	router.POST("/auth/login", func(c *gin.Context) {
-		var req struct {
-			Login string `json:"login" binding:"required"`
-			Senha string `json:"senha" binding:"required"`
-		}
-
-		if err := c.ShouldBindJSON(&req); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{
-				"success": false,
-				"error": gin.H{
-					"code":    "BAD_REQUEST",
-					"message": "Corpo da requisicao invalido.",
-				},
-			})
-			return
-		}
-
-		c.JSON(http.StatusOK, gin.H{"success": true})
-	})
-
-	// Sem campo "senha"
-	body := `{"login":"jose"}`
-	req, _ := http.NewRequest("POST", "/auth/login", bytes.NewBufferString(body))
-	req.Header.Set("Content-Type", "application/json")
-
-	w := httptest.NewRecorder()
-	router.ServeHTTP(w, req)
-
-	assert.Equal(t, http.StatusBadRequest, w.Code)
+func TestLogin_CamposObrigatorios(t *testing.T) {
+	w, eb := post(t, authRouter(), "/login", `{}`)
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+	assert.Equal(t, "VALIDATION_ERROR", eb.Error.Code)
+	fields, ok := eb.Error.Details["fields"].(map[string]interface{})
+	require.True(t, ok, "details.fields deve listar os campos")
+	assert.Contains(t, fields, "Login")
+	assert.Contains(t, fields, "Senha")
 }
 
-func TestLoginHandler_ValidBody(t *testing.T) {
-	router := gin.New()
-	router.POST("/auth/login", func(c *gin.Context) {
-		var req struct {
-			Login string `json:"login" binding:"required"`
-			Senha string `json:"senha" binding:"required"`
-		}
-
-		if err := c.ShouldBindJSON(&req); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"success": false})
-			return
-		}
-
-		assert.Equal(t, "jose.silva", req.Login)
-		assert.Equal(t, "senha123", req.Senha)
-
-		c.JSON(http.StatusOK, gin.H{
-			"success": true,
-			"data": gin.H{
-				"access_token": "mock-token",
-				"token_type":   "Bearer",
-			},
-		})
-	})
-
-	body := `{"login":"jose.silva","senha":"senha123"}`
-	req, _ := http.NewRequest("POST", "/auth/login", bytes.NewBufferString(body))
-	req.Header.Set("Content-Type", "application/json")
-
-	w := httptest.NewRecorder()
-	router.ServeHTTP(w, req)
-
-	assert.Equal(t, http.StatusOK, w.Code)
-
-	var resp map[string]interface{}
-	err := json.Unmarshal(w.Body.Bytes(), &resp)
-	assert.NoError(t, err)
-	assert.Equal(t, true, resp["success"])
+func TestRegister_SenhaCurtaRecusada(t *testing.T) {
+	w, eb := post(t, authRouter(), "/register",
+		`{"nome":"Fulano","email":"f@x.com","telefone":"49999990000","senha":"1234567"}`)
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+	assert.Contains(t, eb.Error.Details["fields"], "Senha")
 }
 
-func TestLoginHandler_Unauthorized(t *testing.T) {
-	router := gin.New()
-	router.POST("/auth/login", func(c *gin.Context) {
-		var req struct {
-			Login string `json:"login" binding:"required"`
-			Senha string `json:"senha" binding:"required"`
-		}
-
-		if err := c.ShouldBindJSON(&req); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"success": false})
-			return
-		}
-
-		// Simula senha errada
-		c.JSON(http.StatusUnauthorized, gin.H{
-			"success": false,
-			"error": gin.H{
-				"code":    "INVALID_CREDENTIALS",
-				"message": "Usuario ou senha incorretos.",
-			},
-		})
-	})
-
-	body := `{"login":"jose.silva","senha":"senhaerrada"}`
-	req, _ := http.NewRequest("POST", "/auth/login", bytes.NewBufferString(body))
-	req.Header.Set("Content-Type", "application/json")
-
-	w := httptest.NewRecorder()
-	router.ServeHTTP(w, req)
-
-	assert.Equal(t, http.StatusUnauthorized, w.Code)
-	assert.Contains(t, w.Body.String(), "INVALID_CREDENTIALS")
+func TestResetPassword_Validacao(t *testing.T) {
+	w, eb := post(t, authRouter(), "/reset", `{"token":"","nova_senha":"curta"}`)
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+	assert.Equal(t, "VALIDATION_ERROR", eb.Error.Code)
 }
 
-func TestTranslateValidationError_Required(t *testing.T) {
-	result := translateValidationError(&mockFieldError{tag: "required", field: "Login"})
-	assert.Contains(t, result, "obrigatorio")
+func TestTranslateValidationError(t *testing.T) {
+	type req struct {
+		Nome  string `validate:"required"`
+		Login string `validate:"min=3"`
+		Texto string `validate:"max=2"`
+		Tipo  string `validate:"oneof=a b"`
+		Email string `validate:"email"`
+		Qtd   int    `validate:"gt=0"`
+	}
+	err := validator.New().Struct(req{Login: "ab", Texto: "abc", Tipo: "c", Email: "x"})
+	require.Error(t, err)
+	msgs := map[string]string{}
+	for _, fe := range err.(validator.ValidationErrors) {
+		msgs[fe.Field()] = translateValidationError(fe)
+	}
+	assert.Equal(t, "Nome e obrigatorio.", msgs["Nome"])
+	assert.Equal(t, "Login deve ter no minimo 3 caracteres.", msgs["Login"])
+	assert.Equal(t, "Texto deve ter no maximo 2 caracteres.", msgs["Texto"])
+	assert.Equal(t, "Tipo deve ser um dos valores: a b.", msgs["Tipo"])
+	assert.Equal(t, "Email deve ser um email valido.", msgs["Email"])
+	assert.Equal(t, "Qtd deve ser maior que 0.", msgs["Qtd"])
 }
-
-func TestTranslateValidationError_Min(t *testing.T) {
-	result := translateValidationError(&mockFieldError{tag: "min", field: "Senha", param: "6"})
-	assert.Contains(t, result, "6")
-	assert.Contains(t, result, "minimo")
-}
-
-func TestTranslateValidationError_Max(t *testing.T) {
-	result := translateValidationError(&mockFieldError{tag: "max", field: "Login", param: "100"})
-	assert.Contains(t, result, "100")
-	assert.Contains(t, result, "maximo")
-}
-
-func TestTranslateValidationError_Oneof(t *testing.T) {
-	result := translateValidationError(&mockFieldError{tag: "oneof", field: "Tipo", param: "produtor tecnico"})
-	assert.Contains(t, result, "produtor tecnico")
-}
-
-func TestTranslateValidationError_Default(t *testing.T) {
-	result := translateValidationError(&mockFieldError{tag: "uuid", field: "ID"})
-	assert.Contains(t, result, "invalido")
-}
-
-// mockFieldError implementa validator.FieldError para testes
-type mockFieldError struct {
-	tag   string
-	field string
-	param string
-}
-
-var _ validator.FieldError = (*mockFieldError)(nil)
-
-func (m *mockFieldError) Tag() string                            { return m.tag }
-func (m *mockFieldError) ActualTag() string                      { return m.tag }
-func (m *mockFieldError) Namespace() string                      { return "" }
-func (m *mockFieldError) StructNamespace() string                { return "" }
-func (m *mockFieldError) Field() string                          { return m.field }
-func (m *mockFieldError) StructField() string                    { return m.field }
-func (m *mockFieldError) Value() interface{}                     { return nil }
-func (m *mockFieldError) Param() string                          { return m.param }
-func (m *mockFieldError) Kind() reflect.Kind                     { return reflect.String }
-func (m *mockFieldError) Type() reflect.Type                     { return reflect.TypeOf("") }
-func (m *mockFieldError) Translate(utrans ut.Translator) string  { return "" }
-func (m *mockFieldError) Error() string                          { return m.field + " " + m.tag }

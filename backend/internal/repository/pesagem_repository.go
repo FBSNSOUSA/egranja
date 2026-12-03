@@ -47,10 +47,10 @@ func (r *PesagemRepository) Create(pesagem *model.Pesagem) error {
 	})
 }
 
-// FindByID busca uma pesagem pelo ID com seus items.
-func (r *PesagemRepository) FindByID(id uuid.UUID) (*model.Pesagem, error) {
+// FindByID busca uma pesagem do lote pelo ID, com os itens (SEC-009).
+func (r *PesagemRepository) FindByID(loteID, id uuid.UUID) (*model.Pesagem, error) {
 	var pesagem model.Pesagem
-	result := r.db.Preload("Items").Where("id = ?", id).First(&pesagem)
+	result := r.db.Preload("Items").Where("id = ? AND lote_id = ?", id, loteID).First(&pesagem)
 	if result.Error != nil {
 		if errors.Is(result.Error, gorm.ErrRecordNotFound) {
 			return nil, ErrPesagemNotFound

@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"time"
 
+	"log/slog"
+
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
@@ -13,7 +15,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
 	"github.com/google/uuid"
-	"go.uber.org/zap"
 )
 
 // PesagemHandler gerencia os endpoints de pesagens.
@@ -22,11 +23,11 @@ type PesagemHandler struct {
 	loteRepo    *repository.LoteRepository
 	blockchain  *service.BlockchainService
 	validate    *validator.Validate
-	logger      *zap.Logger
+	logger      *slog.Logger
 }
 
 // NewPesagemHandler cria uma nova instancia de PesagemHandler.
-func NewPesagemHandler(pesagemRepo *repository.PesagemRepository, loteRepo *repository.LoteRepository, blockchain *service.BlockchainService, logger *zap.Logger) *PesagemHandler {
+func NewPesagemHandler(pesagemRepo *repository.PesagemRepository, loteRepo *repository.LoteRepository, blockchain *service.BlockchainService, logger *slog.Logger) *PesagemHandler {
 	return &PesagemHandler{
 		pesagemRepo: pesagemRepo,
 		loteRepo:    loteRepo,
@@ -63,7 +64,7 @@ func (h *PesagemHandler) List(c *gin.Context) {
 
 	pesagens, total, err := h.pesagemRepo.FindByLote(lote.ID, page, perPage)
 	if err != nil {
-		h.logger.Error("Erro ao listar pesagens", zap.Error(err))
+		h.logger.Error("Erro ao listar pesagens", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao listar pesagens.")
 		return
 	}
@@ -154,7 +155,7 @@ func (h *PesagemHandler) Create(c *gin.Context) {
 	pesagem.CalculaPesoMedio()
 
 	if err := h.pesagemRepo.Create(&pesagem); err != nil {
-		h.logger.Error("Erro ao criar pesagem", zap.Error(err))
+		h.logger.Error("Erro ao criar pesagem", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao criar pesagem.")
 		return
 	}
@@ -190,7 +191,7 @@ func (h *PesagemHandler) Get(c *gin.Context) {
 		return
 	}
 
-	_, err := getLoteAutenticadoHelper(c, h.loteRepo, userID, h.logger)
+	lote, err := getLoteAutenticadoHelper(c, h.loteRepo, userID, h.logger)
 	if err != nil {
 		return
 	}
@@ -201,13 +202,13 @@ func (h *PesagemHandler) Get(c *gin.Context) {
 		return
 	}
 
-	pesagem, err := h.pesagemRepo.FindByID(pid)
+	pesagem, err := h.pesagemRepo.FindByID(lote.ID, pid)
 	if err != nil {
 		if errors.Is(err, repository.ErrPesagemNotFound) {
 			dto.RespondNotFound(c, "Pesagem nao encontrada.")
 			return
 		}
-		h.logger.Error("Erro ao buscar pesagem", zap.Error(err))
+		h.logger.Error("Erro ao buscar pesagem", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao buscar pesagem.")
 		return
 	}
@@ -237,41 +238,4 @@ func buildPesagemResponse(p *model.Pesagem) dto.PesagemResponse {
 	}
 
 	return resp
-}
-
-// getLoteAutenticadoHelper e uma funcao helper para buscar e validar lote.
-// Verifica se o usuario e proprietario do lote OU colaborador da granja do galpao.
-func getLoteAutenticadoHelper(c *gin.Context, loteRepo *repository.LoteRepository, userID uuid.UUID, logger *zap.Logger, colaboradorRepo ...*repository.GranjaColaboradorRepository) (*model.Lote, error) {
-	id, err := uuid.Parse(c.Param("id"))
-	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "ID do lote invalido.")
-		return nil, err
-	}
-
-	lote, err := loteRepo.FindByID(id)
-	if err != nil {
-		if errors.Is(err, repository.ErrLoteNotFound) {
-			dto.RespondNotFound(c, "Lote nao encontrado.")
-			return nil, err
-		}
-		logger.Error("Erro ao buscar lote", zap.Error(err))
-		dto.RespondInternalError(c, "Erro ao buscar lote.")
-		return nil, err
-	}
-
-	// Proprietario direto
-	if lote.UsuarioID == userID {
-		return lote, nil
-	}
-
-	// Verificar acesso via colaboracao na granja do galpao
-	if len(colaboradorRepo) > 0 && colaboradorRepo[0] != nil && lote.Galpao.GranjaID != nil {
-		_, colabErr := colaboradorRepo[0].UsuarioTemAcesso(*lote.Galpao.GranjaID, userID)
-		if colabErr == nil {
-			return lote, nil
-		}
-	}
-
-	dto.RespondForbidden(c, "Voce nao tem acesso a este lote.")
-	return nil, errors.New("acesso negado")
 }

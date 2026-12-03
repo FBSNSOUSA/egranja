@@ -4,13 +4,15 @@ import (
 	"errors"
 	"net/http"
 
+	"log/slog"
+
+	"github.com/FBSNSOUSA/egranja/backend/internal/authz"
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
-	"go.uber.org/zap"
 )
 
 // GalpaoHandler gerencia os endpoints de galpoes.
@@ -19,7 +21,8 @@ type GalpaoHandler struct {
 	granjaRepo      *repository.GranjaRepository
 	colaboradorRepo *repository.GranjaColaboradorRepository
 	validate        *validator.Validate
-	logger          *zap.Logger
+	az              *authz.Authorizer
+	logger          *slog.Logger
 }
 
 // NewGalpaoHandler cria uma nova instancia de GalpaoHandler.
@@ -27,7 +30,7 @@ func NewGalpaoHandler(
 	galpaoRepo *repository.GalpaoRepository,
 	granjaRepo *repository.GranjaRepository,
 	colaboradorRepo *repository.GranjaColaboradorRepository,
-	logger *zap.Logger,
+	logger *slog.Logger,
 ) *GalpaoHandler {
 	return &GalpaoHandler{
 		galpaoRepo:      galpaoRepo,
@@ -59,7 +62,7 @@ func (h *GalpaoHandler) List(c *gin.Context) {
 
 	galpaos, err := h.galpaoRepo.FindAcessiveis(userID, granjaIDs)
 	if err != nil {
-		h.logger.Error("Erro ao listar galpoes", zap.Error(err))
+		h.logger.Error("Erro ao listar galpoes", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao listar galpoes.")
 		return
 	}
@@ -131,30 +134,19 @@ func (h *GalpaoHandler) Create(c *gin.Context) {
 		return
 	}
 
-	// Verificar acesso a granja (se vinculado a uma)
-	if req.GranjaID != nil {
-		granja, err := h.granjaRepo.FindByID(*req.GranjaID)
-		if err != nil {
-			if errors.Is(err, repository.ErrGranjaNotFound) {
-				dto.RespondNotFound(c, "Granja nao encontrada.")
-				return
-			}
-			h.logger.Error("Erro ao buscar granja", zap.Error(err))
-			dto.RespondInternalError(c, "Erro ao verificar granja.")
-			return
-		}
-		// Precisa ser proprietario ou editor da granja
-		if granja.UsuarioID != userID {
-			perm, err := h.colaboradorRepo.UsuarioTemAcesso(granja.ID, userID)
-			if err != nil || perm != "editor" {
-				dto.RespondForbidden(c, "Voce precisa ser proprietario ou editor da granja para criar galpoes.")
-				return
-			}
-		}
+	// Todo galpao pertence a uma granja; criar exige escrita nela (dono ou editor).
+	if req.GranjaID == nil {
+		dto.RespondValidationError(c, []dto.ErrorDetail{{Field: "granja_id", Message: "granja_id e obrigatorio."}})
+		return
+	}
+	granja, _, err := h.az.Granja(c.Request.Context(), userID, *req.GranjaID, authz.Write)
+	if err != nil {
+		authz.Respond(c, err, h.logger)
+		return
 	}
 
 	galpao := model.Galpao{
-		UsuarioID:       userID,
+		UsuarioID:       granja.UsuarioID, // dono da granja
 		GranjaID:        req.GranjaID,
 		Nome:            req.Nome,
 		Capacidade:      req.Capacidade,
@@ -168,7 +160,7 @@ func (h *GalpaoHandler) Create(c *gin.Context) {
 	}
 
 	if err := h.galpaoRepo.Create(&galpao); err != nil {
-		h.logger.Error("Erro ao criar galpao", zap.Error(err))
+		h.logger.Error("Erro ao criar galpao", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao criar galpao.")
 		return
 	}
