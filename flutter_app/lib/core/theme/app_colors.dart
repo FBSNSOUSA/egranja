@@ -59,8 +59,11 @@ class AppColors {
 
   // ── Status de conexao ────────────────────────────────────────────────
   static const Color online = Color(0xFF388E3C);
-  static const Color offline = Color(0xFFEF6C00);
-  static const Color syncing = Color(0xFF1976D2);
+  // Banner de conectividade: texto branco com contraste >= 4,5:1 (WCAG AA).
+  // [UX-006] O laranja antigo (#EF6C00) dava 3,08:1.
+  static const Color offline = Color(0xFFB53D00); // ~5,8:1 com branco
+  static const Color onOffline = Color(0xFFFFFFFF);
+  static const Color syncing = Color(0xFF1565C0); // ~5,8:1 com branco
 
   // ── Classificacao IEP ────────────────────────────────────────────────
   static const Color iepRuim = Color(0xFFC62828); // < 260

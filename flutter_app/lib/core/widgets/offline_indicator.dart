@@ -36,15 +36,15 @@ class OfflineIndicator extends ConsumerWidget {
         visible: true,
         color: AppColors.offline,
         icon: Icons.wifi_off_outlined,
-        message: 'Sem conexao com a internet',
-        hint: 'Os dados serao sincronizados quando a conexao retornar',
+        message: 'Sem conexão com a internet',
+        hint: 'Novos registros não serão salvos até a conexão voltar.',
       );
     } else if (syncState.isSyncing) {
       bannerState = _BannerState(
         visible: true,
         color: AppColors.syncing,
         icon: Icons.sync_outlined,
-        message: 'Sincronizando dados...',
+        message: 'Sincronizando dados…',
         hint: null,
       );
     } else if (syncState.pendingCount > 0) {
@@ -101,16 +101,16 @@ class OfflineIndicator extends ConsumerWidget {
                               bannerState.message,
                               style: const TextStyle(
                                 color: AppColors.white,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w500,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                             if (bannerState.hint != null)
                               Text(
                                 bannerState.hint!,
-                                style: TextStyle(
-                                  color: AppColors.white.withAlpha(200),
-                                  fontSize: 12,
+                                style: const TextStyle(
+                                  color: AppColors.white,
+                                  fontSize: 14,
                                 ),
                               ),
                           ],
