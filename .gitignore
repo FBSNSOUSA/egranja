@@ -74,3 +74,7 @@ backend/docs/docs.go
 tmp/
 *.tmp
 *.bak
+
+# ---- Binarios Go ----
+backend/server
+backend/egranja
