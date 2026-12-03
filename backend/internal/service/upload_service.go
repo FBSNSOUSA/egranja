@@ -8,13 +8,14 @@ import (
 	"strings"
 	"time"
 
+	"log/slog"
+
 	"github.com/google/uuid"
-	"go.uber.org/zap"
 )
 
 const (
-	MaxPhotoSize = 5 * 1024 * 1024  // 5MB
-	MaxAudioSize = 2 * 1024 * 1024  // 2MB
+	MaxPhotoSize = 5 * 1024 * 1024 // 5MB
+	MaxAudioSize = 2 * 1024 * 1024 // 2MB
 )
 
 var allowedPhotoTypes = map[string]bool{
@@ -24,12 +25,12 @@ var allowedPhotoTypes = map[string]bool{
 }
 
 var allowedAudioTypes = map[string]bool{
-	"audio/mpeg":      true,
-	"audio/mp3":       true,
-	"audio/ogg":       true,
-	"audio/opus":      true,
-	"audio/x-m4a":     true,
-	"audio/mp4":       true,
+	"audio/mpeg":  true,
+	"audio/mp3":   true,
+	"audio/ogg":   true,
+	"audio/opus":  true,
+	"audio/x-m4a": true,
+	"audio/mp4":   true,
 }
 
 // UploadResult representa o resultado de um upload.
@@ -43,11 +44,11 @@ type UploadResult struct {
 
 // UploadService gerencia uploads de arquivos.
 type UploadService struct {
-	logger *zap.Logger
+	logger *slog.Logger
 }
 
 // NewUploadService cria uma nova instancia de UploadService.
-func NewUploadService(logger *zap.Logger) *UploadService {
+func NewUploadService(logger *slog.Logger) *UploadService {
 	return &UploadService{
 		logger: logger,
 	}
@@ -119,9 +120,9 @@ func (s *UploadService) ProcessUpload(file multipart.File, header *multipart.Fil
 	}
 
 	s.logger.Info("Arquivo processado para upload",
-		zap.String("fileName", fileName),
-		zap.String("contentType", contentType),
-		zap.Int64("size", header.Size),
+		slog.String("fileName", fileName),
+		slog.String("contentType", contentType),
+		slog.Int64("size", header.Size),
 	)
 
 	return result, nil

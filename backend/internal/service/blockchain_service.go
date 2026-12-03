@@ -6,20 +6,21 @@ import (
 	"fmt"
 	"time"
 
+	"log/slog"
+
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
 	"github.com/google/uuid"
-	"go.uber.org/zap"
 )
 
 // BlockchainService gerencia a cadeia de rastreabilidade (blockchain simplificada).
 type BlockchainService struct {
 	rastreabilidadeRepo *repository.RastreabilidadeRepository
-	logger              *zap.Logger
+	logger              *slog.Logger
 }
 
 // NewBlockchainService cria uma nova instancia de BlockchainService.
-func NewBlockchainService(rastreabilidadeRepo *repository.RastreabilidadeRepository, logger *zap.Logger) *BlockchainService {
+func NewBlockchainService(rastreabilidadeRepo *repository.RastreabilidadeRepository, logger *slog.Logger) *BlockchainService {
 	return &BlockchainService{
 		rastreabilidadeRepo: rastreabilidadeRepo,
 		logger:              logger,
@@ -68,7 +69,7 @@ func (s *BlockchainService) RegistrarEvento(loteID uuid.UUID, evento string, dad
 	}
 
 	if err := s.rastreabilidadeRepo.Create(chain); err != nil {
-		s.logger.Error("Erro ao registrar evento na cadeia", zap.Error(err))
+		s.logger.Error("Erro ao registrar evento na cadeia", slog.Any("error", err))
 		return err
 	}
 

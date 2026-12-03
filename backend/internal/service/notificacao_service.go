@@ -4,10 +4,11 @@ import (
 	"context"
 	"fmt"
 
+	"log/slog"
+
 	firebase "firebase.google.com/go/v4"
 	"firebase.google.com/go/v4/messaging"
 	"github.com/google/uuid"
-	"go.uber.org/zap"
 	"google.golang.org/api/option"
 )
 
@@ -23,7 +24,7 @@ type NotificacaoService interface {
 // FirebaseNotificacaoService implementa NotificacaoService usando Firebase Cloud Messaging.
 type FirebaseNotificacaoService struct {
 	client *messaging.Client
-	logger *zap.Logger
+	logger *slog.Logger
 	// getDeviceToken busca o token de dispositivo do usuario no banco.
 	// Em producao, isso viria de uma tabela de device tokens.
 	getDeviceToken func(userID uuid.UUID) (string, error)
@@ -33,7 +34,7 @@ type FirebaseNotificacaoService struct {
 
 // NewFirebaseNotificacaoService cria uma nova instancia de FirebaseNotificacaoService.
 // Se o credentialsFile estiver vazio, retorna um servico no-op que apenas loga.
-func NewFirebaseNotificacaoService(credentialsFile string, logger *zap.Logger) NotificacaoService {
+func NewFirebaseNotificacaoService(credentialsFile string, logger *slog.Logger) NotificacaoService {
 	if credentialsFile == "" {
 		logger.Warn("Firebase credentials nao configurado. Notificacoes push desabilitadas.")
 		return &NoOpNotificacaoService{logger: logger}
@@ -42,13 +43,13 @@ func NewFirebaseNotificacaoService(credentialsFile string, logger *zap.Logger) N
 	ctx := context.Background()
 	app, err := firebase.NewApp(ctx, nil, option.WithCredentialsFile(credentialsFile))
 	if err != nil {
-		logger.Error("Erro ao inicializar Firebase App", zap.Error(err))
+		logger.Error("Erro ao inicializar Firebase App", slog.Any("error", err))
 		return &NoOpNotificacaoService{logger: logger}
 	}
 
 	client, err := app.Messaging(ctx)
 	if err != nil {
-		logger.Error("Erro ao inicializar Firebase Messaging", zap.Error(err))
+		logger.Error("Erro ao inicializar Firebase Messaging", slog.Any("error", err))
 		return &NoOpNotificacaoService{logger: logger}
 	}
 
@@ -64,8 +65,8 @@ func NewFirebaseNotificacaoService(credentialsFile string, logger *zap.Logger) N
 func (s *FirebaseNotificacaoService) EnviarPush(ctx context.Context, userID uuid.UUID, titulo, corpo string, data map[string]string) error {
 	if s.getDeviceToken == nil {
 		s.logger.Debug("getDeviceToken nao configurado, notificacao ignorada",
-			zap.String("user_id", userID.String()),
-			zap.String("titulo", titulo),
+			slog.String("user_id", userID.String()),
+			slog.String("titulo", titulo),
 		)
 		return nil
 	}
@@ -73,15 +74,15 @@ func (s *FirebaseNotificacaoService) EnviarPush(ctx context.Context, userID uuid
 	token, err := s.getDeviceToken(userID)
 	if err != nil {
 		s.logger.Error("Erro ao buscar device token",
-			zap.String("user_id", userID.String()),
-			zap.Error(err),
+			slog.String("user_id", userID.String()),
+			slog.Any("error", err),
 		)
 		return err
 	}
 
 	if token == "" {
 		s.logger.Debug("Device token vazio, notificacao ignorada",
-			zap.String("user_id", userID.String()),
+			slog.String("user_id", userID.String()),
 		)
 		return nil
 	}
@@ -115,17 +116,17 @@ func (s *FirebaseNotificacaoService) EnviarPush(ctx context.Context, userID uuid
 	response, err := s.client.Send(ctx, message)
 	if err != nil {
 		s.logger.Error("Erro ao enviar notificacao push",
-			zap.String("user_id", userID.String()),
-			zap.String("titulo", titulo),
-			zap.Error(err),
+			slog.String("user_id", userID.String()),
+			slog.String("titulo", titulo),
+			slog.Any("error", err),
 		)
 		return err
 	}
 
 	s.logger.Info("Notificacao push enviada",
-		zap.String("user_id", userID.String()),
-		zap.String("titulo", titulo),
-		zap.String("response", response),
+		slog.String("user_id", userID.String()),
+		slog.String("titulo", titulo),
+		slog.String("response", response),
 	)
 
 	return nil
@@ -140,7 +141,7 @@ func (s *FirebaseNotificacaoService) EnviarParaTecnico(ctx context.Context, lote
 
 	tecnicoID, err := s.getTecnicoByLote(loteID)
 	if err != nil {
-		s.logger.Error("Erro ao buscar tecnico do lote", zap.Error(err))
+		s.logger.Error("Erro ao buscar tecnico do lote", slog.Any("error", err))
 		return err
 	}
 
@@ -160,15 +161,15 @@ func (s *FirebaseNotificacaoService) EnviarParaTecnico(ctx context.Context, lote
 
 // NoOpNotificacaoService e uma implementacao no-op para quando Firebase nao esta configurado.
 type NoOpNotificacaoService struct {
-	logger *zap.Logger
+	logger *slog.Logger
 }
 
 // EnviarPush loga a notificacao sem enviar.
 func (s *NoOpNotificacaoService) EnviarPush(_ context.Context, userID uuid.UUID, titulo, corpo string, _ map[string]string) error {
 	s.logger.Debug("Notificacao push (no-op)",
-		zap.String("user_id", userID.String()),
-		zap.String("titulo", titulo),
-		zap.String("corpo", corpo),
+		slog.String("user_id", userID.String()),
+		slog.String("titulo", titulo),
+		slog.String("corpo", corpo),
 	)
 	return nil
 }
@@ -176,9 +177,9 @@ func (s *NoOpNotificacaoService) EnviarPush(_ context.Context, userID uuid.UUID,
 // EnviarParaTecnico loga a notificacao ao tecnico sem enviar.
 func (s *NoOpNotificacaoService) EnviarParaTecnico(_ context.Context, loteID uuid.UUID, alerta Alerta) error {
 	s.logger.Debug("Notificacao ao tecnico (no-op)",
-		zap.String("lote_id", loteID.String()),
-		zap.String("tipo", alerta.Tipo),
-		zap.String("prioridade", string(alerta.Prioridade)),
+		slog.String("lote_id", loteID.String()),
+		slog.String("tipo", alerta.Tipo),
+		slog.String("prioridade", string(alerta.Prioridade)),
 	)
 	return nil
 }

@@ -4,10 +4,11 @@ import (
 	"fmt"
 	"time"
 
+	"log/slog"
+
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
 	"github.com/google/uuid"
-	"go.uber.org/zap"
 )
 
 // AlertaPrioridade define os niveis de prioridade dos alertas.
@@ -34,15 +35,15 @@ type Alerta struct {
 
 // AlertaService gerencia a verificacao de alertas automaticos.
 type AlertaService struct {
-	loteRepo       *repository.LoteRepository
+	loteRepo        *repository.LoteRepository
 	mortalidadeRepo *repository.MortalidadeRepository
-	pesagemRepo    *repository.PesagemRepository
-	waterRepo      *repository.WaterRepository
-	feedRepo       *repository.FeedRepository
-	checklistRepo  *repository.ChecklistRepository
-	indicadores    *IndicadoresService
-	usuarioRepo    *repository.UsuarioRepository
-	logger         *zap.Logger
+	pesagemRepo     *repository.PesagemRepository
+	waterRepo       *repository.WaterRepository
+	feedRepo        *repository.FeedRepository
+	checklistRepo   *repository.ChecklistRepository
+	indicadores     *IndicadoresService
+	usuarioRepo     *repository.UsuarioRepository
+	logger          *slog.Logger
 }
 
 // NewAlertaService cria uma nova instancia de AlertaService.
@@ -55,7 +56,7 @@ func NewAlertaService(
 	checklistRepo *repository.ChecklistRepository,
 	indicadores *IndicadoresService,
 	usuarioRepo *repository.UsuarioRepository,
-	logger *zap.Logger,
+	logger *slog.Logger,
 ) *AlertaService {
 	return &AlertaService{
 		loteRepo:        loteRepo,
@@ -117,7 +118,7 @@ func (s *AlertaService) VerificarAlertasTodosLotes(userID uuid.UUID, userTipo st
 		// Buscar produtores vinculados
 		produtores, err := s.usuarioRepo.FindProdutoresByTecnicoID(userID)
 		if err != nil {
-			s.logger.Error("Erro ao buscar produtores do tecnico", zap.Error(err))
+			s.logger.Error("Erro ao buscar produtores do tecnico", slog.Any("error", err))
 			return nil, err
 		}
 
@@ -156,7 +157,7 @@ func (s *AlertaService) verificarMortalidadeDiaria(lote *model.Lote, diasDeVida 
 	hoje := time.Now().Truncate(24 * time.Hour)
 	mortalidadeHoje, err := s.mortalidadeRepo.SumByLoteData(lote.ID, hoje)
 	if err != nil {
-		s.logger.Error("Erro ao verificar mortalidade diaria", zap.Error(err))
+		s.logger.Error("Erro ao verificar mortalidade diaria", slog.Any("error", err))
 		return
 	}
 
@@ -197,7 +198,7 @@ func (s *AlertaService) verificarMortalidadeDiaria(lote *model.Lote, diasDeVida 
 func (s *AlertaService) verificarMortalidadeAcumulada(lote *model.Lote, diasDeVida int, alertas *[]Alerta) {
 	mortalidadeTotal, err := s.mortalidadeRepo.SumByLote(lote.ID)
 	if err != nil {
-		s.logger.Error("Erro ao verificar mortalidade acumulada", zap.Error(err))
+		s.logger.Error("Erro ao verificar mortalidade acumulada", slog.Any("error", err))
 		return
 	}
 
@@ -228,7 +229,7 @@ func (s *AlertaService) verificarMortalidadeAcumulada(lote *model.Lote, diasDeVi
 func (s *AlertaService) verificarPeso(lote *model.Lote, diasDeVida int, alertas *[]Alerta) {
 	indicadores, err := s.indicadores.Calcular(lote)
 	if err != nil {
-		s.logger.Error("Erro ao calcular indicadores para alerta de peso", zap.Error(err))
+		s.logger.Error("Erro ao calcular indicadores para alerta de peso", slog.Any("error", err))
 		return
 	}
 
@@ -333,7 +334,7 @@ func (s *AlertaService) verificarRelacaoAguaRacao(lote *model.Lote, diasDeVida i
 func (s *AlertaService) verificarEstoqueRacao(lote *model.Lote, diasDeVida int, alertas *[]Alerta) {
 	recebido, consumido, err := s.feedRepo.SaldoAtual(lote.ID)
 	if err != nil {
-		s.logger.Error("Erro ao verificar estoque de racao", zap.Error(err))
+		s.logger.Error("Erro ao verificar estoque de racao", slog.Any("error", err))
 		return
 	}
 
@@ -386,7 +387,7 @@ func (s *AlertaService) verificarEstoqueRacao(lote *model.Lote, diasDeVida int, 
 func (s *AlertaService) verificarPesagemAtrasada(lote *model.Lote, diasDeVida int, alertas *[]Alerta) {
 	pesagens, _, err := s.pesagemRepo.FindByLote(lote.ID, 1, 1)
 	if err != nil {
-		s.logger.Error("Erro ao verificar pesagem atrasada", zap.Error(err))
+		s.logger.Error("Erro ao verificar pesagem atrasada", slog.Any("error", err))
 		return
 	}
 

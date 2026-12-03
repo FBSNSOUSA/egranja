@@ -4,8 +4,9 @@ import (
 	"encoding/json"
 	"time"
 
+	"log/slog"
+
 	"github.com/gorilla/websocket"
-	"go.uber.org/zap"
 )
 
 const (
@@ -29,11 +30,11 @@ type Client struct {
 	send   chan []byte
 	userID string
 	loteID string
-	logger *zap.Logger
+	logger *slog.Logger
 }
 
 // NewClient cria uma nova instancia de Client.
-func NewClient(hub *Hub, conn *websocket.Conn, userID, loteID string, logger *zap.Logger) *Client {
+func NewClient(hub *Hub, conn *websocket.Conn, userID, loteID string, logger *slog.Logger) *Client {
 	return &Client{
 		hub:    hub,
 		conn:   conn,
@@ -65,9 +66,9 @@ func (c *Client) ReadPump() {
 		if err != nil {
 			if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseNormalClosure) {
 				c.logger.Warn("Erro inesperado ao ler WebSocket",
-					zap.String("user_id", c.userID),
-					zap.String("lote_id", c.loteID),
-					zap.Error(err),
+					slog.String("user_id", c.userID),
+					slog.String("lote_id", c.loteID),
+					slog.Any("error", err),
 				)
 			}
 			break
@@ -77,8 +78,8 @@ func (c *Client) ReadPump() {
 		var wsMsg WSMessage
 		if err := json.Unmarshal(message, &wsMsg); err != nil {
 			c.logger.Warn("Mensagem WebSocket com formato invalido",
-				zap.String("user_id", c.userID),
-				zap.Error(err),
+				slog.String("user_id", c.userID),
+				slog.Any("error", err),
 			)
 			continue
 		}
@@ -106,8 +107,8 @@ func (c *Client) ReadPump() {
 
 		default:
 			c.logger.Debug("Tipo de mensagem WebSocket desconhecido",
-				zap.String("type", wsMsg.Type),
-				zap.String("user_id", c.userID),
+				slog.String("type", wsMsg.Type),
+				slog.String("user_id", c.userID),
 			)
 		}
 	}

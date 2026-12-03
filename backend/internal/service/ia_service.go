@@ -5,10 +5,11 @@ import (
 	"fmt"
 	"strings"
 
+	"log/slog"
+
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
 	"github.com/google/uuid"
-	"go.uber.org/zap"
 	"google.golang.org/genai"
 	"gorm.io/gorm"
 )
@@ -31,11 +32,11 @@ type IAService struct {
 	modelo   string
 	iaRepo   *repository.IARepository
 	loteRepo *repository.LoteRepository
-	logger   *zap.Logger
+	logger   *slog.Logger
 }
 
 // NewIAService cria uma nova instancia de IAService.
-func NewIAService(apiKey, modelo string, iaRepo *repository.IARepository, loteRepo *repository.LoteRepository, logger *zap.Logger) *IAService {
+func NewIAService(apiKey, modelo string, iaRepo *repository.IARepository, loteRepo *repository.LoteRepository, logger *slog.Logger) *IAService {
 	if modelo == "" {
 		modelo = "gemini-2.0-flash"
 	}
@@ -58,12 +59,12 @@ func NewIAService(apiKey, modelo string, iaRepo *repository.IARepository, loteRe
 		Backend: genai.BackendGeminiAPI,
 	})
 	if err != nil {
-		logger.Error("Erro ao criar client Gemini", zap.Error(err))
+		logger.Error("Erro ao criar client Gemini", slog.Any("error", err))
 		return svc
 	}
 
 	svc.client = client
-	logger.Info("Servico de IA Gemini inicializado", zap.String("modelo", modelo))
+	logger.Info("Servico de IA Gemini inicializado", slog.String("modelo", modelo))
 
 	return svc
 }
@@ -239,12 +240,12 @@ func (s *IAService) buildContextoLote(lote *model.Lote) string {
 // BuildContextoLoteMap monta o contexto do lote como mapa.
 func (s *IAService) BuildContextoLoteMap(lote *model.Lote) map[string]interface{} {
 	ctx := map[string]interface{}{
-		"tipo":             lote.Tipo,
-		"quantidade":       lote.Quantidade,
-		"data_alojamento":  lote.DataAlojamento.Format("02/01/2006"),
-		"idade_dias":       lote.DiasDeVida(),
-		"status":           lote.Status,
-		"peso_inicial_g":   lote.PesoInicialG,
+		"tipo":            lote.Tipo,
+		"quantidade":      lote.Quantidade,
+		"data_alojamento": lote.DataAlojamento.Format("02/01/2006"),
+		"idade_dias":      lote.DiasDeVida(),
+		"status":          lote.Status,
+		"peso_inicial_g":  lote.PesoInicialG,
 	}
 
 	if lote.Linhagem != nil {

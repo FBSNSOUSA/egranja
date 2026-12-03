@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"sync"
 
-	"go.uber.org/zap"
+	"log/slog"
 )
 
 // MessageHandler e o tipo do callback chamado quando um client envia uma mensagem.
@@ -29,18 +29,22 @@ type Hub struct {
 	// onMessage callback para processar mensagens recebidas dos clients.
 	onMessage MessageHandler
 
+	// quit encerra o loop Run (graceful shutdown, GO-010).
+	quit     chan struct{}
+	quitOnce sync.Once
+
 	// mu protege acesso concorrente ao mapa de clients.
 	mu sync.RWMutex
 
-	logger *zap.Logger
+	logger *slog.Logger
 }
 
 // BroadcastMessage representa uma mensagem a ser enviada para todos os clients de um lote.
 type BroadcastMessage struct {
-	LoteID  string          `json:"-"`
-	Type    string          `json:"type"`
-	Data    json.RawMessage `json:"data"`
-	SenderID string         `json:"-"` // ID do remetente (para nao enviar de volta)
+	LoteID   string          `json:"-"`
+	Type     string          `json:"type"`
+	Data     json.RawMessage `json:"data"`
+	SenderID string          `json:"-"` // ID do remetente (para nao enviar de volta)
 }
 
 // WSMessage representa a estrutura padrao de uma mensagem WebSocket.
@@ -50,13 +54,31 @@ type WSMessage struct {
 }
 
 // NewHub cria uma nova instancia do Hub.
-func NewHub(logger *zap.Logger) *Hub {
+func NewHub(logger *slog.Logger) *Hub {
 	return &Hub{
 		clients:    make(map[string]map[*Client]bool),
 		register:   make(chan *Client),
 		unregister: make(chan *Client),
 		broadcast:  make(chan *BroadcastMessage, 256),
+		quit:       make(chan struct{}),
 		logger:     logger,
+	}
+}
+
+// Stop encerra o hub: fecha o canal de envio de todos os clients (o WritePump
+// manda o frame de close e termina). Seguro para chamar mais de uma vez.
+func (h *Hub) Stop() {
+	h.quitOnce.Do(func() { close(h.quit) })
+}
+
+func (h *Hub) closeAll() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for loteID, clients := range h.clients {
+		for c := range clients {
+			close(c.send)
+		}
+		delete(h.clients, loteID)
 	}
 }
 
@@ -65,6 +87,10 @@ func NewHub(logger *zap.Logger) *Hub {
 func (h *Hub) Run() {
 	for {
 		select {
+		case <-h.quit:
+			h.closeAll()
+			return
+
 		case client := <-h.register:
 			h.mu.Lock()
 			if _, ok := h.clients[client.loteID]; !ok {
@@ -74,9 +100,9 @@ func (h *Hub) Run() {
 			h.mu.Unlock()
 
 			h.logger.Info("Client WebSocket registrado",
-				zap.String("user_id", client.userID),
-				zap.String("lote_id", client.loteID),
-				zap.Int("clients_no_lote", h.ClientCount(client.loteID)),
+				slog.String("user_id", client.userID),
+				slog.String("lote_id", client.loteID),
+				slog.Int("clients_no_lote", h.ClientCount(client.loteID)),
 			)
 
 		case client := <-h.unregister:
@@ -95,8 +121,8 @@ func (h *Hub) Run() {
 			h.mu.Unlock()
 
 			h.logger.Info("Client WebSocket desregistrado",
-				zap.String("user_id", client.userID),
-				zap.String("lote_id", client.loteID),
+				slog.String("user_id", client.userID),
+				slog.String("lote_id", client.loteID),
 			)
 
 		case message := <-h.broadcast:
@@ -114,7 +140,7 @@ func (h *Hub) Run() {
 				Data: message.Data,
 			})
 			if err != nil {
-				h.logger.Error("Erro ao serializar mensagem WS", zap.Error(err))
+				h.logger.Error("Erro ao serializar mensagem WS", slog.Any("error", err))
 				continue
 			}
 
@@ -143,8 +169,8 @@ func (h *Hub) BroadcastToLote(loteID string, msgType string, data interface{}, s
 	jsonData, err := json.Marshal(data)
 	if err != nil {
 		h.logger.Error("Erro ao serializar dados para broadcast",
-			zap.String("lote_id", loteID),
-			zap.Error(err),
+			slog.String("lote_id", loteID),
+			slog.Any("error", err),
 		)
 		return
 	}

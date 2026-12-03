@@ -5,21 +5,22 @@ import (
 	"math"
 	"time"
 
+	"log/slog"
+
 	"github.com/FBSNSOUSA/egranja/backend/internal/benchmark"
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
-	"go.uber.org/zap"
 )
 
 // IndicadoresService calcula os indices zootecnicos de um lote.
 type IndicadoresService struct {
 	loteRepo *repository.LoteRepository
-	logger   *zap.Logger
+	logger   *slog.Logger
 }
 
 // NewIndicadoresService cria uma nova instancia de IndicadoresService.
-func NewIndicadoresService(loteRepo *repository.LoteRepository, logger *zap.Logger) *IndicadoresService {
+func NewIndicadoresService(loteRepo *repository.LoteRepository, logger *slog.Logger) *IndicadoresService {
 	return &IndicadoresService{
 		loteRepo: loteRepo,
 		logger:   logger,
@@ -39,7 +40,7 @@ func (s *IndicadoresService) Calcular(lote *model.Lote) (*dto.LoteIndicadoresRes
 	// Mortalidade total
 	mortalidadeTotal, err := s.loteRepo.GetMortalidadeTotal(lote.ID)
 	if err != nil {
-		s.logger.Error("Erro ao calcular mortalidade total", zap.Error(err))
+		s.logger.Error("Erro ao calcular mortalidade total", slog.Any("error", err))
 		return nil, err
 	}
 	resp.MortalidadeTotal = mortalidadeTotal
@@ -58,7 +59,7 @@ func (s *IndicadoresService) Calcular(lote *model.Lote) (*dto.LoteIndicadoresRes
 	// Ultimo peso medio
 	ultimoPesoMedio, err := s.loteRepo.GetUltimoPesoMedio(lote.ID)
 	if err != nil {
-		s.logger.Error("Erro ao buscar ultimo peso medio", zap.Error(err))
+		s.logger.Error("Erro ao buscar ultimo peso medio", slog.Any("error", err))
 		return nil, err
 	}
 	resp.UltimoPesoMedio = ultimoPesoMedio
@@ -84,7 +85,7 @@ func (s *IndicadoresService) Calcular(lote *model.Lote) (*dto.LoteIndicadoresRes
 	// Consumo total de racao
 	consumoTotalRacao, err := s.loteRepo.GetConsumoTotalRacao(lote.ID)
 	if err != nil {
-		s.logger.Error("Erro ao calcular consumo total de racao", zap.Error(err))
+		s.logger.Error("Erro ao calcular consumo total de racao", slog.Any("error", err))
 		return nil, err
 	}
 	if consumoTotalRacao > 0 {
@@ -94,7 +95,7 @@ func (s *IndicadoresService) Calcular(lote *model.Lote) (*dto.LoteIndicadoresRes
 	// Recebido total de racao
 	recebidoTotalRacao, err := s.loteRepo.GetRecebidoTotalRacao(lote.ID)
 	if err != nil {
-		s.logger.Error("Erro ao calcular recebido total de racao", zap.Error(err))
+		s.logger.Error("Erro ao calcular recebido total de racao", slog.Any("error", err))
 		return nil, err
 	}
 	if recebidoTotalRacao > 0 {
@@ -139,7 +140,7 @@ func (s *IndicadoresService) Calcular(lote *model.Lote) (*dto.LoteIndicadoresRes
 	// IEP (Indice de Eficiencia Produtiva)
 	// IEP = (GPD(g) x Viabilidade%) / (CA x 10)
 	if resp.GPD != nil && resp.ICA != nil && *resp.ICA > 0 {
-		iep := roundTo((*resp.GPD * resp.Viabilidade) / (*resp.ICA * 10), 1)
+		iep := roundTo((*resp.GPD*resp.Viabilidade)/(*resp.ICA*10), 1)
 		resp.IEP = &iep
 
 		// Classificacao do IEP
@@ -150,7 +151,7 @@ func (s *IndicadoresService) Calcular(lote *model.Lote) (*dto.LoteIndicadoresRes
 	// Agua - consumo do dia
 	consumoAguaDia, err := s.loteRepo.GetConsumoAguaDia(lote.ID)
 	if err != nil {
-		s.logger.Error("Erro ao buscar consumo de agua do dia", zap.Error(err))
+		s.logger.Error("Erro ao buscar consumo de agua do dia", slog.Any("error", err))
 		return nil, err
 	}
 	resp.ConsumoAguaDiaL = consumoAguaDia
@@ -158,7 +159,7 @@ func (s *IndicadoresService) Calcular(lote *model.Lote) (*dto.LoteIndicadoresRes
 	// Relacao agua/racao
 	consumoTotalAgua, err := s.loteRepo.GetConsumoTotalAgua(lote.ID)
 	if err != nil {
-		s.logger.Error("Erro ao calcular consumo total de agua", zap.Error(err))
+		s.logger.Error("Erro ao calcular consumo total de agua", slog.Any("error", err))
 		return nil, err
 	}
 	if consumoTotalAgua > 0 && consumoTotalRacao > 0 {
