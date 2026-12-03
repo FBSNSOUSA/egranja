@@ -47,6 +47,9 @@ func TestLoginRefreshLogout_D12(t *testing.T) {
 	assert.Equal(t, "INVALID_REFRESH_TOKEN", res.errCode(t))
 	assert.Equal(t, http.StatusUnauthorized, e.do("POST", "/api/v1/auth/refresh", "", map[string]string{"refresh_token": refresh2}).Code)
 
+	// Sem refresh_token: 401 (o cliente trata 400/401/403 como sessao invalida).
+	assert.Equal(t, http.StatusUnauthorized, e.do("POST", "/api/v1/auth/refresh", "", map[string]string{}).Code)
+
 	// Logout no servidor.
 	res = e.login(seed.Produtor1.Email, seed.Produtor1.Senha)
 	refresh3, access3 := res.data(t)["refresh_token"].(string), res.data(t)["access_token"].(string)

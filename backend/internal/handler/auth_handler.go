@@ -71,8 +71,10 @@ func (h *AuthHandler) Login(c *gin.Context) {
 // @Failure      401 {object} dto.ErrorResponse
 // @Router       /auth/refresh [post]
 func (h *AuthHandler) Refresh(c *gin.Context) {
+	// Corpo ausente ou sem refresh_token = sessao invalida (401), como o cliente espera.
 	var req dto.RefreshRequest
-	if !bindAndValidate(c, h.validate, &req) {
+	if err := c.ShouldBindJSON(&req); err != nil || req.RefreshToken == "" {
+		dto.RespondError(c, http.StatusUnauthorized, "INVALID_REFRESH_TOKEN", "Refresh token invalido ou expirado. Faca login novamente.")
 		return
 	}
 	result, err := h.authService.RefreshToken(c.Request.Context(), req, sessionMeta(c))
