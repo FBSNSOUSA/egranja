@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
+import '../utils/number_utils.dart';
 
 /// Dados necessarios para renderizar um [LoteCard].
 ///
@@ -114,7 +115,7 @@ class LoteCard extends StatelessWidget {
     return Semantics(
       label: 'Lote ${data.galpaoNome}, ${data.diasDeVidaEfetivo} dias, '
           '${data.avesVivasEfetivo} aves vivas, '
-          'mortalidade ${data.mortalidadePct.toStringAsFixed(1)} por cento',
+          'mortalidade ${NumberUtils.formatDecimal(data.mortalidadePct, 1)} por cento',
       button: true,
       child: Hero(
         tag: 'lote_${data.id}',
@@ -293,8 +294,8 @@ class LoteCard extends StatelessWidget {
                 ? Icons.error_outline
                 : Icons.warning_amber,
             label: 'Mort. %',
-            value: '${data.mortalidadePct.toStringAsFixed(2)}%',
-            subtitle: '${data.mortalidadeAcumulada} mortes',
+            value: NumberUtils.formatPercentage(data.mortalidadePct, decimals: 2),
+            subtitle: '${_formatNumber(data.mortalidadeAcumulada)} mortes',
             theme: theme,
             valueColor: _getMortalidadeColor(),
           ),
@@ -305,7 +306,7 @@ class LoteCard extends StatelessWidget {
             icon: Icons.monitor_weight_outlined,
             label: 'Peso medio',
             value: data.ultimoPesoMedio != null
-                ? '${data.ultimoPesoMedio!.toStringAsFixed(0)} g'
+                ? '${NumberUtils.formatDecimal(data.ultimoPesoMedio!, 0)} g'
                 : '--',
             theme: theme,
           ),
@@ -345,15 +346,9 @@ class LoteCard extends StatelessWidget {
     );
   }
 
-  /// Formata numeros grandes com separador de milhar para leitura rapida.
-  String _formatNumber(int value) {
-    if (value < 1000) return '$value';
-    final thousands = value ~/ 1000;
-    final remainder = value % 1000;
-    if (remainder == 0) return '${thousands}k';
-    final hundredths = remainder ~/ 100;
-    return '$thousands.${hundredths}k';
-  }
+  /// Inteiro com separador de milhar pt-BR ("29.500"). Nada de "29.5k",
+  /// que em pt-BR se le como 29,5 mil ou 295 mil. [UX-003]
+  String _formatNumber(int value) => NumberUtils.formatInt(value);
 }
 
 class _Chip extends StatelessWidget {

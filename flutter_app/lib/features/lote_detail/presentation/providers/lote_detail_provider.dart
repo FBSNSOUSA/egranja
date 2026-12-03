@@ -232,9 +232,9 @@ class LoteDetailNotifier extends StateNotifier<LoteDetailState> {
       if (!mounted) return false;
       state = state.copyWith(
         isFinalizando: false,
-        successMessage: 'Salvo localmente. Sera sincronizado quando online.',
+        errorMessage: kMsgNaoSalvoSemConexao,
       );
-      return true;
+      return false;
     } catch (e) {
       debugPrint('[LoteDetailNotifier] Erro ao finalizar lote: $e');
       if (!mounted) return false;

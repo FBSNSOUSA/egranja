@@ -86,7 +86,7 @@ class IndicatorCard extends StatelessWidget {
                     Icon(
                       icone,
                       size: compacto ? 22 : 28,
-                      color: indicatorColor.withValues(alpha: 0.8),
+                      color: indicatorColor,
                     ),
                     SizedBox(height: compacto ? 4 : 8),
                   ],

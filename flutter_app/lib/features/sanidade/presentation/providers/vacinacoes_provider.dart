@@ -179,9 +179,9 @@ class VacinacoesNotifier extends StateNotifier<VacinacoesState> {
       if (!mounted) return false;
       state = state.copyWith(
         isSaving: false,
-        successMessage: 'Salvo localmente. Sera sincronizado quando online.',
+        errorMessage: kMsgNaoSalvoSemConexao,
       );
-      return true;
+      return false;
     } catch (e) {
       debugPrint('[VacinacoesNotifier] Erro ao criar vacinacao: $e');
       if (!mounted) return false;

@@ -155,9 +155,9 @@ class PesagensNotifier extends StateNotifier<PesagensState> {
       if (!mounted) return false;
       state = state.copyWith(
         isSaving: false,
-        successMessage: 'Salvo localmente. Sera sincronizado quando online.',
+        errorMessage: kMsgNaoSalvoSemConexao,
       );
-      return true;
+      return false;
     } catch (e) {
       debugPrint('[PesagensNotifier] Erro ao criar pesagem: $e');
       if (!mounted) return false;

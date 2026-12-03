@@ -156,9 +156,9 @@ class RacaoNotifier extends StateNotifier<RacaoState> {
       if (!mounted) return false;
       state = state.copyWith(
         isSaving: false,
-        successMessage: 'Salvo localmente. Sera sincronizado quando online.',
+        errorMessage: kMsgNaoSalvoSemConexao,
       );
-      return true;
+      return false;
     } catch (e) {
       debugPrint('[RacaoNotifier] Erro ao criar recebimento: $e');
       if (!mounted) return false;
@@ -199,9 +199,9 @@ class RacaoNotifier extends StateNotifier<RacaoState> {
       if (!mounted) return false;
       state = state.copyWith(
         isSaving: false,
-        successMessage: 'Salvo localmente. Sera sincronizado quando online.',
+        errorMessage: kMsgNaoSalvoSemConexao,
       );
-      return true;
+      return false;
     } catch (e) {
       debugPrint('[RacaoNotifier] Erro ao criar consumo: $e');
       if (!mounted) return false;

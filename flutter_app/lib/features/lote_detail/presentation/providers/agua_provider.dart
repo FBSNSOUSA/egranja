@@ -160,9 +160,9 @@ class AguaNotifier extends StateNotifier<AguaState> {
       if (!mounted) return false;
       state = state.copyWith(
         isSaving: false,
-        successMessage: 'Salvo localmente. Sera sincronizado quando online.',
+        errorMessage: kMsgNaoSalvoSemConexao,
       );
-      return true;
+      return false;
     } catch (e) {
       debugPrint('[AguaNotifier] Erro ao criar consumo de agua: $e');
       if (!mounted) return false;

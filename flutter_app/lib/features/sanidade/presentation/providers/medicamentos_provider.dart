@@ -186,9 +186,9 @@ class MedicamentosNotifier extends StateNotifier<MedicamentosState> {
       if (!mounted) return false;
       state = state.copyWith(
         isSaving: false,
-        successMessage: 'Salvo localmente. Sera sincronizado quando online.',
+        errorMessage: kMsgNaoSalvoSemConexao,
       );
-      return true;
+      return false;
     } catch (e) {
       debugPrint('[MedicamentosNotifier] Erro ao criar medicamento: $e');
       if (!mounted) return false;

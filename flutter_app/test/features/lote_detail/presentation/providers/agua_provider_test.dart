@@ -183,7 +183,7 @@ void main() {
         expect(notifier.state.isSaving, false);
       });
 
-      test('NetworkException: retorna true (offline)', () async {
+      test('NetworkException: retorna false e avisa que NAO salvou [SYNC-001]', () async {
         when(() => mockApi.apiPost<ConsumoAgua>(
               any(),
               data: any(named: 'data'),
@@ -195,9 +195,9 @@ void main() {
           quantidadeLitros: 1500.0,
         );
 
-        expect(result, true);
-        expect(notifier.state.successMessage,
-            'Salvo localmente. Sera sincronizado quando online.');
+        expect(result, false);
+        expect(notifier.state.successMessage, isNull);
+        expect(notifier.state.errorMessage, kMsgNaoSalvoSemConexao);
       });
 
       test('erro generico: retorna false e seta errorMessage', () async {

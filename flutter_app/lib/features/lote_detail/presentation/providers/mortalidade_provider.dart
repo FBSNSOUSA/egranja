@@ -163,9 +163,9 @@ class MortalidadeNotifier extends StateNotifier<MortalidadeState> {
       if (!mounted) return false;
       state = state.copyWith(
         isSaving: false,
-        successMessage: 'Salvo localmente. Sera sincronizado quando online.',
+        errorMessage: kMsgNaoSalvoSemConexao,
       );
-      return true;
+      return false;
     } catch (e) {
       debugPrint('[MortalidadeNotifier] Erro ao criar mortalidade: $e');
       if (!mounted) return false;
