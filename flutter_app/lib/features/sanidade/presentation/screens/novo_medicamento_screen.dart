@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:egranja_flutter/core/theme/app_colors.dart';
+import 'package:egranja_flutter/core/utils/decimal_input.dart';
+import 'package:egranja_flutter/core/utils/number_utils.dart';
+import 'package:egranja_flutter/core/utils/validators.dart';
 import 'package:egranja_flutter/core/widgets/form_field_widget.dart';
 import 'package:egranja_flutter/core/widgets/date_picker_field.dart';
 import 'package:egranja_flutter/core/widgets/dropdown_field.dart';
@@ -56,7 +59,7 @@ class _NovoMedicamentoScreenState
         '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
     final carencia = _carenciaController.text.isNotEmpty
-        ? int.tryParse(_carenciaController.text)
+        ? NumberUtils.parseInt(_carenciaController.text)
         : null;
 
     final success = await ref
@@ -167,16 +170,10 @@ class _NovoMedicamentoScreenState
             label: 'Periodo de carencia',
             placeholder: 'Dias de carencia',
             controller: _carenciaController,
-            keyboardType: TextInputType.number,
+            keyboardType: NumericInput.integerKeyboard,
+            inputFormatters: NumericInput.integer(),
             suffix: 'dias',
-            validator: (v) {
-              if (v != null &&
-                  v.isNotEmpty &&
-                  int.tryParse(v) == null) {
-                return 'Informe um numero valido.';
-              }
-              return null;
-            },
+            validator: Validators.integer(required: false, allowZero: true),
           ),
           const SizedBox(height: 16),
 

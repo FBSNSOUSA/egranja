@@ -7,6 +7,9 @@ import 'package:go_router/go_router.dart';
 
 import 'package:egranja_flutter/core/di/providers.dart';
 import 'package:egranja_flutter/core/theme/app_colors.dart';
+import 'package:egranja_flutter/core/utils/decimal_input.dart';
+import 'package:egranja_flutter/core/utils/number_utils.dart';
+import 'package:egranja_flutter/core/utils/validators.dart';
 import 'package:egranja_flutter/core/utils/whatsapp_utils.dart';
 import 'package:egranja_flutter/core/widgets/form_field_widget.dart';
 import 'package:egranja_flutter/core/widgets/date_picker_field.dart';
@@ -46,8 +49,8 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
     int totalQtd = 0;
     double totalPeso = 0;
     for (final amostra in _amostras) {
-      final qtd = int.tryParse(amostra.quantidadeController.text) ?? 0;
-      final peso = double.tryParse(amostra.pesoController.text) ?? 0;
+      final qtd = NumberUtils.parseInt(amostra.quantidadeController.text) ?? 0;
+      final peso = NumberUtils.parseDecimal(amostra.pesoController.text) ?? 0;
       totalQtd += qtd;
       totalPeso += peso;
     }
@@ -58,8 +61,8 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
   /// Whether at least one sample has data worth saving.
   bool get _hasData {
     for (final a in _amostras) {
-      final qtd = int.tryParse(a.quantidadeController.text) ?? 0;
-      final peso = double.tryParse(a.pesoController.text) ?? 0;
+      final qtd = NumberUtils.parseInt(a.quantidadeController.text) ?? 0;
+      final peso = NumberUtils.parseDecimal(a.pesoController.text) ?? 0;
       if (qtd > 0 || peso > 0) return true;
     }
     return false;
@@ -113,7 +116,7 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
             amostra.quantidadeController.text = item.quantidade.toString();
           }
           if (item.peso > 0) {
-            amostra.pesoController.text = item.peso.toString();
+            amostra.pesoController.text = NumberUtils.formatInput(item.peso, maxDecimals: 1);
           }
           _amostras.add(amostra);
         }
@@ -143,8 +146,8 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
     int totalQtd = 0;
     double totalPeso = 0;
     for (final a in _amostras) {
-      final qtd = int.tryParse(a.quantidadeController.text) ?? 0;
-      final peso = double.tryParse(a.pesoController.text) ?? 0;
+      final qtd = NumberUtils.parseInt(a.quantidadeController.text) ?? 0;
+      final peso = NumberUtils.parseDecimal(a.pesoController.text) ?? 0;
       totalQtd += qtd;
       totalPeso += peso;
     }
@@ -184,8 +187,8 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
 
     // Insert all current items
     for (final a in _amostras) {
-      final qtd = int.tryParse(a.quantidadeController.text) ?? 0;
-      final peso = double.tryParse(a.pesoController.text) ?? 0;
+      final qtd = NumberUtils.parseInt(a.quantidadeController.text) ?? 0;
+      final peso = NumberUtils.parseDecimal(a.pesoController.text) ?? 0;
       final itemPesoMedio = qtd > 0 ? peso / qtd : 0.0;
 
       await dao.insertItem(
@@ -231,8 +234,8 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
     final items = _amostras.map((a) {
       return {
         'quantidade':
-            int.tryParse(a.quantidadeController.text) ?? 0,
-        'peso': double.tryParse(a.pesoController.text) ?? 0,
+            NumberUtils.parseInt(a.quantidadeController.text) ?? 0,
+        'peso': NumberUtils.parseDecimal(a.pesoController.text) ?? 0,
       };
     }).toList();
 
@@ -286,8 +289,8 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
         int totalAves = 0;
         double totalPeso = 0;
         for (final a in _amostras) {
-          totalAves += int.tryParse(a.quantidadeController.text) ?? 0;
-          totalPeso += double.tryParse(a.pesoController.text) ?? 0;
+          totalAves += NumberUtils.parseInt(a.quantidadeController.text) ?? 0;
+          totalPeso += NumberUtils.parseDecimal(a.pesoController.text) ?? 0;
         }
         final pesoMedio = totalAves > 0 ? totalPeso / totalAves : 0.0;
 
@@ -493,7 +496,7 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
                     style: theme.textTheme.titleSmall,
                   ),
                   Text(
-                    '${_pesoMedioTotal.toStringAsFixed(0)} g',
+                    '${NumberUtils.formatDecimal(_pesoMedioTotal, 0)} g',
                     style: theme.textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                       color: theme.colorScheme.primary,
@@ -542,8 +545,8 @@ class _AmostraData {
 
   double get pesoMedio {
     final qtd =
-        int.tryParse(quantidadeController.text) ?? 0;
-    final peso = double.tryParse(pesoController.text) ?? 0;
+        NumberUtils.parseInt(quantidadeController.text) ?? 0;
+    final peso = NumberUtils.parseDecimal(pesoController.text) ?? 0;
     if (qtd == 0) return 0;
     return peso / qtd;
   }
@@ -614,19 +617,12 @@ class _AmostraWidget extends StatelessWidget {
                   child: FormFieldWidget(
                     label: 'Quantidade',
                     placeholder: 'Aves',
-                    keyboardType: TextInputType.number,
+                    keyboardType: NumericInput.integerKeyboard,
+                    inputFormatters: NumericInput.integer(),
                     controller: amostra.quantidadeController,
                     required: true,
                     onChanged: (_) => onChanged(),
-                    validator: (v) {
-                      if (v == null || v.isEmpty) {
-                        return 'Obrigatorio';
-                      }
-                      if (int.tryParse(v) == null || int.parse(v) <= 0) {
-                        return 'Invalido';
-                      }
-                      return null;
-                    },
+                    validator: Validators.integer(),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -634,22 +630,13 @@ class _AmostraWidget extends StatelessWidget {
                   child: FormFieldWidget(
                     label: 'Peso Total',
                     placeholder: 'Gramas',
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: NumericInput.decimalKeyboard,
+                    inputFormatters: NumericInput.decimal(decimalDigits: 1),
                     suffix: 'g',
                     controller: amostra.pesoController,
                     required: true,
                     onChanged: (_) => onChanged(),
-                    validator: (v) {
-                      if (v == null || v.isEmpty) {
-                        return 'Obrigatorio';
-                      }
-                      if (double.tryParse(v) == null ||
-                          double.parse(v) <= 0) {
-                        return 'Invalido';
-                      }
-                      return null;
-                    },
+                    validator: Validators.decimal(unit: 'g'),
                   ),
                 ),
               ],
@@ -660,7 +647,7 @@ class _AmostraWidget extends StatelessWidget {
             Align(
               alignment: Alignment.centerRight,
               child: Text(
-                'Medio: ${amostra.pesoMedio.toStringAsFixed(0)} g',
+                'Médio: ${NumberUtils.formatDecimal(amostra.pesoMedio, 0)} g',
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: theme.colorScheme.primary,
                 ),

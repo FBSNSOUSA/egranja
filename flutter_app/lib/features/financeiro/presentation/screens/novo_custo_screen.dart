@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:egranja_flutter/core/theme/app_colors.dart';
+import 'package:egranja_flutter/core/utils/decimal_input.dart';
+import 'package:egranja_flutter/core/utils/number_utils.dart';
+import 'package:egranja_flutter/core/utils/validators.dart';
 import 'package:egranja_flutter/core/widgets/form_field_widget.dart';
 import 'package:egranja_flutter/core/widgets/date_picker_field.dart';
 import 'package:egranja_flutter/core/widgets/dropdown_field.dart';
@@ -51,13 +54,9 @@ class _NovoCustoScreenState extends ConsumerState<NovoCustoScreen> {
   }
 
   /// Converte string monetaria BR para numero.
+  /// "12,5", "12.5" e "1.234,56" sao aceitos; "12.5" nao vira 125. [UX-001]
   double _parseValor(String text) {
-    final cleaned = text
-        .replaceAll('R\$', '')
-        .replaceAll(' ', '')
-        .replaceAll('.', '')
-        .replaceAll(',', '.');
-    return double.tryParse(cleaned) ?? 0;
+    return NumberUtils.parseDecimal(text.replaceAll('R\$', '')) ?? 0;
   }
 
   bool _validate() {
@@ -160,19 +159,11 @@ class _NovoCustoScreenState extends ConsumerState<NovoCustoScreen> {
             placeholder: '0,00',
             required: true,
             controller: _valorController,
-            keyboardType:
-                const TextInputType.numberWithOptions(decimal: true),
+            keyboardType: NumericInput.decimalKeyboard,
+            inputFormatters: NumericInput.decimal(decimalDigits: 2),
             leftIcon: Icons.attach_money,
             helperText: 'Informe o valor em reais (R\$)',
-            validator: (value) {
-              if (value == null || value.trim().isEmpty) {
-                return 'Informe o valor.';
-              }
-              if (_parseValor(value) <= 0) {
-                return 'Informe um valor valido.';
-              }
-              return null;
-            },
+            validator: Validators.decimal(),
           ),
           const SizedBox(height: 16),
 

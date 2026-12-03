@@ -1,5 +1,4 @@
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
 
 /// Entrada numérica pt-BR para os formulários. [UX-001]
 ///
