@@ -70,7 +70,7 @@ class LoteDetailRepositoryImpl implements LoteDetailRepository {
     // Busca todas as pesagens e constroi os dados do grafico client-side.
     final response = await _apiClient.apiGet<List<Pesagem>>(
       '/lotes/$loteId/pesagens',
-      queryParams: {'per_page': 100},
+      queryParams: {'page_size': 100},
       fromJson: (json) => (json as List<dynamic>?)
               ?.map((e) => Pesagem.fromJson(e as Map<String, dynamic>))
               .toList() ??
@@ -100,7 +100,7 @@ class LoteDetailRepositoryImpl implements LoteDetailRepository {
     // Busca todas as mortalidades e constroi os dados do grafico client-side.
     final response = await _apiClient.apiGet<List<Mortalidade>>(
       '/lotes/$loteId/mortalidades',
-      queryParams: {'per_page': 100},
+      queryParams: {'page_size': 100},
       fromJson: (json) => (json as List<dynamic>?)
               ?.map((e) => Mortalidade.fromJson(e as Map<String, dynamic>))
               .toList() ??
@@ -144,7 +144,7 @@ class LoteDetailRepositoryImpl implements LoteDetailRepository {
   }) async {
     final response = await _apiClient.apiGet<List<Pesagem>>(
       '/lotes/$loteId/pesagens',
-      queryParams: {'page': page, 'per_page': _perPage},
+      queryParams: {'page': page, 'page_size': _perPage},
       fromJson: (json) => (json as List<dynamic>?)
               ?.map((e) => Pesagem.fromJson(e as Map<String, dynamic>))
               .toList() ??
@@ -178,7 +178,7 @@ class LoteDetailRepositoryImpl implements LoteDetailRepository {
   }) async {
     final response = await _apiClient.apiGet<List<Mortalidade>>(
       '/lotes/$loteId/mortalidades',
-      queryParams: {'page': page, 'per_page': _perPage},
+      queryParams: {'page': page, 'page_size': _perPage},
       fromJson: (json) => (json as List<dynamic>?)
               ?.map((e) => Mortalidade.fromJson(e as Map<String, dynamic>))
               .toList() ??
@@ -211,7 +211,7 @@ class LoteDetailRepositoryImpl implements LoteDetailRepository {
   }) async {
     final response = await _apiClient.apiGet<List<RecebimentoRacao>>(
       '/lotes/$loteId/feed_receipts',
-      queryParams: {'page': page, 'per_page': _perPage},
+      queryParams: {'page': page, 'page_size': _perPage},
       fromJson: (json) => (json as List<dynamic>?)
               ?.map((e) =>
                   RecebimentoRacao.fromJson(e as Map<String, dynamic>))
@@ -242,7 +242,7 @@ class LoteDetailRepositoryImpl implements LoteDetailRepository {
   }) async {
     final response = await _apiClient.apiGet<List<ConsumoRacao>>(
       '/lotes/$loteId/feed_consumptions',
-      queryParams: {'page': page, 'per_page': _perPage},
+      queryParams: {'page': page, 'page_size': _perPage},
       fromJson: (json) => (json as List<dynamic>?)
               ?.map(
                   (e) => ConsumoRacao.fromJson(e as Map<String, dynamic>))
@@ -276,7 +276,7 @@ class LoteDetailRepositoryImpl implements LoteDetailRepository {
   }) async {
     final response = await _apiClient.apiGet<List<ConsumoAgua>>(
       '/lotes/$loteId/water_consumptions',
-      queryParams: {'page': page, 'per_page': _perPage},
+      queryParams: {'page': page, 'page_size': _perPage},
       fromJson: (json) => (json as List<dynamic>?)
               ?.map(
                   (e) => ConsumoAgua.fromJson(e as Map<String, dynamic>))

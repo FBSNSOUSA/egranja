@@ -91,7 +91,7 @@ class VisitantesNotifier extends StateNotifier<VisitantesState> {
     try {
       final response = await _api.apiGet<List<Visitante>>(
         '/granjas/$_granjaId/visitantes',
-        queryParams: {'page': 1, 'per_page': 20},
+        queryParams: {'page': 1, 'page_size': 20},
         fromJson: (json) => json == null
             ? <Visitante>[]
             : (json as List<dynamic>)
@@ -131,7 +131,7 @@ class VisitantesNotifier extends StateNotifier<VisitantesState> {
     try {
       final response = await _api.apiGet<List<Visitante>>(
         '/granjas/$_granjaId/visitantes',
-        queryParams: {'page': nextPage, 'per_page': 20},
+        queryParams: {'page': nextPage, 'page_size': 20},
         fromJson: (json) => json == null
             ? <Visitante>[]
             : (json as List<dynamic>)

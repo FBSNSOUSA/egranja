@@ -144,7 +144,7 @@ class CustosNotifier extends StateNotifier<CustosState> {
     try {
       final response = await _api.apiGet<List<Custo>>(
         '/lotes/$_loteId/custos',
-        queryParams: {'page': 1, 'per_page': 20},
+        queryParams: {'page': 1, 'page_size': 20},
         fromJson: (json) => json == null
             ? <Custo>[]
             : (json as List<dynamic>)
@@ -184,7 +184,7 @@ class CustosNotifier extends StateNotifier<CustosState> {
     try {
       final response = await _api.apiGet<List<Custo>>(
         '/lotes/$_loteId/custos',
-        queryParams: {'page': nextPage, 'per_page': 20},
+        queryParams: {'page': nextPage, 'page_size': 20},
         fromJson: (json) => json == null
             ? <Custo>[]
             : (json as List<dynamic>)

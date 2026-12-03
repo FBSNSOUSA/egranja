@@ -38,7 +38,7 @@ class ChatRepositoryImpl implements ChatRepository {
       '/lotes/$loteId/mensagens',
       queryParams: {
         'page': page,
-        'per_page': _pageSize,
+        'page_size': _pageSize,
       },
       fromJson: (json) {
         if (json == null) return <MensagemModel>[];

@@ -60,7 +60,7 @@ Map<String, dynamic> get loginSuccessBody => {
       'data': {
         'access_token': validAccessToken,
         'refresh_token': validAccessToken,
-        'user': userJson,
+        'usuario': userJson,
       },
     };
 
@@ -78,6 +78,10 @@ void main() {
     when(() => mockStorage.saveAccessToken(any())).thenAnswer((_) async {});
     when(() => mockStorage.saveRefreshToken(any())).thenAnswer((_) async {});
     when(() => mockStorage.clearTokens()).thenAnswer((_) async {});
+    when(() => mockStorage.saveUser(any())).thenAnswer((_) async {});
+    when(() => mockStorage.getUser()).thenAnswer((_) async => null);
+    when(() => mockStorage.getAccessToken()).thenAnswer((_) async => null);
+    when(() => mockStorage.getRefreshToken()).thenAnswer((_) async => null);
   });
 
   group('AuthService', () {

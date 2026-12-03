@@ -70,7 +70,7 @@ class VacinacoesNotifier extends StateNotifier<VacinacoesState> {
     try {
       final response = await _api.apiGet<List<Vacinacao>>(
         '/lotes/$_loteId/vacinacoes',
-        queryParams: {'page': 1, 'per_page': 20},
+        queryParams: {'page': 1, 'page_size': 20},
         fromJson: (json) => json == null
             ? <Vacinacao>[]
             : (json as List<dynamic>)
@@ -110,7 +110,7 @@ class VacinacoesNotifier extends StateNotifier<VacinacoesState> {
     try {
       final response = await _api.apiGet<List<Vacinacao>>(
         '/lotes/$_loteId/vacinacoes',
-        queryParams: {'page': nextPage, 'per_page': 20},
+        queryParams: {'page': nextPage, 'page_size': 20},
         fromJson: (json) => json == null
             ? <Vacinacao>[]
             : (json as List<dynamic>)

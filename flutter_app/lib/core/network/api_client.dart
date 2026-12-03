@@ -1,6 +1,5 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
-import 'package:uuid/uuid.dart';
 
 import '../auth/auth_interceptor.dart';
 import '../auth/auth_service.dart';
@@ -8,311 +7,215 @@ import '../auth/secure_storage.dart';
 import '../constants/api_constants.dart';
 import '../error/exceptions.dart';
 import 'api_response.dart';
-import 'network_info.dart';
 
-/// Operacao pendente para sincronizacao offline.
-class PendingOperation {
-  final String id;
-  final String method;
-  final String url;
-  final dynamic data;
-  final String createdAt;
-
-  const PendingOperation({
-    required this.id,
-    required this.method,
-    required this.url,
-    this.data,
-    required this.createdAt,
-  });
-
-  Map<String, dynamic> toJson() {
-    return {
-      'id': id,
-      'method': method,
-      'url': url,
-      'data': data,
-      'createdAt': createdAt,
-    };
-  }
-
-  factory PendingOperation.fromJson(Map<String, dynamic> json) {
-    return PendingOperation(
-      id: json['id'] as String,
-      method: json['method'] as String,
-      url: json['url'] as String,
-      data: json['data'],
-      createdAt: json['createdAt'] as String,
-    );
-  }
-}
-
-/// Callback para adicionar operacoes pendentes a fila de sincronizacao.
-typedef PendingOperationCallback = void Function(PendingOperation op);
-
-/// Cliente HTTP para comunicacao com a API eGranja.
+/// Cliente HTTP da API eGranja.
 ///
-/// Funcionalidades:
-/// - Base URL configuravel via [ApiConstants]
-/// - Interceptor de request: adiciona JWT no header Authorization
-/// - Interceptor de response: refresh automatico quando recebe 401
-/// - Tratamento de erro de rede (salva operacao offline)
-/// - Helpers tipados: [apiGet], [apiPost], [apiPatch], [apiDelete], [apiUpload]
+/// - Base URL de [ApiConstants] (`--dart-define=API_BASE_URL`).
+/// - [AuthInterceptor]: JWT em toda requisição e refresh rotativo no 401.
+/// - Erros convertidos a partir do envelope v2
+///   `{"error": {"code", "message", "details"}}` em [ServerException],
+///   [AuthException] ou [NetworkException].
+///
+/// Não existe fila offline aqui: uma mutação sem rede lança
+/// [NetworkException] e quem chamou deve avisar que **não** salvou. A fila
+/// real é do módulo de sync (P2-B). [SYNC-001]
 class ApiClient {
   late final Dio _dio;
-  // ignore: unused_field
-  final NetworkInfo _networkInfo;
-  final AuthService _authService;
-  final SecureStorage _storage;
-
-  /// Callback opcional para enfileirar operacoes offline.
-  /// Sera injetado pelo modulo de sync quando disponivel.
-  PendingOperationCallback? onPendingOperation;
-
-  static const _uuid = Uuid();
 
   ApiClient({
-    required NetworkInfo networkInfo,
     required AuthService authService,
     required SecureStorage storage,
-    this.onPendingOperation,
-  })  : _networkInfo = networkInfo,
-        _authService = authService,
-        _storage = storage {
-    _dio = Dio(
-      BaseOptions(
-        baseUrl: ApiConstants.baseUrl,
-        connectTimeout: ApiConstants.connectTimeout,
-        receiveTimeout: ApiConstants.receiveTimeout,
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        },
-      ),
-    );
+    Dio? dio,
+  }) {
+    _dio = dio ??
+        Dio(
+          BaseOptions(
+            baseUrl: ApiConstants.baseUrl,
+            connectTimeout: ApiConstants.connectTimeout,
+            receiveTimeout: ApiConstants.receiveTimeout,
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+            },
+          ),
+        );
 
-    // Adicionar interceptor de autenticacao
     _dio.interceptors.add(
-      AuthInterceptor(
-        storage: _storage,
-        authService: _authService,
-        dio: _dio,
-      ),
+      AuthInterceptor(storage: storage, authService: authService, dio: _dio),
     );
 
-    // Adicionar interceptor de log (apenas em debug)
     if (kDebugMode) {
+      // Sem corpo das requisições/respostas: evita tokens e dados pessoais
+      // no log.
       _dio.interceptors.add(
         LogInterceptor(
-          requestBody: true,
-          responseBody: true,
+          requestHeader: false,
+          requestBody: false,
+          responseHeader: false,
+          responseBody: false,
           logPrint: (obj) => debugPrint('[HTTP] $obj'),
         ),
       );
     }
   }
 
-  /// Acesso direto ao Dio subjacente (para casos excepcionais).
+  /// Acesso direto ao Dio (casos excepcionais, ex.: download de arquivo).
   Dio get dio => _dio;
 
   // ==========================================
   // HELPERS TIPADOS
   // ==========================================
 
-  /// GET request tipado.
   Future<SuccessResponse<T>> apiGet<T>(
     String path, {
     Map<String, dynamic>? queryParams,
     required T Function(dynamic json) fromJson,
-  }) async {
-    try {
-      final response = await _dio.get<Map<String, dynamic>>(
-        path,
-        queryParameters: queryParams,
-      );
-      return _parseSuccessResponse(response.data!, fromJson);
-    } on DioException catch (e) {
-      throw _handleDioError(e);
-    }
+  }) {
+    return _send(
+      () => _dio.get<dynamic>(path, queryParameters: queryParams),
+      fromJson,
+    );
   }
 
-  /// POST request tipado.
   Future<SuccessResponse<T>> apiPost<T>(
     String path, {
     dynamic data,
     required T Function(dynamic json) fromJson,
-  }) async {
-    try {
-      final response = await _dio.post<Map<String, dynamic>>(
-        path,
-        data: data,
-      );
-      return _parseSuccessResponse(response.data!, fromJson);
-    } on DioException catch (e) {
-      _handleNetworkOffline(e, 'POST', path, data);
-      throw _handleDioError(e);
-    }
+  }) {
+    return _send(() => _dio.post<dynamic>(path, data: data), fromJson);
   }
 
-  /// PATCH request tipado.
   Future<SuccessResponse<T>> apiPatch<T>(
     String path, {
     dynamic data,
     required T Function(dynamic json) fromJson,
-  }) async {
-    try {
-      final response = await _dio.patch<Map<String, dynamic>>(
-        path,
-        data: data,
-      );
-      return _parseSuccessResponse(response.data!, fromJson);
-    } on DioException catch (e) {
-      _handleNetworkOffline(e, 'PATCH', path, data);
-      throw _handleDioError(e);
-    }
+  }) {
+    return _send(() => _dio.patch<dynamic>(path, data: data), fromJson);
   }
 
-  /// DELETE request tipado.
   Future<SuccessResponse<T>> apiDelete<T>(
     String path, {
     required T Function(dynamic json) fromJson,
-  }) async {
-    try {
-      final response = await _dio.delete<Map<String, dynamic>>(path);
-      return _parseSuccessResponse(response.data!, fromJson);
-    } on DioException catch (e) {
-      _handleNetworkOffline(e, 'DELETE', path, null);
-      throw _handleDioError(e);
-    }
+  }) {
+    return _send(() => _dio.delete<dynamic>(path), fromJson);
   }
 
-  /// Upload de arquivo (foto/audio) com multipart/form-data.
-  /// Retorna URL do arquivo no servidor.
+  /// Upload multipart de um arquivo local (foto/áudio).
   Future<SuccessResponse<Map<String, dynamic>>> apiUpload(
     String filePath,
     String type,
     String name,
   ) async {
-    try {
-      final formData = FormData.fromMap({
-        'file': await MultipartFile.fromFile(
-          filePath,
-          filename: name,
-          contentType: DioMediaType.parse(type),
-        ),
-      });
+    final file = await MultipartFile.fromFile(
+      filePath,
+      filename: name,
+      contentType: DioMediaType.parse(type),
+    );
+    return _upload(file);
+  }
 
-      final response = await _dio.post<Map<String, dynamic>>(
+  /// Upload multipart a partir de bytes (funciona também na web).
+  Future<SuccessResponse<Map<String, dynamic>>> apiUploadBytes(
+    List<int> bytes,
+    String type,
+    String name,
+  ) {
+    return _upload(MultipartFile.fromBytes(
+      bytes,
+      filename: name,
+      contentType: DioMediaType.parse(type),
+    ));
+  }
+
+  Future<SuccessResponse<Map<String, dynamic>>> _upload(MultipartFile file) {
+    return _send(
+      () => _dio.post<dynamic>(
         '/upload',
-        data: formData,
+        data: FormData.fromMap({'file': file}),
         options: Options(
           contentType: 'multipart/form-data',
           sendTimeout: ApiConstants.uploadTimeout,
           receiveTimeout: ApiConstants.uploadTimeout,
         ),
-      );
-
-      return _parseSuccessResponse(
-        response.data!,
-        (json) => json as Map<String, dynamic>,
-      );
-    } on DioException catch (e) {
-      throw _handleDioError(e);
-    }
+      ),
+      (json) => json as Map<String, dynamic>,
+    );
   }
 
   // ==========================================
-  // METODOS PRIVADOS
+  // PRIVADOS
   // ==========================================
 
-  /// Parseia uma resposta de sucesso da API.
-  SuccessResponse<T> _parseSuccessResponse<T>(
-    Map<String, dynamic> body,
+  Future<SuccessResponse<T>> _send<T>(
+    Future<Response<dynamic>> Function() request,
     T Function(dynamic json) fromJson,
-  ) {
-    return SuccessResponse<T>.fromJson(body, fromJson);
+  ) async {
+    final Response<dynamic> response;
+    try {
+      response = await request();
+    } on DioException catch (e) {
+      throw mapDioError(e);
+    }
+
+    final body = response.data;
+    if (body is Map<String, dynamic>) {
+      return SuccessResponse<T>.fromJson(body, fromJson);
+    }
+    // 204 No Content ou corpo vazio.
+    return SuccessResponse<T>(data: fromJson(null));
   }
 
-  /// Salva operacao offline se o erro for de rede e o metodo for mutacao.
-  void _handleNetworkOffline(
-    DioException error,
-    String method,
-    String path,
-    dynamic data,
-  ) {
-    // Apenas salvar se for erro de rede (sem resposta do servidor)
-    if (error.response != null) return;
+  /// Converte [DioException] em exceção do eGranja.
+  @visibleForTesting
+  static Exception mapDioError(DioException error) {
+    // Erros já tipados pelo AuthInterceptor.
+    final inner = error.error;
+    if (inner is AuthException) return inner;
+    if (inner is NetworkException) return inner;
 
-    final isMutation = ['POST', 'PATCH', 'PUT', 'DELETE'].contains(method);
-    if (!isMutation) return;
+    final response = error.response;
+    if (response == null) {
+      if (error.type == DioExceptionType.receiveTimeout) {
+        return const NetworkException(
+          code: 'TIMEOUT',
+          message:
+              'O servidor demorou a responder. Confira se o registro já aparece antes de tentar de novo.',
+        );
+      }
+      return const NetworkException();
+    }
 
-    final pendingOp = PendingOperation(
-      id: '${DateTime.now().millisecondsSinceEpoch}_${_uuid.v4().substring(0, 7)}',
-      method: method,
-      url: path,
-      data: data,
-      createdAt: DateTime.now().toIso8601String(),
-    );
+    final status = response.statusCode ?? 0;
+    final apiError = ApiError.tryParse(response.data);
 
-    debugPrint(
-      '[API] Erro de rede detectado. Salvando operacao offline: ${pendingOp.id}',
-    );
-
-    onPendingOperation?.call(pendingOp);
-  }
-
-  /// Converte [DioException] em excecoes tipadas do eGranja.
-  Exception _handleDioError(DioException error) {
-    // Erro de rede (sem conexao / timeout)
-    if (error.response == null) {
-      return const NetworkException(
-        code: 'NETWORK_ERROR',
-        message:
-            'Sem conexao com a internet. Os dados serao sincronizados quando a conexao for restaurada.',
+    if (status == 401) {
+      return AuthException(
+        code: apiError?.code ?? 'UNAUTHORIZED',
+        message: apiError?.message ?? AuthInterceptor.sessionExpired.message,
       );
     }
 
-    // Verificar se o erro ja e uma AuthException (vindo do interceptor)
-    if (error.error is AuthException) {
-      return error.error as AuthException;
-    }
-
-    final status = error.response!.statusCode ?? 0;
-    final responseData = error.response!.data;
-
-    // Tentar parsear ErrorResponse do backend
-    if (responseData is Map<String, dynamic> &&
-        responseData.containsKey('error')) {
-      try {
-        final errorResponse = ErrorResponse.fromJson(responseData);
-        return ServerException(
-          code: errorResponse.error.code,
-          message: errorResponse.error.message,
-        );
-      } catch (_) {
-        // Se nao conseguir parsear, usar mensagem padrao
-      }
-    }
-
-    // Mensagem padrao baseada no status HTTP
     return ServerException(
-      code: 'HTTP_$status',
-      message: _getDefaultErrorMessage(status),
+      code: apiError?.code ?? 'HTTP_$status',
+      message: apiError?.message ?? defaultErrorMessage(status),
+      statusCode: status,
+      details: apiError?.details ?? const {},
     );
   }
 
-  /// Retorna mensagem de erro padrao baseada no status HTTP.
-  String _getDefaultErrorMessage(int status) {
+  /// Mensagem padrão por status HTTP, quando o corpo não traz `error`.
+  @visibleForTesting
+  static String defaultErrorMessage(int status) {
     const messages = {
-      400: 'Dados invalidos. Verifique os campos e tente novamente.',
-      403: 'Voce nao tem permissao para realizar esta acao.',
-      404: 'Recurso nao encontrado.',
-      409: 'Conflito de dados. Tente novamente.',
-      422: 'Dados invalidos. Verifique os campos e tente novamente.',
-      429: 'Muitas requisicoes. Aguarde um momento e tente novamente.',
+      400: 'Dados inválidos. Verifique os campos e tente novamente.',
+      403: 'Você não tem permissão para realizar esta ação.',
+      404: 'Recurso não encontrado.',
+      409: 'Conflito de dados. Atualize a tela e tente novamente.',
+      422: 'Dados inválidos. Verifique os campos e tente novamente.',
+      429: 'Muitas requisições. Aguarde um momento e tente novamente.',
       500: 'Erro interno do servidor. Tente novamente mais tarde.',
-      502: 'Servidor indisponivel. Tente novamente mais tarde.',
-      503: 'Servico temporariamente indisponivel. Tente novamente mais tarde.',
+      502: 'Servidor indisponível. Tente novamente mais tarde.',
+      503: 'Serviço temporariamente indisponível. Tente novamente mais tarde.',
     };
     return messages[status] ?? 'Ocorreu um erro inesperado. Tente novamente.';
   }

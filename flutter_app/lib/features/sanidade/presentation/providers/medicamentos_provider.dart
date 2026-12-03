@@ -70,7 +70,7 @@ class MedicamentosNotifier extends StateNotifier<MedicamentosState> {
     try {
       final response = await _api.apiGet<List<Medicamento>>(
         '/lotes/$_loteId/medicamentos',
-        queryParams: {'page': 1, 'per_page': 20},
+        queryParams: {'page': 1, 'page_size': 20},
         fromJson: (json) => json == null
             ? <Medicamento>[]
             : (json as List<dynamic>)
@@ -110,7 +110,7 @@ class MedicamentosNotifier extends StateNotifier<MedicamentosState> {
     try {
       final response = await _api.apiGet<List<Medicamento>>(
         '/lotes/$_loteId/medicamentos',
-        queryParams: {'page': nextPage, 'per_page': 20},
+        queryParams: {'page': nextPage, 'page_size': 20},
         fromJson: (json) => json == null
             ? <Medicamento>[]
             : (json as List<dynamic>)

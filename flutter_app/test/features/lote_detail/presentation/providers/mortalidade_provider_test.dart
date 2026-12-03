@@ -29,9 +29,8 @@ void main() {
 
   final fakePagination = const PaginationMeta(
     page: 1,
-    perPage: 20,
+    pageSize: 20,
     total: 1,
-    totalPages: 1,
   );
 
   setUp(() {

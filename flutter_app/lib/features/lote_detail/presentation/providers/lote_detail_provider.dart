@@ -131,7 +131,7 @@ class LoteDetailNotifier extends StateNotifier<LoteDetailState> {
     try {
       final response = await _api.apiGet<List<Pesagem>>(
         '/lotes/$_loteId/pesagens',
-        queryParams: {'per_page': 100},
+        queryParams: {'page_size': 100},
         fromJson: (json) => (json as List<dynamic>?)
                 ?.map((e) => Pesagem.fromJson(e as Map<String, dynamic>))
                 .toList() ??
@@ -169,7 +169,7 @@ class LoteDetailNotifier extends StateNotifier<LoteDetailState> {
     try {
       final response = await _api.apiGet<List<Mortalidade>>(
         '/lotes/$_loteId/mortalidades',
-        queryParams: {'per_page': 100},
+        queryParams: {'page_size': 100},
         fromJson: (json) => (json as List<dynamic>?)
                 ?.map(
                     (e) => Mortalidade.fromJson(e as Map<String, dynamic>))

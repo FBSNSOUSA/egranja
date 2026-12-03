@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
@@ -5,16 +6,15 @@ import 'package:flutter/foundation.dart';
 
 import '../constants/api_constants.dart';
 import '../error/exceptions.dart';
+import '../network/api_response.dart';
 import 'secure_storage.dart';
 
-/// Dados do usuario retornados pelo login.
-///
-/// Classe simples que sera substituida por Freezed posteriormente.
+/// Dados do usuário autenticado.
 class User {
   final String id;
   final String login;
   final String nome;
-  final String tipo; // 'produtor' ou 'tecnico'
+  final String tipo; // 'produtor', 'tecnico' ou 'admin'
   final bool ativo;
   final String email;
   final String telefone;
@@ -35,8 +35,8 @@ class User {
     return User(
       id: json['id'] as String,
       login: (json['login'] as String?) ?? '',
-      nome: json['nome'] as String,
-      tipo: json['tipo'] as String,
+      nome: (json['nome'] as String?) ?? '',
+      tipo: (json['tipo'] as String?) ?? '',
       ativo: (json['ativo'] as bool?) ?? true,
       email: (json['email'] as String?) ?? '',
       telefone: (json['telefone'] as String?) ?? '',
@@ -85,52 +85,78 @@ class User {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is User &&
-          runtimeType == other.runtimeType &&
-          id == other.id;
+      other is User && runtimeType == other.runtimeType && id == other.id;
 
   @override
   int get hashCode => id.hashCode;
 }
 
-/// Payload decodificado do JWT (campos relevantes).
-class _JWTPayload {
-  final String sub;
-  final int exp;
-  final int iat;
-  final String tipo;
+/// Eventos de sessão emitidos pelo [AuthService].
+enum AuthEvent {
+  /// O servidor recusou o refresh token: a sessão acabou. [FLT-002]
+  sessionExpired,
+}
 
-  const _JWTPayload({
-    required this.sub,
-    required this.exp,
-    required this.iat,
-    required this.tipo,
-  });
+/// Resultado de uma tentativa de renovar o access token.
+enum RefreshStatus {
+  /// Novo access token obtido (e refresh token rotacionado, se enviado).
+  success,
+
+  /// O servidor recusou o refresh token (ou não há refresh token).
+  /// Os tokens foram apagados.
+  invalid,
+
+  /// Não foi possível falar com o servidor (sem rede, timeout ou 5xx).
+  /// Os tokens são mantidos para tentar de novo. [FLT-003]
+  unavailable,
+}
+
+class RefreshResult {
+  final RefreshStatus status;
+  final String? accessToken;
+
+  const RefreshResult(this.status, [this.accessToken]);
+}
+
+/// Payload decodificado do JWT (somente leitura local, sem verificar
+/// assinatura; a validação real é do servidor).
+class _JWTPayload {
+  final String? sub;
+  final int? exp;
+  final String? tipo;
+
+  const _JWTPayload({this.sub, this.exp, this.tipo});
 
   factory _JWTPayload.fromJson(Map<String, dynamic> json) {
     return _JWTPayload(
-      sub: json['sub'] as String,
-      exp: (json['exp'] as num).toInt(),
-      iat: (json['iat'] as num).toInt(),
-      tipo: json['tipo'] as String,
+      sub: (json['sub'] ?? json['user_id']) as String?,
+      exp: (json['exp'] as num?)?.toInt(),
+      tipo: json['tipo'] as String?,
     );
   }
 }
 
-/// Servico de autenticacao do eGranja.
+/// Serviço de autenticação do eGranja (D12).
 ///
-/// Gerencia login, logout, refresh de tokens e armazenamento seguro.
-///
-/// Fluxo JWT:
-/// - Access token: valido por 24h, enviado em toda request
-/// - Refresh token: valido por 30 dias, usado para renovar access token
-/// - Tokens armazenados de forma segura no dispositivo
+/// - Access token de 30 min, enviado em toda requisição.
+/// - Refresh token de 30 dias, **rotativo**: cada `/auth/refresh` pode
+///   devolver um refresh novo, que substitui o anterior.
+/// - Logout no servidor: `POST /auth/logout` revoga o refresh token.
+/// - Os tokens só são apagados quando o servidor os recusa (401/403) ou no
+///   logout. Sem rede, a sessão continua ("offline autenticado"). [FLT-003]
+/// - Só uma renovação acontece por vez (single-flight), o que evita gastar
+///   duas vezes o mesmo refresh token rotativo. [FLT-010]
 class AuthService {
   final SecureStorage _storage;
 
-  /// Dio dedicado para chamadas de auth (login/refresh).
-  /// Nao usa o AuthInterceptor para evitar loop circular.
+  /// Dio dedicado às chamadas de auth (sem o AuthInterceptor, para não
+  /// entrar em loop).
   final Dio _dio;
+
+  final StreamController<AuthEvent> _events =
+      StreamController<AuthEvent>.broadcast();
+
+  Future<RefreshResult>? _inFlightRefresh;
 
   AuthService({
     required SecureStorage storage,
@@ -149,122 +175,65 @@ class AuthService {
               ),
             );
 
+  /// Eventos de sessão (ex.: [AuthEvent.sessionExpired]).
+  Stream<AuthEvent> get events => _events.stream;
+
+  static const _authTimeout = Duration(seconds: 15);
+
   // ==========================================
-  // FUNCOES PUBLICAS
+  // LOGIN / CADASTRO / SENHA
   // ==========================================
 
-  /// Realiza login do usuario.
-  ///
-  /// Envia credenciais para a API, recebe tokens JWT e dados do usuario.
-  /// Salva tokens de forma segura no dispositivo.
-  ///
-  /// Lanca [AuthException] se as credenciais forem invalidas,
-  /// [NetworkException] se nao houver conexao, ou
-  /// [ServerException] para erros do servidor.
+  /// Realiza login. Lança [AuthException] (credenciais, rate limit),
+  /// [NetworkException] ou [ServerException].
   Future<User> login(String username, String password) async {
     try {
       final response = await _dio.post<Map<String, dynamic>>(
         '/auth/login',
-        data: {
-          'login': username,
-          'senha': password,
-        },
+        data: {'login': username, 'senha': password},
         options: Options(
-          sendTimeout: const Duration(seconds: 15),
-          receiveTimeout: const Duration(seconds: 15),
+          sendTimeout: _authTimeout,
+          receiveTimeout: _authTimeout,
         ),
       );
 
-      final body = response.data;
-      if (body == null || body['success'] != true || body['data'] == null) {
-        throw const AuthException(
-          code: 'INVALID_CREDENTIALS',
-          message: 'Usuario ou senha incorretos.',
+      final data = _unwrapData(response.data);
+      final accessToken = data?['access_token'];
+      final refreshTokenValue = data?['refresh_token'];
+      final userJson = data?['usuario'] ?? data?['user'];
+      if (accessToken is! String ||
+          refreshTokenValue is! String ||
+          userJson is! Map<String, dynamic>) {
+        throw const ServerException(
+          code: 'INVALID_RESPONSE',
+          message: 'Resposta inesperada do servidor. Tente novamente.',
         );
       }
 
-      final data = body['data'] as Map<String, dynamic>;
-      final accessToken = data['access_token'] as String;
-      final refreshTokenValue = data['refresh_token'] as String;
-      final userJson = data['usuario'] as Map<String, dynamic>;
-
-      // Salvar tokens de forma segura
+      final user = User.fromJson(userJson);
       try {
         await Future.wait([
           _storage.saveAccessToken(accessToken),
           _storage.saveRefreshToken(refreshTokenValue),
+          _storage.saveUser(jsonEncode(user.toJson())),
         ]);
       } catch (storageError) {
-        debugPrint('[Auth] Erro ao salvar tokens: $storageError');
-        // Em caso de falha no storage, continuar com login
-        // (tokens nao persistidos = sem auto-login na proxima sessao)
+        // Sem persistência = sem auto-login na próxima abertura, mas o
+        // login atual segue válido.
+        debugPrint('[Auth] Falha ao salvar a sessão: $storageError');
       }
-
-      return User.fromJson(userJson);
+      return user;
     } on DioException catch (e) {
-      // Erro de rede (sem conexao)
-      if (e.type == DioExceptionType.connectionError ||
-          e.type == DioExceptionType.connectionTimeout ||
-          e.type == DioExceptionType.sendTimeout ||
-          e.type == DioExceptionType.receiveTimeout ||
-          e.response == null) {
-        throw const NetworkException(
-          code: 'NETWORK_ERROR',
-          message:
-              'Sem conexao com a internet. Verifique sua conexao e tente novamente.',
+      throw _mapAuthDioError(e, onUnauthorized: (apiError) {
+        return AuthException(
+          code: apiError?.code ?? 'INVALID_CREDENTIALS',
+          message: apiError?.message ?? 'Usuário ou senha incorretos.',
         );
-      }
-
-      final status = e.response?.statusCode;
-
-      // Erro de credenciais (401)
-      if (status == 401) {
-        throw const AuthException(
-          code: 'INVALID_CREDENTIALS',
-          message: 'Usuario ou senha incorretos.',
-        );
-      }
-
-      // Rate limiting (429)
-      if (status == 429) {
-        throw const AuthException(
-          code: 'RATE_LIMITED',
-          message:
-              'Muitas tentativas de login. Aguarde um momento e tente novamente.',
-        );
-      }
-
-      // Erro do servidor (5xx)
-      if (status != null && status >= 500) {
-        throw const ServerException(
-          code: 'SERVER_ERROR',
-          message: 'Servidor indisponivel. Tente novamente mais tarde.',
-        );
-      }
-
-      throw const ServerException(
-        code: 'UNKNOWN_ERROR',
-        message: 'Ocorreu um erro inesperado. Tente novamente.',
-      );
-    } on AuthException {
-      rethrow;
-    } on NetworkException {
-      rethrow;
-    } on ServerException {
-      rethrow;
-    } catch (e) {
-      debugPrint('[Auth] Erro inesperado no login: $e');
-      throw ServerException(
-        code: 'UNKNOWN_ERROR',
-        message: 'Erro: ${e.runtimeType}: $e',
-      );
+      });
     }
   }
 
-  /// Registra um novo usuario no sistema.
-  ///
-  /// Envia dados para o endpoint POST /auth/register.
-  /// Retorna mensagem de sucesso ou lanca excecao.
+  /// Cadastro público (cria produtor, D10). Retorna a mensagem do servidor.
   Future<String> register({
     required String nome,
     required String email,
@@ -283,212 +252,208 @@ class AuthService {
           'tipo': tipo,
         },
         options: Options(
-          sendTimeout: const Duration(seconds: 15),
-          receiveTimeout: const Duration(seconds: 15),
+          sendTimeout: _authTimeout,
+          receiveTimeout: _authTimeout,
         ),
       );
-
-      final body = response.data;
-      if (body == null || body['success'] != true || body['data'] == null) {
-        throw const ServerException(
-          code: 'REGISTER_ERROR',
-          message: 'Erro ao criar conta. Tente novamente.',
-        );
-      }
-
-      final data = body['data'] as Map<String, dynamic>;
-      return (data['message'] as String?) ?? 'Conta criada com sucesso!';
+      final data = _unwrapData(response.data);
+      return (data?['message'] as String?) ?? 'Conta criada com sucesso!';
     } on DioException catch (e) {
-      if (e.response == null) {
-        throw const NetworkException(
-          code: 'NETWORK_ERROR',
-          message:
-              'Sem conexao com a internet. Verifique sua conexao e tente novamente.',
-        );
-      }
-
       final status = e.response?.statusCode;
       if (status == 409) {
-        throw const ServerException(
-          code: 'EMAIL_EXISTS',
-          message: 'Este email ja esta cadastrado.',
+        final apiError = ApiError.tryParse(e.response?.data);
+        throw ServerException(
+          code: apiError?.code ?? 'EMAIL_EXISTS',
+          message: apiError?.message ?? 'Este e-mail já está cadastrado.',
+          statusCode: 409,
+          details: apiError?.details ?? const {},
         );
       }
-
-      if (status == 422) {
-        throw const ServerException(
-          code: 'VALIDATION_ERROR',
-          message: 'Verifique os dados informados e tente novamente.',
-        );
-      }
-
-      throw const ServerException(
-        code: 'REGISTER_ERROR',
-        message: 'Erro ao criar conta. Tente novamente.',
-      );
+      throw _mapAuthDioError(e);
     }
   }
 
-  /// Solicita reset de senha via email.
-  ///
-  /// Envia email para o endpoint POST /auth/forgot-password.
-  /// Retorna mensagem informativa.
+  /// Solicita redefinição de senha. Retorna a mensagem informativa.
   Future<String> forgotPassword(String email) async {
     try {
       final response = await _dio.post<Map<String, dynamic>>(
         '/auth/forgot-password',
         data: {'email': email},
         options: Options(
-          sendTimeout: const Duration(seconds: 15),
-          receiveTimeout: const Duration(seconds: 15),
+          sendTimeout: _authTimeout,
+          receiveTimeout: _authTimeout,
         ),
       );
-
-      final body = response.data;
-      if (body == null || body['success'] != true || body['data'] == null) {
-        throw const ServerException(
-          code: 'FORGOT_PASSWORD_ERROR',
-          message: 'Erro ao processar solicitacao. Tente novamente.',
-        );
-      }
-
-      final data = body['data'] as Map<String, dynamic>;
-      return (data['message'] as String?) ??
-          'Se o email estiver cadastrado, voce recebera instrucoes para redefinir sua senha.';
+      final data = _unwrapData(response.data);
+      return (data?['message'] as String?) ??
+          'Se o e-mail estiver cadastrado, você receberá instruções para redefinir sua senha.';
     } on DioException catch (e) {
-      if (e.response == null) {
-        throw const NetworkException(
-          code: 'NETWORK_ERROR',
-          message:
-              'Sem conexao com a internet. Verifique sua conexao e tente novamente.',
-        );
-      }
-
-      throw const ServerException(
-        code: 'FORGOT_PASSWORD_ERROR',
-        message: 'Erro ao processar solicitacao. Tente novamente.',
-      );
+      throw _mapAuthDioError(e);
     }
   }
 
-  /// Realiza logout do usuario.
-  ///
-  /// Remove todos os tokens do armazenamento seguro.
-  /// Nao chama API (o token simplesmente expira no servidor).
+  // ==========================================
+  // LOGOUT / REFRESH
+  // ==========================================
+
+  /// Logout: revoga o refresh token no servidor (melhor esforço) e apaga a
+  /// sessão local. Nunca lança erro.
   Future<void> logout() async {
+    try {
+      final refresh = await _storage.getRefreshToken();
+      final access = await _storage.getAccessToken();
+      if (refresh != null) {
+        await _dio.post<dynamic>(
+          '/auth/logout',
+          data: {'refresh_token': refresh},
+          options: Options(
+            headers: {
+              if (access != null) 'Authorization': 'Bearer $access',
+            },
+            sendTimeout: const Duration(seconds: 5),
+            receiveTimeout: const Duration(seconds: 5),
+          ),
+        );
+      }
+    } catch (e) {
+      // Sem rede ou servidor fora: o refresh expira sozinho em 30 dias.
+      debugPrint('[Auth] Logout no servidor falhou: $e');
+    }
     try {
       await _storage.clearTokens();
     } catch (e) {
-      debugPrint('[Auth] Erro ao realizar logout: $e');
-      // Mesmo com erro, tenta limpar o que puder
-      await _storage.clearTokens();
+      debugPrint('[Auth] Erro ao limpar a sessão: $e');
     }
   }
 
-  /// Renova o access token usando o refresh token.
-  ///
-  /// Chamado automaticamente pelo [AuthInterceptor] quando recebe 401.
-  /// Se o refresh token tambem estiver expirado, retorna `null`
-  /// (usuario deve fazer login novamente).
+  /// Renova o access token (single-flight: chamadas simultâneas recebem o
+  /// mesmo resultado).
+  Future<RefreshResult> refresh() {
+    return _inFlightRefresh ??= _doRefresh().whenComplete(() {
+      _inFlightRefresh = null;
+    });
+  }
+
+  /// Atalho que devolve só o token novo, ou `null` se não renovou.
   Future<String?> refreshToken() async {
+    final result = await refresh();
+    return result.status == RefreshStatus.success ? result.accessToken : null;
+  }
+
+  Future<RefreshResult> _doRefresh() async {
+    final String? currentRefresh;
     try {
-      final currentRefreshToken = await _storage.getRefreshToken();
-      if (currentRefreshToken == null) {
-        debugPrint('[Auth] Nenhum refresh token disponivel.');
-        return null;
-      }
+      currentRefresh = await _storage.getRefreshToken();
+    } catch (e) {
+      debugPrint('[Auth] Falha ao ler o refresh token: $e');
+      return const RefreshResult(RefreshStatus.unavailable);
+    }
+    if (currentRefresh == null || currentRefresh.isEmpty) {
+      return const RefreshResult(RefreshStatus.invalid);
+    }
 
-      // Verificar se refresh token esta expirado antes de chamar API
-      if (_isTokenExpired(currentRefreshToken)) {
-        debugPrint('[Auth] Refresh token expirado.');
-        await _storage.clearTokens();
-        return null;
-      }
+    // Se o refresh for um JWT já vencido, nem chama a API. Um refresh
+    // opaco (não-JWT) é decidido pelo servidor.
+    final payload = _decodeJWT(currentRefresh);
+    if (payload?.exp != null && _isExpired(payload!.exp!, margin: 0)) {
+      await _expireSession();
+      return const RefreshResult(RefreshStatus.invalid);
+    }
 
+    try {
       final response = await _dio.post<Map<String, dynamic>>(
         '/auth/refresh',
-        data: {
-          'refresh_token': currentRefreshToken,
-        },
+        data: {'refresh_token': currentRefresh},
         options: Options(
           sendTimeout: const Duration(seconds: 10),
           receiveTimeout: const Duration(seconds: 10),
         ),
       );
 
-      final body = response.data;
-      if (body == null || body['success'] != true || body['data'] == null) {
-        await _storage.clearTokens();
-        return null;
+      final data = _unwrapData(response.data);
+      final accessToken = data?['access_token'];
+      if (accessToken is! String || accessToken.isEmpty) {
+        return const RefreshResult(RefreshStatus.unavailable);
       }
-
-      final data = body['data'] as Map<String, dynamic>;
-      final accessToken = data['access_token'] as String;
-
-      // Salvar novo access token (mantem o refresh token atual)
       await _storage.saveAccessToken(accessToken);
-
-      return accessToken;
+      final rotated = data?['refresh_token'];
+      if (rotated is String && rotated.isNotEmpty) {
+        await _storage.saveRefreshToken(rotated);
+      }
+      return RefreshResult(RefreshStatus.success, accessToken);
+    } on DioException catch (e) {
+      final status = e.response?.statusCode;
+      if (status == 400 || status == 401 || status == 403) {
+        await _expireSession();
+        return const RefreshResult(RefreshStatus.invalid);
+      }
+      debugPrint('[Auth] Refresh indisponível (status $status): ${e.type}');
+      return const RefreshResult(RefreshStatus.unavailable);
     } catch (e) {
-      debugPrint('[Auth] Erro ao renovar token: $e');
-      await _storage.clearTokens();
-      return null;
+      debugPrint('[Auth] Erro inesperado no refresh: $e');
+      return const RefreshResult(RefreshStatus.unavailable);
     }
   }
 
-  /// Recupera o access token armazenado no dispositivo.
-  /// Retorna `null` se nao houver token salvo.
-  Future<String?> getToken() async {
-    return _storage.getAccessToken();
+  Future<void> _expireSession() async {
+    try {
+      await _storage.clearTokens();
+    } catch (_) {}
+    if (!_events.isClosed) _events.add(AuthEvent.sessionExpired);
   }
 
-  /// Verifica se o usuario esta autenticado.
+  // ==========================================
+  // CONSULTAS
+  // ==========================================
+
+  /// Access token salvo, ou `null`.
+  Future<String?> getToken() => _storage.getAccessToken();
+
+  /// Verifica se há sessão utilizável.
   ///
-  /// Retorna `true` se:
-  /// - Ha um access token salvo E nao esta expirado, OU
-  /// - Ha um refresh token salvo E nao esta expirado (pode renovar)
+  /// - Access token válido → `true`.
+  /// - Senão, tenta renovar: sucesso → `true`; servidor inacessível →
+  ///   `true` (offline autenticado, renova quando a rede voltar);
+  ///   refresh recusado ou ausente → `false`.
   Future<bool> isAuthenticated() async {
     try {
-      // Verificar access token
       final accessToken = await _storage.getAccessToken();
-      if (accessToken != null && !_isTokenExpired(accessToken)) {
-        return true;
+      if (accessToken != null) {
+        final exp = _decodeJWT(accessToken)?.exp;
+        if (exp != null && !_isExpired(exp)) return true;
       }
 
-      // Access token expirado/ausente: verificar refresh token
       final refreshTokenValue = await _storage.getRefreshToken();
-      if (refreshTokenValue != null && !_isTokenExpired(refreshTokenValue)) {
-        // Tentar renovar o access token
-        final newToken = await refreshToken();
-        return newToken != null;
+      if (refreshTokenValue == null || refreshTokenValue.isEmpty) {
+        return false;
       }
-
-      return false;
+      final result = await refresh();
+      return result.status != RefreshStatus.invalid;
     } catch (e) {
-      debugPrint('[Auth] Erro ao verificar autenticacao: $e');
+      debugPrint('[Auth] Erro ao verificar autenticação: $e');
       return false;
     }
   }
 
-  /// Extrai dados do usuario a partir do access token salvo.
-  /// Util para recuperar info do usuario sem chamar API.
-  ///
-  /// Retorna dados parciais do usuario ou `null` se nao autenticado.
+  /// Usuário da sessão atual: o salvo no login ou, na falta dele, os dados
+  /// mínimos do JWT. Funciona sem rede.
   Future<User?> getUserFromToken() async {
+    try {
+      final stored = await _storage.getUser();
+      if (stored != null && stored.isNotEmpty) {
+        final json = jsonDecode(stored);
+        if (json is Map<String, dynamic>) return User.fromJson(json);
+      }
+    } catch (e) {
+      debugPrint('[Auth] Usuário salvo inválido: $e');
+    }
+
     try {
       final token = await _storage.getAccessToken();
       if (token == null) return null;
-
       final payload = _decodeJWT(token);
-      if (payload == null) return null;
-
-      return User(
-        id: payload.sub,
-        login: '',
-        nome: '',
-        tipo: payload.tipo,
-        ativo: true,
-      );
+      if (payload?.sub == null) return null;
+      return User(id: payload!.sub!, nome: '', tipo: payload.tipo ?? '');
     } catch (e) {
       debugPrint('[Auth] Erro ao extrair dados do token: $e');
       return null;
@@ -496,38 +461,77 @@ class AuthService {
   }
 
   // ==========================================
-  // FUNCOES PRIVADAS
+  // PRIVADOS
   // ==========================================
 
-  /// Decodifica o payload de um JWT sem verificar assinatura.
-  /// Usado apenas para leitura local (expiracao, tipo, etc).
-  /// A validacao real acontece no servidor.
+  /// Extrai `data` do envelope `{data: ...}` (com ou sem `success`).
+  Map<String, dynamic>? _unwrapData(Map<String, dynamic>? body) {
+    final data = body?['data'];
+    return data is Map<String, dynamic> ? data : null;
+  }
+
+  /// Converte erros do Dio das rotas de auth em exceções do app.
+  Exception _mapAuthDioError(
+    DioException e, {
+    AuthException Function(ApiError? apiError)? onUnauthorized,
+  }) {
+    final response = e.response;
+    if (response == null) {
+      if (e.type == DioExceptionType.receiveTimeout) {
+        return const NetworkException(
+          code: 'TIMEOUT',
+          message: 'O servidor demorou a responder. Tente novamente.',
+        );
+      }
+      return const NetworkException();
+    }
+
+    final status = response.statusCode ?? 0;
+    final apiError = ApiError.tryParse(response.data);
+
+    if (status == 401 && onUnauthorized != null) {
+      return onUnauthorized(apiError);
+    }
+    if (status == 429) {
+      return AuthException(
+        code: 'RATE_LIMITED',
+        message: apiError?.message ??
+            'Muitas tentativas. Aguarde um momento e tente novamente.',
+      );
+    }
+    if (status >= 500) {
+      return ServerException(
+        code: apiError?.code ?? 'SERVER_ERROR',
+        message: 'Servidor indisponível. Tente novamente mais tarde.',
+        statusCode: status,
+      );
+    }
+    return ServerException(
+      code: apiError?.code ?? 'HTTP_$status',
+      message: apiError?.message ??
+          'Verifique os dados informados e tente novamente.',
+      statusCode: status,
+      details: apiError?.details ?? const {},
+    );
+  }
+
   _JWTPayload? _decodeJWT(String token) {
     try {
       final parts = token.split('.');
       if (parts.length != 3) return null;
-
-      final payload = parts[1];
-      // Normalizar base64url para base64 padrao
-      final normalized = base64Url.normalize(payload);
+      final normalized = base64Url.normalize(parts[1]);
       final decoded = utf8.decode(base64Url.decode(normalized));
-      final json = jsonDecode(decoded) as Map<String, dynamic>;
-
+      final json = jsonDecode(decoded);
+      if (json is! Map<String, dynamic>) return null;
       return _JWTPayload.fromJson(json);
-    } catch (e) {
-      debugPrint('[Auth] Erro ao decodificar JWT: $e');
+    } catch (_) {
       return null;
     }
   }
 
-  /// Verifica se o token esta expirado.
-  /// Considera expirado se faltam menos de 60 segundos para expirar.
-  bool _isTokenExpired(String token) {
-    final payload = _decodeJWT(token);
-    if (payload == null) return true;
-
+  /// Expirado se faltam menos de [margin] segundos.
+  bool _isExpired(int exp, {int margin = 30}) {
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    const marginSeconds = 60;
-    return payload.exp <= now + marginSeconds;
+    return exp <= now + margin;
   }
 }

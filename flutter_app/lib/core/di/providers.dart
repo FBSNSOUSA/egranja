@@ -1,81 +1,55 @@
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../auth/auth_service.dart';
-import '../auth/secure_storage.dart';
-import '../constants/api_constants.dart';
 import '../database/app_database.dart';
 import '../database/daos/pesagens_dao.dart';
 import '../network/api_client.dart';
-import '../network/network_info.dart';
 import '../utils/media_upload_helper.dart';
 import '../../features/auth/presentation/providers/auth_provider.dart';
 
+// Providers de infraestrutura: vivem o app todo (sem autoDispose).
+
 // ── Database ────────────────────────────────────────────────────────────
 /// Singleton do banco de dados local Drift.
-final databaseProvider = Provider<AppDatabase>((ref) => AppDatabase());
+final databaseProvider = Provider<AppDatabase>((ref) {
+  final db = AppDatabase();
+  ref.onDispose(db.close);
+  return db;
+});
 
 /// DAO de pesagens e itens de pesagem.
 final pesagensDaoProvider = Provider<PesagensDao>((ref) {
   return ref.watch(databaseProvider).pesagensDao;
 });
 
-// ── Auth ────────────────────────────────────────────────────────────────
-/// Estado de autenticacao derivado do [authNotifierProvider].
-///
-/// Retorna `true` quando o usuario esta autenticado, `false` caso contrario.
-/// Mantido para compatibilidade com codigo que espera um `bool` simples.
-final authStateProvider = Provider<bool>((ref) {
-  final authState = ref.watch(authNotifierProvider);
-  return authState.status == AuthStatus.authenticated;
-});
-
 // ── Network ─────────────────────────────────────────────────────────────
-/// Provider do [NetworkInfo].
-final networkInfoProvider = Provider<NetworkInfo>((ref) {
-  return NetworkInfo();
-});
-
-/// Provider do [ApiClient] configurado com auth interceptor.
-///
-/// Depende de [NetworkInfo], [AuthService] e [SecureStorage].
+/// [ApiClient] com JWT e refresh rotativo.
 final apiClientProvider = Provider<ApiClient>((ref) {
-  final networkInfo = ref.watch(networkInfoProvider);
-  final authService = ref.watch(authServiceProvider);
-  final storage = ref.watch(secureStorageProvider);
   return ApiClient(
-    networkInfo: networkInfo,
-    authService: authService,
-    storage: storage,
+    authService: ref.watch(authServiceProvider),
+    storage: ref.watch(secureStorageProvider),
   );
-});
-
-// ── Dio (HTTP Client) ──────────────────────────────────────────────────
-/// Instancia global do Dio (legado, preferir [apiClientProvider]).
-final dioProvider = Provider<Dio>((ref) {
-  final dio = Dio(
-    BaseOptions(
-      baseUrl: ApiConstants.baseUrl,
-      connectTimeout: ApiConstants.connectTimeout,
-      receiveTimeout: ApiConstants.receiveTimeout,
-      headers: {'Content-Type': 'application/json'},
-    ),
-  );
-  return dio;
 });
 
 // ── Media Upload ───────────────────────────────────────────────────
-/// Helper para upload de midias (fotos e audios).
+/// Helper para upload de mídias (fotos e áudios).
 final mediaUploadHelperProvider = Provider<MediaUploadHelper>((ref) {
-  final apiClient = ref.watch(apiClientProvider);
-  return MediaUploadHelper(apiClient: apiClient);
+  return MediaUploadHelper(apiClient: ref.watch(apiClientProvider));
 });
 
 // ── Connectivity ───────────────────────────────────────────────────────
-/// Stream que emite `true` quando ha conexao e `false` quando offline.
-final connectivityProvider = StreamProvider<bool>((ref) {
-  return Connectivity().onConnectivityChanged.map((results) {
-    return results.any((r) => r != ConnectivityResult.none);
-  });
+/// `true` quando há rede e `false` quando offline.
+///
+/// Emite primeiro o estado atual (`checkConnectivity`) e depois as mudanças.
+/// Mede o rádio, não o acesso real à internet (ver SYNC-010, P2-B).
+final connectivityProvider = StreamProvider<bool>((ref) async* {
+  final connectivity = Connectivity();
+  bool online(List<ConnectivityResult> r) =>
+      r.any((c) => c != ConnectivityResult.none);
+  try {
+    yield online(await connectivity.checkConnectivity());
+  } catch (_) {
+    yield true;
+  }
+  yield* connectivity.onConnectivityChanged.map(online);
 });

@@ -28,9 +28,8 @@ void main() {
 
   final fakePagination = const PaginationMeta(
     page: 1,
-    perPage: 20,
+    pageSize: 20,
     total: 1,
-    totalPages: 1,
   );
 
   setUp(() {
@@ -98,9 +97,8 @@ void main() {
               data: [fakePesagem],
               meta: const PaginationMeta(
                 page: 1,
-                perPage: 20,
+                pageSize: 20,
                 total: 40,
-                totalPages: 2,
               ),
             ));
 
@@ -127,9 +125,8 @@ void main() {
               data: [fakePesagem2],
               meta: const PaginationMeta(
                 page: 2,
-                perPage: 20,
+                pageSize: 20,
                 total: 40,
-                totalPages: 2,
               ),
             ));
 

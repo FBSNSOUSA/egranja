@@ -38,16 +38,14 @@ void main() {
 
   final fakePaginationRec = const PaginationMeta(
     page: 1,
-    perPage: 50,
+    pageSize: 50,
     total: 1,
-    totalPages: 1,
   );
 
   final fakePaginationCons = const PaginationMeta(
     page: 1,
-    perPage: 50,
+    pageSize: 50,
     total: 1,
-    totalPages: 1,
   );
 
   setUp(() {

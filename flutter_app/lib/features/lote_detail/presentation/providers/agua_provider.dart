@@ -70,7 +70,7 @@ class AguaNotifier extends StateNotifier<AguaState> {
     try {
       final response = await _api.apiGet<List<ConsumoAgua>>(
         '/lotes/$_loteId/water_consumptions',
-        queryParams: {'page': 1, 'per_page': 50},
+        queryParams: {'page': 1, 'page_size': 50},
         fromJson: (json) => (json as List<dynamic>?)
                 ?.map(
                     (e) => ConsumoAgua.fromJson(e as Map<String, dynamic>))
@@ -110,7 +110,7 @@ class AguaNotifier extends StateNotifier<AguaState> {
     try {
       final response = await _api.apiGet<List<ConsumoAgua>>(
         '/lotes/$_loteId/water_consumptions',
-        queryParams: {'page': nextPage, 'per_page': 50},
+        queryParams: {'page': nextPage, 'page_size': 50},
         fromJson: (json) => (json as List<dynamic>?)
                 ?.map(
                     (e) => ConsumoAgua.fromJson(e as Map<String, dynamic>))

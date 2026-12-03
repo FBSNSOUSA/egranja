@@ -92,7 +92,7 @@ class IoTConfigNotifier extends StateNotifier<IoTConfigState> {
       );
     } on ServerException catch (e) {
       // Se o endpoint nao existir (404), usar fallback com dados mock
-      if (e.code == 'HTTP_404') {
+      if (e.statusCode == 404 || e.code == 'HTTP_404') {
         if (!mounted) return;
         state = state.copyWith(
           devices: _mockDevices(),

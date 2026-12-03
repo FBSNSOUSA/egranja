@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
@@ -7,29 +5,28 @@ import '../error/exceptions.dart';
 import 'auth_service.dart';
 import 'secure_storage.dart';
 
-/// Interceptor Dio para autenticacao JWT.
+/// Interceptor Dio de autenticação JWT (D12). [FLT-002, FLT-003, FLT-010]
 ///
-/// Funcionalidades:
-/// - **onRequest**: Adiciona `Authorization: Bearer <token>` em toda request.
-/// - **onError (401)**: Tenta refresh automatico do token.
-///   - Se ja esta refreshing, enfileira a request e aguarda.
-///   - Se nao, chama [AuthService.refreshToken] e reenvia.
-///   - Em caso de falha, rejeita todas as requests enfileiradas.
-///
-/// Usa um sistema baseado em [Completer] para evitar chamadas
-/// simultaneas de refresh (race condition).
+/// - **onRequest**: põe `Authorization: Bearer <access>` em toda requisição.
+/// - **onError (401)**:
+///   1. Se outro fluxo já renovou o token (o token salvo é diferente do que
+///      foi usado na requisição), só repete com o token atual.
+///   2. Senão, pede [AuthService.refresh] (single-flight: requisições
+///      simultâneas compartilham a mesma renovação).
+///   3. Sucesso → repete a requisição uma única vez (`_retry`).
+///      Refresh recusado → rejeita com `AuthException(SESSION_EXPIRED)`; o
+///      [AuthService] emite [AuthEvent.sessionExpired] e o app volta ao
+///      login. Servidor inacessível → rejeita com [NetworkException] e
+///      **mantém** a sessão.
 class AuthInterceptor extends Interceptor {
   final SecureStorage _storage;
   final AuthService _authService;
   final Dio _dio;
 
-  /// Flag para evitar loop infinito de refresh.
-  bool _isRefreshing = false;
-
-  /// Fila de requests que aguardam o refresh do token.
-  /// Cada entrada e um Completer que sera completado com o novo token
-  /// ou com um erro.
-  final List<Completer<String>> _pendingRequests = [];
+  static const sessionExpired = AuthException(
+    code: 'SESSION_EXPIRED',
+    message: 'Sua sessão expirou. Entre novamente.',
+  );
 
   AuthInterceptor({
     required SecureStorage storage,
@@ -39,7 +36,6 @@ class AuthInterceptor extends Interceptor {
         _authService = authService,
         _dio = dio;
 
-  /// Adiciona o JWT no header Authorization de toda requisicao.
   @override
   void onRequest(
     RequestOptions options,
@@ -51,143 +47,82 @@ class AuthInterceptor extends Interceptor {
         options.headers['Authorization'] = 'Bearer $token';
       }
     } catch (e) {
-      // Se falhar ao recuperar token, continua sem ele.
-      // O servidor retornara 401 e o onError tratara.
-      debugPrint('[API] Falha ao recuperar token para request: $e');
+      // Sem token: o servidor responde 401 e o onError trata.
+      debugPrint('[API] Falha ao ler o token: $e');
     }
     handler.next(options);
   }
 
-  /// Trata erro 401 com refresh automatico.
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) async {
-    // Apenas tratar 401
-    if (err.response?.statusCode != 401) {
-      return handler.next(err);
-    }
-
-    // Verificar se ja tentamos retry nesta request
     final options = err.requestOptions;
-    if (options.extra['_retry'] == true) {
+    if (err.response?.statusCode != 401 ||
+        options.extra['_retry'] == true ||
+        _isAuthRoute(options.path)) {
       return handler.next(err);
     }
 
-    // Se ja esta fazendo refresh, enfileirar e aguardar
-    if (_isRefreshing) {
-      try {
-        final newToken = await _enqueueAndWait();
-        // Reenviar request com o novo token
-        final response = await _retryRequest(options, newToken);
-        return handler.resolve(response);
-      } catch (e) {
-        return handler.reject(
-          DioException(
-            requestOptions: options,
-            error: const AuthException(
-              code: 'SESSION_EXPIRED',
-              message: 'Sua sessao expirou. Faca login novamente.',
-            ),
-            type: DioExceptionType.unknown,
-          ),
-        );
-      }
-    }
+    final usedHeader = options.headers['Authorization'];
+    final usedToken = usedHeader is String && usedHeader.startsWith('Bearer ')
+        ? usedHeader.substring(7)
+        : null;
 
-    // Iniciar processo de refresh
-    _isRefreshing = true;
-    options.extra['_retry'] = true;
-
+    String? token;
     try {
-      final newToken = await _authService.refreshToken();
-
-      if (newToken != null) {
-        // Refresh bem-sucedido: resolver fila e reenviar request original
-        _resolveQueue(newToken);
-
-        final response = await _retryRequest(options, newToken);
-        return handler.resolve(response);
+      final current = await _storage.getAccessToken();
+      if (current != null && usedToken != null && current != usedToken) {
+        token = current;
       } else {
-        // Refresh falhou: rejeitar fila e sinalizar sessao expirada
-        _rejectQueue(
-          const AuthException(
-            code: 'SESSION_EXPIRED',
-            message: 'Sua sessao expirou. Faca login novamente.',
-          ),
-        );
-
-        return handler.reject(
-          DioException(
-            requestOptions: options,
-            error: const AuthException(
-              code: 'SESSION_EXPIRED',
-              message: 'Sua sessao expirou. Faca login novamente.',
-            ),
-            type: DioExceptionType.unknown,
-          ),
-        );
+        final result = await _authService.refresh();
+        switch (result.status) {
+          case RefreshStatus.success:
+            token = result.accessToken;
+          case RefreshStatus.invalid:
+            return handler.reject(_wrap(options, err, sessionExpired));
+          case RefreshStatus.unavailable:
+            return handler.reject(_wrap(
+              options,
+              err,
+              const NetworkException(),
+              type: DioExceptionType.connectionError,
+            ));
+        }
       }
     } catch (e) {
-      // Erro inesperado durante refresh
-      _rejectQueue(
-        const AuthException(
-          code: 'SESSION_EXPIRED',
-          message: 'Sua sessao expirou. Faca login novamente.',
-        ),
-      );
-
-      return handler.reject(
-        DioException(
-          requestOptions: options,
-          error: const AuthException(
-            code: 'SESSION_EXPIRED',
-            message: 'Sua sessao expirou. Faca login novamente.',
-          ),
-          type: DioExceptionType.unknown,
-        ),
-      );
-    } finally {
-      _isRefreshing = false;
+      debugPrint('[API] Erro inesperado ao renovar a sessão: $e');
+      return handler.next(err);
     }
-  }
 
-  // ==========================================
-  // METODOS PRIVADOS
-  // ==========================================
-
-  /// Enfileira a request atual e retorna um Future que sera completado
-  /// quando o refresh terminar.
-  Future<String> _enqueueAndWait() {
-    final completer = Completer<String>();
-    _pendingRequests.add(completer);
-    return completer.future;
-  }
-
-  /// Resolve todas as requests enfileiradas com o novo token.
-  void _resolveQueue(String token) {
-    for (final completer in _pendingRequests) {
-      if (!completer.isCompleted) {
-        completer.complete(token);
-      }
-    }
-    _pendingRequests.clear();
-  }
-
-  /// Rejeita todas as requests enfileiradas com o erro fornecido.
-  void _rejectQueue(AuthException error) {
-    for (final completer in _pendingRequests) {
-      if (!completer.isCompleted) {
-        completer.completeError(error);
-      }
-    }
-    _pendingRequests.clear();
-  }
-
-  /// Reenvia a request original com o novo token.
-  Future<Response<dynamic>> _retryRequest(
-    RequestOptions options,
-    String token,
-  ) {
+    options.extra['_retry'] = true;
     options.headers['Authorization'] = 'Bearer $token';
-    return _dio.fetch(options);
+    try {
+      final response = await _dio.fetch<dynamic>(options);
+      return handler.resolve(response);
+    } on DioException catch (e) {
+      return handler.reject(e);
+    }
+  }
+
+  static bool _isAuthRoute(String path) =>
+      path.contains('/auth/login') ||
+      path.contains('/auth/refresh') ||
+      path.contains('/auth/logout');
+
+  static DioException _wrap(
+    RequestOptions options,
+    DioException original,
+    Exception error, {
+    DioExceptionType type = DioExceptionType.unknown,
+  }) {
+    return DioException(
+      requestOptions: options,
+      // A resposta 401 só é mantida quando a sessão expirou; para falha de
+      // rede o ApiClient precisa enxergar "sem resposta".
+      response: type == DioExceptionType.connectionError
+          ? null
+          : original.response,
+      error: error,
+      type: type,
+    );
   }
 }

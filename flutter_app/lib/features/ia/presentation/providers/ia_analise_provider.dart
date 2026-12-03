@@ -65,7 +65,7 @@ class IAAnaliseNotifier extends StateNotifier<IAAnaliseState> {
       // Buscar ultima interacao do tipo 'analise' no historico
       final response = await _api.apiGet<AnaliseIA?>(
         '/lotes/$_loteId/ia/historico',
-        queryParams: {'per_page': '1'},
+        queryParams: {'page_size': '1'},
         fromJson: (json) {
           if (json == null) return null;
           final list = json as List<dynamic>;

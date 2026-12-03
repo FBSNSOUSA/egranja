@@ -75,7 +75,7 @@ class RacaoNotifier extends StateNotifier<RacaoState> {
       final recebimentosResponse =
           await _api.apiGet<List<RecebimentoRacao>>(
         '/lotes/$_loteId/feed_receipts',
-        queryParams: {'page': 1, 'per_page': 50},
+        queryParams: {'page': 1, 'page_size': 50},
         fromJson: (json) => (json as List<dynamic>?)
                 ?.map((e) =>
                     RecebimentoRacao.fromJson(e as Map<String, dynamic>))
@@ -85,7 +85,7 @@ class RacaoNotifier extends StateNotifier<RacaoState> {
 
       final consumosResponse = await _api.apiGet<List<ConsumoRacao>>(
         '/lotes/$_loteId/feed_consumptions',
-        queryParams: {'page': 1, 'per_page': 50},
+        queryParams: {'page': 1, 'page_size': 50},
         fromJson: (json) => (json as List<dynamic>?)
                 ?.map(
                     (e) => ConsumoRacao.fromJson(e as Map<String, dynamic>))

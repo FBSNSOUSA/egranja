@@ -56,7 +56,7 @@ void main() {
       test('valores padrao funcionam corretamente', () {
         const exception = NetworkException();
         expect(exception.code, 'NETWORK_ERROR');
-        expect(exception.message, contains('conexao'));
+        expect(exception.message, contains('conexão'));
       });
     });
 
@@ -75,7 +75,7 @@ void main() {
       test('valores padrao funcionam corretamente', () {
         const exception = AuthException();
         expect(exception.code, 'AUTH_ERROR');
-        expect(exception.message, contains('autenticacao'));
+        expect(exception.message, contains('autenticação'));
       });
     });
   });
