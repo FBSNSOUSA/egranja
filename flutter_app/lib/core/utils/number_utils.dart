@@ -1,8 +1,11 @@
 import 'package:intl/intl.dart';
 
-/// Utilitarios de formatacao numerica para o contexto brasileiro.
+/// Formatação e leitura de números no padrão brasileiro.
 ///
-/// Usa locale `pt_BR` (separador decimal = virgula, milhar = ponto).
+/// Locale `pt_BR`: vírgula decimal e ponto de milhar. Toda entrada numérica
+/// digitada pelo usuário passa por [parseDecimal]/[parseInt], e todo número
+/// exibido passa pelos `format*` (nunca `toStringAsFixed` na UI). [UX-001,
+/// UX-003]
 class NumberUtils {
   NumberUtils._();
 
@@ -12,41 +15,87 @@ class NumberUtils {
     decimalDigits: 2,
   );
 
-  static final _percentFormat = NumberFormat.decimalPattern('pt_BR');
+  static final _intFormat = NumberFormat.decimalPattern('pt_BR');
 
-  /// Formata peso em gramas ou quilogramas.
+  // ── Leitura (entrada do usuário) ─────────────────────────────────────
+
+  /// Decimal com um único separador: "12,5", "12.5", "12", ",5", "12,".
+  static final _simpleDecimal = RegExp(r'^-?(\d+[.,]?\d*|[.,]\d+)$');
+
+  /// Decimal pt-BR com milhar: "1.234,5", "12.345.678", "1.234".
+  static final _groupedDecimal = RegExp(r'^-?\d{1,3}(\.\d{3})+(,\d*)?$');
+
+  /// Lê um decimal digitado em pt-BR.
   ///
-  /// - Ate 999 g → `'850 g'`
-  /// - A partir de 1000 g → `'2,45 kg'`
+  /// Aceita vírgula **ou** ponto como separador decimal quando há um único
+  /// separador ("12,5" e "12.5" → 12.5) e o formato com milhar pt-BR
+  /// ("1.234,5" → 1234.5). Rejeita formatos ambíguos ou de outro locale
+  /// ("1,234.5", "1.2.3", "12,5,1") e devolve `null`.
+  ///
+  /// Observação: com um único ponto e três casas ("1.500") vale a regra do
+  /// separador único (1,5). O [DecimalInputFormatter] troca o ponto por
+  /// vírgula enquanto o usuário digita, então a tela mostra "1,500".
+  static double? parseDecimal(String? input) {
+    if (input == null) return null;
+    final s = input.replaceAll(RegExp(r'[\s ]'), '');
+    if (s.isEmpty || s == '-') return null;
+
+    if (_simpleDecimal.hasMatch(s)) {
+      return double.tryParse(s.replaceAll(',', '.'));
+    }
+    if (_groupedDecimal.hasMatch(s)) {
+      return double.tryParse(s.replaceAll('.', '').replaceAll(',', '.'));
+    }
+    return null;
+  }
+
+  /// Lê um inteiro não negativo digitado em pt-BR ("29500" ou "29.500").
+  static int? parseInt(String? input) {
+    if (input == null) return null;
+    final s = input.replaceAll(RegExp(r'[\s ]'), '');
+    if (RegExp(r'^\d+$').hasMatch(s)) return int.tryParse(s);
+    if (RegExp(r'^\d{1,3}(\.\d{3})+$').hasMatch(s)) {
+      return int.tryParse(s.replaceAll('.', ''));
+    }
+    return null;
+  }
+
+  /// Valor para preencher um campo de edição: vírgula decimal, sem milhar
+  /// e sem zeros à direita (12.5 → "12,5"; 3.0 → "3").
+  static String formatInput(num? value, {int maxDecimals = 3}) {
+    if (value == null) return '';
+    final pattern = maxDecimals > 0 ? '0.${'#' * maxDecimals}' : '0';
+    return NumberFormat(pattern, 'pt_BR').format(value);
+  }
+
+  // ── Exibição ─────────────────────────────────────────────────────────
+
+  /// Inteiro com milhar: 29500 → "29.500".
+  static String formatInt(num value) => _intFormat.format(value.round());
+
+  /// Peso em gramas ou quilogramas: 850 → "850 g"; 2450 → "2,45 kg".
   static String formatWeight(double grams) {
     if (grams < 1000) {
-      return '${grams.toStringAsFixed(0)} g';
+      return '${formatDecimal(grams, 0)} g';
     }
     final kg = grams / 1000;
     final formatted = NumberFormat('#,##0.##', 'pt_BR').format(kg);
     return '$formatted kg';
   }
 
-  /// Formata porcentagem com uma casa decimal.
-  ///
-  /// Exemplo: `formatPercentage(3.5)` → `'3,5%'`
-  static String formatPercentage(double value) {
-    final formatted = _percentFormat.format(
-      double.parse(value.toStringAsFixed(1)),
-    );
-    return '$formatted%';
+  /// Porcentagem sem zeros à direita: 3.5 → "3,5%"; 10 → "10%";
+  /// `formatPercentage(1.666, decimals: 2)` → "1,67%".
+  static String formatPercentage(double value, {int decimals = 1}) {
+    final pattern = decimals > 0 ? '#,##0.${'#' * decimals}' : '#,##0';
+    return '${NumberFormat(pattern, 'pt_BR').format(value)}%';
   }
 
-  /// Formata valor monetario em Reais.
-  ///
-  /// Exemplo: `formatCurrency(1500.0)` → `'R$ 1.500,00'`
+  /// Valor em reais: 1500 → "R$ 1.500,00".
   static String formatCurrency(double value) {
     return _currencyFormat.format(value);
   }
 
-  /// Formata numero decimal com quantidade especifica de casas.
-  ///
-  /// Exemplo: `formatDecimal(1234.567, 2)` → `'1.234,57'`
+  /// Decimal com casas fixas: `formatDecimal(1234.567, 2)` → "1.234,57".
   static String formatDecimal(double value, int decimals) {
     final pattern = StringBuffer('#,##0');
     if (decimals > 0) {
