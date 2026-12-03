@@ -78,3 +78,6 @@ tmp/
 # ---- Binarios Go ----
 backend/server
 backend/egranja
+
+# ---- Claude Code (worktrees locais) ----
+.claude/
