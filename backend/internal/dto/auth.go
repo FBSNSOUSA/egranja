@@ -4,8 +4,8 @@ import "github.com/google/uuid"
 
 // LoginRequest representa o payload de login.
 type LoginRequest struct {
-	Login string `json:"login" validate:"required,min=3,max=100" example:"jose.silva"`
-	Senha string `json:"senha" validate:"required,min=6" example:"senha123"`
+	Login string `json:"login" validate:"required,min=3,max=200" example:"jose@exemplo.com"`
+	Senha string `json:"senha" validate:"required,max=128" example:"senha123"`
 }
 
 // LoginResponse representa a resposta de login com tokens JWT.
@@ -37,13 +37,13 @@ type RefreshResponse struct {
 	ExpiresIn    int64  `json:"expires_in"`
 }
 
-// RegisterRequest representa o payload de registro de novo usuario.
+// RegisterRequest e o cadastro publico. Cria sempre um produtor (D10, SEC-001):
+// o campo "tipo" nao existe mais e e ignorado se enviado.
 type RegisterRequest struct {
 	Nome     string `json:"nome" validate:"required,min=2,max=200" example:"Jose da Silva"`
 	Email    string `json:"email" validate:"required,email,max=200" example:"jose@exemplo.com"`
 	Telefone string `json:"telefone" validate:"required,min=8,max=20" example:"(11) 99999-9999"`
-	Senha    string `json:"senha" validate:"required,min=6" example:"senha123"`
-	Tipo     string `json:"tipo" validate:"required,oneof=produtor tecnico" example:"produtor"`
+	Senha    string `json:"senha" validate:"required,min=8,max=72" example:"senha-forte-123"`
 }
 
 // RegisterResponse representa a resposta de registro com dados do usuario criado.
