@@ -1,0 +1,75 @@
+package seed_test
+
+import (
+	"context"
+	"testing"
+
+	"github.com/FBSNSOUSA/egranja/backend/internal/model"
+	"github.com/FBSNSOUSA/egranja/backend/internal/seed"
+	"github.com/FBSNSOUSA/egranja/backend/internal/testutil"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"golang.org/x/crypto/bcrypt"
+)
+
+func TestSeedCriaContasEDadosRealistas(t *testing.T) {
+	db, _ := testutil.NewDB(t)
+	res, err := seed.Run(context.Background(), db, seed.Options{BcryptCost: bcrypt.MinCost})
+	require.NoError(t, err)
+
+	// Contas e senhas documentadas em CREDENCIAIS_TESTE.md.
+	for _, c := range seed.Todas() {
+		var u model.Usuario
+		require.NoError(t, db.Where("login = ?", c.Email).First(&u).Error, c.Email)
+		assert.Equal(t, c.Tipo, u.Tipo, c.Email)
+		assert.True(t, u.CheckPassword(c.Senha), "senha de %s confere", c.Email)
+	}
+
+	var vinculos, colabs int64
+	db.Model(&model.TecnicoProdutor{}).Where("tecnico_id = ? AND produtor_id = ?",
+		res.Usuarios[seed.Tecnico.Email], res.Usuarios[seed.Produtor1.Email]).Count(&vinculos)
+	db.Model(&model.GranjaColaborador{}).Where("usuario_id = ? AND permissao = 'visualizador'",
+		res.Usuarios[seed.Visualizadora.Email]).Count(&colabs)
+	assert.Equal(t, int64(1), vinculos, "tecnico vinculado ao produtor A")
+	assert.Equal(t, int64(1), colabs, "visualizadora na granja de A")
+
+	var granjas, galpoesSemGPS int64
+	db.Model(&model.Granja{}).Count(&granjas)
+	db.Model(&model.Galpao{}).Where("latitude IS NULL OR longitude IS NULL").Count(&galpoesSemGPS)
+	assert.Equal(t, int64(2), granjas)
+	assert.Zero(t, galpoesSemGPS, "galpoes com GPS")
+
+	// Lote ativo com 20+ dias de registros diarios.
+	assert.GreaterOrEqual(t, res.DiasLoteAtivo, 20)
+	for _, tabela := range []string{"feed_consumptions", "water_consumptions", "registros_ambientais", "checklists"} {
+		var dias int64
+		db.Table(tabela).Where("lote_id = ?", res.LoteAtivoA).Distinct("data").Count(&dias)
+		assert.GreaterOrEqual(t, dias, int64(20), tabela)
+	}
+	var mortos, pesagens, itensIndividuais, entregas int64
+	db.Model(&model.Mortalidade{}).Where("lote_id = ?", res.LoteAtivoA).Count(&mortos)
+	db.Model(&model.Pesagem{}).Where("lote_id = ?", res.LoteAtivoA).Count(&pesagens)
+	db.Model(&model.PesagemItem{}).Joins("JOIN pesagens p ON p.id = pesagem_items.pesagem_id").
+		Where("p.lote_id = ? AND pesagem_items.quantidade = 1", res.LoteAtivoA).Count(&itensIndividuais)
+	db.Model(&model.FeedReceipt{}).Where("lote_id = ?", res.LoteAtivoA).Count(&entregas)
+	assert.Greater(t, mortos, int64(10))
+	assert.GreaterOrEqual(t, pesagens, int64(3))
+	assert.GreaterOrEqual(t, itensIndividuais, int64(150), "pesagens ave a ave")
+	assert.GreaterOrEqual(t, entregas, int64(2))
+
+	// Peso medio da ultima pesagem coerente com a idade (~1,0-1,6 kg aos 21-24 dias).
+	var p model.Pesagem
+	require.NoError(t, db.Where("lote_id = ?", res.LoteAtivoA).Order("data DESC").First(&p).Error)
+	assert.InDelta(t, 1300, p.PesoMedio, 400)
+
+	var final model.Lote
+	require.NoError(t, db.First(&final, "id = ?", res.LoteFinalA).Error)
+	assert.Equal(t, "finalizado", final.Status)
+	require.NotNil(t, final.AvesEntregues)
+	assert.Less(t, *final.AvesEntregues, final.Quantidade)
+	require.NotNil(t, final.PesoTotalEntregue)
+	assert.Greater(t, *final.PesoTotalEntregue, 50000.0)
+
+	_, err = seed.Run(context.Background(), db, seed.Options{BcryptCost: bcrypt.MinCost})
+	assert.ErrorIs(t, err, seed.ErrJaAplicado, "segunda execucao nao duplica")
+}
