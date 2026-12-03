@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'page_transitions.dart';
+import 'route_guard.dart';
 
 import '../../features/auth/presentation/providers/auth_provider.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
@@ -53,6 +55,7 @@ import '../../features/config/presentation/screens/configuracoes_screen.dart';
 import '../../features/notifications/presentation/screens/notificacoes_screen.dart';
 import '../../features/produtores/presentation/screens/produtores_screen.dart';
 import '../widgets/app_shell.dart';
+import '../widgets/splash_screen.dart';
 import 'route_names.dart';
 
 /// Notifier que converte mudancas do Riverpod [authNotifierProvider]
@@ -95,34 +98,25 @@ final goRouterProvider = Provider<GoRouter>((ref) {
   final refreshNotifier = _GoRouterRefreshNotifier(ref);
 
   return GoRouter(
-    initialLocation: '/login',
-    debugLogDiagnostics: true,
+    initialLocation: '/',
+    debugLogDiagnostics: kDebugMode,
     refreshListenable: refreshNotifier,
     redirect: (BuildContext context, GoRouterState state) {
-      final authState = ref.read(authNotifierProvider);
-      final location = state.matchedLocation;
-      final isAuthenticated = authState.status == AuthStatus.authenticated;
-
-      // Rotas publicas (acessiveis sem autenticacao)
-      const publicRoutes = ['/login', '/register', '/forgot-password'];
-      final isPublicRoute = publicRoutes.contains(location);
-
-      // Ainda verificando autenticacao → nao redirecionar
-      if (authState.status == AuthStatus.initial ||
-          authState.status == AuthStatus.loading) {
-        return null;
-      }
-
-      // Nao autenticado tentando acessar rota protegida → login
-      if (!isAuthenticated && !isPublicRoute) return '/login';
-
-      // Autenticado tentando acessar rota publica → home
-      if (isAuthenticated && isPublicRoute) return '/';
-
-      return null; // sem redirect
+      return RouteGuard.redirect(
+        auth: ref.read(authNotifierProvider),
+        location: state.matchedLocation,
+        uri: state.uri,
+      );
     },
     routes: [
-      // ── Auth (fora do shell) ─────────────────────────────────────────
+      // Splash enquanto a sessão salva é verificada (reload/deep link).
+      GoRoute(
+        path: RouteGuard.splash,
+        name: RouteNames.splash,
+        builder: (context, state) => const SplashScreen(),
+      ),
+
+      // ── Auth (fora do shell)─────────────────────────────────────────
       GoRoute(
         path: '/login',
         name: RouteNames.login,
