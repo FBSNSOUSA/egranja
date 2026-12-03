@@ -121,7 +121,9 @@ cmd_test() {
   done
   db="postgres://postgres:test@$pg:5432/egranja_test?sslmode=disable"
 
-  if [ "${SKIP_MIGRATE:-}" != "1" ]; then
+  if ! ls backend/migrations/*.up.sql >/dev/null 2>&1; then
+    info "sem migrations no formato golang-migrate (*.up.sql); pulando (P1-A)"
+  elif [ "${SKIP_MIGRATE:-}" != "1" ]; then
     info "aplicando migrations no banco de teste"
     docker run --rm --network "$net" -v "$ROOT_DOCKER/backend/migrations:/migrations:ro" \
       "$MIGRATE_IMAGE" -path=/migrations -database "$db" up
@@ -131,11 +133,14 @@ cmd_test() {
   GO_NETWORK="$net" GO_ENV="-e TEST_DATABASE_URL=$db" sh scripts/go.sh backend test ./...
 
   info "testes Flutter"
-  if command -v flutter >/dev/null 2>&1; then
+  # Padrao: Flutter em container (no Windows, o Flutter local exige o
+  # "Modo de desenvolvedor" para symlinks de plugins). FLUTTER_LOCAL=1 usa o local.
+  if [ "${FLUTTER_LOCAL:-}" = "1" ] && command -v flutter >/dev/null 2>&1; then
     (cd flutter_app && flutter test)
   else
-    docker run --rm -v "$ROOT_DOCKER/flutter_app:/app" -w /app "$FLUTTER_IMAGE" \
-      sh -c 'flutter pub get && flutter test'
+    # copia o codigo sem .dart_tool/build do host (caminhos Windows) para o container
+    docker run --rm -v "$ROOT_DOCKER/flutter_app:/src:ro" -v egranja-pubcache:/root/.pub-cache \
+      "$FLUTTER_IMAGE" sh -c 'mkdir -p /app && tar -C /src --exclude=./.dart_tool --exclude=./build -cf - . | tar -C /app -xf - && cd /app && flutter pub get >/dev/null && flutter test'
   fi
 }
 
