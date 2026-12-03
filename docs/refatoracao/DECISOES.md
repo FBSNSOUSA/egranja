@@ -79,3 +79,9 @@ Os relatórios de origem estão em `docs/refatoracao/diagnostico/`.
 | D61 | Exclusão de conta: os dados pessoais são anonimizados e os dados zootécnicos do lote são mantidos de forma anônima. Há exportação de dados do titular (JSON). | LGPD-001 |
 | D62 | Visitantes: o documento é guardado mascarado (só os últimos 4 dígitos visíveis), com acesso só do dono ou do técnico da granja e retenção de 2 anos. | LGPD-003 |
 | D63 | Retenção: leituras IoT brutas por 180 dias, mídia do chat por 5 anos e áudios de IA de campo por 1 ano. Os prazos são configuráveis. | — |
+
+## Contexto confirmado pelo usuário (2026-12-03)
+
+| # | Decisão |
+|---|---|
+| D70 | **O eGranja não tem usuários nem ambiente** (produção ou homologação). Todos podem alterar o que for necessário: contratos de API, schema (a migration inicial pode ser reescrita e consolidada), sync, nomes e estrutura, sem retrocompatibilidade nem migração de dados. A regra de "não editar migration aplicada" não vale para a v2: o schema nasce limpo. |
