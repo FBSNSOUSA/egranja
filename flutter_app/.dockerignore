@@ -1,0 +1,13 @@
+# contexto de build do flutter-web
+.dart_tool/
+build/
+coverage/
+.idea/
+.vscode/
+android/
+ios/
+linux/
+macos/
+windows/
+*.iml
+.flutter-plugins-dependencies

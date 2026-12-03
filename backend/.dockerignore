@@ -1,0 +1,12 @@
+# contexto de build do backend [OPS-008]
+.env
+.env.*
+!.env.example
+server
+egranja
+bin/
+coverage.out
+coverage.html
+*.test
+*.prof
+tmp/
