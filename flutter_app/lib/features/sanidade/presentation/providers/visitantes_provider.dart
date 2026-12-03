@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:egranja_flutter/core/di/provider_cache.dart';
 
 import 'package:egranja_flutter/core/network/api_client.dart';
 import 'package:egranja_flutter/core/network/api_response.dart';
@@ -14,7 +15,8 @@ import 'package:egranja_flutter/features/sanidade/domain/entities/visitante.dart
 ///
 /// Usado pelo seletor de granja na tela de visitantes.
 /// Chama GET /granjas e retorna lista de [Granja].
-final granjasProvider = FutureProvider<List<Granja>>((ref) async {
+final granjasProvider = FutureProvider.autoDispose<List<Granja>>((ref) async {
+  ref.cacheForScreen();
   final api = ref.watch(apiClientProvider);
   final response = await api.apiGet<List<Granja>>(
     '/granjas',
@@ -257,9 +259,10 @@ class VisitantesNotifier extends StateNotifier<VisitantesState> {
 
 /// Provider do [VisitantesNotifier] parametrizado por granjaId.
 /// Note: The parameter is granjaId, not loteId.
-final visitantesProvider = StateNotifierProvider.family<VisitantesNotifier,
+final visitantesProvider = StateNotifierProvider.autoDispose.family<VisitantesNotifier,
     VisitantesState, String>(
   (ref, granjaId) {
+    ref.cacheForScreen();
     final api = ref.watch(apiClientProvider);
     return VisitantesNotifier(api: api, granjaId: granjaId);
   },

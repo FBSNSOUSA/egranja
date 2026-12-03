@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:egranja_flutter/core/di/provider_cache.dart';
 
 import 'package:egranja_flutter/core/di/providers.dart';
 import 'package:egranja_flutter/features/chat/data/repositories/chat_repository_impl.dart';
@@ -172,7 +173,8 @@ class ConversaListNotifier extends StateNotifier<ConversaListState> {
 
 /// Provider do [ConversaListNotifier] e seu [ConversaListState].
 final conversaListProvider =
-    StateNotifierProvider<ConversaListNotifier, ConversaListState>((ref) {
+    StateNotifierProvider.autoDispose<ConversaListNotifier, ConversaListState>((ref) {
+  ref.cacheForScreen();
   final repository = ref.watch(chatRepositoryProvider);
   return ConversaListNotifier(repository: repository);
 });

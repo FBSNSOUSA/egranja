@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:egranja_flutter/core/di/provider_cache.dart';
 
 import 'package:egranja_flutter/core/network/api_client.dart';
 import 'package:egranja_flutter/core/network/api_response.dart';
@@ -182,8 +183,9 @@ class AguaNotifier extends StateNotifier<AguaState> {
 // ── Provider ────────────────────────────────────────────────────────────
 
 final aguaProvider =
-    StateNotifierProvider.family<AguaNotifier, AguaState, String>(
+    StateNotifierProvider.autoDispose.family<AguaNotifier, AguaState, String>(
   (ref, loteId) {
+    ref.cacheForScreen();
     final api = ref.watch(apiClientProvider);
     return AguaNotifier(api: api, loteId: loteId);
   },

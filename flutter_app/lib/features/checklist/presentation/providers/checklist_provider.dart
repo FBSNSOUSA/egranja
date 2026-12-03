@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:egranja_flutter/core/di/provider_cache.dart';
 
 import 'package:egranja_flutter/core/di/providers.dart';
 import 'package:egranja_flutter/features/checklist/data/repositories/checklist_repository_impl.dart';
@@ -292,9 +293,10 @@ class ChecklistNotifier extends StateNotifier<ChecklistState> {
 /// Provider family do [ChecklistNotifier], parametrizado por loteId.
 ///
 /// Cada lote possui seu proprio estado de checklist independente.
-final checklistProvider = StateNotifierProvider.family<ChecklistNotifier,
+final checklistProvider = StateNotifierProvider.autoDispose.family<ChecklistNotifier,
     ChecklistState, String>(
   (ref, loteId) {
+    ref.cacheForScreen();
     final repository = ref.watch(checklistRepositoryProvider);
     return ChecklistNotifier(repository: repository, loteId: loteId);
   },

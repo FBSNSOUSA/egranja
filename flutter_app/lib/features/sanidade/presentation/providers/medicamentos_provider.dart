@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:egranja_flutter/core/di/provider_cache.dart';
 
 import 'package:egranja_flutter/core/network/api_client.dart';
 import 'package:egranja_flutter/core/network/api_response.dart';
@@ -207,9 +208,10 @@ class MedicamentosNotifier extends StateNotifier<MedicamentosState> {
 
 // ── Provider ────────────────────────────────────────────────────────────
 
-final medicamentosProvider = StateNotifierProvider.family<MedicamentosNotifier,
+final medicamentosProvider = StateNotifierProvider.autoDispose.family<MedicamentosNotifier,
     MedicamentosState, String>(
   (ref, loteId) {
+    ref.cacheForScreen();
     final api = ref.watch(apiClientProvider);
     return MedicamentosNotifier(api: api, loteId: loteId);
   },

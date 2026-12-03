@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:egranja_flutter/core/di/provider_cache.dart';
 
 import 'package:egranja_flutter/core/di/providers.dart';
 import 'package:egranja_flutter/features/granja/data/repositories/granja_repository_impl.dart';
@@ -124,7 +125,8 @@ class GranjaListNotifier extends StateNotifier<GranjaListState> {
 
 /// Provider do [GranjaListNotifier] e seu [GranjaListState].
 final granjaListProvider =
-    StateNotifierProvider<GranjaListNotifier, GranjaListState>((ref) {
+    StateNotifierProvider.autoDispose<GranjaListNotifier, GranjaListState>((ref) {
+  ref.cacheForScreen();
   final repository = ref.watch(granjaRepositoryProvider);
   return GranjaListNotifier(repository: repository);
 });
@@ -133,7 +135,8 @@ final granjaListProvider =
 
 /// Provider que busca detalhes de uma granja especifica.
 final granjaDetailProvider =
-    FutureProvider.family<Granja, String>((ref, granjaId) async {
+    FutureProvider.autoDispose.family<Granja, String>((ref, granjaId) async {
+  ref.cacheForScreen();
   final repository = ref.watch(granjaRepositoryProvider);
   return repository.fetchGranjaById(granjaId);
 });

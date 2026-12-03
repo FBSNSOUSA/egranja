@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:egranja_flutter/core/di/provider_cache.dart';
 
 import 'package:egranja_flutter/core/network/api_client.dart';
 import 'package:egranja_flutter/core/error/exceptions.dart';
@@ -104,9 +105,10 @@ class GalpaoDetalheNotifier extends StateNotifier<GalpaoDetalheState> {
 // ── Provider ────────────────────────────────────────────────────────────
 
 /// Provider do [GalpaoDetalheNotifier] parametrizado por galpaoId.
-final galpaoDetalheProvider = StateNotifierProvider.family<
+final galpaoDetalheProvider = StateNotifierProvider.autoDispose.family<
     GalpaoDetalheNotifier, GalpaoDetalheState, String>(
   (ref, galpaoId) {
+    ref.cacheForScreen();
     final api = ref.watch(apiClientProvider);
     return GalpaoDetalheNotifier(api: api, galpaoId: galpaoId);
   },

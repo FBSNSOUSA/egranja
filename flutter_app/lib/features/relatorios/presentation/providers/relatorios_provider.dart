@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:egranja_flutter/core/di/provider_cache.dart';
 
 import 'package:egranja_flutter/core/network/api_client.dart';
 import 'package:egranja_flutter/core/error/exceptions.dart';
@@ -262,8 +263,9 @@ class RelatoriosNotifier extends StateNotifier<RelatoriosState> {
 // ═══════════════════════════════════════════════════════════════════════
 
 final relatoriosProvider =
-    StateNotifierProvider<RelatoriosNotifier, RelatoriosState>(
+    StateNotifierProvider.autoDispose<RelatoriosNotifier, RelatoriosState>(
   (ref) {
+    ref.cacheForScreen();
     final api = ref.watch(apiClientProvider);
     return RelatoriosNotifier(api: api);
   },

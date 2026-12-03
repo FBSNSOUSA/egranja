@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:egranja_flutter/core/di/provider_cache.dart';
 
 import 'package:egranja_flutter/core/theme/app_colors.dart';
 import 'package:egranja_flutter/core/utils/number_utils.dart';
@@ -24,9 +25,10 @@ class _ConversaoState {
   });
 }
 
-final _conversaoReportProvider = StateNotifierProvider.family<
+final _conversaoReportProvider = StateNotifierProvider.autoDispose.family<
     _ConversaoNotifier, _ConversaoState, String>(
   (ref, loteId) {
+    ref.cacheForScreen();
     final api = ref.watch(apiClientProvider);
     return _ConversaoNotifier(api: api, loteId: loteId);
   },

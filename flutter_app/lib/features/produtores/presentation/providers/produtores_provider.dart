@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:egranja_flutter/core/di/provider_cache.dart';
 
 import 'package:egranja_flutter/core/di/providers.dart';
 import 'package:egranja_flutter/core/network/api_client.dart';
@@ -97,7 +98,8 @@ class ProdutoresNotifier extends StateNotifier<ProdutoresState> {
 
 /// Provider do [ProdutoresNotifier] e seu [ProdutoresState].
 final produtoresProvider =
-    StateNotifierProvider<ProdutoresNotifier, ProdutoresState>((ref) {
+    StateNotifierProvider.autoDispose<ProdutoresNotifier, ProdutoresState>((ref) {
+  ref.cacheForScreen();
   final apiClient = ref.watch(apiClientProvider);
   return ProdutoresNotifier(apiClient: apiClient);
 });

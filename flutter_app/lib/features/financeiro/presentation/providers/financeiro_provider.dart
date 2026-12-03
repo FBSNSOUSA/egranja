@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:egranja_flutter/core/di/provider_cache.dart';
 
 import 'package:egranja_flutter/core/network/api_client.dart';
 import 'package:egranja_flutter/core/network/api_response.dart';
@@ -333,25 +334,28 @@ class RemuneracaoNotifier extends StateNotifier<RemuneracaoState> {
 // PROVIDERS
 // ═══════════════════════════════════════════════════════════════════════
 
-final resumoFinanceiroProvider = StateNotifierProvider.family<
+final resumoFinanceiroProvider = StateNotifierProvider.autoDispose.family<
     ResumoFinanceiroNotifier, ResumoFinanceiroState, String>(
   (ref, loteId) {
+    ref.cacheForScreen();
     final api = ref.watch(apiClientProvider);
     return ResumoFinanceiroNotifier(api: api, loteId: loteId);
   },
 );
 
 final custosProvider =
-    StateNotifierProvider.family<CustosNotifier, CustosState, String>(
+    StateNotifierProvider.autoDispose.family<CustosNotifier, CustosState, String>(
   (ref, loteId) {
+    ref.cacheForScreen();
     final api = ref.watch(apiClientProvider);
     return CustosNotifier(api: api, loteId: loteId);
   },
 );
 
-final remuneracaoProvider = StateNotifierProvider.family<RemuneracaoNotifier,
+final remuneracaoProvider = StateNotifierProvider.autoDispose.family<RemuneracaoNotifier,
     RemuneracaoState, String>(
   (ref, loteId) {
+    ref.cacheForScreen();
     final api = ref.watch(apiClientProvider);
     return RemuneracaoNotifier(api: api, loteId: loteId);
   },

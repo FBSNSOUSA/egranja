@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:egranja_flutter/core/di/provider_cache.dart';
 
 import 'package:egranja_flutter/core/network/api_client.dart';
 import 'package:egranja_flutter/core/network/api_response.dart';
@@ -177,9 +178,10 @@ class PesagensNotifier extends StateNotifier<PesagensState> {
 
 // ── Provider ────────────────────────────────────────────────────────────
 
-final pesagensProvider = StateNotifierProvider.family<PesagensNotifier,
+final pesagensProvider = StateNotifierProvider.autoDispose.family<PesagensNotifier,
     PesagensState, String>(
   (ref, loteId) {
+    ref.cacheForScreen();
     final api = ref.watch(apiClientProvider);
     return PesagensNotifier(api: api, loteId: loteId);
   },

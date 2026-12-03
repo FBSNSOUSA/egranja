@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:egranja_flutter/core/di/provider_cache.dart';
 
 import 'package:egranja_flutter/core/network/api_client.dart';
 import 'package:egranja_flutter/core/error/exceptions.dart';
@@ -190,8 +191,9 @@ class GalpaoMapaNotifier extends StateNotifier<GalpaoMapaState> {
 
 /// Provider do [GalpaoMapaNotifier] e seu [GalpaoMapaState].
 final galpaoMapaProvider =
-    StateNotifierProvider<GalpaoMapaNotifier, GalpaoMapaState>(
+    StateNotifierProvider.autoDispose<GalpaoMapaNotifier, GalpaoMapaState>(
   (ref) {
+    ref.cacheForScreen();
     final api = ref.watch(apiClientProvider);
     return GalpaoMapaNotifier(api: api);
   },

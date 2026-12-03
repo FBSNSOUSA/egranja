@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:egranja_flutter/core/di/provider_cache.dart';
 
 import 'package:egranja_flutter/core/network/api_client.dart';
 import 'package:egranja_flutter/core/error/exceptions.dart';
@@ -188,9 +189,10 @@ class IAAssistenteNotifier extends StateNotifier<IAAssistenteState> {
 // ── Provider ────────────────────────────────────────────────────────────
 
 /// Provider do [IAAssistenteNotifier] parametrizado por loteId.
-final iaAssistenteProvider = StateNotifierProvider.family<IAAssistenteNotifier,
+final iaAssistenteProvider = StateNotifierProvider.autoDispose.family<IAAssistenteNotifier,
     IAAssistenteState, String>(
   (ref, loteId) {
+    ref.cacheForScreen();
     final api = ref.watch(apiClientProvider);
     return IAAssistenteNotifier(api: api, loteId: loteId);
   },

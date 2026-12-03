@@ -1,6 +1,7 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:egranja_flutter/core/di/provider_cache.dart';
 
 import 'package:egranja_flutter/core/theme/app_colors.dart';
 import 'package:egranja_flutter/core/utils/number_utils.dart';
@@ -30,9 +31,10 @@ class _ConsumoState {
   });
 }
 
-final _consumoReportProvider = StateNotifierProvider.family<
+final _consumoReportProvider = StateNotifierProvider.autoDispose.family<
     _ConsumoNotifier, _ConsumoState, String>(
   (ref, loteId) {
+    ref.cacheForScreen();
     final api = ref.watch(apiClientProvider);
     return _ConsumoNotifier(api: api, loteId: loteId);
   },

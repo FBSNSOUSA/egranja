@@ -245,7 +245,7 @@ void main() {
             )).thenThrow(const NetworkException());
 
         await notifier.criar(data: '2024-01-15', items: []);
-        expect(notifier.state.successMessage, isNotNull);
+        expect(notifier.state.errorMessage, isNotNull);
 
         notifier.clearMessages();
 

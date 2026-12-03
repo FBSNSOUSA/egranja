@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:egranja_flutter/core/di/provider_cache.dart';
 
 import 'package:egranja_flutter/core/di/providers.dart';
 import 'package:egranja_flutter/core/error/exceptions.dart';
@@ -130,9 +131,11 @@ class IoTDashboardNotifier extends StateNotifier<IoTDashboardState> {
 // ── Provider ────────────────────────────────────────────────────────────
 
 /// Provider do [IoTDashboardNotifier] parametrizado por galpaoId.
-final iotDashboardProvider = StateNotifierProvider.family<
+final iotDashboardProvider = StateNotifierProvider.autoDispose.family<
     IoTDashboardNotifier, IoTDashboardState, String>(
   (ref, galpaoId) {
+    // Sem cache: ao sair da tela o provider e descartado e o polling para.
+    ref.scopeToUser();
     final api = ref.watch(apiClientProvider);
     return IoTDashboardNotifier(api: api, galpaoId: galpaoId);
   },

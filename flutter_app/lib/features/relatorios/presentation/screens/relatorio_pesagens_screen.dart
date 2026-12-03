@@ -1,6 +1,7 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:egranja_flutter/core/di/provider_cache.dart';
 
 import 'package:egranja_flutter/core/theme/app_colors.dart';
 import 'package:egranja_flutter/core/utils/number_utils.dart';
@@ -28,9 +29,10 @@ class _PesagensState {
 }
 
 /// Provider family para buscar pesagens por lote.
-final _pesagensReportProvider = StateNotifierProvider.family<
+final _pesagensReportProvider = StateNotifierProvider.autoDispose.family<
     _PesagensNotifier, _PesagensState, String>(
   (ref, loteId) {
+    ref.cacheForScreen();
     final api = ref.watch(apiClientProvider);
     return _PesagensNotifier(api: api, loteId: loteId);
   },
