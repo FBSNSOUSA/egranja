@@ -1,6 +1,19 @@
+// Package benchmark guarda as curvas de referencia das linhagens e as tabelas
+// zootecnicas da especificacao (secoes 5.2 a 5.6).
+//
+// D23: as curvas sao semanais (dias 0, 7, ..., 49) e o valor de um dia
+// intermediario e interpolado de forma geometrica (log-linear), porque o
+// crescimento na fase inicial e convexo e a corda linear superestima o padrao
+// (DOM-008). Ainda nao ha tabelas por sexo: a curva "mista" vale para machos,
+// femeas e mistos, com o rotulo "curva mista" (DOM-007). A fonte esta marcada
+// como "a validar" ate a conferencia com os manuais oficiais.
 package benchmark
 
-import "math"
+import (
+	"math"
+	"sort"
+	"strings"
+)
 
 // BenchmarkEntry representa uma entrada de benchmark para um dia especifico.
 type BenchmarkEntry struct {
@@ -10,6 +23,23 @@ type BenchmarkEntry struct {
 	ConsumoAcumG float64
 	CA           float64
 }
+
+// Curva descreve uma curva de referencia de linhagem.
+type Curva struct {
+	Linhagem string
+	Sexo     string // "misto" enquanto nao houver tabelas por sexo (D23)
+	Rotulo   string
+	Fonte    string
+	Status   string // "a validar"
+	Pontos   []BenchmarkEntry
+}
+
+// StatusAValidar marca as tabelas ainda nao conferidas com o manual oficial.
+const StatusAValidar = "a validar"
+
+// DiaMaximo e o ultimo dia para o qual o padrao e estimado (extrapolacao
+// linear curta apos o dia 49, so para lotes que passam da idade de abate).
+const DiaMaximo = 56
 
 // Cobb500 contem os dados de referencia da linhagem Cobb 500 (Misto - 2022).
 // Fonte: Cobb 500 Performance & Nutrition Supplement 2022
@@ -37,139 +67,217 @@ var Ross308 = []BenchmarkEntry{
 	{Dia: 49, PesoG: 3900, GPDG: 78.7, ConsumoAcumG: 6798, CA: 1.743},
 }
 
-// linhagens mapeia o nome da linhagem para seus dados de benchmark.
-var linhagens = map[string][]BenchmarkEntry{
-	"Cobb 500": Cobb500,
-	"Ross 308": Ross308,
+var curvas = map[string]Curva{
+	"Cobb 500": {
+		Linhagem: "Cobb 500", Sexo: "misto", Rotulo: "Cobb 500 - curva mista",
+		Fonte: "Cobb 500 Performance & Nutrition Supplement 2022", Status: StatusAValidar, Pontos: Cobb500,
+	},
+	"Ross 308": {
+		Linhagem: "Ross 308", Sexo: "misto", Rotulo: "Ross 308 - curva mista",
+		Fonte: "Aviagen Ross 308 Performance Objectives 2022", Status: StatusAValidar, Pontos: Ross308,
+	},
 }
 
-// GetBenchmarkData retorna os dados de benchmark para uma linhagem.
+// normalizar aceita variacoes de grafia ("cobb500", "COBB 500").
+func normalizar(s string) string {
+	return strings.ToLower(strings.ReplaceAll(strings.TrimSpace(s), " ", ""))
+}
+
+// GetCurva devolve a curva da linhagem (nil se nao houver referencia).
+// O sexo do lote ainda nao muda a curva (D23); o parametro existe para quando
+// as tabelas por sexo chegarem.
+func GetCurva(linhagem, _ string) *Curva {
+	n := normalizar(linhagem)
+	for k, c := range curvas {
+		if normalizar(k) == n {
+			cc := c
+			return &cc
+		}
+	}
+	return nil
+}
+
+// GetBenchmarkData retorna os pontos semanais de uma linhagem.
 func GetBenchmarkData(linhagem string) []BenchmarkEntry {
-	data, ok := linhagens[linhagem]
-	if !ok {
+	c := GetCurva(linhagem, "")
+	if c == nil {
 		return nil
 	}
-	return data
+	return c.Pontos
 }
 
-// GetPesoPadrao retorna o peso padrao interpolado para uma linhagem em um dia especifico.
-// Se o dia exato nao existe nos dados, interpola linearmente entre os dois pontos mais proximos.
-func GetPesoPadrao(linhagem string, dia int) *float64 {
-	data := GetBenchmarkData(linhagem)
-	if data == nil {
+// interpolarGeometrico calcula y(dia) entre dois pontos de forma log-linear.
+// Se algum extremo for zero (consumo no dia 0), usa a interpolacao linear.
+func interpolarGeometrico(d0, d1 int, y0, y1 float64, dia int) float64 {
+	f := float64(dia-d0) / float64(d1-d0)
+	if y0 <= 0 || y1 <= 0 {
+		return y0 + f*(y1-y0)
+	}
+	return y0 * math.Pow(y1/y0, f)
+}
+
+func valor(pontos []BenchmarkEntry, dia int, campo func(BenchmarkEntry) float64, geometrico bool) *float64 {
+	if len(pontos) == 0 || dia < 0 || dia > DiaMaximo {
 		return nil
 	}
-
-	// Verificar se o dia esta nos dados exatos
-	for _, entry := range data {
-		if entry.Dia == dia {
-			return &entry.PesoG
+	for i := range pontos {
+		if pontos[i].Dia == dia {
+			v := campo(pontos[i])
+			return &v
 		}
 	}
-
-	// Interpolar linearmente
-	var lower, upper *BenchmarkEntry
-	for i := range data {
-		if data[i].Dia < dia {
-			lower = &data[i]
-		}
-		if data[i].Dia > dia && upper == nil {
-			upper = &data[i]
-		}
+	n := len(pontos)
+	if dia > pontos[n-1].Dia {
+		// Extrapolacao linear curta pela inclinacao da ultima semana.
+		a, b := pontos[n-2], pontos[n-1]
+		inc := (campo(b) - campo(a)) / float64(b.Dia-a.Dia)
+		v := campo(b) + inc*float64(dia-b.Dia)
+		return &v
 	}
-
-	if lower == nil || upper == nil {
-		// Dia fora do range dos dados
-		if dia > data[len(data)-1].Dia {
-			// Extrapolar a partir dos ultimos dois pontos
-			n := len(data)
-			if n >= 2 {
-				gpdUltimo := (data[n-1].PesoG - data[n-2].PesoG) / float64(data[n-1].Dia-data[n-2].Dia)
-				peso := data[n-1].PesoG + gpdUltimo*float64(dia-data[n-1].Dia)
-				return &peso
+	for i := 0; i < n-1; i++ {
+		a, b := pontos[i], pontos[i+1]
+		if dia > a.Dia && dia < b.Dia {
+			var v float64
+			if geometrico {
+				v = interpolarGeometrico(a.Dia, b.Dia, campo(a), campo(b), dia)
+			} else {
+				f := float64(dia-a.Dia) / float64(b.Dia-a.Dia)
+				v = campo(a) + f*(campo(b)-campo(a))
 			}
+			return &v
 		}
-		return nil
 	}
-
-	// Interpolacao linear
-	fator := float64(dia-lower.Dia) / float64(upper.Dia-lower.Dia)
-	peso := lower.PesoG + fator*(upper.PesoG-lower.PesoG)
-	peso = math.Round(peso*100) / 100
-	return &peso
+	return nil
 }
 
-// GetConsumoAcumPadrao retorna o consumo acumulado padrao interpolado para uma linhagem em um dia.
+// GetPesoPadrao retorna o peso padrao (g) da linhagem na idade, com
+// interpolacao geometrica entre as semanas (D23). Sem arredondamento.
+func GetPesoPadrao(linhagem string, dia int) *float64 {
+	return valor(GetBenchmarkData(linhagem), dia, func(e BenchmarkEntry) float64 { return e.PesoG }, true)
+}
+
+// GetConsumoAcumPadrao retorna o consumo acumulado padrao (g/ave) na idade.
+// Tambem geometrico, exceto na primeira semana (o dia 0 vale zero).
 func GetConsumoAcumPadrao(linhagem string, dia int) *float64 {
-	data := GetBenchmarkData(linhagem)
-	if data == nil {
-		return nil
-	}
-
-	for _, entry := range data {
-		if entry.Dia == dia {
-			return &entry.ConsumoAcumG
-		}
-	}
-
-	var lower, upper *BenchmarkEntry
-	for i := range data {
-		if data[i].Dia < dia {
-			lower = &data[i]
-		}
-		if data[i].Dia > dia && upper == nil {
-			upper = &data[i]
-		}
-	}
-
-	if lower == nil || upper == nil {
-		return nil
-	}
-
-	fator := float64(dia-lower.Dia) / float64(upper.Dia-lower.Dia)
-	consumo := lower.ConsumoAcumG + fator*(upper.ConsumoAcumG-lower.ConsumoAcumG)
-	consumo = math.Round(consumo*100) / 100
-	return &consumo
+	return valor(GetBenchmarkData(linhagem), dia, func(e BenchmarkEntry) float64 { return e.ConsumoAcumG }, true)
 }
 
-// GetCAPadrao retorna a conversao alimentar padrao interpolada para uma linhagem em um dia.
+// GetCAPadrao retorna a conversao alimentar padrao na idade (linear: a CA
+// varia de forma quase linear entre as semanas). Antes do dia 7 nao ha CA.
 func GetCAPadrao(linhagem string, dia int) *float64 {
-	data := GetBenchmarkData(linhagem)
-	if data == nil {
+	if dia < 7 {
 		return nil
 	}
-
-	for _, entry := range data {
-		if entry.Dia == dia {
-			return &entry.CA
-		}
-	}
-
-	var lower, upper *BenchmarkEntry
-	for i := range data {
-		if data[i].Dia < dia {
-			lower = &data[i]
-		}
-		if data[i].Dia > dia && upper == nil {
-			upper = &data[i]
-		}
-	}
-
-	if lower == nil || upper == nil {
-		return nil
-	}
-
-	fator := float64(dia-lower.Dia) / float64(upper.Dia-lower.Dia)
-	ca := lower.CA + fator*(upper.CA-lower.CA)
-	ca = math.Round(ca*1000) / 1000
-	return &ca
+	return valor(GetBenchmarkData(linhagem), dia, func(e BenchmarkEntry) float64 { return e.CA }, false)
 }
 
-// ListLinhagens retorna a lista de linhagens disponiveis.
+// PontoDiario e um ponto da curva diaria interpolada (para graficos).
+type PontoDiario struct {
+	Dia          int      `json:"dia"`
+	PesoG        float64  `json:"peso_g"`
+	ConsumoAcumG float64  `json:"consumo_acum_g"`
+	CA           *float64 `json:"ca,omitempty"`
+}
+
+// CurvaDiaria devolve a curva dia a dia, de 0 ate ateDia (limitado a DiaMaximo).
+func CurvaDiaria(linhagem string, ateDia int) []PontoDiario {
+	if GetBenchmarkData(linhagem) == nil {
+		return nil
+	}
+	if ateDia > DiaMaximo {
+		ateDia = DiaMaximo
+	}
+	out := make([]PontoDiario, 0, ateDia+1)
+	for d := 0; d <= ateDia; d++ {
+		p := PontoDiario{Dia: d}
+		if v := GetPesoPadrao(linhagem, d); v != nil {
+			p.PesoG = math.Round(*v*10) / 10
+		}
+		if v := GetConsumoAcumPadrao(linhagem, d); v != nil {
+			p.ConsumoAcumG = math.Round(*v*10) / 10
+		}
+		if v := GetCAPadrao(linhagem, d); v != nil {
+			ca := math.Round(*v*1000) / 1000
+			p.CA = &ca
+		}
+		out = append(out, p)
+	}
+	return out
+}
+
+// ListLinhagens retorna a lista de linhagens disponiveis, em ordem.
 func ListLinhagens() []string {
-	result := make([]string, 0, len(linhagens))
-	for k := range linhagens {
+	result := make([]string, 0, len(curvas))
+	for k := range curvas {
 		result = append(result, k)
 	}
+	sort.Strings(result)
 	return result
 }
+
+// ── Tabelas da especificacao 5.5 e 5.6 ────────────────────────────────────
+
+// FaixaAmbiente e a faixa ideal de temperatura e umidade de uma idade (5.5).
+type FaixaAmbiente struct {
+	IdadeMin, IdadeMax int
+	TempMinC, TempMaxC float64
+	UmidMin, UmidMax   float64
+}
+
+var faixasAmbiente = []FaixaAmbiente{
+	{1, 3, 32, 33, 60, 70},
+	{4, 7, 30, 31, 60, 70},
+	{8, 14, 28, 29, 60, 70},
+	{15, 21, 25, 27, 50, 60},
+	{22, 28, 22, 24, 50, 60},
+	{29, 35, 20, 22, 50, 60},
+	{36, 42, 18, 21, 50, 60},
+}
+
+// FaixaAmbientePorIdade devolve a faixa ideal da tabela 5.5. O dia 0 usa a
+// faixa de 1-3 dias e depois do dia 42 vale a ultima faixa. Interface para o
+// alerta de sensores por idade (DOM-014, aplicado pelo dono do mqtt_service).
+func FaixaAmbientePorIdade(idade int) FaixaAmbiente {
+	if idade < 1 {
+		return faixasAmbiente[0]
+	}
+	for _, f := range faixasAmbiente {
+		if idade >= f.IdadeMin && idade <= f.IdadeMax {
+			return f
+		}
+	}
+	return faixasAmbiente[len(faixasAmbiente)-1]
+}
+
+// mortalidadeSemanal: limite semanal e acumulado (%) por semana (5.6).
+var mortalidadeSemanal = []struct{ semanal, acumulada float64 }{
+	{0.8, 0.8}, {0.5, 1.3}, {0.5, 1.8}, {0.5, 2.3}, {0.5, 2.8}, {0.5, 3.3},
+}
+
+// SemanaDeVida converte a idade em semana (dias 1-7 = semana 1). O dia 0
+// conta como semana 1.
+func SemanaDeVida(idade int) int {
+	if idade <= 0 {
+		return 1
+	}
+	return (idade-1)/7 + 1
+}
+
+// MortalidadeAceitavel devolve os limites (%) da semana pela tabela 5.6.
+// Depois da 6a semana vale +0,5% por semana sobre o acumulado.
+func MortalidadeAceitavel(semana int) (semanal, acumulada float64) {
+	if semana < 1 {
+		semana = 1
+	}
+	if semana <= len(mortalidadeSemanal) {
+		m := mortalidadeSemanal[semana-1]
+		return m.semanal, m.acumulada
+	}
+	ult := mortalidadeSemanal[len(mortalidadeSemanal)-1]
+	extra := float64(semana - len(mortalidadeSemanal))
+	return 0.5, math.Round((ult.acumulada+0.5*extra)*10) / 10
+}
+
+// LimiteNotificacaoSanitariaPct: mortalidade acima disso sem causa definida
+// exige notificacao a autoridade sanitaria (nota da 5.6, PNSA/MAPA).
+const LimiteNotificacaoSanitariaPct = 10.0
