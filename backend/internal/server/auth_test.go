@@ -152,7 +152,7 @@ func TestAdminTecnicosEVinculo(t *testing.T) {
 
 	res = e.do("GET", "/api/v1/admin/tecnicos", atorAdmin, nil)
 	require.Equal(t, http.StatusOK, res.Code)
-	assert.EqualValues(t, 3, res.json(t)["meta"].(map[string]interface{})["total"], "Carlos, solto e Bruna")
+	assert.EqualValues(t, 4, res.json(t)["meta"].(map[string]interface{})["total"], "Carlos, Vera, solto e Bruna")
 
 	login := e.login("bruna@egranja.dev", "Bruna@Dev2026").data(t)
 	bruna := login["access_token"].(string)

@@ -50,8 +50,8 @@ func TestTerminalFluxoCompleto(t *testing.T) {
 	chave := disp["chave"].(string)
 	require.NotEmpty(t, chave)
 	lista := expect(t, e.do("GET", gA1+"/terminais", atorA, nil), http.StatusOK).json(t)["data"].([]interface{})
-	require.Len(t, lista, 1)
-	assert.NotContains(t, lista[0].(map[string]interface{}), "chave")
+	require.Len(t, lista, 2, "tablet do seed + o recem-criado")
+	assert.NotContains(t, lista[1].(map[string]interface{}), "chave")
 	assert.EqualValues(t, 0, e.count(`SELECT count(*) FROM terminal_dispositivos WHERE chave_hash = ?`, chave), "so o hash e guardado")
 
 	// PIN: formato, papel do alvo e permissao.
@@ -75,7 +75,7 @@ func TestTerminalFluxoCompleto(t *testing.T) {
 	assert.Equal(t, http.StatusUnauthorized, e.doKey("GET", "/api/v1/terminal/operadores", "", nil).Code)
 	assert.Equal(t, http.StatusUnauthorized, e.doKey("GET", "/api/v1/terminal/operadores", "chave-errada", nil).Code)
 	r := expect(t, e.doKey("GET", "/api/v1/terminal/operadores", chave, nil), http.StatusOK).data(t)
-	assert.Len(t, r["operadores"], 1)
+	assert.Len(t, r["operadores"], 2, "Pedro (seed) e o operador do teste")
 	assert.Equal(t, s(e.seed.GalpaoA1), r["terminal"].(map[string]interface{})["galpao_id"])
 
 	// Login: PIN errado nao entra; 5 erros bloqueiam; o certo entra.
