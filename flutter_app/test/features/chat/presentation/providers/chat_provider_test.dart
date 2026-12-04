@@ -195,5 +195,22 @@ void main() {
         verify(() => mockRepository.marcarComoLida('msg-2')).called(1);
       });
     });
+
+    group('P2-C: midia e tempo real', () {
+      test('foto envia midia_id (nunca URL externa, IOT-016)', () async {
+        when(() => mockRepository.enviarMensagem(loteId, any()))
+            .thenAnswer((_) async => fakeMensagem);
+        await notifier.enviarFoto('midia-1');
+        verify(() => mockRepository.enviarMensagem(loteId, {'tipo': 'foto', 'midia_id': 'midia-1'})).called(1);
+      });
+
+      test('eco do WebSocket e resposta REST da mesma mensagem nao duplicam', () async {
+        when(() => mockRepository.enviarMensagem(loteId, any()))
+            .thenAnswer((_) async => fakeMensagem);
+        notifier.onMensagemRecebida(fakeMensagem); // chega primeiro pelo WS
+        await notifier.enviarTexto('Ola, tudo bem?'); // depois a resposta REST
+        expect(notifier.state.mensagens.where((m) => m.id == fakeMensagem.id), hasLength(1));
+      });
+    });
   });
 }

@@ -1,10 +1,15 @@
 import 'dart:async';
-import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart' show Uint8List;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:path_provider/path_provider.dart';
+import 'package:egranja_flutter/core/utils/media_upload_helper.dart';
+import 'package:egranja_flutter/core/websocket/websocket_client.dart';
+import 'package:egranja_flutter/core/websocket/websocket_message.dart';
+import 'package:egranja_flutter/features/chat/data/models/mensagem_model.dart';
+import 'package:egranja_flutter/features/chat/presentation/utils/temp_audio.dart';
 import 'package:record/record.dart';
 
 import 'package:egranja_flutter/core/di/providers.dart';
@@ -51,7 +56,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   String? _recordedAudioPath;
 
   // ── Estado de preview de foto ────────────────────────────────────────
-  File? _selectedPhoto;
+  XFile? _selectedPhoto;
+  Uint8List? _selectedPhotoBytes;
+
+  // ── Tempo real (WebSocket por ticket, IOT-003) ───────────────────────
+  WebSocketClient? _ws;
+  final List<void Function()> _wsUnsubs = [];
+  bool _wsConectado = false;
   bool _isUploading = false;
 
   @override
@@ -61,8 +72,40 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       final notifier = ref.read(chatProvider(widget.loteId).notifier);
       await notifier.fetchMensagens();
       notifier.marcarComoLida();
+      _conectarTempoReal();
     });
     _scrollController.addListener(_onScroll);
+  }
+
+  /// Abre o chat ao vivo do lote (ticket de uso unico, um JSON por frame).
+  void _conectarTempoReal() {
+    if (!mounted) return;
+    final ws = ref.read(webSocketClientFactoryProvider)();
+    _ws = ws;
+    _wsUnsubs.add(ws.onConnectionChange((c) {
+      if (mounted) setState(() => _wsConectado = c);
+    }));
+    _wsUnsubs.add(ws.onMessage(_onFrame));
+    ws.connect('/lotes/${widget.loteId}');
+  }
+
+  void _onFrame(WSMessage msg) {
+    if (!mounted) return;
+    switch (msg.type) {
+      case WSTipo.message:
+        try {
+          ref
+              .read(chatProvider(widget.loteId).notifier)
+              .onMensagemRecebida(MensagemModel.fromJson(msg.data));
+        } catch (_) {
+          // frame de mensagem incompleto: a lista e recarregada ao reabrir
+        }
+      case WSTipo.error:
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(msg.data['message'] as String? ?? 'Mensagem nao enviada.'),
+          backgroundColor: AppColors.danger,
+        ));
+    }
   }
 
   @override
@@ -73,6 +116,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     _focusNode.dispose();
     _recordingTimer?.cancel();
     _audioRecorder.dispose();
+    for (final u in _wsUnsubs) {
+      u();
+    }
+    _ws?.dispose();
     super.dispose();
   }
 
@@ -173,9 +220,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         imageQuality: 85,
       );
       if (image == null || !mounted) return;
+      final bytes = await image.readAsBytes(); // funciona na web (IA-004)
+      if (!mounted) return;
 
       setState(() {
-        _selectedPhoto = File(image.path);
+        _selectedPhoto = image;
+        _selectedPhotoBytes = bytes;
       });
     } catch (e) {
       if (mounted) {
@@ -196,26 +246,23 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     setState(() => _isUploading = true);
 
     try {
-      final apiClient = ref.read(apiClientProvider);
-      final ext = _selectedPhoto!.path.toLowerCase();
-      final contentType = ext.endsWith('.png') ? 'image/png' : 'image/jpeg';
-      final fileName = _selectedPhoto!.path.split('/').last;
-
-      final response = await apiClient.apiUpload(
-        _selectedPhoto!.path,
-        contentType,
-        fileName,
-      );
+      final nome = _selectedPhoto!.name.isNotEmpty ? _selectedPhoto!.name : 'foto.jpg';
+      final midia = await ref.read(mediaUploadHelperProvider).enviarBytes(
+            bytes: _selectedPhotoBytes!,
+            contentType: _selectedPhoto!.mimeType ?? MediaUploadHelper.tipoPorNome(nome),
+            fileName: nome,
+            loteId: widget.loteId,
+          );
 
       if (!mounted) return;
 
-      final mediaUrl = response.data['url'] as String;
       await ref
           .read(chatProvider(widget.loteId).notifier)
-          .enviarFoto(mediaUrl);
+          .enviarFoto(midia.id);
 
       setState(() {
         _selectedPhoto = null;
+        _selectedPhotoBytes = null;
         _isUploading = false;
       });
       _scrollToBottom();
@@ -241,6 +288,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   void _cancelarFoto() {
     setState(() {
       _selectedPhoto = null;
+      _selectedPhotoBytes = null;
     });
   }
 
@@ -261,13 +309,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         return;
       }
 
-      final dir = await getTemporaryDirectory();
-      final filePath =
-          '${dir.path}/egranja_audio_${DateTime.now().millisecondsSinceEpoch}.m4a';
+      // Na web o record grava num blob (opus/webm); no mobile, m4a (AAC).
+      final filePath = await caminhoAudioTemporario();
 
       await _audioRecorder.start(
-        const RecordConfig(
-          encoder: AudioEncoder.aacLc,
+        RecordConfig(
+          encoder: kIsWeb ? AudioEncoder.opus : AudioEncoder.aacLc,
           sampleRate: 44100,
           bitRate: 128000,
         ),
@@ -354,13 +401,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   /// Descarta o audio gravado (preview).
   void _descartarAudio() {
-    if (_recordedAudioPath != null) {
-      try {
-        File(_recordedAudioPath!).deleteSync();
-      } catch (_) {
-        // Ignorar erro ao deletar arquivo temporario
-      }
-    }
+    apagarAudioTemporario(_recordedAudioPath);
     setState(() {
       _recordedAudioPath = null;
       _recordingSeconds = 0;
@@ -374,26 +415,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     setState(() => _isUploading = true);
 
     try {
-      final apiClient = ref.read(apiClientProvider);
-      final fileName = _recordedAudioPath!.split('/').last;
-
-      final response = await apiClient.apiUpload(
-        _recordedAudioPath!,
-        'audio/mp4',
-        fileName,
-      );
+      // XFile le o arquivo local ou o blob da web (IA-004).
+      final midia = await ref.read(mediaUploadHelperProvider).enviarXFile(
+            XFile(_recordedAudioPath!),
+            loteId: widget.loteId,
+            contentType: kIsWeb ? 'audio/webm' : 'audio/mp4',
+          );
 
       if (!mounted) return;
 
-      final mediaUrl = response.data['url'] as String;
       await ref
           .read(chatProvider(widget.loteId).notifier)
-          .enviarAudio(mediaUrl);
+          .enviarAudio(midia.id);
 
-      // Limpar arquivo temporario
-      try {
-        File(_recordedAudioPath!).deleteSync();
-      } catch (_) {}
+      apagarAudioTemporario(_recordedAudioPath);
 
       setState(() {
         _recordedAudioPath = null;
@@ -437,6 +472,21 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
     return Column(
       children: [
+        // Aviso quando o chat ao vivo caiu (mensagens novas so ao recarregar).
+        if (_ws != null && !_wsConectado)
+          Semantics(
+            key: const Key('chat_ws_offline'),
+            liveRegion: true,
+            child: Container(
+              width: double.infinity,
+              color: AppColors.gray300,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              child: const Text(
+                'Reconectando ao chat ao vivo...',
+                style: TextStyle(fontSize: 12, color: Colors.black87),
+              ),
+            ),
+          ),
         // Mensagens
         Expanded(
           child: _buildMensagens(state, currentUserId, theme),
@@ -889,8 +939,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             // Imagem
             ClipRRect(
               borderRadius: BorderRadius.circular(12),
-              child: Image.file(
-                _selectedPhoto!,
+              child: Image.memory(
+                _selectedPhotoBytes!,
                 height: 200,
                 fit: BoxFit.cover,
               ),
