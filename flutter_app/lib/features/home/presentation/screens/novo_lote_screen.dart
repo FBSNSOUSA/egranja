@@ -13,6 +13,7 @@ import 'package:egranja_flutter/core/widgets/dropdown_field.dart';
 import 'package:egranja_flutter/core/widgets/form_field_widget.dart';
 import 'package:egranja_flutter/features/home/data/models/novo_lote_payload.dart';
 import 'package:egranja_flutter/features/home/presentation/providers/home_provider.dart';
+import 'package:egranja_flutter/features/operacional/presentation/widgets/vazio_dialog.dart';
 
 /// Tela de criacao de novo lote.
 ///
@@ -68,7 +69,15 @@ class _NovoLoteScreenState extends ConsumerState<NovoLoteScreen> {
     setState(() => _isSaving = true);
 
     try {
+      // I1: vazio sanitário. Com rede, avisa antes de salvar; sem rede, o
+      // servidor decide no envio e a recusa aparece em "Pendências".
+      final justificativa = await pedirJustificativaDeVazio(context, ref, _selectedGalpaoId!);
+      if (justificativa == false) {
+        if (mounted) setState(() => _isSaving = false);
+        return;
+      }
       final payload = NovoLotePayload(
+        vazioJustificativa: justificativa is String ? justificativa : null,
         galpaoId: _selectedGalpaoId!,
         dataAlojamento:
             DateFormat('yyyy-MM-dd').format(_dataAlojamento),

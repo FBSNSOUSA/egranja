@@ -94,6 +94,74 @@ class OperacionalApi {
     await _api.apiDelete<Json>('/granjas/$granjaId/colaboradores/$usuarioId', fromJson: _vazio);
   }
 
+  // ── Ciclo do galpão (I1) ──
+  Future<Json> ciclo(String galpaoId) async =>
+      (await _api.apiGet<Json>('/galpoes/$galpaoId/ciclo', fromJson: _map)).data;
+
+  Future<Json> registrarEtapa(String galpaoId, Json corpo) async =>
+      (await _api.apiPost<Json>('/galpoes/$galpaoId/ciclo/etapas', data: corpo, fromJson: _map)).data;
+
+  Future<void> configurarVazio(String granjaId, int dias) async {
+    await _api.apiPatch<Json>('/granjas/$granjaId/vazio-sanitario', data: {'dias': dias}, fromJson: _map);
+  }
+
+  // ── Registro por voz (I3) ──
+  /// Envia o áudio e recebe a proposta de registros, sem gravar nada.
+  ///
+  /// Manda o áudio (campo `audio`) ou, sem áudio, o texto da fala (`texto`).
+  Future<Json> propostaPorVoz(String loteId, {Uint8List? bytes, String contentType = 'audio/mp4', String nome = 'voz.m4a', String? texto}) async {
+    try {
+      final r = await _api.dio.post<dynamic>(
+        '/lotes/$loteId/voz/propostas',
+        data: FormData.fromMap({
+          if (bytes != null) 'audio': MultipartFile.fromBytes(bytes, filename: nome, contentType: DioMediaType.parse(contentType)),
+          if (bytes == null && texto != null) 'texto': texto,
+        }),
+        options: Options(contentType: 'multipart/form-data', sendTimeout: const Duration(seconds: 60), receiveTimeout: const Duration(seconds: 60)),
+      );
+      final body = r.data;
+      return _map(body is Map ? body['data'] : null);
+    } on DioException catch (e) {
+      final erro = e.error;
+      if (erro is AuthException) throw erro;
+      final corpo = e.response?.data;
+      if (corpo is Map && corpo['error'] is Map) {
+        final err = (corpo['error'] as Map).cast<String, dynamic>();
+        throw ServerException(
+          code: '${err['code'] ?? 'SERVER_ERROR'}',
+          message: '${err['message'] ?? 'Não foi possível processar o áudio.'}',
+          statusCode: e.response?.statusCode,
+          details: ((err['details'] as Map?) ?? const {}).cast<String, dynamic>(),
+        );
+      }
+      if (e.response == null) throw const NetworkException();
+      throw const ServerException(message: 'Não foi possível processar o áudio.');
+    }
+  }
+
+  // ── Terminal (L7): administração ──
+  Future<List<Json>> operadoresComPin(String granjaId) async =>
+      (await _api.apiGet<List<Json>>('/granjas/$granjaId/operadores', fromJson: _list)).data;
+
+  Future<void> definirPin(String granjaId, String usuarioId, String pin) async {
+    await _api.apiPut<Json>('/granjas/$granjaId/operadores/$usuarioId/pin', data: {'pin': pin}, fromJson: _map);
+  }
+
+  Future<void> removerPin(String granjaId, String usuarioId) async {
+    await _api.apiDelete<Json>('/granjas/$granjaId/operadores/$usuarioId/pin', fromJson: _vazio);
+  }
+
+  Future<List<Json>> terminais(String galpaoId) async =>
+      (await _api.apiGet<List<Json>>('/galpoes/$galpaoId/terminais', fromJson: _list)).data;
+
+  /// A resposta traz a `chave` uma única vez.
+  Future<Json> criarTerminal(String galpaoId, String nome) async =>
+      (await _api.apiPost<Json>('/galpoes/$galpaoId/terminais', data: {'nome': nome}, fromJson: _map)).data;
+
+  Future<void> revogarTerminal(String id) async {
+    await _api.apiDelete<Json>('/terminais/$id', fromJson: _vazio);
+  }
+
   // ── Arquivos ──
   Future<Uint8List> baixarPdf(String path) async {
     try {

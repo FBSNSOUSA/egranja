@@ -4,6 +4,10 @@ import 'package:egranja_flutter/core/router/page_transitions.dart';
 import 'package:egranja_flutter/core/router/route_names.dart';
 
 import 'presentation/screens/agua_screen.dart';
+import 'presentation/screens/auditoria_screen.dart';
+import 'presentation/screens/ciclo_screen.dart';
+import 'presentation/screens/terminais_admin_screen.dart';
+import 'presentation/screens/voz_screen.dart';
 import 'presentation/screens/caixa_screen.dart';
 import 'presentation/screens/equipe_screen.dart';
 import 'presentation/screens/linha_do_tempo_screen.dart';
@@ -87,6 +91,38 @@ List<RouteBase> operacionalRoutes() => [
           child: EquipeScreen(granjaId: state.uri.queryParameters['granjaId']),
         ),
       ),
+      GoRoute(
+        path: '/operacional/ciclo',
+        name: RouteNames.cicloGalpao,
+        pageBuilder: (context, state) => buildFadeSlideTransition(
+          state: state,
+          child: CicloScreen(galpaoId: state.uri.queryParameters['galpaoId']),
+        ),
+      ),
+      GoRoute(
+        path: '/operacional/auditoria',
+        name: RouteNames.auditoriaSanitaria,
+        pageBuilder: (context, state) => buildFadeSlideTransition(
+          state: state,
+          child: AuditoriaScreen(granjaId: state.uri.queryParameters['granjaId']),
+        ),
+      ),
+      GoRoute(
+        path: '/operacional/terminais',
+        name: RouteNames.terminaisAdmin,
+        pageBuilder: (context, state) => buildFadeSlideTransition(
+          state: state,
+          child: TerminaisAdminScreen(galpaoId: state.uri.queryParameters['galpaoId']),
+        ),
+      ),
+      GoRoute(
+        path: '/operacional/voz',
+        name: RouteNames.registroVoz,
+        pageBuilder: (context, state) => buildFadeSlideTransition(
+          state: state,
+          child: VozScreen(loteId: state.uri.queryParameters['loteId']),
+        ),
+      ),
     ];
 
 /// Títulos da AppBar das rotas do operacional.
@@ -102,5 +138,7 @@ String? tituloOperacional(String routeName) => switch (routeName) {
       RouteNames.equipe => 'Equipe',
       RouteNames.cicloGalpao => 'Ciclo do Galpão',
       RouteNames.registroVoz => 'Registro por Voz',
+      RouteNames.auditoriaSanitaria => 'Auditoria Sanitária',
+      RouteNames.terminaisAdmin => 'Tablets e PIN',
       _ => null,
     };

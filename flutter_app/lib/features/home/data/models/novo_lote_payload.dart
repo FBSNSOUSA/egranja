@@ -8,7 +8,11 @@ class NovoLotePayload {
   final String? linhagem;
   final double pesoInicialG;
 
+  /// Justificativa para alojar antes do fim do vazio sanitário (I1).
+  final String? vazioJustificativa;
+
   const NovoLotePayload({
+    this.vazioJustificativa,
     required this.galpaoId,
     required this.dataAlojamento,
     required this.dataPrevistaAbate,
@@ -28,6 +32,7 @@ class NovoLotePayload {
       'tipo': tipo,
       if (linhagem != null) 'linhagem': linhagem,
       'peso_inicial_g': pesoInicialG,
+      if (vazioJustificativa != null) 'vazio_justificativa': vazioJustificativa,
     };
   }
 }
