@@ -1,6 +1,7 @@
 package service
 
 import (
+	"github.com/FBSNSOUSA/egranja/backend/internal/authz"
 	"context"
 	"encoding/json"
 	"errors"
@@ -47,6 +48,8 @@ type SyncEntity struct {
 	RecordSQL string
 	// Deletable permite action=delete (tombstone).
 	Deletable bool
+	// Registro: registro de campo, que o operador (L3) tambem pode gravar.
+	Registro bool
 	// Upsert grava a operacao (insert quando !Exists, update quando Exists).
 	// nil = entidade so de leitura (vai no pull, recusa push).
 	Upsert func(*ApplyCtx) error
@@ -534,4 +537,13 @@ func upsertChecklist(a *ApplyCtx) error {
 	}
 	a.ResultID, a.Resolution, a.Overwritten = existente, syncResolucaoMesmo, old
 	return nil
+}
+
+// acao e a acao de authz exigida para escrever na entidade: Registro (editor,
+// dono e operador) para registros de campo, Write nos demais.
+func (e *SyncEntity) acao() authz.Action {
+	if e.Registro {
+		return authz.Registro
+	}
+	return authz.Write
 }
