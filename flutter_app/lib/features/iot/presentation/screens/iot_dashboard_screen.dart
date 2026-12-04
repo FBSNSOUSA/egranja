@@ -86,7 +86,9 @@ class _IoTDashboardScreenState extends ConsumerState<IoTDashboardScreen> {
   void _iniciar(String galpaoId) {
     _manter?.close();
     _manter = ref.listenManual(iotDashboardProvider(galpaoId), (_, _) {});
-    _iniciar(galpaoId);
+    final notifier = ref.read(iotDashboardProvider(galpaoId).notifier);
+    notifier.fetch();
+    notifier.startAutoRefresh();
   }
 
   @override
@@ -112,9 +114,7 @@ class _IoTDashboardScreenState extends ConsumerState<IoTDashboardScreen> {
     setState(() {
       _selectedGalpaoId = galpaoId;
     });
-    final notifier = ref.read(iotDashboardProvider(galpaoId).notifier);
-    notifier.fetch();
-    notifier.startAutoRefresh();
+    _iniciar(galpaoId);
   }
 
   @override

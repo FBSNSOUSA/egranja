@@ -89,12 +89,8 @@ test.describe('Clima e mapas', () => {
 });
 
 test.describe('IoT', () => {
-  test('painel de sensores mostra a leitura enviada pelo gateway (BUG ABERTO)', async ({ page }, info) => {
-    // Achado no E2E do P4: a API devolve os sensores (/galpoes/:id/iot/latest), mas o painel do app
-    // mostra "Nenhum sensor encontrado" para um produtor com um unico galpao e a pagina lanca
-    // "Stack Overflow" (criacao de provider do Riverpod). test.fail() mantem o teste verde enquanto
-    // o bug existe e o vira vermelho assim que for corrigido (remova o test.fail entao).
-    test.fail(true, 'bug aberto: painel IoT vazio com dados na API (ver relatorio do P4)');
+  test('painel de sensores mostra a leitura enviada pelo gateway', async ({ page }, info) => {
+    // Regressao do P4: o painel ficava vazio por recursao infinita em _iniciar (Stack Overflow).
     const { api } = await novoProdutor('iotpainel');
     const { galpao } = await montarLote(api, { dias: 7 });
     const gw = await api.post(`/galpoes/${galpao.id}/iot/gateways`, { nome: 'GW painel' });
