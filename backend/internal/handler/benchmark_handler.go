@@ -35,13 +35,13 @@ type BenchmarkEntryResponse struct {
 
 // BenchmarkResponse e a curva de referencia com a origem dos dados (D23).
 type BenchmarkResponse struct {
-	Linhagem string                  `json:"linhagem"`
-	Sexo     string                  `json:"sexo"`
-	Rotulo   string                  `json:"rotulo"`
-	Fonte    string                  `json:"fonte"`
-	Status   string                  `json:"status"`
+	Linhagem string                   `json:"linhagem"`
+	Sexo     string                   `json:"sexo"`
+	Rotulo   string                   `json:"rotulo"`
+	Fonte    string                   `json:"fonte"`
+	Status   string                   `json:"status"`
 	Pontos   []BenchmarkEntryResponse `json:"pontos"`
-	Diario   []benchmark.PontoDiario `json:"diario"`
+	Diario   []benchmark.PontoDiario  `json:"diario"`
 }
 
 // Get godoc
