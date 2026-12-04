@@ -8,9 +8,29 @@ import (
 	"github.com/FBSNSOUSA/egranja/backend/internal/ai"
 	"github.com/FBSNSOUSA/egranja/backend/internal/ai/adapters"
 	"github.com/FBSNSOUSA/egranja/backend/internal/handler"
+	"github.com/FBSNSOUSA/egranja/backend/internal/privacidade"
 	"github.com/FBSNSOUSA/egranja/backend/internal/service"
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
+
+// registrarRetencaoIA anonimiza o log de chamadas de IA (LGPD): passado o
+// prazo do historico de IA, some o vinculo com usuario, lote e granja; as
+// metricas de uso e custo ficam.
+func (s *Server) registrarRetencaoIA() {
+	if s.retencao == nil {
+		return
+	}
+	s.retencao.Registrar(privacidade.Expurgador{
+		Nome: "ai_call_log",
+		Dias: func(p privacidade.Politica) int { return p.IAInteracoesDias },
+		Expurgar: func(ctx context.Context, db *gorm.DB, corte time.Time) (int64, error) {
+			res := db.WithContext(ctx).Exec(`UPDATE ai_call_log SET usuario_id = NULL, lote_id = NULL, granja_id = NULL
+				WHERE created_at < ? AND (usuario_id IS NOT NULL OR lote_id IS NOT NULL OR granja_id IS NOT NULL)`, corte)
+			return res.RowsAffected, res.Error
+		},
+	})
+}
 
 // buildIA monta o Registro de Provedores de IA (D40) e o assistente.
 func (s *Server) buildIA(ind service.IndicadoresCalc) {
@@ -33,7 +53,7 @@ func (s *Server) buildIA(ind service.IndicadoresCalc) {
 		Box:                box,
 		Guard:              guard,
 		Notifier:           notifier,
-		Consent:            ai.ConsentimentoPresumido{Logger: log}, // TODO(P2-E): consentimento.Tem(usuario, "ia_externa")
+		Consent:            ai.ConsultaConsentimento{C: s.consentimento}, // D60: consentimento.IAExterna, falha fechado
 		Logger:             log,
 		LimiteDiarioPadrao: cfg.AIMaxCallsPerUserDay,
 	})
@@ -46,6 +66,7 @@ func (s *Server) buildIA(ind service.IndicadoresCalc) {
 	}, log); err != nil {
 		log.Error("falha no bootstrap do registro de IA", slog.Any("error", err))
 	}
+	s.registrarRetencaoIA()
 	s.ia = service.NewIAService(s.aiRouter, s.aiRouter.Store(), ind, s.repos.ia, log)
 }
 

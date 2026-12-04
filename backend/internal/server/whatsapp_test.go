@@ -13,7 +13,9 @@ import (
 	"time"
 
 	"github.com/FBSNSOUSA/egranja/backend/internal/config"
+	"github.com/FBSNSOUSA/egranja/backend/internal/consentimento"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
+	"github.com/FBSNSOUSA/egranja/backend/internal/seed"
 	"github.com/FBSNSOUSA/egranja/backend/internal/whatsapp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -119,6 +121,7 @@ func TestWhatsApp_CloudAPIFluxoCompleto(t *testing.T) {
 	g := newGraphFake(t)
 	e := newEnv(t, waLigado(g))
 	base := "/api/v1/lotes/" + s(e.seed.LoteAtivoA)
+	require.NoError(t, e.srv.Consentimentos().Definir(context.Background(), e.seed.Usuarios[seed.Produtor1.Email], consentimento.WhatsApp, true, "v1"))
 
 	res := e.do("GET", "/api/v1/whatsapp/status", atorA, nil)
 	assert.Equal(t, true, res.data(t)["cloud_api_habilitada"])
@@ -220,6 +223,7 @@ func TestWhatsApp_CodigosDeErroDaGraph(t *testing.T) {
 	g := newGraphFake(t)
 	e := newEnv(t, waLigado(g))
 	base := "/api/v1/lotes/" + s(e.seed.LoteAtivoA)
+	require.NoError(t, e.srv.Consentimentos().Definir(context.Background(), e.seed.Usuarios[seed.Produtor1.Email], consentimento.WhatsApp, true, "v1"))
 	agora := time.Now()
 	origem := "app_titular"
 	novo := func(numero string) model.WhatsappRecipient {
@@ -231,6 +235,14 @@ func TestWhatsApp_CodigosDeErroDaGraph(t *testing.T) {
 	lento := novo("5549977776666")
 	g.erros["5549988887777"] = `{"error":{"message":"Message undeliverable","code":131026}}`
 	g.erros["5549977776666"] = `{"error":{"message":"Rate limit hit","code":130429}}`
+
+	// D60: sem o consentimento "whatsapp" do usuario, a Cloud API recusa (falha fechada).
+	uidA := e.seed.Usuarios[seed.Produtor1.Email]
+	require.NoError(t, e.srv.Consentimentos().Definir(context.Background(), uidA, consentimento.WhatsApp, false, "v1"))
+	res0 := e.do("POST", base+"/whatsapp/envios", atorA, map[string]interface{}{"recipient_id": semWA.ID, "tipo_envio": "mortalidade"})
+	assert.Equal(t, http.StatusPreconditionRequired, res0.Code)
+	assert.Equal(t, "CONSENTIMENTO_NECESSARIO", res0.errCode(t))
+	require.NoError(t, e.srv.Consentimentos().Definir(context.Background(), uidA, consentimento.WhatsApp, true, "v1"))
 
 	for _, r := range []model.WhatsappRecipient{semWA, lento} {
 		res := e.do("POST", base+"/whatsapp/envios", atorA, map[string]interface{}{"recipient_id": r.ID, "tipo_envio": "mortalidade"})

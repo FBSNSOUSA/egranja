@@ -52,6 +52,8 @@ func (h *WhatsappHandler) fail(c *gin.Context, err error) {
 		dto.RespondError(c, http.StatusConflict, "WHATSAPP_OPT_OUT", "O destinatario pediu para nao receber mais mensagens.")
 	case errors.Is(err, service.ErrWANaoEntregavel):
 		dto.RespondError(c, http.StatusConflict, "WHATSAPP_NAO_ENTREGAVEL", "Este numero nao recebe mensagens do WhatsApp.")
+	case errors.Is(err, service.ErrWAConsentimentoUsuario):
+		dto.RespondError(c, http.StatusPreconditionRequired, "CONSENTIMENTO_NECESSARIO", "Para enviar pela API oficial do WhatsApp e preciso aceitar o uso do WhatsApp (Privacidade).")
 	case errors.Is(err, service.ErrWAPDFIndisponivel):
 		dto.RespondError(c, http.StatusConflict, "WHATSAPP_PDF_INDISPONIVEL", "O PDF do fechamento ainda nao pode ser enviado pela API; compartilhe pelo app.")
 	default:

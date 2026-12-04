@@ -102,7 +102,9 @@ CREATE TABLE ai_uso_diario (
 
 -- Historico de conversa desacoplado do provedor (INT-019, INT-009).
 ALTER TABLE ia_interacoes ADD COLUMN provider_id UUID REFERENCES ai_providers(id) ON DELETE SET NULL;
-ALTER TABLE ia_interacoes ALTER COLUMN modelo DROP DEFAULT;
+-- Fim do 'gemini-2.0-flash' fixo: o modelo real e gravado pelo servico; o
+-- default neutro so atende inserts legados/de teste sem modelo.
+ALTER TABLE ia_interacoes ALTER COLUMN modelo SET DEFAULT '';
 ALTER TABLE ia_interacoes ALTER COLUMN modelo TYPE VARCHAR(120);
 ALTER TABLE ia_interacoes DROP CONSTRAINT IF EXISTS ia_interacoes_tipo_check;
 ALTER TABLE ia_interacoes ADD CONSTRAINT ia_interacoes_tipo_check

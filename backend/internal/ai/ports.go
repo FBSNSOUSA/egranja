@@ -17,9 +17,21 @@ type Consentimentos interface {
 	Tem(ctx context.Context, usuarioID uuid.UUID, finalidade string) (bool, error)
 }
 
-// ConsentimentoPresumido e o fake ate a integracao com o P2-E: considera o
-// consentimento dado e registra em log. TODO(P2-E): trocar pelo service de
-// consentimentos (D60) na integracao; nada mais muda no roteador.
+// ConsultaConsentimento adapta o consentimento.Service do P2-E (D60), que
+// responde so bool e falha fechado (erro de banco = sem consentimento).
+type ConsultaConsentimento struct {
+	C interface {
+		Tem(ctx context.Context, usuarioID uuid.UUID, tipo string) bool
+	}
+}
+
+// Tem consulta o consentimento real.
+func (c ConsultaConsentimento) Tem(ctx context.Context, usuarioID uuid.UUID, finalidade string) (bool, error) {
+	return c.C.Tem(ctx, usuarioID, finalidade), nil
+}
+
+// ConsentimentoPresumido so serve a testes de unidade do roteador (o
+// servidor sempre injeta ConsultaConsentimento com o service do P2-E).
 type ConsentimentoPresumido struct{ Logger *slog.Logger }
 
 // Tem sempre devolve true.

@@ -1,6 +1,11 @@
 package server
 
 import (
+	"context"
+	"time"
+
+	"github.com/FBSNSOUSA/egranja/backend/internal/consentimento"
+	"github.com/FBSNSOUSA/egranja/backend/internal/seed"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -57,6 +62,15 @@ func TestIA_AssistenteComMockEmDev(t *testing.T) {
 	assert.Equal(t, true, st["disponivel"])
 	assert.Empty(t, st["provedores_externos"])
 	assert.EqualValues(t, 1, st["usadas_hoje"])
+
+	// LGPD: passado o prazo, o log de chamadas perde o vinculo com o usuario.
+	e.srv.Retencao().Executar(context.Background(), time.Now().AddDate(2, 0, 0))
+	var vinculados int64
+	e.db.Table("ai_call_log").Where("usuario_id IS NOT NULL").Count(&vinculados)
+	assert.Zero(t, vinculados)
+	var total int64
+	e.db.Table("ai_call_log").Count(&total)
+	assert.Positive(t, total, "metricas de uso ficam")
 }
 
 // INT-003: limite diario por usuario tambem no /analisar, aplicado no roteador.
@@ -149,6 +163,11 @@ func TestIA_AdministracaoDeProvedores(t *testing.T) {
 	base := "/api/v1/lotes/" + s(e.seed.LoteAtivoA) + "/ia/"
 	res = e.do("GET", base+"status", atorA, nil)
 	assert.Contains(t, res.data(t)["provedores_externos"], "Ollama local")
+	// D60: sem consentimento "ia_externa", o externo nao recebe dados (falha fechada).
+	res = e.do("POST", base+"consultar", atorA, map[string]interface{}{"pergunta": "Qual a conversao?"})
+	require.Equal(t, http.StatusOK, res.Code, string(res.Body))
+	assert.Contains(t, res.data(t)["resposta"], "provedor mock", "sem consentimento cai no provedor interno")
+	require.NoError(t, e.srv.Consentimentos().Definir(context.Background(), e.seed.Usuarios[seed.Produtor1.Email], consentimento.IAExterna, true, "v1"))
 	res = e.do("POST", base+"consultar", atorA, map[string]interface{}{"pergunta": "Qual a conversao?"})
 	require.Equal(t, http.StatusOK, res.Code, string(res.Body))
 	assert.Equal(t, "Analise do provedor local.", res.data(t)["resposta"])
@@ -177,7 +196,7 @@ func TestIA_AdministracaoDeProvedores(t *testing.T) {
 	res = e.do("GET", "/api/v1/admin/ai/uso", atorAdmin, nil)
 	require.Equal(t, http.StatusOK, res.Code)
 	tot := res.data(t)["total"].(map[string]interface{})
-	assert.EqualValues(t, 2, tot["chamadas"])
+	assert.EqualValues(t, 3, tot["chamadas"])
 	assert.Greater(t, tot["custo"].(float64), 0.0)
 
 	res = e.do("GET", "/api/v1/admin/ai/auditoria", atorAdmin, nil)

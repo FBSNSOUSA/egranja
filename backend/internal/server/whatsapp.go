@@ -1,12 +1,47 @@
 package server
 
 import (
+	"context"
+	"time"
+
 	"github.com/FBSNSOUSA/egranja/backend/internal/ai"
 	"github.com/FBSNSOUSA/egranja/backend/internal/handler"
+	"github.com/FBSNSOUSA/egranja/backend/internal/privacidade"
 	"github.com/FBSNSOUSA/egranja/backend/internal/service"
 	"github.com/FBSNSOUSA/egranja/backend/internal/whatsapp"
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
+
+// registrarRetencaoWhatsapp expurga o que a Cloud API guarda (LGPD): no
+// prazo do historico de WhatsApp, o texto e os parametros das mensagens
+// encerradas, os eventos crus do webhook (telefones e textos) e o registro
+// das mensagens recebidas.
+func (s *Server) registrarRetencaoWhatsapp() {
+	if s.retencao == nil {
+		return
+	}
+	dias := func(p privacidade.Politica) int { return p.WhatsAppHistoricoDias }
+	s.retencao.Registrar(privacidade.Expurgador{
+		Nome: "whatsapp_outbox", Dias: dias,
+		Expurgar: func(ctx context.Context, db *gorm.DB, corte time.Time) (int64, error) {
+			res := db.WithContext(ctx).Exec(`UPDATE whatsapp_outbox SET texto = NULL, params = '{}'
+				WHERE created_at < ? AND status NOT IN ('queued', 'retry') AND (texto IS NOT NULL OR params <> '{}')`, corte)
+			return res.RowsAffected, res.Error
+		},
+	})
+	s.retencao.Registrar(privacidade.Expurgador{
+		Nome: "whatsapp_webhook", Dias: dias,
+		Expurgar: func(ctx context.Context, db *gorm.DB, corte time.Time) (int64, error) {
+			a := db.WithContext(ctx).Exec(`DELETE FROM whatsapp_webhook_events WHERE received_at < ? AND processed_at IS NOT NULL`, corte)
+			if a.Error != nil {
+				return 0, a.Error
+			}
+			b := db.WithContext(ctx).Exec(`DELETE FROM whatsapp_inbound_messages WHERE received_at < ?`, corte)
+			return a.RowsAffected + b.RowsAffected, b.Error
+		},
+	})
+}
 
 // buildWhatsapp monta o WhatsApp (D43). A Cloud API so liga com
 // WHATSAPP_ENABLED=true e todas as credenciais; faltando algo, loga e segue
@@ -34,13 +69,14 @@ func (s *Server) buildWhatsapp(ind service.IndicadoresCalc) {
 			log.Info("WhatsApp Cloud API ligada", "graph_version", cfg.WhatsAppGraphVersion)
 		}
 	}
+	s.registrarRetencaoWhatsapp()
 	s.wa = service.NewWhatsappService(s.repos.whatsapp, s.repos.usuario, ind, sender,
 		nil,                         // TODO(P2-A): PDF do fechamento (REQ-004) para o template com documento
 		ai.LogNotifier{Logger: log}, // TODO(P2-C): service de notificacoes (D42)
 		service.WhatsAppConfig{
 			Enabled: sender != nil, Lang: cfg.WhatsAppDefaultLang, MaxMPS: cfg.WhatsAppMaxMPS,
 			AppDeepLink: cfg.WhatsAppAppDeepLink, AppSecret: cfg.WhatsAppAppSecret, VerifyToken: cfg.WhatsAppVerifyToken,
-		}, log)
+		}, log).WithConsentimento(s.consentimento) // D60: consentimento.WhatsApp
 }
 
 // whatsappRoutes registra as rotas do WhatsApp.

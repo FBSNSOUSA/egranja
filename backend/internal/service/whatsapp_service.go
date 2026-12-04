@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/FBSNSOUSA/egranja/backend/internal/consentimento"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
 	"github.com/FBSNSOUSA/egranja/backend/internal/whatsapp"
@@ -39,14 +40,15 @@ var waTemplatePorTipo = map[string]string{
 
 // Erros de regra do WhatsApp (o handler traduz para o codigo da API).
 var (
-	ErrWADesabilitado      = errors.New("whatsapp: cloud api desabilitada")
-	ErrWATipoInvalido      = errors.New("whatsapp: tipo de envio invalido")
-	ErrWASemDados          = errors.New("whatsapp: nao ha registro para montar a mensagem")
-	ErrWASemConsentimento  = errors.New("whatsapp: destinatario sem consentimento")
-	ErrWAOptOut            = errors.New("whatsapp: destinatario pediu para nao receber")
-	ErrWANaoEntregavel     = errors.New("whatsapp: numero nao entregavel")
-	ErrWATitularNaoConfere = errors.New("whatsapp: o numero nao e o do seu perfil")
-	ErrWAPDFIndisponivel   = errors.New("whatsapp: pdf do fechamento indisponivel")
+	ErrWADesabilitado         = errors.New("whatsapp: cloud api desabilitada")
+	ErrWATipoInvalido         = errors.New("whatsapp: tipo de envio invalido")
+	ErrWASemDados             = errors.New("whatsapp: nao ha registro para montar a mensagem")
+	ErrWASemConsentimento     = errors.New("whatsapp: destinatario sem consentimento")
+	ErrWAOptOut               = errors.New("whatsapp: destinatario pediu para nao receber")
+	ErrWANaoEntregavel        = errors.New("whatsapp: numero nao entregavel")
+	ErrWATitularNaoConfere    = errors.New("whatsapp: o numero nao e o do seu perfil")
+	ErrWAPDFIndisponivel      = errors.New("whatsapp: pdf do fechamento indisponivel")
+	ErrWAConsentimentoUsuario = errors.New("whatsapp: usuario sem consentimento para o whatsapp")
 )
 
 // WhatsAppSender e a Cloud API (implementada por *whatsapp.Client).
@@ -64,6 +66,11 @@ type RelatorioPDF interface {
 }
 
 // AdminNotifier alerta o time de operacao (mesma assinatura de ai.Notifier).
+// ConsultaConsentimento e o consentimento.Service do P2-E (D60; falha fechado).
+type ConsultaConsentimento interface {
+	Tem(ctx context.Context, usuarioID uuid.UUID, tipo string) bool
+}
+
 type AdminNotifier interface {
 	NotificarAdmins(ctx context.Context, titulo, mensagem string)
 }
@@ -89,6 +96,7 @@ type WhatsappService struct {
 	sender      WhatsAppSender
 	pdf         RelatorioPDF
 	notifier    AdminNotifier
+	consent     ConsultaConsentimento
 	cfg         WhatsAppConfig
 	logger      *slog.Logger
 	limiter     *rate.Limiter
@@ -121,6 +129,19 @@ func NewWhatsappService(repo *repository.WhatsappRepository, usuarios *repositor
 		limiter: rate.NewLimiter(rate.Limit(cfg.MaxMPS), cfg.MaxMPS), now: time.Now, rnd: rand.New(rand.NewSource(time.Now().UnixNano())),
 		wake: make(chan struct{}, 1), stop: make(chan struct{}),
 	}
+}
+
+// WithConsentimento liga a consulta de consentimentos (D60). Sem ela, a
+// Cloud API recusa (falha fechada).
+func (s *WhatsappService) WithConsentimento(c ConsultaConsentimento) *WhatsappService {
+	s.consent = c
+	return s
+}
+
+// consentiu: o usuario que dispara o envio pela Cloud API aceitou o uso do
+// WhatsApp (dados do lote vao a Meta pelo nosso servidor).
+func (s *WhatsappService) consentiu(ctx context.Context, usuarioID uuid.UUID) bool {
+	return s.consent != nil && s.consent.Tem(ctx, usuarioID, consentimento.WhatsApp)
 }
 
 // Habilitado informa se a Cloud API esta ligada.
@@ -219,6 +240,9 @@ func (s *WhatsappService) CriarDestinatario(ctx context.Context, lote *model.Lot
 func (s *WhatsappService) Convidar(ctx context.Context, lote *model.Lote, usuarioID uuid.UUID, r *model.WhatsappRecipient) error {
 	if !s.Habilitado() {
 		return ErrWADesabilitado
+	}
+	if !s.consentiu(ctx, usuarioID) {
+		return ErrWAConsentimentoUsuario
 	}
 	if r.OptOutEm != nil {
 		return ErrWAOptOut
@@ -559,6 +583,9 @@ func (s *WhatsappService) Compartilhar(lote *model.Lote, usuarioID uuid.UUID, p 
 func (s *WhatsappService) Enviar(ctx context.Context, lote *model.Lote, usuarioID uuid.UUID, p PedidoEnvio) (*model.WhatsappOutbox, bool, error) {
 	if !s.Habilitado() {
 		return nil, false, ErrWADesabilitado
+	}
+	if !s.consentiu(ctx, usuarioID) {
+		return nil, false, ErrWAConsentimentoUsuario
 	}
 	r, err := s.validarRefs(lote, p)
 	if err != nil {
