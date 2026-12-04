@@ -66,6 +66,13 @@ class RouteNames {
   // ── WhatsApp ──────────────────────────────────────────────────────────
   static const String whatsapp = 'whatsapp';
 
+  // ── IA de campo (P3-B) ──────────────────────────────────────────────
+  static const String iaCampo = 'ia-campo';
+  static const String iaCampoFoto = 'ia-campo-foto';
+  static const String iaCampoAudio = 'ia-campo-audio';
+  static const String iaCampoRotulagem = 'ia-campo-rotulagem';
+  static const String iaCampoConfig = 'ia-campo-config';
+
   // ── IoT ───────────────────────────────────────────────────────────────
   static const String iotDashboard = 'iot-dashboard';
   static const String iotHistorico = 'iot-historico';

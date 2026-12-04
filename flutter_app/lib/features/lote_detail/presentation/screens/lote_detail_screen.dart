@@ -226,6 +226,7 @@ class _QuickActionsFABState extends State<_QuickActionsFAB>
     (label: 'Consumo Racao', icon: Icons.restaurant, route: RouteNames.novoConsumo),
     (label: 'Consumo Agua', icon: Icons.water_drop, route: RouteNames.novoConsumoAgua),
     (label: 'WhatsApp', icon: Icons.share, route: RouteNames.whatsapp), // P2-D (§4.12)
+    (label: 'IA de campo (Beta)', icon: Icons.auto_awesome, route: RouteNames.iaCampo), // P3-B
   ];
 
   @override

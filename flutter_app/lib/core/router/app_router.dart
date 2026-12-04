@@ -45,6 +45,11 @@ import '../../features/ia/presentation/screens/ia_assistente_screen.dart';
 import '../../features/ia/presentation/screens/ia_analise_screen.dart';
 import '../../features/admin_ia/presentation/screens/admin_ia_screen.dart';
 import '../../features/whatsapp/presentation/screens/whatsapp_screen.dart';
+import '../../features/ia_campo/presentation/screens/captura_audio_screen.dart';
+import '../../features/ia_campo/presentation/screens/captura_foto_screen.dart';
+import '../../features/ia_campo/presentation/screens/ia_campo_config_screen.dart';
+import '../../features/ia_campo/presentation/screens/ia_campo_screen.dart';
+import '../../features/ia_campo/presentation/screens/rotulagem_screen.dart';
 import '../../features/clima/presentation/screens/clima_screen.dart';
 import '../../features/iot/presentation/screens/iot_dashboard_screen.dart';
 import '../../features/iot/presentation/screens/iot_historico_screen.dart';
@@ -524,6 +529,51 @@ final goRouterProvider = Provider<GoRouter>((ref) {
               child: WhatsappScreen(
                 loteId: state.pathParameters['loteId'] ?? '',
               ),
+            ),
+          ),
+
+          // P3-B: IA de campo (Beta).
+          GoRoute(
+            path: '/lotes/:loteId/ia-campo',
+            name: RouteNames.iaCampo,
+            pageBuilder: (context, state) => buildFadeSlideTransition(
+              state: state,
+              child: IACampoScreen(loteId: state.pathParameters['loteId']!),
+            ),
+          ),
+          GoRoute(
+            path: '/lotes/:loteId/ia-campo/foto',
+            name: RouteNames.iaCampoFoto,
+            pageBuilder: (context, state) => buildFadeSlideTransition(
+              state: state,
+              child: CapturaFotoScreen(
+                loteId: state.pathParameters['loteId']!,
+                tipo: state.uri.queryParameters['tipo'] ?? 'cama',
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/lotes/:loteId/ia-campo/audio',
+            name: RouteNames.iaCampoAudio,
+            pageBuilder: (context, state) => buildFadeSlideTransition(
+              state: state,
+              child: CapturaAudioScreen(loteId: state.pathParameters['loteId']!),
+            ),
+          ),
+          GoRoute(
+            path: '/lotes/:loteId/ia-campo/rotulagem',
+            name: RouteNames.iaCampoRotulagem,
+            pageBuilder: (context, state) => buildFadeSlideTransition(
+              state: state,
+              child: RotulagemScreen(loteId: state.pathParameters['loteId']!),
+            ),
+          ),
+          GoRoute(
+            path: '/granjas/:granjaId/ia-campo',
+            name: RouteNames.iaCampoConfig,
+            pageBuilder: (context, state) => buildFadeSlideTransition(
+              state: state,
+              child: IACampoConfigScreen(granjaId: state.pathParameters['granjaId']!),
             ),
           ),
 
