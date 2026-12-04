@@ -77,6 +77,24 @@ class IoTDashboardScreen extends ConsumerStatefulWidget {
 class _IoTDashboardScreenState extends ConsumerState<IoTDashboardScreen> {
   String? _selectedGalpaoId;
 
+  /// Mantém o provider do galpão vivo desde o primeiro fetch. Sem isso, o provider
+  /// (autoDispose) criado só pelo `ref.read` podia ser descartado antes de a tela
+  /// reconstruir e passar a observá-lo: a resposta chegava a um notifier morto e a
+  /// tela mostrava "Nenhum sensor encontrado" com dados na API.
+  ProviderSubscription<IoTDashboardState>? _manter;
+
+  void _iniciar(String galpaoId) {
+    _manter?.close();
+    _manter = ref.listenManual(iotDashboardProvider(galpaoId), (_, _) {});
+    _iniciar(galpaoId);
+  }
+
+  @override
+  void dispose() {
+    _manter?.close();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -84,10 +102,7 @@ class _IoTDashboardScreenState extends ConsumerState<IoTDashboardScreen> {
 
     if (_selectedGalpaoId != null && _selectedGalpaoId!.isNotEmpty) {
       Future.microtask(() {
-        final notifier =
-            ref.read(iotDashboardProvider(_selectedGalpaoId!).notifier);
-        notifier.fetch();
-        notifier.startAutoRefresh();
+        if (mounted) _iniciar(_selectedGalpaoId!);
       });
     }
   }
@@ -177,10 +192,7 @@ class _IoTDashboardScreenState extends ConsumerState<IoTDashboardScreen> {
               setState(() {
                 _selectedGalpaoId = galpoes.first.id;
               });
-              final notifier =
-                  ref.read(iotDashboardProvider(galpoes.first.id).notifier);
-              notifier.fetch();
-              notifier.startAutoRefresh();
+              if (mounted) _iniciar(galpoes.first.id);
             });
           }
 
@@ -191,10 +203,7 @@ class _IoTDashboardScreenState extends ConsumerState<IoTDashboardScreen> {
               setState(() {
                 _selectedGalpaoId = galpoes.first.id;
               });
-              final notifier =
-                  ref.read(iotDashboardProvider(galpoes.first.id).notifier);
-              notifier.fetch();
-              notifier.startAutoRefresh();
+              if (mounted) _iniciar(galpoes.first.id);
             });
           }
 
