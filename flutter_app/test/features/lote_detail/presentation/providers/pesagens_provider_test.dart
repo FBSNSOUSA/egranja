@@ -1,257 +1,77 @@
-import 'package:flutter_test/flutter_test.dart';
-import 'package:mocktail/mocktail.dart';
+import 'dart:convert';
 
-import 'package:egranja_flutter/core/network/api_client.dart';
-import 'package:egranja_flutter/core/network/api_response.dart';
-import 'package:egranja_flutter/core/error/exceptions.dart';
-import 'package:egranja_flutter/features/lote_detail/domain/entities/pesagem.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:egranja_flutter/core/database/app_database.dart';
+import 'package:egranja_flutter/core/database/local_store.dart';
 import 'package:egranja_flutter/features/lote_detail/presentation/providers/pesagens_provider.dart';
 
-class MockApiClient extends Mock implements ApiClient {}
+import '../../../../helpers/offline_test_helpers.dart';
 
+/// Pesagem offline-first: o `true` de [PesagensNotifier.criar] garante que a
+/// pesagem inteira está no aparelho (a tela apaga o rascunho). [SYNC-001]
 void main() {
-  late MockApiClient mockApi;
+  late AppDatabase db;
+  late LocalStore store;
   late PesagensNotifier notifier;
 
-  const loteId = 'lote-test-123';
-
-  final fakePesagem = Pesagem.fromJson({
-    'id': 'pes-1',
-    'lote_id': loteId,
-    'data': '2025-06-15',
-    'quantidade_total': 10,
-    'peso_total': 25000.0,
-    'peso_medio': 2500.0,
-    'items': <dynamic>[],
-    'created_at': '2025-06-15T10:00:00Z',
-  });
-
-  final fakePagination = const PaginationMeta(
-    page: 1,
-    pageSize: 20,
-    total: 1,
-  );
-
   setUp(() {
-    mockApi = MockApiClient();
-    notifier = PesagensNotifier(api: mockApi, loteId: loteId);
+    db = memoryDb();
+    store = LocalStore(db);
+    notifier = PesagensNotifier(repo: testRepo(store), loteId: 'L1');
+  });
+  tearDown(() async {
+    notifier.dispose();
+    await db.close();
   });
 
-  group('PesagensNotifier', () {
-    group('fetch', () {
-      test('sucesso: seta lista de pesagens e paginacao', () async {
-        when(() => mockApi.apiGet<List<Pesagem>>(
-              any(),
-              queryParams: any(named: 'queryParams'),
-              fromJson: any(named: 'fromJson'),
-            )).thenAnswer((_) async => SuccessResponse(
-              data: [fakePesagem],
-              meta: fakePagination,
-            ));
+  test('criar grava a pesagem com totais e itens e enfileira as amostras', () async {
+    final ok = await notifier.criar(data: '2026-11-26', items: [
+      {'quantidade': 10, 'peso': 450},
+      {'quantidade': 10, 'peso': 470.5},
+    ]);
+    expect(ok, isTrue);
 
-        await notifier.fetch();
-
-        expect(notifier.state.pesagens.length, 1);
-        expect(notifier.state.pesagens[0].id, 'pes-1');
-        expect(notifier.state.pagination, fakePagination);
-        expect(notifier.state.isLoading, false);
-        expect(notifier.state.errorMessage, isNull);
-      });
-
-      test('NetworkException: seta erro "Sem conexao..."', () async {
-        when(() => mockApi.apiGet<List<Pesagem>>(
-              any(),
-              queryParams: any(named: 'queryParams'),
-              fromJson: any(named: 'fromJson'),
-            )).thenThrow(const NetworkException());
-
-        await notifier.fetch();
-
-        expect(notifier.state.isLoading, false);
-        expect(notifier.state.errorMessage, 'Sem conexao. Tente novamente.');
-        expect(notifier.state.pesagens, isEmpty);
-      });
-
-      test('erro generico: seta mensagem de erro', () async {
-        when(() => mockApi.apiGet<List<Pesagem>>(
-              any(),
-              queryParams: any(named: 'queryParams'),
-              fromJson: any(named: 'fromJson'),
-            )).thenThrow(Exception('Erro inesperado'));
-
-        await notifier.fetch();
-
-        expect(notifier.state.isLoading, false);
-        expect(notifier.state.errorMessage, 'Erro ao carregar pesagens.');
-      });
+    final op = (await store.outbox('u1')).single;
+    expect(jsonDecode(op.payloadJson!), {
+      'lote_id': 'L1',
+      'data': '2026-11-26',
+      'items': [
+        {'quantidade': 10, 'peso': 450.0},
+        {'quantidade': 10, 'peso': 470.5},
+      ],
     });
 
-    group('loadMore', () {
-      test('sucesso: adiciona pesagens a lista existente', () async {
-        // Primeiro fetch para ter estado inicial com paginacao que permite mais
-        when(() => mockApi.apiGet<List<Pesagem>>(
-              any(),
-              queryParams: any(named: 'queryParams'),
-              fromJson: any(named: 'fromJson'),
-            )).thenAnswer((_) async => SuccessResponse(
-              data: [fakePesagem],
-              meta: const PaginationMeta(
-                page: 1,
-                pageSize: 20,
-                total: 40,
-              ),
-            ));
+    await pumpEventQueue();
+    final p = notifier.state.pesagens.single;
+    expect(p.quantidadeTotal, 20);
+    expect(p.pesoTotal, 920.5);
+    expect(p.pesoMedio, closeTo(46.025, 1e-9));
+    expect(p.items, hasLength(2));
+    expect(p.items.first.pesoMedio, 45.0);
+  });
 
-        await notifier.fetch();
-        expect(notifier.state.pesagens.length, 1);
+  test('pesagem sem aves nao e salva', () async {
+    expect(await notifier.criar(data: '2026-11-26', items: const []), isFalse);
+    expect(notifier.state.errorMessage, isNotNull);
+    expect(await store.outbox('u1'), isEmpty);
+  });
 
-        // Agora loadMore - segunda pagina
-        final fakePesagem2 = Pesagem.fromJson({
-          'id': 'pes-2',
-          'lote_id': loteId,
-          'data': '2025-06-16',
-          'quantidade_total': 15,
-          'peso_total': 38000.0,
-          'peso_medio': 2533.0,
-          'items': <dynamic>[],
-          'created_at': '2025-06-16T10:00:00Z',
-        });
-
-        when(() => mockApi.apiGet<List<Pesagem>>(
-              any(),
-              queryParams: any(named: 'queryParams'),
-              fromJson: any(named: 'fromJson'),
-            )).thenAnswer((_) async => SuccessResponse(
-              data: [fakePesagem2],
-              meta: const PaginationMeta(
-                page: 2,
-                pageSize: 20,
-                total: 40,
-              ),
-            ));
-
-        await notifier.loadMore();
-
-        expect(notifier.state.pesagens.length, 2);
-        expect(notifier.state.pesagens[1].id, 'pes-2');
-        expect(notifier.state.isLoading, false);
-      });
-
-      test('sem mais paginas: nao faz requisicao', () async {
-        // Fetch com paginacao indicando que nao ha mais
-        when(() => mockApi.apiGet<List<Pesagem>>(
-              any(),
-              queryParams: any(named: 'queryParams'),
-              fromJson: any(named: 'fromJson'),
-            )).thenAnswer((_) async => SuccessResponse(
-              data: [fakePesagem],
-              meta: fakePagination, // page 1, totalPages 1
-            ));
-
-        await notifier.fetch();
-
-        // Reset interaction count
-        reset(mockApi);
-
-        await notifier.loadMore();
-
-        // Nao deve ter chamado apiGet novamente
-        verifyNever(() => mockApi.apiGet<List<Pesagem>>(
-              any(),
-              queryParams: any(named: 'queryParams'),
-              fromJson: any(named: 'fromJson'),
-            ));
-      });
+  test('fetch le pesagens vindas do servidor (com itens)', () async {
+    await store.applyServerRecord('u1', 'pesagem', {
+      'id': 'p1',
+      'lote_id': 'L1',
+      'data': '2026-11-20',
+      'quantidade_total': 2,
+      'peso_total': 100.0,
+      'peso_medio': 50.0,
+      'items': [
+        {'id': 'i1', 'quantidade': 2, 'peso': 100.0, 'peso_medio': 50.0}
+      ],
+      'created_at': '2026-11-20T10:00:00Z',
+      'updated_at': 'v1',
     });
-
-    group('criar', () {
-      test('sucesso: retorna true e seta successMessage', () async {
-        when(() => mockApi.apiPost<Pesagem>(
-              any(),
-              data: any(named: 'data'),
-              fromJson: any(named: 'fromJson'),
-            )).thenAnswer((_) async => SuccessResponse(data: fakePesagem));
-
-        // Stub do fetch que sera chamado apos criar
-        when(() => mockApi.apiGet<List<Pesagem>>(
-              any(),
-              queryParams: any(named: 'queryParams'),
-              fromJson: any(named: 'fromJson'),
-            )).thenAnswer((_) async => SuccessResponse(
-              data: [fakePesagem],
-              meta: fakePagination,
-            ));
-
-        final result = await notifier.criar(
-          data: '2024-01-15',
-          items: [
-            {'quantidade': 10, 'peso': 25000.0},
-          ],
-        );
-
-        expect(result, true);
-        // Apos o fetch interno, successMessage pode ter sido limpa pelo copyWith
-        // mas no fluxo, o successMessage eh setado antes do fetch
-        expect(notifier.state.isSaving, false);
-      });
-
-      test('NetworkException: retorna false e avisa que NAO salvou [SYNC-001]', () async {
-        when(() => mockApi.apiPost<Pesagem>(
-              any(),
-              data: any(named: 'data'),
-              fromJson: any(named: 'fromJson'),
-            )).thenThrow(const NetworkException());
-
-        final result = await notifier.criar(
-          data: '2024-01-15',
-          items: [
-            {'quantidade': 10, 'peso': 25000.0},
-          ],
-        );
-
-        expect(result, false);
-        expect(notifier.state.isSaving, false);
-        expect(notifier.state.successMessage, isNull);
-        expect(notifier.state.errorMessage, kMsgNaoSalvoSemConexao);
-      });
-
-      test('erro generico: retorna false e seta errorMessage', () async {
-        when(() => mockApi.apiPost<Pesagem>(
-              any(),
-              data: any(named: 'data'),
-              fromJson: any(named: 'fromJson'),
-            )).thenThrow(Exception('Falha ao salvar'));
-
-        final result = await notifier.criar(
-          data: '2024-01-15',
-          items: [
-            {'quantidade': 10, 'peso': 25000.0},
-          ],
-        );
-
-        expect(result, false);
-        expect(notifier.state.isSaving, false);
-        expect(notifier.state.errorMessage,
-            'Erro ao salvar pesagem. Tente novamente.');
-      });
-    });
-
-    group('clearMessages', () {
-      test('limpa error e success message', () async {
-        when(() => mockApi.apiPost<Pesagem>(
-              any(),
-              data: any(named: 'data'),
-              fromJson: any(named: 'fromJson'),
-            )).thenThrow(const NetworkException());
-
-        await notifier.criar(data: '2024-01-15', items: []);
-        expect(notifier.state.errorMessage, isNotNull);
-
-        notifier.clearMessages();
-
-        expect(notifier.state.errorMessage, isNull);
-        expect(notifier.state.successMessage, isNull);
-      });
-    });
+    await notifier.fetch();
+    expect(notifier.state.pesagens.single.items.single.id, 'i1');
   });
 }

@@ -1,11 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:egranja_flutter/core/di/provider_cache.dart';
 
-import 'package:egranja_flutter/core/network/api_client.dart';
 import 'package:egranja_flutter/core/network/api_response.dart';
-import 'package:egranja_flutter/core/error/exceptions.dart';
-import 'package:egranja_flutter/core/di/providers.dart';
+import 'package:egranja_flutter/core/sync/sync_entities.dart';
+import 'package:egranja_flutter/core/sync/sync_state.dart';
+import 'package:egranja_flutter/core/sync/synced_records.dart';
 import 'package:egranja_flutter/features/lote_detail/domain/entities/racao.dart';
 
 // ── Estado ──────────────────────────────────────────────────────────────
@@ -57,68 +59,70 @@ class RacaoState {
 
 // ── Notifier ────────────────────────────────────────────────────────────
 
+/// Recebimentos e consumo de ração do lote, lidos do aparelho
+/// (offline-first, P2-B).
 class RacaoNotifier extends StateNotifier<RacaoState> {
-  final ApiClient _api;
+  final SyncedRecords _repo;
   final String _loteId;
+  final Future<void> Function()? _sync;
+  final List<StreamSubscription<List<Map<String, dynamic>>>> _subs = [];
 
   RacaoNotifier({
-    required ApiClient api,
+    required SyncedRecords repo,
     required String loteId,
-  })  : _api = api,
+    Future<void> Function()? sync,
+  })  : _repo = repo,
         _loteId = loteId,
-        super(const RacaoState());
+        _sync = sync,
+        super(const RacaoState()) {
+    _subs.add(_repo
+        .watch(SyncEntity.recebimentoRacao, parentId: _loteId)
+        .listen(_applyRecebimentos, onError: (_) {}));
+    _subs.add(_repo
+        .watch(SyncEntity.consumoRacao, parentId: _loteId)
+        .listen(_applyConsumos, onError: (_) {}));
+  }
 
-  /// Busca recebimentos e consumos de racao.
+  void _applyRecebimentos(List<Map<String, dynamic>> rows) {
+    if (!mounted) return;
+    final list = sortByDateDesc(rows, field: 'data_recebimento').map(RecebimentoRacao.fromJson).toList();
+    state = state.copyWith(
+      isLoading: false,
+      recebimentos: list,
+      paginationRecebimentos: localPagination(list.length),
+      errorMessage: state.errorMessage,
+      successMessage: state.successMessage,
+    );
+  }
+
+  void _applyConsumos(List<Map<String, dynamic>> rows) {
+    if (!mounted) return;
+    final list = sortByDateDesc(rows).map(ConsumoRacao.fromJson).toList();
+    state = state.copyWith(
+      isLoading: false,
+      consumos: list,
+      paginationConsumos: localPagination(list.length),
+      errorMessage: state.errorMessage,
+      successMessage: state.successMessage,
+    );
+  }
+
+  /// Lê recebimentos e consumos do aparelho e pede um sync em segundo plano.
   Future<void> fetch() async {
     state = state.copyWith(isLoading: true, errorMessage: null);
-
     try {
-      final recebimentosResponse =
-          await _api.apiGet<List<RecebimentoRacao>>(
-        '/lotes/$_loteId/feed_receipts',
-        queryParams: {'page': 1, 'page_size': 50},
-        fromJson: (json) => (json as List<dynamic>?)
-                ?.map((e) =>
-                    RecebimentoRacao.fromJson(e as Map<String, dynamic>))
-                .toList() ??
-            [],
-      );
-
-      final consumosResponse = await _api.apiGet<List<ConsumoRacao>>(
-        '/lotes/$_loteId/feed_consumptions',
-        queryParams: {'page': 1, 'page_size': 50},
-        fromJson: (json) => (json as List<dynamic>?)
-                ?.map(
-                    (e) => ConsumoRacao.fromJson(e as Map<String, dynamic>))
-                .toList() ??
-            [],
-      );
-
-      if (!mounted) return;
-      state = state.copyWith(
-        isLoading: false,
-        recebimentos: recebimentosResponse.data,
-        consumos: consumosResponse.data,
-        paginationRecebimentos: recebimentosResponse.meta,
-        paginationConsumos: consumosResponse.meta,
-      );
-    } on NetworkException {
-      if (!mounted) return;
-      state = state.copyWith(
-        isLoading: false,
-        errorMessage: 'Sem conexao. Tente novamente.',
-      );
+      _applyRecebimentos(await _repo.list(SyncEntity.recebimentoRacao, parentId: _loteId));
+      _applyConsumos(await _repo.list(SyncEntity.consumoRacao, parentId: _loteId));
+      final sync = _sync;
+      if (sync != null) unawaited(sync());
     } catch (e) {
-      debugPrint('[RacaoNotifier] Erro ao buscar racao: $e');
+      debugPrint('[RacaoNotifier] Erro ao ler racao: $e');
       if (!mounted) return;
-      state = state.copyWith(
-        isLoading: false,
-        errorMessage: 'Erro ao carregar dados de racao.',
-      );
+      state = state.copyWith(isLoading: false, errorMessage: 'Erro ao carregar dados de racao.');
     }
   }
 
-  /// Cria novo recebimento de racao.
+  /// Registra um recebimento de ração no aparelho (funciona sem rede).
   Future<bool> criarRecebimento({
     required String dataRecebimento,
     required double quantidadeKg,
@@ -128,94 +132,72 @@ class RacaoNotifier extends StateNotifier<RacaoState> {
     required String origem,
   }) async {
     state = state.copyWith(isSaving: true, errorMessage: null);
-
     try {
-      await _api.apiPost<RecebimentoRacao>(
-        '/lotes/$_loteId/feed_receipts',
-        data: {
-          'data_recebimento': dataRecebimento,
-          'quantidade_kg': quantidadeKg,
-          'tipo_racao_nome': tipoRacao,
-          if (fornecedor != null && fornecedor.isNotEmpty)
-            'fornecedor': fornecedor,
-          if (loteRacao != null && loteRacao.isNotEmpty)
-            'lote_racao': loteRacao,
-          'origem': origem,
-        },
-        fromJson: (json) =>
-            RecebimentoRacao.fromJson(json as Map<String, dynamic>),
+      final id = _repo.newId();
+      final forn = (fornecedor != null && fornecedor.isNotEmpty) ? fornecedor : null;
+      final lr = (loteRacao != null && loteRacao.isNotEmpty) ? loteRacao : null;
+      final payload = <String, dynamic>{
+        'lote_id': _loteId,
+        'data_recebimento': dataRecebimento,
+        'quantidade_kg': quantidadeKg,
+        'tipo_racao_nome': tipoRacao,
+        'fornecedor': ?forn,
+        'lote_racao': ?lr,
+        'origem': origem,
+      };
+      await _repo.save(
+        entity: SyncEntity.recebimentoRacao,
+        id: id,
+        payload: payload,
+        record: {...payload, 'id': id, 'created_at': nowIsoUtc()},
       );
-
-      if (!mounted) return false;
-      state = state.copyWith(
-        isSaving: false,
-        successMessage: 'Recebimento registrado com sucesso!',
-      );
-      await fetch();
+      if (!mounted) return true;
+      state = state.copyWith(isSaving: false, successMessage: msgSalvoNoAparelho('Recebimento salvo'));
       return true;
-    } on NetworkException {
-      if (!mounted) return false;
-      state = state.copyWith(
-        isSaving: false,
-        errorMessage: kMsgNaoSalvoSemConexao,
-      );
-      return false;
     } catch (e) {
-      debugPrint('[RacaoNotifier] Erro ao criar recebimento: $e');
+      debugPrint('[RacaoNotifier] Erro ao salvar recebimento: $e');
       if (!mounted) return false;
-      state = state.copyWith(
-        isSaving: false,
-        errorMessage: 'Erro ao salvar recebimento. Tente novamente.',
-      );
+      state = state.copyWith(isSaving: false, errorMessage: 'Erro ao salvar recebimento. Tente novamente.');
       return false;
     }
   }
 
-  /// Cria novo consumo de racao.
+  /// Registra um consumo de ração no aparelho (funciona sem rede).
   Future<bool> criarConsumo({
     required String data,
     required double quantidadeKg,
   }) async {
     state = state.copyWith(isSaving: true, errorMessage: null);
-
     try {
-      await _api.apiPost<ConsumoRacao>(
-        '/lotes/$_loteId/feed_consumptions',
-        data: {
-          'data': data,
-          'quantidade_kg': quantidadeKg,
-        },
-        fromJson: (json) =>
-            ConsumoRacao.fromJson(json as Map<String, dynamic>),
+      final id = _repo.newId();
+      final payload = <String, dynamic>{'lote_id': _loteId, 'data': data, 'quantidade_kg': quantidadeKg};
+      await _repo.save(
+        entity: SyncEntity.consumoRacao,
+        id: id,
+        payload: payload,
+        record: {...payload, 'id': id, 'created_at': nowIsoUtc()},
       );
-
-      if (!mounted) return false;
-      state = state.copyWith(
-        isSaving: false,
-        successMessage: 'Consumo registrado com sucesso!',
-      );
-      await fetch();
+      if (!mounted) return true;
+      state = state.copyWith(isSaving: false, successMessage: msgSalvoNoAparelho('Consumo salvo'));
       return true;
-    } on NetworkException {
-      if (!mounted) return false;
-      state = state.copyWith(
-        isSaving: false,
-        errorMessage: kMsgNaoSalvoSemConexao,
-      );
-      return false;
     } catch (e) {
-      debugPrint('[RacaoNotifier] Erro ao criar consumo: $e');
+      debugPrint('[RacaoNotifier] Erro ao salvar consumo: $e');
       if (!mounted) return false;
-      state = state.copyWith(
-        isSaving: false,
-        errorMessage: 'Erro ao salvar consumo. Tente novamente.',
-      );
+      state = state.copyWith(isSaving: false, errorMessage: 'Erro ao salvar consumo. Tente novamente.');
       return false;
     }
   }
 
   void clearMessages() {
     state = state.copyWith(errorMessage: null, successMessage: null);
+  }
+
+  @override
+  void dispose() {
+    for (final s in _subs) {
+      s.cancel();
+    }
+    super.dispose();
   }
 }
 
@@ -225,7 +207,10 @@ final racaoProvider =
     StateNotifierProvider.autoDispose.family<RacaoNotifier, RacaoState, String>(
   (ref, loteId) {
     ref.cacheForScreen();
-    final api = ref.watch(apiClientProvider);
-    return RacaoNotifier(api: api, loteId: loteId);
+    return RacaoNotifier(
+      repo: ref.watch(syncedRecordsProvider),
+      loteId: loteId,
+      sync: () async => ref.read(syncProvider.notifier).triggerSync(),
+    );
   },
 );

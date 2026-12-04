@@ -1,11 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:egranja_flutter/core/di/provider_cache.dart';
 
-import 'package:egranja_flutter/core/network/api_client.dart';
 import 'package:egranja_flutter/core/network/api_response.dart';
-import 'package:egranja_flutter/core/error/exceptions.dart';
-import 'package:egranja_flutter/core/di/providers.dart';
+import 'package:egranja_flutter/core/sync/sync_entities.dart';
+import 'package:egranja_flutter/core/sync/sync_state.dart';
+import 'package:egranja_flutter/core/sync/synced_records.dart';
 import 'package:egranja_flutter/features/lote_detail/domain/entities/agua.dart';
 
 // ── Estado ──────────────────────────────────────────────────────────────
@@ -53,130 +55,91 @@ class AguaState {
 
 // ── Notifier ────────────────────────────────────────────────────────────
 
+/// Consumo de água do lote, lido do aparelho (offline-first, P2-B).
 class AguaNotifier extends StateNotifier<AguaState> {
-  final ApiClient _api;
+  final SyncedRecords _repo;
   final String _loteId;
+  final Future<void> Function()? _sync;
+  StreamSubscription<List<Map<String, dynamic>>>? _sub;
 
   AguaNotifier({
-    required ApiClient api,
+    required SyncedRecords repo,
     required String loteId,
-  })  : _api = api,
+    Future<void> Function()? sync,
+  })  : _repo = repo,
         _loteId = loteId,
-        super(const AguaState());
+        _sync = sync,
+        super(const AguaState()) {
+    _sub = _repo.watch(SyncEntity.consumoAgua, parentId: _loteId).listen(_apply, onError: (_) {});
+  }
 
-  /// Busca consumos de agua do lote.
+  void _apply(List<Map<String, dynamic>> rows) {
+    if (!mounted) return;
+    final list = sortByDateDesc(rows).map(ConsumoAgua.fromJson).toList();
+    state = state.copyWith(
+      isLoading: false,
+      consumos: list,
+      pagination: localPagination(list.length),
+      errorMessage: state.errorMessage,
+      successMessage: state.successMessage,
+    );
+  }
+
+  /// Lê os consumos do aparelho e pede um sync em segundo plano.
   Future<void> fetch() async {
     state = state.copyWith(isLoading: true, errorMessage: null);
-
     try {
-      final response = await _api.apiGet<List<ConsumoAgua>>(
-        '/lotes/$_loteId/water_consumptions',
-        queryParams: {'page': 1, 'page_size': 50},
-        fromJson: (json) => (json as List<dynamic>?)
-                ?.map(
-                    (e) => ConsumoAgua.fromJson(e as Map<String, dynamic>))
-                .toList() ??
-            [],
-      );
-
-      if (!mounted) return;
-      state = state.copyWith(
-        isLoading: false,
-        consumos: response.data,
-        pagination: response.meta,
-      );
-    } on NetworkException {
-      if (!mounted) return;
-      state = state.copyWith(
-        isLoading: false,
-        errorMessage: 'Sem conexao. Tente novamente.',
-      );
+      _apply(await _repo.list(SyncEntity.consumoAgua, parentId: _loteId));
+      final sync = _sync;
+      if (sync != null) unawaited(sync());
     } catch (e) {
-      debugPrint('[AguaNotifier] Erro ao buscar consumos de agua: $e');
+      debugPrint('[AguaNotifier] Erro ao ler consumos de agua: $e');
       if (!mounted) return;
-      state = state.copyWith(
-        isLoading: false,
-        errorMessage: 'Erro ao carregar consumos de agua.',
-      );
+      state = state.copyWith(isLoading: false, errorMessage: 'Erro ao carregar consumo de agua.');
     }
   }
 
-  /// Carrega proxima pagina.
-  Future<void> loadMore() async {
-    if (!state.hasMore || state.isLoading) return;
+  /// A lista local já está completa.
+  Future<void> loadMore() async {}
 
-    final nextPage = (state.pagination?.page ?? 0) + 1;
-    state = state.copyWith(isLoading: true);
-
-    try {
-      final response = await _api.apiGet<List<ConsumoAgua>>(
-        '/lotes/$_loteId/water_consumptions',
-        queryParams: {'page': nextPage, 'page_size': 50},
-        fromJson: (json) => (json as List<dynamic>?)
-                ?.map(
-                    (e) => ConsumoAgua.fromJson(e as Map<String, dynamic>))
-                .toList() ??
-            [],
-      );
-
-      if (!mounted) return;
-      state = state.copyWith(
-        isLoading: false,
-        consumos: [...state.consumos, ...response.data],
-        pagination: response.meta,
-      );
-    } catch (e) {
-      debugPrint('[AguaNotifier] Erro ao carregar mais: $e');
-      if (!mounted) return;
-      state = state.copyWith(isLoading: false);
-    }
-  }
-
-  /// Cria novo registro de consumo de agua.
+  /// Registra o consumo de água no aparelho (funciona sem rede).
   Future<bool> criar({
     required String data,
     required double quantidadeLitros,
   }) async {
     state = state.copyWith(isSaving: true, errorMessage: null);
-
     try {
-      await _api.apiPost<ConsumoAgua>(
-        '/lotes/$_loteId/water_consumptions',
-        data: {
-          'data': data,
-          'quantidade_litros': quantidadeLitros,
-        },
-        fromJson: (json) =>
-            ConsumoAgua.fromJson(json as Map<String, dynamic>),
+      final id = _repo.newId();
+      final payload = <String, dynamic>{
+        'lote_id': _loteId,
+        'data': data,
+        'quantidade_litros': quantidadeLitros,
+      };
+      await _repo.save(
+        entity: SyncEntity.consumoAgua,
+        id: id,
+        payload: payload,
+        record: {...payload, 'id': id, 'created_at': nowIsoUtc()},
       );
-
-      if (!mounted) return false;
-      state = state.copyWith(
-        isSaving: false,
-        successMessage: 'Consumo de agua registrado com sucesso!',
-      );
-      await fetch();
+      if (!mounted) return true;
+      state = state.copyWith(isSaving: false, successMessage: msgSalvoNoAparelho('Consumo de água salvo'));
       return true;
-    } on NetworkException {
-      if (!mounted) return false;
-      state = state.copyWith(
-        isSaving: false,
-        errorMessage: kMsgNaoSalvoSemConexao,
-      );
-      return false;
     } catch (e) {
-      debugPrint('[AguaNotifier] Erro ao criar consumo de agua: $e');
+      debugPrint('[AguaNotifier] Erro ao salvar consumo de agua: $e');
       if (!mounted) return false;
-      state = state.copyWith(
-        isSaving: false,
-        errorMessage: 'Erro ao salvar consumo de agua. Tente novamente.',
-      );
+      state = state.copyWith(isSaving: false, errorMessage: 'Erro ao salvar consumo de agua. Tente novamente.');
       return false;
     }
   }
 
   void clearMessages() {
     state = state.copyWith(errorMessage: null, successMessage: null);
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
   }
 }
 
@@ -186,7 +149,10 @@ final aguaProvider =
     StateNotifierProvider.autoDispose.family<AguaNotifier, AguaState, String>(
   (ref, loteId) {
     ref.cacheForScreen();
-    final api = ref.watch(apiClientProvider);
-    return AguaNotifier(api: api, loteId: loteId);
+    return AguaNotifier(
+      repo: ref.watch(syncedRecordsProvider),
+      loteId: loteId,
+      sync: () async => ref.read(syncProvider.notifier).triggerSync(),
+    );
   },
 );

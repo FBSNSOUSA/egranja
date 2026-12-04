@@ -1,177 +1,100 @@
-import 'package:flutter_test/flutter_test.dart';
-import 'package:mocktail/mocktail.dart';
+import 'dart:convert';
 
-import 'package:egranja_flutter/core/network/api_client.dart';
-import 'package:egranja_flutter/core/network/api_response.dart';
-import 'package:egranja_flutter/core/error/exceptions.dart';
-import 'package:egranja_flutter/features/lote_detail/domain/entities/mortalidade.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:egranja_flutter/core/database/app_database.dart';
+import 'package:egranja_flutter/core/database/local_store.dart';
+import 'package:egranja_flutter/core/sync/synced_records.dart';
 import 'package:egranja_flutter/features/lote_detail/presentation/providers/mortalidade_provider.dart';
 
-class MockApiClient extends Mock implements ApiClient {}
+import '../../../../helpers/offline_test_helpers.dart';
 
+/// Mortalidade offline-first: lê do aparelho, salva sem rede (registro +
+/// fila) e se atualiza quando o sync recebe dados. [SYNC-001] [REQ-001]
 void main() {
-  late MockApiClient mockApi;
+  late AppDatabase db;
+  late LocalStore store;
   late MortalidadeNotifier notifier;
+  var syncCalls = 0;
 
   const loteId = 'lote-test-456';
 
-  final fakeMortalidade = Mortalidade.fromJson({
-    'id': 'mort-1',
-    'lote_id': loteId,
-    'data': '2025-06-15',
-    'quantidade': 3,
-    'causa': 'morte_subita',
-    'observacao': null,
-    'foto_url': null,
-    'percentual_dia': 0.03,
-    'created_at': '2025-06-15T08:00:00Z',
-  });
-
-  final fakePagination = const PaginationMeta(
-    page: 1,
-    pageSize: 20,
-    total: 1,
-  );
-
   setUp(() {
-    mockApi = MockApiClient();
-    notifier = MortalidadeNotifier(api: mockApi, loteId: loteId);
+    db = memoryDb();
+    store = LocalStore(db);
+    syncCalls = 0;
+    notifier = MortalidadeNotifier(
+      repo: testRepo(store),
+      loteId: loteId,
+      sync: () async => syncCalls++,
+    );
+  });
+  tearDown(() async {
+    notifier.dispose();
+    await db.close();
   });
 
-  group('MortalidadeNotifier', () {
-    group('fetch', () {
-      test('sucesso: seta lista de mortalidades e paginacao', () async {
-        when(() => mockApi.apiGet<List<Mortalidade>>(
-              any(),
-              queryParams: any(named: 'queryParams'),
-              fromJson: any(named: 'fromJson'),
-            )).thenAnswer((_) async => SuccessResponse(
-              data: [fakeMortalidade],
-              meta: fakePagination,
-            ));
-
-        await notifier.fetch();
-
-        expect(notifier.state.mortalidades.length, 1);
-        expect(notifier.state.mortalidades[0].id, 'mort-1');
-        expect(notifier.state.pagination, fakePagination);
-        expect(notifier.state.isLoading, false);
-        expect(notifier.state.errorMessage, isNull);
+  Future<void> servidor(String id, String data, int qtd) => store.applyServerRecord('u1', 'mortalidade', {
+        'id': id,
+        'lote_id': loteId,
+        'data': data,
+        'quantidade': qtd,
+        'causa': 'Ascite',
+        'created_at': '${data}T08:00:00Z',
+        'updated_at': 'v1',
       });
 
-      test('NetworkException: seta erro "Sem conexao..."', () async {
-        when(() => mockApi.apiGet<List<Mortalidade>>(
-              any(),
-              queryParams: any(named: 'queryParams'),
-              fromJson: any(named: 'fromJson'),
-            )).thenThrow(const NetworkException());
+  test('fetch le do aparelho, ordena por data e pede sync', () async {
+    await servidor('m1', '2026-11-01', 2);
+    await servidor('m2', '2026-11-03', 5);
+    await store.applyServerRecord('u1', 'mortalidade', {'id': 'outro', 'lote_id': 'X', 'data': '2026-11-02', 'quantidade': 1, 'created_at': 'x'});
 
-        await notifier.fetch();
+    await notifier.fetch();
 
-        expect(notifier.state.isLoading, false);
-        expect(notifier.state.errorMessage, 'Sem conexao. Tente novamente.');
-      });
+    expect(notifier.state.isLoading, isFalse);
+    expect(notifier.state.mortalidades.map((m) => m.id), ['m2', 'm1']);
+    expect(notifier.state.hasMore, isFalse);
+    expect(syncCalls, 1);
+  });
 
-      test('erro generico: seta mensagem de erro', () async {
-        when(() => mockApi.apiGet<List<Mortalidade>>(
-              any(),
-              queryParams: any(named: 'queryParams'),
-              fromJson: any(named: 'fromJson'),
-            )).thenThrow(Exception('Falha'));
+  test('criar sem rede salva no aparelho, enfileira e responde true', () async {
+    final ok = await notifier.criar(data: '2026-11-20', quantidade: 3, causa: 'Refugo', observacao: 'canto');
 
-        await notifier.fetch();
+    expect(ok, isTrue);
+    expect(notifier.state.errorMessage, isNull);
+    expect(notifier.state.successMessage, contains('salva no aparelho'));
+    expect(notifier.state.successMessage, isNot(contains('sucesso')));
 
-        expect(notifier.state.isLoading, false);
-        expect(notifier.state.errorMessage, 'Erro ao carregar mortalidades.');
-      });
+    final ops = await store.outbox('u1');
+    expect(ops.single.entity, 'mortalidade');
+    expect(jsonDecode(ops.single.payloadJson!), {
+      'lote_id': loteId,
+      'data': '2026-11-20',
+      'quantidade': 3,
+      'causa': 'Refugo',
+      'observacao': 'canto',
     });
+    // UUID v4 gerado no aparelho e usado como id definitivo.
+    expect(ops.single.entityId, matches(RegExp(r'^[0-9a-f-]{36}$')));
 
-    group('criar', () {
-      test('sucesso: retorna true e seta successMessage', () async {
-        when(() => mockApi.apiPost<Mortalidade>(
-              any(),
-              data: any(named: 'data'),
-              fromJson: any(named: 'fromJson'),
-            )).thenAnswer(
-                (_) async => SuccessResponse(data: fakeMortalidade));
+    await pumpEventQueue();
+    expect(notifier.state.mortalidades.single.quantidade, 3);
+  });
 
-        // Stub do fetch subsequente
-        when(() => mockApi.apiGet<List<Mortalidade>>(
-              any(),
-              queryParams: any(named: 'queryParams'),
-              fromJson: any(named: 'fromJson'),
-            )).thenAnswer((_) async => SuccessResponse(
-              data: [fakeMortalidade],
-              meta: fakePagination,
-            ));
+  test('a lista se atualiza quando o sync recebe dados', () async {
+    await notifier.fetch();
+    expect(notifier.state.mortalidades, isEmpty);
+    await servidor('m9', '2026-11-05', 7);
+    await pumpEventQueue();
+    expect(notifier.state.mortalidades.single.id, 'm9');
+  });
 
-        final result = await notifier.criar(
-          data: '2025-06-15',
-          quantidade: 3,
-          causa: 'morte_subita',
-        );
-
-        expect(result, true);
-        expect(notifier.state.isSaving, false);
-      });
-
-      test('NetworkException: retorna false e avisa que NAO salvou [SYNC-001]', () async {
-        when(() => mockApi.apiPost<Mortalidade>(
-              any(),
-              data: any(named: 'data'),
-              fromJson: any(named: 'fromJson'),
-            )).thenThrow(const NetworkException());
-
-        final result = await notifier.criar(
-          data: '2025-06-15',
-          quantidade: 3,
-          causa: 'morte_subita',
-        );
-
-        expect(result, false);
-        expect(notifier.state.successMessage, isNull);
-        expect(notifier.state.errorMessage, kMsgNaoSalvoSemConexao);
-      });
-
-      test('erro generico: retorna false e seta errorMessage', () async {
-        when(() => mockApi.apiPost<Mortalidade>(
-              any(),
-              data: any(named: 'data'),
-              fromJson: any(named: 'fromJson'),
-            )).thenThrow(Exception('Erro'));
-
-        final result = await notifier.criar(
-          data: '2025-06-15',
-          quantidade: 3,
-          causa: 'morte_subita',
-        );
-
-        expect(result, false);
-        expect(notifier.state.errorMessage,
-            'Erro ao salvar mortalidade. Tente novamente.');
-      });
-    });
-
-    group('clearMessages', () {
-      test('limpa error e success message', () async {
-        when(() => mockApi.apiPost<Mortalidade>(
-              any(),
-              data: any(named: 'data'),
-              fromJson: any(named: 'fromJson'),
-            )).thenThrow(Exception('Erro'));
-
-        await notifier.criar(
-          data: '2025-06-15',
-          quantidade: 3,
-          causa: 'morte_subita',
-        );
-        expect(notifier.state.errorMessage, isNotNull);
-
-        notifier.clearMessages();
-
-        expect(notifier.state.errorMessage, isNull);
-        expect(notifier.state.successMessage, isNull);
-      });
-    });
+  test('sem usuario logado nao salva e avisa', () async {
+    final semUsuario = MortalidadeNotifier(repo: SyncedRecords(store: store, userId: null), loteId: loteId);
+    final ok = await semUsuario.criar(data: '2026-11-20', quantidade: 1, causa: 'Indefinida');
+    expect(ok, isFalse);
+    expect(semUsuario.state.errorMessage, isNotNull);
+    expect(await store.outbox('u1'), isEmpty);
+    semUsuario.dispose();
   });
 }

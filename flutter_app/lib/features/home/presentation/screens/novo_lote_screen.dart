@@ -89,7 +89,7 @@ class _NovoLoteScreenState extends ConsumerState<NovoLoteScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Lote criado com sucesso!'),
+            content: Text('Lote salvo no aparelho. O envio ao servidor é automático.'),
             backgroundColor: AppColors.success,
           ),
         );
@@ -159,7 +159,7 @@ class _NovoLoteScreenState extends ConsumerState<NovoLoteScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Voce esta offline. O lote sera criado quando a conexao for restaurada.',
+                      'Você está offline. O lote fica salvo no aparelho e já pode receber registros; ele será enviado quando a conexão voltar.',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: AppColors.gray800,
                       ),

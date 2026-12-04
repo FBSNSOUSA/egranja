@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:egranja_flutter/core/di/provider_cache.dart';
 
-import 'package:egranja_flutter/core/di/providers.dart';
+import 'package:egranja_flutter/core/sync/sync_state.dart';
+import 'package:egranja_flutter/core/sync/synced_records.dart';
 import 'package:egranja_flutter/core/network/api_response.dart';
 import 'package:egranja_flutter/features/home/data/repositories/home_repository_impl.dart';
 import 'package:egranja_flutter/features/home/domain/entities/galpao.dart';
@@ -13,8 +16,10 @@ import 'package:egranja_flutter/features/home/domain/repositories/home_repositor
 
 /// Provider do [HomeRepository].
 final homeRepositoryProvider = Provider<HomeRepository>((ref) {
-  final apiClient = ref.watch(apiClientProvider);
-  return HomeRepositoryImpl(apiClient: apiClient);
+  return HomeRepositoryImpl(
+    repo: ref.watch(syncedRecordsProvider),
+    sync: () async => ref.read(syncProvider.notifier).triggerSync(),
+  );
 });
 
 // ── Estado ──────────────────────────────────────────────────────────────
@@ -87,10 +92,21 @@ class HomeState {
 /// e load-more ao atingir o fim da lista.
 class HomeNotifier extends StateNotifier<HomeState> {
   final HomeRepository _repository;
+  StreamSubscription<void>? _changes;
 
-  HomeNotifier({required HomeRepository repository})
+  /// [changes]: mudancas locais (sync recebeu dados, lote criado offline)
+  /// que recarregam a lista sem a tela pedir.
+  HomeNotifier({required HomeRepository repository, Stream<void>? changes})
       : _repository = repository,
-        super(const HomeState());
+        super(const HomeState()) {
+    _changes = changes?.listen((_) => refresh());
+  }
+
+  @override
+  void dispose() {
+    _changes?.cancel();
+    super.dispose();
+  }
 
   /// Carrega a primeira pagina de lotes ativos.
   Future<void> fetchLotes() async {
@@ -172,7 +188,10 @@ class HomeNotifier extends StateNotifier<HomeState> {
 final homeProvider = StateNotifierProvider.autoDispose<HomeNotifier, HomeState>((ref) {
   ref.cacheForScreen();
   final repository = ref.watch(homeRepositoryProvider);
-  return HomeNotifier(repository: repository);
+  return HomeNotifier(
+    repository: repository,
+    changes: repository is HomeRepositoryImpl ? repository.changes() : null,
+  );
 });
 
 // ── Provider de galpoes ─────────────────────────────────────────────────

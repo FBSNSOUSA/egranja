@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:egranja_flutter/core/theme/app_colors.dart';
+import 'package:egranja_flutter/core/sync/pendencias_sheet.dart';
 import 'package:egranja_flutter/core/sync/sync_state.dart';
+import 'package:intl/intl.dart';
 import 'package:egranja_flutter/features/auth/presentation/providers/auth_provider.dart';
 import 'package:egranja_flutter/features/config/presentation/providers/whatsapp_config_provider.dart';
 
@@ -55,18 +57,13 @@ class _ConfiguracoesScreenState extends ConsumerState<ConfiguracoesScreen> {
     setState(() => _isSyncing = true);
 
     try {
-      // Tenta usar o syncProvider se disponivel
-      try {
-        await ref.read(syncProvider.notifier).triggerSync();
-      } catch (_) {
-        // syncProvider nao disponivel, simula sincronizacao
-        await Future<void>.delayed(const Duration(seconds: 2));
-      }
-
+      // Resultado real do ciclo: nada de "sucesso" sem envio. [UX-002]
+      final result = await ref.read(syncProvider.notifier).triggerSync();
+      final sync = ref.read(syncProvider);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Dados sincronizados com sucesso!'),
+          SnackBar(
+            content: Text(mensagemResultadoSync(result, sync)),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -183,14 +180,9 @@ class _ConfiguracoesScreenState extends ConsumerState<ConfiguracoesScreen> {
     final user = authState.user;
     final tipoConta = user?.tipo == 'tecnico' ? 'Tecnico' : 'Produtor';
 
-    // Tenta ler pendingCount do syncProvider, fallback para 0
-    int pendingCount = 0;
-    try {
-      final syncState = ref.watch(syncProvider);
-      pendingCount = syncState.pendingCount;
-    } catch (_) {
-      // syncProvider nao disponivel
-    }
+    // Contagem real da fila offline (pendentes + recusados). [UX-002]
+    final syncState = ref.watch(syncProvider);
+    final pendingCount = syncState.unsentCount;
 
     return ListView(
         padding: const EdgeInsets.all(16),
@@ -362,6 +354,23 @@ class _ConfiguracoesScreenState extends ConsumerState<ConfiguracoesScreen> {
                     ],
                   ),
                 ),
+                if (syncState.lastSync != null)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Última sincronização: ${DateFormat('dd/MM/yyyy HH:mm').format(syncState.lastSync!)}',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                if (pendingCount > 0)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      key: const Key('config_ver_pendencias'),
+                      onPressed: () => showPendenciasSheet(context),
+                      child: const Text('Ver pendências'),
+                    ),
+                  ),
                 const Divider(height: 16),
                 const SizedBox(height: 8),
                 SizedBox(
