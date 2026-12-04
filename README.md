@@ -1,235 +1,133 @@
 # eGranja
 
-Plataforma completa de gestao de granjas avicolas com backend Go, app mobile React Native e dashboard web React.
+Plataforma de gestão de granjas avícolas de frango de corte. Conecta **produtores**, **técnicos** e **operadores de galpão** em torno do lote: registro diário (pesagem, mortalidade, ração, água, ambiência, checklist), indicadores zootécnicos, alertas, sanidade, financeiro, chat, clima, IoT e IA de apoio.
 
-## Visao Geral
+A versão 2.0 é uma refatoração completa da v1. O resumo está em [`CHANGELOG.md`](CHANGELOG.md), o diagnóstico e o balanço em [`docs/refatoracao/RELATORIO_FINAL.md`](docs/refatoracao/RELATORIO_FINAL.md) e as decisões em [`docs/adr/`](docs/adr/) e [`docs/refatoracao/DECISOES.md`](docs/refatoracao/DECISOES.md).
 
-O eGranja conecta **produtores avicolas** e **tecnicos** em uma plataforma integrada para gestao de lotes de frangos de corte, com monitoramento de indicadores zootecnicos, sensores IoT, assistente de IA e rastreabilidade via blockchain.
+## Principais recursos
 
-### Principais Funcionalidades
-
-- **Gestao de Lotes** - Pesagens, mortalidade, racao, agua, ambiencia
-- **Indicadores Zootecnicos** - ICA, IEP, GPD, viabilidade com benchmarks Cobb500/Ross308
-- **Chat em Tempo Real** - WebSocket entre produtor e tecnico
-- **Sanidade** - Vacinacoes, medicamentos com periodo de carencia, controle de visitantes
-- **Financeiro** - Custos por categoria, remuneracao, graficos
-- **IoT** - Sensores de temperatura, umidade, amonia, CO2, luminosidade, balanca
-- **IA Preditiva** - Google Gemini para consultas e analise proativa de indicadores
-- **Clima** - Previsao 7 dias com alertas automaticos (Open-Meteo)
-- **Rastreabilidade** - Blockchain SHA-256 para certificacao de lotes
-- **Offline-First** - WatermelonDB no mobile com sincronizacao automatica
-- **Alertas Automaticos** - 10 condicoes monitoradas (mortalidade, peso, agua, temperatura)
-- **Relatorios** - Comparativo de lotes, exportacao, graficos
+- **Registro diário** com pesagem ave a ave ou em grupo (em gramas), mortalidade e eliminação com causas padronizadas, ração, água, ambiência e checklist de manejo.
+- **Indicadores** (CA, IEP, GPD, viabilidade, uniformidade e CV) calculados na data da última pesagem, com curva de referência Cobb 500 e Ross 308 e projeção de peso. Fechamento transacional do lote com romaneios.
+- **Offline-first**: o app grava no aparelho (Drift) e sincroniza por fila idempotente (`/sync/push` e `/sync/pull`).
+- **Sanidade**: vacinas, medicamentos com carência, visitantes (documento mascarado), GTA, biosseguridade, cloro e higienização da água, pragas, ciclo e vazio sanitário.
+- **Operacional**: tarefas, caixa, importação de NF-e, simulador, auditoria sanitária em PDF, registro por voz com confirmação.
+- **Terminal de galpão** (tablet com PIN do operador, teclado grande e registro offline).
+- **Mapa de tempo**: nuvens (NASA GIBS), chuva, temperatura, umidade e vento, com alerta de aproximação.
+- **IA**: assistente via Registro de Provedores (Gemini, Anthropic, compatíveis com OpenAI, Ollama local) e **IA de campo** (cama, peso por câmera e som), marcada como Beta.
+- **Notificações**: central in-app, WebSocket e push por ntfy (auto-hospedado).
+- **WhatsApp**: deep link `wa.me` por padrão; Cloud API oficial opcional e desligada por padrão.
+- **IoT**: gateways com API key, sensores, alertas e agregados horários.
+- **LGPD**: aviso versionado, consentimentos, exportação e exclusão de conta, retenção configurável.
+- **Trilha de auditoria** com hash encadeado (SHA-256) para eventos do lote.
 
 ## Arquitetura
 
-```
-┌─────────────┐     ┌──────────────┐     ┌─────────────┐
-│  Mobile RN  │────▶│  Backend Go  │◀────│  Web React  │
-│  (Expo)     │     │  (Gin/GORM)  │     │  (Vite)     │
-└─────────────┘     └──────┬───────┘     └─────────────┘
-                           │
-              ┌────────────┼────────────┐
-              ▼            ▼            ▼
-        ┌──────────┐ ┌──────────┐ ┌──────────┐
-        │PostgreSQL│ │  MinIO   │ │Mosquitto │
-        │  15+     │ │  (S3)   │ │  (MQTT)  │
-        └──────────┘ └──────────┘ └──────────┘
-```
-
-## Stack Tecnologica
-
-| Camada | Tecnologias |
-|--------|------------|
-| **Backend** | Go 1.22+, Gin, GORM, golang-jwt, gorilla/websocket, paho.mqtt, generative-ai-go |
-| **Mobile** | React Native (Expo), TypeScript, Zustand, WatermelonDB, Axios, react-native-maps |
-| **Web** | React 19, Vite 7, TypeScript, Tailwind CSS v4, Recharts, React Query |
-| **Banco** | PostgreSQL 15+ (UUIDs, pgcrypto) |
-| **Storage** | MinIO/S3 (fotos, audio) |
-| **Push** | Firebase Cloud Messaging |
-| **IA** | Google Gemini API (gemini-2.0-flash) |
-| **IoT** | MQTT (Eclipse Mosquitto) |
-| **Clima** | Open-Meteo (gratuito) |
-| **CI/CD** | GitHub Actions (lint, test, build, docker) |
-
-## Estrutura do Projeto
-
-```
-egranja/
-├── backend/                    # API Go
-│   ├── cmd/server/main.go      # Entrypoint (64 endpoints)
-│   ├── internal/
-│   │   ├── benchmark/          # Dados Cobb500/Ross308
-│   │   ├── config/             # Configuracao via env
-│   │   ├── dto/                # Data Transfer Objects
-│   │   ├── handler/            # HTTP handlers (20 arquivos)
-│   │   ├── middleware/         # JWT, CORS, rate-limit
-│   │   ├── model/              # GORM models (26 tabelas)
-│   │   ├── repository/        # Camada de dados
-│   │   ├── service/           # Logica de negocio
-│   │   └── websocket/         # Hub/Client WebSocket
-│   ├── migrations/             # SQL (DDL + seed)
-│   ├── Dockerfile              # Multi-stage build
-│   └── Makefile                # 15 comandos
-├── mobile/                     # App React Native
-│   └── src/
-│       ├── app/                # Navigation (drawer+tabs+stack)
-│       ├── components/         # 9 componentes reutilizaveis
-│       ├── screens/            # 16 modulos de tela
-│       ├── services/           # API, auth, websocket
-│       ├── stores/             # Zustand (auth, sync, lote, indicadores)
-│       └── theme/              # Cores e tipografia
-├── web/                        # Dashboard React
-│   └── src/
-│       ├── components/         # 7 componentes (Layout, DataTable, etc.)
-│       ├── pages/              # 11 paginas
-│       ├── hooks/              # useAuth
-│       ├── services/           # API client Axios
-│       └── types/              # TypeScript interfaces
-├── docker/                     # Docker Compose
-│   └── docker-compose.yml      # postgres, minio, mosquitto, backend
-└── especificacao               # Spec completa (~1700 linhas)
+```mermaid
+flowchart LR
+  subgraph Cliente
+    F[Flutter: Android, iOS e Web<br/>Drift + fila de sync]
+  end
+  F -- REST /api/v1 + WebSocket --> B[Backend Go<br/>Gin, GORM, authz central]
+  B --> PG[(PostgreSQL 16)]
+  B -- S3 pré-assinado --> S3[(MinIO / S3)]
+  B -- MQTT --> MQ[Mosquitto]
+  GW[Gateway IoT] -- POST /iot/:galpao/dados --> B
+  GW -. MQTT .-> MQ
+  B -- push --> NT[ntfy]
+  B -- e-mail --> ML[SMTP / Mailpit]
+  B -- adaptadores --> IA[Provedores de IA<br/>Gemini, Anthropic, OpenAI-compat, Ollama]
+  B -- HTTP --> INF[inference: FastAPI + ONNX<br/>IA de campo]
+  B -- HTTP --> OM[Open-Meteo, NASA GIBS, OSM]
+  B -. opcional .-> WA[WhatsApp Cloud API]
 ```
 
-## Inicio Rapido
+O Flutter é o **único cliente** (mobile e web, incluindo as telas de administração). Toda rota com recurso filho passa pelo pacote `internal/authz`, que valida a cadeia filho, lote, galpão, granja e dono, técnico vinculado ou colaborador. O backend roda com uma réplica (D46).
 
-### Pre-requisitos
+## Stack
 
-- Go 1.22+
-- Node.js 20+
-- Docker e Docker Compose
-- PostgreSQL 15+ (ou use via Docker)
+| Camada | Tecnologia |
+|---|---|
+| Backend | Go 1.24, Gin, GORM, golang-jwt, gorilla/websocket, paho.mqtt, golang-migrate |
+| Banco | PostgreSQL 16 (UUID, particionamento nativo das leituras IoT) |
+| Cliente | Flutter 3.38 (Dart SDK ^3.10), Riverpod, Drift, flutter_map |
+| Storage | S3 genérico; MinIO no desenvolvimento |
+| Mensageria | Mosquitto (MQTT), ntfy (push), Mailpit (e-mail em dev) |
+| IA de campo | Python, FastAPI, ONNX Runtime, OpenCV, librosa |
+| IA de texto | Registro de provedores (`internal/ai`) |
+| Infra | Docker Compose, Makefile, GitHub Actions |
 
-### 1. Clonar o repositorio
+## Como subir
 
-```bash
-git clone git@github.com:FBSNSOUSA/egranja.git
-cd egranja
+O passo a passo completo, do zero, no Windows e no Linux, está em [`SUBIR_AMBIENTE.md`](SUBIR_AMBIENTE.md). Contas de teste: [`docs/refatoracao/CREDENCIAIS_TESTE.md`](docs/refatoracao/CREDENCIAIS_TESTE.md). Resumo:
+
+```sh
+cp .env.example .env     # preencha os segredos (o compose não tem valores padrão)
+make up                  # build e subida com healthchecks
+make seed-dev            # contas e dados de teste (só APP_ENV=development)
 ```
 
-### 2. Configurar variaveis de ambiente
+### Perfis do compose
 
-```bash
-cp backend/.env.example backend/.env
-# Edite backend/.env com suas chaves (Gemini, Firebase, etc.)
+O compose fica em `docker/docker-compose.yml`. Sempre sobem: `postgres`, `migrate`, `minio` (+ `minio-setup`), `mosquitto`, `ntfy` (+ `ntfy-setup`), `mailpit`, `backend` e `flutter-web`. Perfis opcionais:
+
+| Perfil | Serviços | Para quê |
+|---|---|---|
+| `ia-local` | `ollama` | Provedor de IA local (`make ollama-pull MODEL=...`) |
+| `clima-local` | `open-meteo`, `open-meteo-sync` | Clima auto-hospedado (usa muito disco) |
+| `inference` | `inference` | IA de campo (cama, peso, som) |
+
+Exemplo: `make up PROFILES=ia-local`. Todas as portas escutam só em `127.0.0.1`.
+
+## Estrutura de pastas
+
 ```
-
-### 3. Subir infraestrutura com Docker
-
-```bash
-cd backend
-make docker-up
+backend/            API Go
+  cmd/              server e seed
+  internal/         server (rotas), handler, service, repository, model, dto,
+                    authz, auth, ai, whatsapp, notificacao, mapa, iacampo,
+                    operacional, sanidade, privacidade, consentimento, trilha, ...
+  migrations/       SQL versionado (golang-migrate)
+flutter_app/        cliente único (lib/core + lib/features/*)
+inference/          microsserviço de IA de campo (FastAPI + ONNX)
+docker/             compose, MinIO, Mosquitto, ntfy
+scripts/            dev.sh (alvos do Makefile) e go.sh (Go via Docker)
+docs/
+  api/openapi.yaml  contrato da API (OpenAPI 3.1)
+  adr/              decisões de arquitetura
+  sync.md           protocolo do sync offline-first
+  notificacoes.md   central de notificações
+  especificacao-v2-delta.md  mudanças em relação à especificação original
+  refatoracao/      decisões, diagnósticos e relatório final
+especificacao       especificação original (v4.0)
+prompts/            prompts de execução da refatoração
 ```
-
-Isso sobe PostgreSQL, MinIO, Mosquitto e o backend.
-
-### Credenciais dos servicos (ambiente Docker local)
-
-| Servico | URL / Porta | Usuario | Senha |
-|---------|--------------|---------|--------|
-| **MinIO** (API) | http://localhost:9000 | `minioadmin` | `minioadmin` |
-| **MinIO** (Console web) | http://localhost:9001 | `minioadmin` | `minioadmin` |
-| **Mosquitto** (MQTT) | localhost:1883 (MQTT), 9883 (WebSocket) | Em desenvolvimento: acesso anonimo (sem usuario/senha) | — |
-
-Para alterar as credenciais do MinIO, defina `MINIO_ROOT_USER` e `MINIO_ROOT_PASSWORD` no ambiente antes de subir o Docker.
-
-```bash
-make migrate
-make seed  # dados iniciais (opcional)
-```
-
-### 5. Rodar o backend (modo dev)
-
-```bash
-make run
-# Servidor em http://localhost:8080
-```
-
-### 6. Rodar o mobile
-
-```bash
-cd mobile
-npm install
-npx expo start
-```
-
-### 7. Rodar o dashboard web
-
-```bash
-cd web
-npm install
-npm run dev
-# Dashboard em http://localhost:5173
-```
-
-## API Endpoints
-
-O backend expoe **64 endpoints** organizados por dominio:
-
-| Grupo | Endpoints | Descricao |
-|-------|-----------|-----------|
-| Auth | `POST /login`, `/register`, `/refresh` | Autenticacao JWT |
-| Granjas | CRUD + `/granjas/:id/clima` | Gestao de granjas |
-| Galpoes | CRUD + mapa | Galpoes com GPS e orientacao |
-| Lotes | CRUD + `/finalizar` | Ciclo completo do lote |
-| Pesagens | CRUD + items | Pesagens com amostragem |
-| Mortalidade | CRUD | Registro diario |
-| Racao | Tipos + recebimento + consumo | Controle de alimentacao |
-| Agua | CRUD | Consumo hidrico |
-| Ambiencia | CRUD | Registros ambientais |
-| Checklist | CRUD | Checklist diario adaptativo |
-| Sanidade | Vacinas + medicamentos + visitantes | Controle sanitario |
-| Financeiro | Custos + remuneracao | Gestao financeira |
-| Chat/WS | WebSocket + mensagens | Chat em tempo real |
-| Alertas | GET automaticos | 10 condicoes monitoradas |
-| IA | Consultar + analisar | Gemini 2.0 Flash |
-| IoT | Readings + historico | Sensores MQTT |
-| Clima | Previsao + alertas | Open-Meteo 7 dias |
-| Blockchain | Cadeia + verificar + certificado | Rastreabilidade |
-| Indicadores | Calculos zootecnicos | ICA, IEP, GPD |
-| Relatorios | Gerar + comparativo | Exportacao |
-| Upload | Fotos + audio | MinIO/S3 |
-| WhatsApp | Envio de relatorios | Notificacoes |
-| Sync | Mobile offline sync | WatermelonDB |
 
 ## Testes
 
-```bash
-cd backend
-make test           # 96 testes
-make test-coverage  # com relatorio HTML
+```sh
+make test                      # Go (Postgres descartável) e Flutter, em containers
+sh scripts/go.sh test ./...    # Go via Docker, sem Go instalado
+cd flutter_app && flutter test # Flutter
+cd inference && pytest         # IA de campo (requirements-dev.txt)
 ```
 
-Cobertura inclui: auth, indicadores, blockchain, alertas, clima, middleware, handlers, benchmarks e config.
+Os testes Go de integração usam PostgreSQL real. O CI (`.github/workflows`) roda Go 1.24, Flutter 3.38.5 e a construção das imagens.
 
-## Comandos do Makefile
+## API
 
-```
-make run            - Servidor em modo dev
-make build          - Compila binario otimizado
-make test           - Executa 96 testes
-make test-coverage  - Testes com relatorio HTML
-make lint           - Linter (golangci-lint)
-make fmt            - Formata codigo
-make migrate        - Executa migrations SQL
-make seed           - Carga inicial de dados
-make swagger        - Gera docs OpenAPI
-make docker-up      - Sobe containers
-make docker-down    - Para containers
-make docker-reset   - Para e remove volumes
-make docker-logs    - Logs dos containers
-make clean          - Remove artefatos de build
-make tools          - Instala ferramentas de dev
-```
+Contrato em [`docs/api/openapi.yaml`](docs/api/openapi.yaml). Sucesso: `{"success": true, "data": ..., "meta": {...}}`. Erro: `{"error": {"code", "message", "details"}}`. Paginação com `page` e `page_size` (máximo 100).
 
-## Tipos de Usuario
+## Licenças
 
-| Tipo | Acesso | Funcionalidades |
-|------|--------|----------------|
-| **Produtor** | Mobile + Web | Gestao dos seus lotes, galpoes e granjas |
-| **Tecnico** | Mobile + Web | Acompanha multiplos produtores vinculados |
-| **Admin** | Web | Dashboard completo, gestao de usuarios |
+O repositório ainda não tem arquivo `LICENSE`; a escolha da licença do código é pendente. O projeto usa só componentes de código aberto, com as exceções registradas na decisão D04 (provedores de IA pagos opcionais, WhatsApp Cloud API opcional e APNs futura).
 
-## Licenca
+| Componente | Licença |
+|---|---|
+| Flutter, flutter_map | BSD-3-Clause |
+| Gin, GORM, golang-migrate, Drift, FastAPI, ONNX Runtime, Mailpit, Ollama, Silero VAD | MIT |
+| OpenCV, ntfy (Apache-2.0 e GPL-2.0, dupla) | Apache-2.0 |
+| PostgreSQL | PostgreSQL License |
+| Mosquitto | EPL-2.0 / EDL-1.0 |
+| MinIO e Open-Meteo (serviços, usados sem modificação) | AGPL-3.0 |
 
-Projeto privado - todos os direitos reservados.
+Dados externos: OpenStreetMap (ODbL), NASA GIBS (dados abertos) e Open-Meteo (CC BY 4.0). As licenças dos modelos da IA de campo estão em [`inference/MODELS.md`](inference/MODELS.md). Confira a licença de cada dependência no `go.mod` e no `pubspec.lock` antes de redistribuir.
