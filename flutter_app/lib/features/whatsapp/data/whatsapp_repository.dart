@@ -43,8 +43,8 @@ class WhatsappRepository {
     final r = await _api.apiGet<MensagemWA>('/lotes/$loteId/whatsapp/previa',
         queryParams: {
           'tipo': tipo,
-          if (refId != null) 'ref_id': refId,
-          if (data != null) 'data': data,
+          'ref_id': ?refId,
+          'data': ?data,
         },
         fromJson: (j) => MensagemWA.fromJson(_map(j)));
     return r.data;
@@ -73,7 +73,7 @@ class WhatsappRepository {
           'tipo_envio': tipo,
           if (refId != null && tipo == 'pesagem') 'pesagem_id': refId,
           if (refId != null && tipo == 'mortalidade') 'mortalidade_id': refId,
-          if (data != null) 'data': data,
+          'data': ?data,
         },
         fromJson: (_) {});
   }

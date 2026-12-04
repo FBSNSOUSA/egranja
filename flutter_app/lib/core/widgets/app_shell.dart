@@ -438,6 +438,12 @@ class _AppDrawer extends ConsumerWidget {
             label: 'Financeiro',
             onTap: () => _navigate(context, RouteNames.financeiroResumo),
           ),
+          if (userTipo == 'admin')
+            _DrawerItem(
+              icon: Icons.hub_outlined,
+              label: 'Provedores de IA',
+              onTap: () => _navigate(context, RouteNames.adminIA),
+            ),
 
           const Divider(),
 

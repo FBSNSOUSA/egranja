@@ -134,11 +134,19 @@ class IAAssistenteNotifier extends StateNotifier<IAAssistenteState> {
 
       if (!mounted) return;
       final data = response.data;
+      final provedor = data['provedor'] as String? ?? '';
+      final ressalva = data['ressalva'] as String? ?? '';
+      final rodape = [
+        if (provedor.isNotEmpty) 'Gerado por: $provedor',
+        if (ressalva.isNotEmpty) ressalva,
+      ].join('\n');
       final iaMessage = IAMensagem(
         id: data['id']?.toString() ??
             'ia_${DateTime.now().millisecondsSinceEpoch}',
         remetente: 'ia',
-        texto: data['resposta'] as String? ?? '',
+        texto: rodape.isEmpty
+            ? data['resposta'] as String? ?? ''
+            : '${data['resposta'] as String? ?? ''}\n\n_${rodape}_',
         timestamp: DateTime.now(),
       );
 
@@ -159,6 +167,24 @@ class IAAssistenteNotifier extends StateNotifier<IAAssistenteState> {
         mensagens: [...state.mensagens, errorMsg],
         isEnviando: false,
         errorMessage: 'Sem conexao. Tente novamente.',
+      );
+    } on ServerException catch (e) {
+      // Limite diário, IA indisponível, consentimento: a mensagem vem do
+      // servidor em pt-BR (IA_LIMITE_DIARIO, IA_INDISPONIVEL,
+      // CONSENTIMENTO_NECESSARIO).
+      if (!mounted) return;
+      state = state.copyWith(
+        mensagens: [
+          ...state.mensagens,
+          IAMensagem(
+            id: 'error_${DateTime.now().millisecondsSinceEpoch}',
+            remetente: 'ia',
+            texto: e.message,
+            timestamp: DateTime.now(),
+          ),
+        ],
+        isEnviando: false,
+        errorMessage: e.message,
       );
     } catch (e) {
       debugPrint('[IAAssistenteNotifier] Erro ao enviar mensagem: $e');

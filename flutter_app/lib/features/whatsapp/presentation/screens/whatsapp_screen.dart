@@ -136,7 +136,7 @@ class _DestinatariosTab extends ConsumerWidget {
               )
             : ListView.separated(
                 itemCount: lista.length,
-                separatorBuilder: (_, __) => const Divider(height: 1),
+                separatorBuilder: (_, _) => const Divider(height: 1),
                 itemBuilder: (_, i) {
                   final d = lista[i];
                   return ListTile(
@@ -201,7 +201,7 @@ class _HistoricoTab extends ConsumerWidget {
             ? ListView(children: const [Padding(padding: EdgeInsets.all(24), child: Text('Nenhum envio registrado.', textAlign: TextAlign.center))])
             : ListView.separated(
                 itemCount: itens.length,
-                separatorBuilder: (_, __) => const Divider(height: 1),
+                separatorBuilder: (_, _) => const Divider(height: 1),
                 itemBuilder: (_, i) {
                   final h = itens[i];
                   return ListTile(

@@ -42,6 +42,8 @@ import '../../features/relatorios/presentation/screens/relatorio_conversao_scree
 import '../../features/relatorios/presentation/screens/relatorio_consumo_screen.dart';
 import '../../features/ia/presentation/screens/ia_assistente_screen.dart';
 import '../../features/ia/presentation/screens/ia_analise_screen.dart';
+import '../../features/admin_ia/presentation/screens/admin_ia_screen.dart';
+import '../../features/whatsapp/presentation/screens/whatsapp_screen.dart';
 import '../../features/clima/presentation/screens/clima_screen.dart';
 import '../../features/iot/presentation/screens/iot_dashboard_screen.dart';
 import '../../features/iot/presentation/screens/iot_historico_screen.dart';
@@ -492,6 +494,26 @@ final goRouterProvider = Provider<GoRouter>((ref) {
               state: state,
               child: IAAnaliseScreen(
                 loteId: state.uri.queryParameters['loteId'] ?? '',
+              ),
+            ),
+          ),
+
+          // P2-D: administração de provedores de IA (só admin) e WhatsApp.
+          GoRoute(
+            path: '/admin/ia',
+            name: RouteNames.adminIA,
+            pageBuilder: (context, state) => buildFadeSlideTransition(
+              state: state,
+              child: const AdminIAScreen(),
+            ),
+          ),
+          GoRoute(
+            path: '/lotes/:loteId/whatsapp',
+            name: RouteNames.whatsapp,
+            pageBuilder: (context, state) => buildFadeSlideTransition(
+              state: state,
+              child: WhatsappScreen(
+                loteId: state.pathParameters['loteId'] ?? '',
               ),
             ),
           ),

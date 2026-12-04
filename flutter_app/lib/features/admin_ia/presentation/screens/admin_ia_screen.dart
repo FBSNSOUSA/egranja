@@ -666,7 +666,7 @@ class AuditoriaTab extends ConsumerWidget {
           ? const Center(child: Text('Nenhuma alteração registrada.'))
           : ListView.separated(
               itemCount: itens.length,
-              separatorBuilder: (_, __) => const Divider(height: 1),
+              separatorBuilder: (_, _) => const Divider(height: 1),
               itemBuilder: (_, i) {
                 final a = itens[i];
                 return ListTile(
