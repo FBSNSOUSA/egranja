@@ -8,6 +8,7 @@ import 'package:egranja_flutter/core/widgets/loading_skeleton.dart';
 import 'package:egranja_flutter/features/home/presentation/providers/home_provider.dart';
 import 'package:egranja_flutter/features/ia/domain/entities/analise_ia.dart';
 import 'package:egranja_flutter/features/ia/presentation/providers/ia_analise_provider.dart';
+import 'package:egranja_flutter/features/ia/presentation/providers/ia_status_provider.dart';
 
 /// Tela de analise IA do eGranja.
 ///
@@ -72,6 +73,9 @@ class _IAAnaliseScreenState extends ConsumerState<IAAnaliseScreen> {
       children: [
         // Seletor de lote
         _buildLoteSelector(homeState, theme),
+
+        // Aviso LGPD, cota e disponibilidade (D40/D60)
+        IAAvisoBanner(loteId: _selectedLoteId),
 
         // Conteudo
         Expanded(

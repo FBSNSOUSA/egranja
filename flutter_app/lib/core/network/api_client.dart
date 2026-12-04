@@ -103,9 +103,13 @@ class ApiClient {
 
   Future<SuccessResponse<T>> apiDelete<T>(
     String path, {
+    Map<String, dynamic>? queryParams,
     required T Function(dynamic json) fromJson,
   }) {
-    return _send(() => _dio.delete<dynamic>(path), fromJson);
+    return _send(
+      () => _dio.delete<dynamic>(path, queryParameters: queryParams),
+      fromJson,
+    );
   }
 
   /// DELETE com corpo JSON (ex.: exclusão de conta com reautenticação).

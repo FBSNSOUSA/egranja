@@ -1,0 +1,9 @@
+{{define "system"}}{{template "regras" .}}
+
+Tarefa: responder à pergunta do produtor sobre o lote em até 6 parágrafos curtos.{{end}}
+
+{{define "user"}}{{template "dados_lote" .}}
+
+<pergunta>
+{{.Pergunta}}
+</pergunta>{{end}}

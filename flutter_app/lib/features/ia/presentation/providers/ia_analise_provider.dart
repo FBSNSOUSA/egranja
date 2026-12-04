@@ -134,6 +134,10 @@ class IAAnaliseNotifier extends StateNotifier<IAAnaliseState> {
         isGerando: false,
         errorMessage: 'Sem conexao. Tente novamente.',
       );
+    } on ServerException catch (e) {
+      // IA_LIMITE_DIARIO, IA_INDISPONIVEL, CONSENTIMENTO_NECESSARIO (pt-BR).
+      if (!mounted) return;
+      state = state.copyWith(isGerando: false, errorMessage: e.message);
     } catch (e) {
       debugPrint('[IAAnaliseNotifier] Erro ao gerar analise: $e');
       if (!mounted) return;

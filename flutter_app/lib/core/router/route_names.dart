@@ -60,6 +60,10 @@ class RouteNames {
   // ── IA ────────────────────────────────────────────────────────────────
   static const String iaAssistente = 'ia-assistente';
   static const String iaAnalise = 'ia-analise';
+  static const String adminIA = 'admin-ia';
+
+  // ── WhatsApp ──────────────────────────────────────────────────────────
+  static const String whatsapp = 'whatsapp';
 
   // ── IoT ───────────────────────────────────────────────────────────────
   static const String iotDashboard = 'iot-dashboard';

@@ -2,290 +2,197 @@ package service
 
 import (
 	"context"
-	"fmt"
-	"strings"
-
+	"errors"
 	"log/slog"
+	"time"
 
+	"github.com/FBSNSOUSA/egranja/backend/internal/ai"
+	"github.com/FBSNSOUSA/egranja/backend/internal/ai/prompts"
+	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
 	"github.com/google/uuid"
-	"google.golang.org/genai"
-	"gorm.io/gorm"
 )
 
-const systemPromptAvicultura = `Você é um zootecnista especialista em avicultura de corte. Analise os dados do lote e dê orientações práticas. Seja direto e objetivo. Cite valores quando relevante.
+// Ressalva exibida junto de toda resposta da IA (INT-006).
+const RessalvaIA = "Resposta gerada por IA a partir dos dados do lote. Confira com o técnico ou o médico-veterinário antes de medicar ou mudar o manejo."
 
-Suas competências incluem:
-- Manejo de frangos de corte (Cobb, Ross, Hubbard)
-- Nutrição e conversão alimentar
-- Sanidade e biosseguridade
-- Ambiência e conforto térmico
-- Indicadores zootécnicos (ICA, IEP, GPD, viabilidade)
-- Manejo de lote por fase (inicial, crescimento, abate)
+// TTL do cache da analise proativa (§4.16): 24 h ou ate o proximo registro.
+const cacheAnaliseTTL = 24 * time.Hour
 
-Sempre responda em português brasileiro. Baseie suas análises nos dados fornecidos.`
+// ErrIAInvalida sinaliza resposta vazia do provedor.
+var ErrIAInvalida = errors.New("ia: resposta vazia")
 
-// IAService gerencia a integracao com a IA Gemini para assistencia em avicultura.
+// IndicadoresCalc e o que o assistente precisa do servico de indicadores
+// (fonte unica dos indices, INT-007). Interface local para nao acoplar ao
+// formato interno do P2-A.
+type IndicadoresCalc interface {
+	Calcular(lote *model.Lote) (*dto.LoteIndicadoresResponse, error)
+}
+
+// IARouter e a parte do registro de provedores usada pelo assistente.
+type IARouter interface {
+	Chat(ctx context.Context, c ai.Capability, req ai.ChatRequest, meta ai.CallMeta) (ai.ChatResponse, ai.CallInfo, error)
+	ProvedoresExternos(ctx context.Context, granjaID *uuid.UUID) ([]string, error)
+	Disponivel(ctx context.Context, granjaID *uuid.UUID, c ai.Capability) bool
+	LimiteDiario(ctx context.Context) int
+}
+
+// IAService e o assistente de avicultura sobre o Registro de Provedores de
+// IA: monta o contexto minimo do lote (LGPD), renderiza o prompt versionado,
+// chama o roteador e grava o historico.
 type IAService struct {
-	client   *genai.Client
-	modelo   string
-	iaRepo   *repository.IARepository
-	loteRepo *repository.LoteRepository
-	logger   *slog.Logger
+	router      IARouter
+	store       *ai.Store
+	indicadores IndicadoresCalc
+	iaRepo      *repository.IARepository
+	logger      *slog.Logger
+	now         func() time.Time
 }
 
-// NewIAService cria uma nova instancia de IAService.
-func NewIAService(apiKey, modelo string, iaRepo *repository.IARepository, loteRepo *repository.LoteRepository, logger *slog.Logger) *IAService {
-	if modelo == "" {
-		modelo = "gemini-2.0-flash"
-	}
-
-	svc := &IAService{
-		modelo:   modelo,
-		iaRepo:   iaRepo,
-		loteRepo: loteRepo,
-		logger:   logger,
-	}
-
-	if apiKey == "" {
-		logger.Warn("GEMINI_API_KEY nao configurada. Servico de IA desabilitado.")
-		return svc
-	}
-
-	ctx := context.Background()
-	client, err := genai.NewClient(ctx, &genai.ClientConfig{
-		APIKey:  apiKey,
-		Backend: genai.BackendGeminiAPI,
-	})
-	if err != nil {
-		logger.Error("Erro ao criar client Gemini", slog.Any("error", err))
-		return svc
-	}
-
-	svc.client = client
-	logger.Info("Servico de IA Gemini inicializado", slog.String("modelo", modelo))
-
-	return svc
+// NewIAService cria o assistente.
+func NewIAService(router IARouter, store *ai.Store, ind IndicadoresCalc, iaRepo *repository.IARepository, logger *slog.Logger) *IAService {
+	return &IAService{router: router, store: store, indicadores: ind, iaRepo: iaRepo, logger: logger, now: time.Now}
 }
 
-// Consultar envia uma pergunta ao Gemini com contexto do lote.
-func (s *IAService) Consultar(ctx context.Context, pergunta string, contextoLote map[string]interface{}) (string, int, error) {
-	if s.client == nil {
-		return "", 0, fmt.Errorf("servico de IA nao esta disponivel (API key nao configurada)")
-	}
-
-	// Montar contexto do lote como texto
-	var ctxParts []string
-	ctxParts = append(ctxParts, "Dados do lote:")
-	for k, v := range contextoLote {
-		ctxParts = append(ctxParts, fmt.Sprintf("- %s: %v", k, v))
-	}
-	contextoTexto := strings.Join(ctxParts, "\n")
-
-	promptCompleto := fmt.Sprintf("%s\n\nPergunta do produtor: %s", contextoTexto, pergunta)
-
-	contents := []*genai.Content{
-		{
-			Parts: []*genai.Part{genai.NewPartFromText(promptCompleto)},
-			Role:  "user",
-		},
-	}
-
-	config := &genai.GenerateContentConfig{
-		SystemInstruction: &genai.Content{
-			Parts: []*genai.Part{genai.NewPartFromText(systemPromptAvicultura)},
-		},
-	}
-
-	resp, err := s.client.Models.GenerateContent(ctx, s.modelo, contents, config)
-	if err != nil {
-		return "", 0, fmt.Errorf("erro ao gerar resposta da IA: %w", err)
-	}
-
-	if len(resp.Candidates) == 0 || resp.Candidates[0].Content == nil || len(resp.Candidates[0].Content.Parts) == 0 {
-		return "", 0, fmt.Errorf("resposta vazia da IA")
-	}
-
-	resposta := resp.Candidates[0].Content.Parts[0].Text
-	tokens := 0
-	if resp.UsageMetadata != nil {
-		tokens = int(resp.UsageMetadata.TotalTokenCount)
-	}
-
-	return resposta, tokens, nil
+// ResultadoIA e a resposta do assistente.
+type ResultadoIA struct {
+	Resposta string    `json:"resposta"`
+	Tokens   int       `json:"tokens"`
+	Modelo   string    `json:"modelo"`
+	Provedor string    `json:"provedor"`
+	Externo  bool      `json:"externo"`
+	Cache    bool      `json:"cache"`
+	Ressalva string    `json:"ressalva"`
+	GeradaEm time.Time `json:"gerada_em"`
 }
 
-// AnalisarIndicadores busca indicadores reais do lote e pede analise proativa ao Gemini.
-func (s *IAService) AnalisarIndicadores(ctx context.Context, loteID uuid.UUID, db *gorm.DB) (string, int, error) {
-	if s.client == nil {
-		return "", 0, fmt.Errorf("servico de IA nao esta disponivel")
-	}
-
-	// Buscar lote
-	lote, err := s.loteRepo.FindByID(loteID)
-	if err != nil {
-		return "", 0, fmt.Errorf("erro ao buscar lote: %w", err)
-	}
-
-	// Montar contexto com indicadores
-	contexto := s.buildContextoLote(lote)
-
-	promptAnalise := fmt.Sprintf(`Analise os seguintes indicadores do lote e forneça:
-1. Situação geral (bom/regular/atenção/crítico)
-2. Pontos positivos
-3. Pontos de atenção
-4. Recomendações práticas imediatas
-5. Previsão para os próximos dias
-
-Dados do lote:
-%s`, contexto)
-
-	contents := []*genai.Content{
-		{
-			Parts: []*genai.Part{genai.NewPartFromText(promptAnalise)},
-			Role:  "user",
-		},
-	}
-
-	config := &genai.GenerateContentConfig{
-		SystemInstruction: &genai.Content{
-			Parts: []*genai.Part{genai.NewPartFromText(systemPromptAvicultura)},
-		},
-	}
-
-	resp, err := s.client.Models.GenerateContent(ctx, s.modelo, contents, config)
-	if err != nil {
-		return "", 0, fmt.Errorf("erro ao gerar analise da IA: %w", err)
-	}
-
-	if len(resp.Candidates) == 0 || resp.Candidates[0].Content == nil || len(resp.Candidates[0].Content.Parts) == 0 {
-		return "", 0, fmt.Errorf("resposta vazia da IA")
-	}
-
-	resposta := resp.Candidates[0].Content.Parts[0].Text
-	tokens := 0
-	if resp.UsageMetadata != nil {
-		tokens = int(resp.UsageMetadata.TotalTokenCount)
-	}
-
-	return resposta, tokens, nil
+// StatusIA alimenta a tela do assistente (aviso LGPD e cota).
+type StatusIA struct {
+	Disponivel         bool     `json:"disponivel"`
+	ProvedoresExternos []string `json:"provedores_externos"`
+	LimiteDiario       int      `json:"limite_diario"`
+	UsadasHoje         int      `json:"usadas_hoje"`
+	Ressalva           string   `json:"ressalva"`
 }
 
-// buildContextoLote monta o contexto do lote como mapa para enviar ao Gemini.
-func (s *IAService) buildContextoLote(lote *model.Lote) string {
-	var parts []string
+func f64(v float64) *float64 { return &v }
 
-	parts = append(parts, fmt.Sprintf("- ID: %s", lote.ID))
-	parts = append(parts, fmt.Sprintf("- Tipo: %s", lote.Tipo))
-	parts = append(parts, fmt.Sprintf("- Quantidade alojada: %d", lote.Quantidade))
-	parts = append(parts, fmt.Sprintf("- Data alojamento: %s", lote.DataAlojamento.Format("02/01/2006")))
-	parts = append(parts, fmt.Sprintf("- Idade (dias): %d", lote.DiasDeVida()))
-	parts = append(parts, fmt.Sprintf("- Status: %s", lote.Status))
-
+// ContextoLote monta o minimo necessario para a IA: sem nomes, granja,
+// endereco ou coordenadas (LGPD).
+func (s *IAService) ContextoLote(lote *model.Lote) prompts.ContextoLote {
+	c := prompts.ContextoLote{
+		Status: lote.Status, Tipo: lote.Tipo, IdadeDias: lote.DiasDeVida(), AvesAlojadas: lote.Quantidade, AvesVivas: lote.Quantidade,
+	}
 	if lote.Linhagem != nil {
-		parts = append(parts, fmt.Sprintf("- Linhagem: %s", *lote.Linhagem))
+		c.Linhagem = *lote.Linhagem
 	}
-
-	parts = append(parts, fmt.Sprintf("- Peso inicial (g): %.1f", lote.PesoInicialG))
-
-	// Mortalidade
-	mortalidadeTotal, err := s.loteRepo.GetMortalidadeTotal(lote.ID)
-	if err == nil {
-		parts = append(parts, fmt.Sprintf("- Mortalidade total: %d aves", mortalidadeTotal))
-		avesVivas := lote.Quantidade - mortalidadeTotal
-		parts = append(parts, fmt.Sprintf("- Aves vivas: %d", avesVivas))
-		if lote.Quantidade > 0 {
-			mortPct := float64(mortalidadeTotal) / float64(lote.Quantidade) * 100
-			parts = append(parts, fmt.Sprintf("- Mortalidade (%%): %.2f%%", mortPct))
+	if s.indicadores == nil {
+		return c
+	}
+	ind, err := s.indicadores.Calcular(lote)
+	if err != nil || ind == nil {
+		if err != nil {
+			s.logger.Warn("indicadores indisponiveis para o contexto da IA", slog.Any("error", err))
 		}
+		return c
 	}
+	c.IdadeDias, c.AvesAlojadas, c.AvesVivas = ind.DiasDeVida, ind.AvesAlojadas, ind.AvesVivas
+	c.MortalidadePct, c.Viabilidade = ind.MortalidadePct, ind.Viabilidade
+	c.PesoMedioG, c.PesoPadraoG, c.DesvioPesoPct = ind.UltimoPesoMedio, ind.PesoPadraoG, ind.DesvioPesoPct
+	c.GPDG, c.CA, c.IEP = ind.GPD, ind.ICA, ind.IEP
+	c.ConsumoRacaoKg, c.AguaDiaL, c.RelacaoAguaRac = ind.ConsumoTotalRacaoKg, ind.ConsumoAguaDiaL, ind.RelacaoAguaRacao
+	return c
+}
 
-	// Ultimo peso
-	ultimoPeso, err := s.loteRepo.GetUltimoPesoMedio(lote.ID)
-	if err == nil && ultimoPeso != nil {
-		parts = append(parts, fmt.Sprintf("- Ultimo peso medio (g): %.1f", *ultimoPeso))
-		dias := lote.DiasDeVida()
-		if dias > 0 {
-			gpd := (*ultimoPeso - lote.PesoInicialG) / float64(dias)
-			parts = append(parts, fmt.Sprintf("- GPD (g/dia): %.1f", gpd))
-		}
+func (s *IAService) perguntar(ctx context.Context, usuarioID uuid.UUID, lote *model.Lote, nomePrompt, finalidade, tipo, pergunta string, maxTokens int) (ResultadoIA, error) {
+	granjaID, err := s.iaRepo.GranjaIDDoLote(lote.ID)
+	if err != nil {
+		return ResultadoIA{}, err
 	}
+	r, err := prompts.Render(nomePrompt, 0, prompts.Dados{Lote: s.ContextoLote(lote), Pergunta: pergunta})
+	if err != nil {
+		return ResultadoIA{}, err
+	}
+	temp := 0.3
+	resp, info, err := s.router.Chat(ctx, ai.CapText, ai.ChatRequest{
+		System: r.System, Messages: []ai.Message{ai.TextMessage(ai.RoleUser, r.User)}, MaxTokens: maxTokens, Temperature: &temp,
+	}, ai.CallMeta{UsuarioID: &usuarioID, LoteID: &lote.ID, GranjaID: granjaID, Finalidade: finalidade, PromptNome: r.Nome, PromptVersao: r.Versao})
+	if err != nil {
+		return ResultadoIA{}, err
+	}
+	if resp.Text == "" {
+		return ResultadoIA{}, ErrIAInvalida
+	}
+	tokens := info.Usage.Total()
+	resumo := pergunta
+	if resumo == "" {
+		resumo = "Analise proativa de indicadores"
+	}
+	pid := info.ProviderID
+	it := &model.IAInteracao{
+		LoteID: &lote.ID, UsuarioID: usuarioID, ProviderID: &pid, Tipo: tipo, PromptResumo: &resumo,
+		Resposta: resp.Text, Modelo: info.Modelo, TokensUsados: &tokens,
+	}
+	if err := s.iaRepo.Create(it); err != nil {
+		s.logger.Error("falha ao gravar interacao de IA", slog.Any("error", err))
+	}
+	return ResultadoIA{
+		Resposta: resp.Text, Tokens: tokens, Modelo: info.Modelo, Provedor: info.ProviderNome, Externo: info.Externo,
+		Ressalva: RessalvaIA, GeradaEm: it.CreatedAt,
+	}, nil
+}
 
-	// Consumo de racao
-	consumoRacao, err := s.loteRepo.GetConsumoTotalRacao(lote.ID)
-	if err == nil && consumoRacao > 0 {
-		parts = append(parts, fmt.Sprintf("- Consumo total racao (kg): %.1f", consumoRacao))
-		if ultimoPeso != nil && *ultimoPeso > 0 {
-			avesVivas := lote.Quantidade - mortalidadeTotal
-			if avesVivas > 0 {
-				pesoTotalProd := (*ultimoPeso - lote.PesoInicialG) * float64(avesVivas) / 1000
-				if pesoTotalProd > 0 {
-					ica := consumoRacao / pesoTotalProd
-					parts = append(parts, fmt.Sprintf("- ICA: %.3f", ica))
+// Consultar responde a pergunta do produtor sobre o lote.
+func (s *IAService) Consultar(ctx context.Context, usuarioID uuid.UUID, lote *model.Lote, pergunta string) (ResultadoIA, error) {
+	return s.perguntar(ctx, usuarioID, lote, "assistente", "chat_assistente", "chat_assistente", pergunta, 800)
+}
+
+// Analisar faz a analise proativa. Usa cache de 24 h, invalidado por
+// qualquer registro novo do lote; o cache nao consome cota (INT-003).
+func (s *IAService) Analisar(ctx context.Context, usuarioID uuid.UUID, lote *model.Lote, forcar bool) (ResultadoIA, error) {
+	if !forcar {
+		if ult, err := s.iaRepo.UltimaDoTipo(lote.ID, "analise"); err == nil && ult != nil && s.now().Sub(ult.CreatedAt) < cacheAnaliseTTL {
+			reg, err := s.iaRepo.UltimoRegistroEm(lote.ID)
+			if err == nil && !reg.After(ult.CreatedAt) {
+				tokens := 0
+				if ult.TokensUsados != nil {
+					tokens = *ult.TokensUsados
 				}
+				return ResultadoIA{Resposta: ult.Resposta, Tokens: tokens, Modelo: ult.Modelo, Cache: true, Ressalva: RessalvaIA, GeradaEm: ult.CreatedAt}, nil
 			}
 		}
 	}
-
-	// Consumo de agua
-	consumoAgua, err := s.loteRepo.GetConsumoTotalAgua(lote.ID)
-	if err == nil && consumoAgua > 0 {
-		parts = append(parts, fmt.Sprintf("- Consumo total agua (L): %.1f", consumoAgua))
-	}
-
-	return strings.Join(parts, "\n")
+	return s.perguntar(ctx, usuarioID, lote, "analise", "analise", "analise", "", 1500)
 }
 
-// BuildContextoLoteMap monta o contexto do lote como mapa.
-func (s *IAService) BuildContextoLoteMap(lote *model.Lote) map[string]interface{} {
-	ctx := map[string]interface{}{
-		"tipo":            lote.Tipo,
-		"quantidade":      lote.Quantidade,
-		"data_alojamento": lote.DataAlojamento.Format("02/01/2006"),
-		"idade_dias":      lote.DiasDeVida(),
-		"status":          lote.Status,
-		"peso_inicial_g":  lote.PesoInicialG,
+// Status informa disponibilidade, provedores externos (aviso LGPD) e cota.
+func (s *IAService) Status(ctx context.Context, usuarioID uuid.UUID, lote *model.Lote) (StatusIA, error) {
+	granjaID, err := s.iaRepo.GranjaIDDoLote(lote.ID)
+	if err != nil {
+		return StatusIA{}, err
 	}
-
-	if lote.Linhagem != nil {
-		ctx["linhagem"] = *lote.Linhagem
+	ext, err := s.router.ProvedoresExternos(ctx, granjaID)
+	if err != nil {
+		return StatusIA{}, err
 	}
-
-	mortalidadeTotal, err := s.loteRepo.GetMortalidadeTotal(lote.ID)
-	if err == nil {
-		ctx["mortalidade_total"] = mortalidadeTotal
-		ctx["aves_vivas"] = lote.Quantidade - mortalidadeTotal
-		if lote.Quantidade > 0 {
-			ctx["mortalidade_pct"] = float64(mortalidadeTotal) / float64(lote.Quantidade) * 100
-		}
+	if ext == nil {
+		ext = []string{}
 	}
-
-	ultimoPeso, err := s.loteRepo.GetUltimoPesoMedio(lote.ID)
-	if err == nil && ultimoPeso != nil {
-		ctx["ultimo_peso_medio_g"] = *ultimoPeso
-		dias := lote.DiasDeVida()
-		if dias > 0 {
-			ctx["gpd_g"] = (*ultimoPeso - lote.PesoInicialG) / float64(dias)
-		}
+	st := StatusIA{
+		Disponivel: s.router.Disponivel(ctx, granjaID, ai.CapText), ProvedoresExternos: ext,
+		LimiteDiario: s.router.LimiteDiario(ctx), Ressalva: RessalvaIA,
 	}
-
-	consumoRacao, err := s.loteRepo.GetConsumoTotalRacao(lote.ID)
-	if err == nil && consumoRacao > 0 {
-		ctx["consumo_total_racao_kg"] = consumoRacao
+	if s.store != nil {
+		st.UsadasHoje, _ = s.store.UsoHoje(ctx, usuarioID, s.now())
 	}
-
-	return ctx
+	return st, nil
 }
 
-// Close fecha o client Gemini.
-func (s *IAService) Close() {
-	// O client genai nao possui metodo Close explicitamente necessario,
-	// mas mantemos a interface para consistencia.
-	s.logger.Info("Servico de IA encerrado")
-}
-
-// IsAvailable verifica se o servico de IA esta disponivel.
+// IsAvailable informa se ha provedor de texto no escopo global (usado pelo scheduler).
 func (s *IAService) IsAvailable() bool {
-	return s.client != nil
+	return s.router != nil && s.router.Disponivel(context.Background(), nil, ai.CapText)
 }
+
+// Close mantido pelo ciclo de vida do servidor (nada a liberar).
+func (s *IAService) Close() {}

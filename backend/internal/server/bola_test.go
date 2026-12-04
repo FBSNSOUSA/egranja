@@ -48,7 +48,11 @@ var rotasLote = []rota{
 	{"GET", "/api/v1/lotes/%s/whatsapp_recipients", "read"},
 	{"POST", "/api/v1/lotes/%s/whatsapp_recipients", "write"},
 	{"DELETE", "/api/v1/lotes/%s/whatsapp_recipients/00000000-0000-0000-0000-000000000000", "write"},
-	{"POST", "/api/v1/lotes/%s/enviar_whatsapp", "write"},
+	{"POST", "/api/v1/lotes/%s/whatsapp_recipients/00000000-0000-0000-0000-000000000000/convite", "write"},
+	{"GET", "/api/v1/lotes/%s/whatsapp/previa?tipo=pesagem", "read"},
+	{"POST", "/api/v1/lotes/%s/whatsapp/compartilhamentos", "write"},
+	{"POST", "/api/v1/lotes/%s/whatsapp/envios", "write"},
+	{"GET", "/api/v1/lotes/%s/whatsapp/historico", "read"},
 	{"GET", "/api/v1/lotes/%s/vacinacoes", "read"},
 	{"POST", "/api/v1/lotes/%s/vacinacoes", "write"},
 	{"GET", "/api/v1/lotes/%s/medicamentos", "read"},
@@ -71,6 +75,7 @@ var rotasLote = []rota{
 	{"POST", "/api/v1/lotes/%s/ia/consultar", "chat"},
 	{"POST", "/api/v1/lotes/%s/ia/analisar", "chat"},
 	{"GET", "/api/v1/lotes/%s/ia/historico", "read"},
+	{"GET", "/api/v1/lotes/%s/ia/status", "read"},
 	{"GET", "/api/v1/lotes/%s/rastreabilidade/completa", "read"},
 	{"GET", "/api/v1/lotes/%s/rastreabilidade/verificar", "read"},
 	{"GET", "/api/v1/lotes/%s/rastreabilidade/certificado", "read"},
@@ -198,17 +203,17 @@ func TestIDOR_WhatsappDeOutroLote(t *testing.T) {
 	e.db.Model(&model.WhatsappRecipient{}).Where("id = ?", e.seed.RecipientB).Count(&n)
 	assert.Equal(t, int64(1), n)
 
-	res = e.do("POST", base+"/enviar_whatsapp", atorA, map[string]interface{}{
+	res = e.do("POST", base+"/whatsapp/compartilhamentos", atorA, map[string]interface{}{
 		"recipient_id": e.seed.RecipientB, "tipo_envio": "pesagem", "mensagem": "oi",
 	})
 	assert.Equal(t, http.StatusNotFound, res.Code)
 
-	res = e.do("POST", base+"/enviar_whatsapp", atorA, map[string]interface{}{
+	res = e.do("POST", base+"/whatsapp/compartilhamentos", atorA, map[string]interface{}{
 		"recipient_id": e.seed.RecipientA, "tipo_envio": "pesagem", "mensagem": "oi", "pesagem_id": e.seed.PesagemB,
 	})
 	assert.Equal(t, http.StatusNotFound, res.Code, "pesagem de outro lote")
 
-	res = e.do("POST", base+"/enviar_whatsapp", atorA, map[string]interface{}{
+	res = e.do("POST", base+"/whatsapp/compartilhamentos", atorA, map[string]interface{}{
 		"recipient_id": e.seed.RecipientA, "tipo_envio": "pesagem", "mensagem": "oi", "pesagem_id": e.seed.PesagemA,
 	})
 	assert.Equal(t, http.StatusCreated, res.Code, string(res.Body))

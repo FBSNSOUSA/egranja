@@ -6,6 +6,7 @@ import 'package:egranja_flutter/core/widgets/dropdown_field.dart';
 import 'package:egranja_flutter/features/home/presentation/providers/home_provider.dart';
 import 'package:egranja_flutter/features/ia/domain/entities/ia_mensagem.dart';
 import 'package:egranja_flutter/features/ia/presentation/providers/ia_assistente_provider.dart';
+import 'package:egranja_flutter/features/ia/presentation/providers/ia_status_provider.dart';
 
 /// Tela do assistente IA do eGranja.
 ///
@@ -122,6 +123,9 @@ class _IAAssistenteScreenState extends ConsumerState<IAAssistenteScreen> {
       children: [
         // Seletor de lote
         _buildLoteSelector(homeState, theme),
+
+        // Aviso LGPD (provedores externos), cota e disponibilidade (D40/D60)
+        IAAvisoBanner(loteId: _selectedLoteId),
 
         // Mensagens ou estado vazio
         Expanded(

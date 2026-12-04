@@ -18,7 +18,7 @@ var todosModels = []interface{}{
 	&model.Galpao{}, &model.Lote{}, &model.Pesagem{}, &model.PesagemItem{}, &model.Mortalidade{},
 	&model.TipoRacao{}, &model.FeedReceipt{}, &model.FeedConsumption{}, &model.WaterConsumption{},
 	&model.RegistroAmbiental{}, &model.Checklist{}, &model.Mensagem{}, &model.WhatsappRecipient{},
-	&model.WhatsappSendHistory{}, &model.BenchmarkLinhagem{}, &model.Vacinacao{}, &model.Medicamento{},
+	&model.WhatsappSendHistory{}, &model.WhatsappOutbox{},&model.BenchmarkLinhagem{}, &model.Vacinacao{}, &model.Medicamento{},
 	&model.Visitante{}, &model.CustoLote{}, &model.Remuneracao{}, &model.IotReading{},
 	&model.RastreabilidadeChain{}, &model.IAInteracao{}, &model.PrevisaoTempo{}, &model.RefreshToken{},
 }
@@ -29,6 +29,7 @@ func TestExpectedVersion(t *testing.T) {
 	assert.GreaterOrEqual(t, v, uint(2))
 	// P2-E usa 000500-000599, entao a versao esperada passa de 500.
 	assert.GreaterOrEqual(t, v, uint(503))
+	assert.Less(t, v, uint(1000), "faixas dos pacotes: 000001-000999")
 }
 
 // DB-001 / DB-002: todo campo de todo model existe no banco criado pelas
