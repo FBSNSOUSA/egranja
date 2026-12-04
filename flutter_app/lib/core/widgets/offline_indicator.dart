@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../di/providers.dart';
+import '../sync/pendencias_sheet.dart';
 import '../sync/sync_state.dart';
 import '../theme/app_colors.dart';
 
@@ -37,7 +38,9 @@ class OfflineIndicator extends ConsumerWidget {
         color: AppColors.offline,
         icon: Icons.wifi_off_outlined,
         message: 'Sem conexão com a internet',
-        hint: 'Novos registros não serão salvos até a conexão voltar.',
+        hint: syncState.unsentCount > 0
+            ? '${syncState.unsentCount} salvo(s) no aparelho; serão enviados quando a conexão voltar.'
+            : 'Lotes e registros do dia ficam salvos no aparelho e são enviados quando a conexão voltar.',
       );
     } else if (syncState.isSyncing) {
       bannerState = _BannerState(
@@ -47,14 +50,25 @@ class OfflineIndicator extends ConsumerWidget {
         message: 'Sincronizando dados…',
         hint: null,
       );
+    } else if (syncState.rejectedCount > 0) {
+      bannerState = _BannerState(
+        visible: true,
+        color: AppColors.danger,
+        icon: Icons.error_outline,
+        message: syncState.rejectedCount == 1
+            ? '1 registro recusado pelo servidor'
+            : '${syncState.rejectedCount} registros recusados pelo servidor',
+        hint: 'Toque para revisar',
+      );
     } else if (syncState.pendingCount > 0) {
       bannerState = _BannerState(
         visible: true,
         color: AppColors.syncing,
         icon: Icons.cloud_upload_outlined,
-        message:
-            '${syncState.pendingCount} operacao${syncState.pendingCount != 1 ? 'oes' : ''} pendente${syncState.pendingCount != 1 ? 's' : ''}',
-        hint: 'Toque para sincronizar',
+        message: syncState.pendingCount == 1
+            ? '1 registro aguardando envio'
+            : '${syncState.pendingCount} registros aguardando envio',
+        hint: syncState.syncError ?? 'Toque para ver ou enviar agora',
       );
     } else {
       bannerState = _BannerState(
@@ -76,8 +90,8 @@ class OfflineIndicator extends ConsumerWidget {
           ? Material(
               color: bannerState.color,
               child: InkWell(
-                onTap: isOnline && syncState.pendingCount > 0
-                    ? () => ref.read(syncProvider.notifier).triggerSync()
+                onTap: syncState.unsentCount > 0
+                    ? () => showPendenciasSheet(context)
                     : null,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(

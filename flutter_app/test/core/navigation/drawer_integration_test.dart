@@ -15,10 +15,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:egranja_flutter/core/auth/auth_service.dart';
 import 'package:egranja_flutter/core/router/app_router.dart';
 import 'package:egranja_flutter/core/router/route_names.dart';
+import 'package:egranja_flutter/core/database/local_store.dart';
 import 'package:egranja_flutter/core/sync/sync_state.dart';
 import 'package:egranja_flutter/core/theme/app_theme.dart';
 import 'package:egranja_flutter/features/auth/presentation/providers/auth_provider.dart';
 import 'package:egranja_flutter/features/notifications/presentation/providers/alertas_provider.dart';
+
+import '../../helpers/offline_test_helpers.dart';
 
 // ── Fake Notifiers (same pattern as router_navigation_test.dart) ──────────
 
@@ -95,6 +98,12 @@ ProviderContainer _createContainer({
       alertasProvider.overrideWith((_) => FakeAlertasNotifier()),
       alertasCountProvider.overrideWith((ref) => alertCount),
       syncProvider.overrideWith((_) => SyncNotifier(null)),
+      // Banco local em memoria (Home e logout leem o aparelho).
+      localStoreProvider.overrideWith((ref) {
+        final db = memoryDb();
+        ref.onDispose(db.close);
+        return LocalStore(db);
+      }),
     ],
   );
 }
