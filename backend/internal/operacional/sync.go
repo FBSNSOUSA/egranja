@@ -32,6 +32,18 @@ func paraRejeicao(a *service.ApplyCtx, err error) error {
 // montagem do servidor com o SyncService.Register.
 func RegistrarSync(reg func(service.SyncEntity)) {
 	reg(service.SyncEntity{
+		Name: SyncRomaneio, Table: "romaneios", Parent: service.SyncParentLote, ParentColumn: "lote_id",
+		Deletable: true, Registro: true,
+		Upsert: func(a *service.ApplyCtx) error {
+			var in RomaneioInput
+			if err := a.Decode(&in); err != nil {
+				return err
+			}
+			_, err := GravarRomaneio(a.Tx, a.ParentID, &a.UserID, in, a.ID, &a.OpID, a.Exists)
+			return paraRejeicao(a, err)
+		},
+	})
+	reg(service.SyncEntity{
 		Name: SyncTarefa, Table: "tarefas", Parent: service.SyncParentGranja, ParentColumn: "granja_id",
 		Deletable: true, Registro: true,
 		Upsert: func(a *service.ApplyCtx) error {

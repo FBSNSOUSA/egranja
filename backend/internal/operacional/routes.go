@@ -61,6 +61,14 @@ func (a *API) Rotas(p *gin.RouterGroup, log *slog.Logger) {
 	p.GET("/granjas/:id/notas", granjaG, a.ListarNotas)
 	p.POST("/notas/:id/confirmar", notaW, a.ConfirmarNota)
 
+	// I2: romaneio de apanha e entrega (alimenta o fechamento, D22)
+	loteReg := az.LoteParam(authz.Registro, log)
+	romaneioReg := az.ViaLote(authz.Registro, log, "SELECT lote_id FROM romaneios WHERE id = ? AND deleted_at IS NULL")
+	p.GET("/lotes/:id/romaneios", loteR, a.ListarRomaneios)
+	p.POST("/lotes/:id/romaneios", loteReg, a.CriarRomaneio)
+	p.GET("/lotes/:id/romaneios/resumo", loteR, a.ResumoRomaneiosHTTP)
+	p.PATCH("/romaneios/:id", romaneioReg, a.AtualizarRomaneio)
+
 	// L4: pragas e roedores
 	pontoR := az.ViaGalpao(authz.Read, log, "SELECT galpao_id FROM pontos_controle_pragas WHERE id = ? AND deleted_at IS NULL")
 	pontoReg := az.ViaGalpao(authz.Registro, log, "SELECT galpao_id FROM pontos_controle_pragas WHERE id = ? AND deleted_at IS NULL")
