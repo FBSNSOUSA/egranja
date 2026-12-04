@@ -10,15 +10,12 @@ import 'package:egranja_flutter/core/widgets/empty_state.dart';
 import 'package:egranja_flutter/core/widgets/error_widget.dart';
 import 'package:egranja_flutter/core/widgets/loading_skeleton.dart';
 import 'package:egranja_flutter/features/mapa_granjas/presentation/mapa_granjas_provider.dart';
+import 'package:egranja_flutter/features/mapa_tempo/presentation/widgets/api_tile_provider.dart';
 import 'package:egranja_flutter/features/painel/presentation/painel_screen.dart';
 
-/// Modelo de URL dos tiles do mapa base. Padrão: OpenStreetMap (ODbL), ok
-/// para desenvolvimento; em produção aponte para o servidor próprio com
-/// `--dart-define=MAP_TILE_URL=https://.../{z}/{x}/{y}.png`.
-const String kMapTileUrl = String.fromEnvironment(
-  'MAP_TILE_URL',
-  defaultValue: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-);
+/// Mapa base pelo proxy do backend (D50): o upstream (OSM em dev,
+/// tileserver-gl em produção) é configurado no servidor.
+const String kMapTileUrl = '/clima/mapa/tiles/base/{z}/{x}/{y}';
 
 /// Mapa de granjas e galpões do usuário (`flutter_map`, BSD). Mostra as
 /// granjas e os galpões com coordenadas; os sem posição aparecem numa lista
@@ -54,17 +51,21 @@ class MapaGranjasScreen extends ConsumerWidget {
   }
 }
 
-class _Mapa extends StatefulWidget {
+class _Mapa extends ConsumerStatefulWidget {
   const _Mapa({required this.dados, this.tiles});
   final MapaDados dados;
   final Widget? tiles;
 
   @override
-  State<_Mapa> createState() => _MapaState();
+  ConsumerState<_Mapa> createState() => _MapaState();
 }
 
-class _MapaState extends State<_Mapa> {
+class _MapaState extends ConsumerState<_Mapa> {
   final _controller = MapController();
+  TileProvider? _tilesBase;
+
+  TileProvider get _tiles =>
+      _tilesBase ??= ref.read(mapaTileProviderFactory)();
 
   @override
   void dispose() {
@@ -113,6 +114,7 @@ class _MapaState extends State<_Mapa> {
                 widget.tiles ??
                     TileLayer(
                       urlTemplate: kMapTileUrl,
+                      tileProvider: _tiles,
                       userAgentPackageName: 'br.com.egranja.app',
                     ),
                 MarkerLayer(markers: [
