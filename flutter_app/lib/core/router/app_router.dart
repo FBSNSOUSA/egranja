@@ -54,6 +54,12 @@ import '../../features/granja/presentation/screens/granja_form_screen.dart';
 import '../../features/config/presentation/screens/configuracoes_screen.dart';
 import '../../features/notifications/presentation/screens/notificacoes_screen.dart';
 import '../../features/produtores/presentation/screens/produtores_screen.dart';
+import '../../features/sanidade/presentation/screens/gta_screen.dart';
+import '../../features/sanidade/presentation/screens/vacinas_programadas_screen.dart';
+import '../../features/sanidade/presentation/screens/biosseguranca_screen.dart';
+import '../../features/rastreabilidade/presentation/screens/trilha_auditoria_screen.dart';
+import '../../features/privacidade/presentation/screens/privacidade_screen.dart';
+import '../../features/privacidade/presentation/screens/meus_dados_screen.dart';
 import '../widgets/app_shell.dart';
 import '../widgets/splash_screen.dart';
 import 'route_names.dart';
@@ -329,6 +335,45 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             ),
           ),
 
+          GoRoute(
+            path: '/sanidade/gta',
+            name: RouteNames.gta,
+            pageBuilder: (context, state) => buildFadeSlideTransition(
+              state: state,
+              child: GtaScreen(loteId: state.uri.queryParameters['loteId']),
+            ),
+          ),
+          GoRoute(
+            path: '/sanidade/vacinas-programadas',
+            name: RouteNames.vacinasProgramadas,
+            pageBuilder: (context, state) => buildFadeSlideTransition(
+              state: state,
+              child: VacinasProgramadasScreen(
+                loteId: state.uri.queryParameters['loteId'],
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/sanidade/biosseguridade',
+            name: RouteNames.biosseguridade,
+            pageBuilder: (context, state) => buildFadeSlideTransition(
+              state: state,
+              child: BiosseguridadeScreen(
+                granjaId: state.uri.queryParameters['granjaId'],
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/sanidade/trilha',
+            name: RouteNames.trilhaAuditoria,
+            pageBuilder: (context, state) => buildFadeSlideTransition(
+              state: state,
+              child: TrilhaAuditoriaScreen(
+                loteId: state.uri.queryParameters['loteId'],
+              ),
+            ),
+          ),
+
           // ── Financeiro ───────────────────────────────────────────────
           GoRoute(
             path: '/financeiro',
@@ -576,6 +621,23 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             pageBuilder: (context, state) => buildFadeSlideTransition(
               state: state,
               child: const EditarPerfilScreen(),
+            ),
+          ),
+          // ── Privacidade (LGPD) ────────────────────────────────────
+          GoRoute(
+            path: '/privacidade',
+            name: RouteNames.privacidade,
+            pageBuilder: (context, state) => buildFadeSlideTransition(
+              state: state,
+              child: const PrivacidadeScreen(),
+            ),
+          ),
+          GoRoute(
+            path: '/privacidade/dados',
+            name: RouteNames.meusDados,
+            pageBuilder: (context, state) => buildFadeSlideTransition(
+              state: state,
+              child: const MeusDadosScreen(),
             ),
           ),
           // ── Notificacoes ──────────────────────────────────────────

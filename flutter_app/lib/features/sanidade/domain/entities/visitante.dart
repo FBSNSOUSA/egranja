@@ -20,6 +20,13 @@ class Visitante {
   final String? observacao;
   final String createdAt;
 
+  /// Entrou com menos de 48 h do ultimo contato com aves (REQ-006).
+  final bool alerta48h;
+  final double? horasDesdeContato;
+
+  /// A placa veio mascarada para o seu papel (tecnico ou visualizador, D62).
+  final bool mascarado;
+
   const Visitante({
     required this.id,
     required this.granjaId,
@@ -33,6 +40,9 @@ class Visitante {
     this.dataSaida,
     this.observacao,
     required this.createdAt,
+    this.alerta48h = false,
+    this.horasDesdeContato,
+    this.mascarado = false,
   });
 
   factory Visitante.fromJson(Map<String, dynamic> json) {
@@ -49,6 +59,9 @@ class Visitante {
       dataSaida: json['data_saida'] as String?,
       observacao: json['observacao'] as String?,
       createdAt: json['created_at'] as String,
+      alerta48h: json['alerta_48h'] as bool? ?? false,
+      horasDesdeContato: (json['horas_desde_contato'] as num?)?.toDouble(),
+      mascarado: json['mascarado'] as bool? ?? false,
     );
   }
 

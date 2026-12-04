@@ -10,6 +10,7 @@ import 'package:egranja_flutter/core/widgets/fab_menu.dart';
 import 'package:egranja_flutter/core/router/route_names.dart';
 import '../../domain/entities/visitante.dart';
 import '../providers/visitantes_provider.dart';
+import '../widgets/visitante_avisos.dart';
 
 /// Tela de listagem de visitantes da granja.
 ///
@@ -303,6 +304,8 @@ class _VisitanteCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
 
+            VisitanteAvisos(visitante: visitante),
+
             // Data de entrada
             Row(
               children: [
@@ -344,7 +347,7 @@ class _VisitanteCard extends StatelessWidget {
             // Detalhes
             if (visitante.documento != null &&
                 visitante.documento!.isNotEmpty)
-              _DetailRow(label: 'Documento', value: visitante.documento!),
+              _DetailRow(label: 'Documento (mascarado)', value: visitante.documento!),
             if (visitante.origem != null && visitante.origem!.isNotEmpty)
               _DetailRow(label: 'Origem', value: visitante.origem!),
             if (visitante.motivo != null && visitante.motivo!.isNotEmpty)
