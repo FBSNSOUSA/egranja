@@ -16,6 +16,7 @@ import (
 	"github.com/FBSNSOUSA/egranja/backend/internal/database"
 	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
 	"github.com/FBSNSOUSA/egranja/backend/internal/notificacao"
+	"github.com/FBSNSOUSA/egranja/backend/internal/operacional"
 	"github.com/FBSNSOUSA/egranja/backend/internal/periodic"
 	"github.com/FBSNSOUSA/egranja/backend/internal/privacidade"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
@@ -58,6 +59,7 @@ type Server struct {
 	consentimento *consentimento.Service
 	retencao      *privacidade.Retencao
 	jobs          []*periodic.Job
+	p3d           *operacional.API // P3-D (p3d.go)
 }
 
 // deps sao as integracoes externas (substituiveis nos testes).
@@ -247,6 +249,7 @@ func (s *Server) StartBackground() {
 	}
 	s.scheduler.Start()
 	s.startP2E()
+	s.startP3D()
 	s.wa.Start() // P2-D: worker do outbox/webhook (so com a Cloud API ligada)
 }
 
