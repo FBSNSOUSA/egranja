@@ -120,4 +120,5 @@ class RouteNames {
   static const String terminal = 'terminal';
   static const String registroVoz = 'registro-voz';
   static const String auditoriaSanitaria = 'auditoria-sanitaria';
+  static const String terminaisAdmin = 'terminais-admin';
 }

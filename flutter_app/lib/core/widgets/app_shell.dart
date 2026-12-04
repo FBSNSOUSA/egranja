@@ -469,9 +469,29 @@ class _AppDrawer extends ConsumerWidget {
             onTap: () => _navigate(context, RouteNames.notasFiscais),
           ),
           _DrawerItem(
+            icon: Icons.cleaning_services_outlined,
+            label: 'Ciclo do galpao',
+            onTap: () => _navigate(context, RouteNames.cicloGalpao),
+          ),
+          _DrawerItem(
+            icon: Icons.mic_none,
+            label: 'Registro por voz',
+            onTap: () => _navigate(context, RouteNames.registroVoz),
+          ),
+          _DrawerItem(
+            icon: Icons.picture_as_pdf_outlined,
+            label: 'Auditoria sanitaria (PDF)',
+            onTap: () => _navigate(context, RouteNames.auditoriaSanitaria),
+          ),
+          _DrawerItem(
             icon: Icons.groups_outlined,
             label: 'Equipe',
             onTap: () => _navigate(context, RouteNames.equipe),
+          ),
+          _DrawerItem(
+            icon: Icons.tablet_android,
+            label: 'Tablets e PIN',
+            onTap: () => _navigate(context, RouteNames.terminaisAdmin),
           ),
 
           const Divider(),

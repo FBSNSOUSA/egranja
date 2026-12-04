@@ -72,6 +72,7 @@ import '../../features/rastreabilidade/presentation/screens/trilha_auditoria_scr
 import '../../features/privacidade/presentation/screens/privacidade_screen.dart';
 import '../../features/privacidade/presentation/screens/meus_dados_screen.dart';
 import '../../features/operacional/operacional_routes.dart';
+import '../../features/terminal/terminal_routes.dart';
 import '../widgets/app_shell.dart';
 import '../widgets/splash_screen.dart';
 import 'route_names.dart';
@@ -120,11 +121,13 @@ final goRouterProvider = Provider<GoRouter>((ref) {
     debugLogDiagnostics: kDebugMode,
     refreshListenable: refreshNotifier,
     redirect: (BuildContext context, GoRouterState state) {
-      return RouteGuard.redirect(
-        auth: ref.read(authNotifierProvider),
+      final auth = ref.read(authNotifierProvider);
+      final destino = RouteGuard.redirect(
+        auth: auth,
         location: state.matchedLocation,
         uri: state.uri,
       );
+      return redirectTerminal(auth: auth, location: state.matchedLocation, destino: destino);
     },
     routes: [
       // Splash enquanto a sessão salva é verificada (reload/deep link).
@@ -157,6 +160,9 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) =>
             RedefinirSenhaScreen(token: state.uri.queryParameters['token'] ?? ''),
       ),
+
+      // ── Modo terminal (L7): fora do shell, sem menu ──────────────────
+      ...terminalRoutes(),
 
       // ── App Shell (Scaffold + Drawer) ────────────────────────────────
       ShellRoute(

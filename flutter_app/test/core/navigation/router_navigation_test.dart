@@ -17,6 +17,9 @@ class FakeAuthNotifier extends StateNotifier<AuthState>
   FakeAuthNotifier(super.initial);
 
   @override
+  void entrarComoTerminal(User user) {}
+
+  @override
   Future<void> login(String username, String password) async {}
   @override
   Future<String?> register({

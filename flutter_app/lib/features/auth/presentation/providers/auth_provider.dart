@@ -134,6 +134,12 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
+  /// Entra numa sessão de terminal (L7): o token curto e o usuário já foram
+  /// gravados pelo fluxo do PIN; aqui só o estado muda.
+  void entrarComoTerminal(User user) {
+    state = AuthState(status: AuthStatus.authenticated, user: user);
+  }
+
   /// Realiza login com usuario e senha.
   ///
   /// Transiciona para [AuthStatus.loading] durante a requisicao,
