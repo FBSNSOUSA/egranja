@@ -82,9 +82,14 @@ export class App {
     return this.page.evaluate(() => (document.querySelector('flt-semantics-host') as HTMLElement | null)?.textContent || '');
   }
 
+  /** Texto e rotulos acessiveis de toda a tela (inclui o que so existe em aria-label). */
+  async todoTexto(): Promise<string> {
+    return this.page.evaluate(() => [...document.querySelectorAll('flt-semantics-host *')].map((n) => (n.getAttribute('aria-label') || '') + ' ' + (n.childNodes.length === 1 && n.firstChild?.nodeType === 3 ? n.textContent : '')).join(' '));
+  }
+
   // ---------- acoes ----------
   private alvo(nome: string | RegExp): Locator {
-    const roles = ['button', 'tab', 'checkbox', 'radio', 'switch', 'link'] as const;
+    const roles = ['button', 'tab', 'checkbox', 'radio', 'switch', 'link', 'menuitem', 'option'] as const;
     return roles.map((r) => this.page.getByRole(r, { name: nome })).reduce((a, b) => a.or(b)).first();
   }
 
@@ -133,10 +138,24 @@ export class App {
 
   /** Abre um seletor (campo de selecao) e escolhe a opcao. */
   async escolher(rotulo: string, opcao: string | RegExp) {
-    await this.tocar(new RegExp(`${rotulo}.*(selecao|seleção)`, 'i'), { esperar: 900 }).catch(async () => {
-      const c = this.campo(rotulo);
-      await c.dispatchEvent('click');
-    });
+    // seletor de bottom sheet (input "..., campo de selecao") ou dropdown (botao com o nome do campo)
+    const c = this.campo(`${rotulo}, campo de sele`).or(this.page.getByRole('button', { name: rotulo, exact: false })).first();
+    await expect(c, `seletor "${rotulo}"`).toBeAttached({ timeout: 20_000 });
+    const busca = this.page.locator('input[aria-label*="Buscar" i]').first();
+    // a lista pode abrir vazia se os dados ainda estao carregando: fecha e abre de novo
+    for (let tentativa = 0; tentativa < 4 && !(await this.alvo(opcao).count()); tentativa++) {
+      if (tentativa > 0) { await this.page.keyboard.press('Escape'); await this.page.waitForTimeout(1200); }
+      try { await c.click({ timeout: 3_000 }); } catch { await c.dispatchEvent('click'); }
+      for (let i = 0; i < 12 && !(await this.alvo(opcao).count()); i++) await this.page.waitForTimeout(300);
+    }
+    if ((await busca.count()) && !(await this.alvo(opcao).count())) {
+      const termo = typeof opcao === 'string' ? opcao : opcao.source.split(String.fromCharCode(92)).join('');
+      if (/^[\w\s.-]+$/.test(termo)) {
+        await busca.dispatchEvent('click'); await busca.focus();
+        await this.page.keyboard.type(termo, { delay: 10 });
+        await this.page.waitForTimeout(700);
+      }
+    }
     await this.tocar(opcao, { esperar: 800 });
   }
 

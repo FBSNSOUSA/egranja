@@ -1,8 +1,7 @@
 # eGranja — Subir o ambiente de desenvolvimento
 
-> **Rascunho do P1-C.** O P4 finaliza este documento depois da validação de ponta a ponta.
-> Os itens marcados com **(P1-A)** dependem da entrega do pacote de backend
-> (migrations no formato golang-migrate, `cmd/seed`, `/health` e `/ready`).
+> Validado de ponta a ponta no P4: ambiente do zero (`reset` + `up` + `seed-dev`), testes Go, Flutter e
+> pytest, e a suíte Playwright de uso humano (`make e2e`).
 
 Este guia parte de um **clone limpo**, no Windows ou no Linux. Tudo roda em Docker:
 não é preciso instalar Go, Postgres, MinIO nem Node.
@@ -27,8 +26,8 @@ Recursos: reserve ~6 GB de RAM para o Docker e ~10 GB de disco no primeiro build
 git clone <url-do-repositorio> egranja
 cd egranja
 cp .env.example .env          # valores de DESENVOLVIMENTO; troque as senhas se quiser
-make up                       # ou: sh scripts/dev.sh up
-make seed-dev                 # contas e dados de teste (P1-A)
+make up PROFILES=inference    # ou: sh scripts/dev.sh up (PROFILES opcional; inference = IA de campo)
+make seed-dev                 # contas e dados de teste
 ```
 
 O `make up` faz o build e espera todos os healthchecks ficarem verdes (`docker compose up --wait`).
@@ -78,8 +77,9 @@ tela de nova senha do app. Em produção, aponte `SMTP_*` para um servidor real.
 ## 4. Contas de teste
 
 Criadas por `make seed-dev` (só com `APP_ENV=development`). A lista oficial fica em
-`docs/refatoracao/CREDENCIAIS_TESTE.md` **(P1-A)**: admin, 2 produtores, 1 técnico vinculado e
-1 colaborador visualizador.
+`docs/refatoracao/CREDENCIAIS_TESTE.md`: admin, 2 produtores, técnico vinculado, visualizadora,
+operador (com PIN e tablet cadastrado para o modo terminal) e técnica veterinária. O provedor de IA
+`mock` nasce ativo em desenvolvimento, então a IA funciona sem chave externa.
 
 ## 5. Comandos do dia a dia
 
@@ -102,9 +102,11 @@ Criadas por `make seed-dev` (só com `APP_ENV=development`). A lista oficial fic
 em container (`FLUTTER_LOCAL=1` usa o Flutter instalado; no Windows ele exige o
 "Modo de desenvolvedor" ligado, por causa dos symlinks de plugins). O Postgres é removido no fim.
 
-`make e2e` recompila o Flutter web com `--dart-define=E2E=true` e roda a suíte `e2e/`
-(P4) num container do Playwright que compartilha a rede do `flutter-web`. Depois, rode
-`make up` para voltar ao build normal.
+O web é buildado com `--dart-define=E2E=true` por padrão em desenvolvimento (`WEB_E2E=true` no
+`.env`; liga a árvore de semântica e desliga animações, sem efeito visível para o usuário).
+`make e2e` sobe o ambiente e roda a suíte `e2e/` (Playwright) num container que compartilha a rede
+do `flutter-web`; o relatório HTML com screenshots fica em `e2e/playwright-report/`. Filtro:
+`E2E_ARGS="tests/01-auth.spec.ts -g logout" make e2e`.
 
 ## 6. Perfis opcionais
 
@@ -119,8 +121,8 @@ make up PROFILES="ia-local clima-local"      # + Open-Meteo auto-hospedado
 - **clima-local**: o `open-meteo-sync` baixa o modelo GFS 0,25° (vários GB) e atualiza a
   cada hora. Aponte o backend para ele com `OPEN_METEO_BASE_URL=http://open-meteo:8080`
   no `.env`. Em dev, a API pública é suficiente (D44).
-- **inference**: o serviço de IA de campo nasce no P3-B; o bloco já está previsto
-  (comentado) no compose.
+- **inference**: serviço de IA de campo (FastAPI + ONNX Runtime, `make up PROFILES=inference`).
+  O build baixa os modelos (licenças em `inference/MODELS.md`) e leva alguns minutos na primeira vez.
 
 ## 7. Celular e emulador
 
@@ -171,8 +173,8 @@ basta substituir os serviços `minio`/`minio-setup` mantendo as variáveis `STOR
 | `required variable X is missing a value` | Falta a variável no `.env`. Compare com o `.env.example`. |
 | `arquivo .env nao encontrado` | `cp .env.example .env` na raiz. |
 | `bind: address already in use` / `forbidden by its access permissions` | Porta ocupada ou reservada pelo Windows (Hyper-V). Veja `netsh interface ipv4 show excludedportrange protocol=tcp` e troque a porta no `.env`. |
-| `migrate` falha com `no migration found` / `file does not exist` | As migrations ainda não estão no formato `NNNNNN_nome.up.sql` **(P1-A)**. |
-| `backend` fica `unhealthy` | O `/ready` ainda não existe **(P1-A)**, ou o schema está desatualizado: `make logs SVC=backend`. |
+| `backend` fica `unhealthy` | Schema desatualizado ou segredo faltando: `make logs SVC=backend`. |
+| Playwright: `Incorrect locale information provided` | O container do Playwright tem locale `en-US@posix`, que o motor do Flutter rejeita; a suíte já força `locale: 'pt-BR'`. Se criar testes novos fora dela, defina o locale do contexto. |
 | Scripts com `\r: command not found` | Fim de linha CRLF. O `.gitattributes` força LF; rode `git add --renormalize .` ou clone de novo. |
 | Primeiro `make up` muito lento | Normal: MinIO e Flutter web são compilados. Use `make infra` para subir só a infraestrutura. |
 | Backend não conecta no MQTT (`not authorized`) depois de mudar a senha | O dynamic-security guardou a senha antiga no volume `egranja_mosquitto_data`. Veja a seção 8: apague o volume e suba de novo. |

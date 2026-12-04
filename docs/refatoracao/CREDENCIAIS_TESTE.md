@@ -2,6 +2,18 @@
 
 > **Atenção:** estas contas e senhas são públicas e servem **apenas** para desenvolvimento local e testes automatizados (E2E). Elas não existem nas migrations: são criadas pelo comando `cmd/seed`, que se recusa a rodar sem `APP_ENV=development` (D14). Nunca rode o seed em homologação ou produção.
 
+## Endereços do ambiente (`make up PROFILES=inference`)
+
+| Serviço | URL | Observação |
+|---|---|---|
+| App (Flutter web) | http://localhost:18000 | build com `E2E=true` (semântica ligada) |
+| API | http://localhost:18080 | `/health`, `/ready`, `/api/v1` (também em `:18000/api/v1`, pelo nginx) |
+| Mailpit (e-mails de dev) | http://127.0.0.1:18025 | esqueci/redefinir senha, notificações por e-mail |
+| MinIO console | http://localhost:19001 | login `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` do `.env` |
+| ntfy (push) | http://localhost:18090 | tópicos protegidos (usuário/senha do `.env`) |
+| inference (IA de campo) | http://localhost:18086 | `/health`; perfil `inference` |
+| PostgreSQL | localhost:15432 | db/usuário/senha do `.env` |
+
 ## Como criar
 
 Com o banco migrado (`go run ./cmd/migrate up` ou o serviço `migrate` do compose):
@@ -25,6 +37,31 @@ O login é o e-mail (sem diferenciar maiúsculas e minúsculas).
 | Produtor B | Maria Produtora | `maria.produtora@egranja.dev` | `Produtor2@Dev2026` | Dona da Granja Santa Rita (Concórdia-SC). Não vê nada do produtor A (usada nos testes de acesso indevido). |
 | Técnico vinculado | Carlos Técnico | `carlos.tecnico@egranja.dev` | `Tecnico@Dev2026` | Vinculado ao produtor A: lê tudo da Granja Boa Vista, conversa no chat e usa a IA. Não registra dados. |
 | Colaboradora visualizadora | Ana Visualizadora | `ana.visualizadora@egranja.dev` | `Visual@Dev2026` | Visualizadora da Granja Boa Vista: só lê. Qualquer escrita retorna 403. |
+| Operador | Pedro Operador | `pedro.operador@egranja.dev` | `Operador@Dev2026` | Papel `operador` na Granja Boa Vista: registra o dia a dia, sem custos nem configuração. **PIN do terminal: `2468`**. |
+| Técnica veterinária | Dra. Vera Veterinaria | `vera.veterinaria@egranja.dev` | `Vet@Dev2026` | Técnica vinculada ao produtor A, com habilitação de veterinário (`usuarios.habilitacao = 'veterinario'`): rotula capturas da IA de campo como veterinária. |
+
+### Terminal (tablet do galpão)
+
+| Item | Valor |
+|---|---|
+| Tablet cadastrado | `Tablet Aviario 1` (Aviário 1 da Granja Boa Vista) |
+| Chave do dispositivo (campo "Chave do dispositivo" em `/#/terminal`) | `dev-terminal-key-aviario1-0001` |
+| Operador e PIN | Pedro Operador, PIN `2468` (5 erros seguidos bloqueiam por 15 min) |
+
+### Provedor de IA
+
+O provedor `Mock (desenvolvimento)` nasce ativo em `APP_ENV=development` (primeiro em todas as capacidades), então o assistente, a análise e o registro por voz respondem sem chave externa. Cadastre outros em Administração > Provedores de IA (conta admin).
+
+## Como rodar os testes de uso humano (E2E)
+
+```sh
+sh scripts/dev.sh seed-dev            # só se o banco ainda não tiver o seed
+sh scripts/dev.sh e2e                 # sobe/rebuilda o web com E2E=true e roda a suíte inteira
+E2E_ARGS="tests/01-auth.spec.ts -g logout" sh scripts/dev.sh e2e   # só um arquivo/teste
+E2E_WORKERS=1 sh scripts/dev.sh e2e   # sem paralelismo
+```
+
+A suíte (`e2e/`, Playwright, Apache-2.0) roda num container `mcr.microsoft.com/playwright` que compartilha a rede do `flutter-web`. Relatório HTML com screenshots por passo: `e2e/playwright-report/index.html` (abra com `npx playwright show-report e2e/playwright-report`). Os testes criam as próprias contas quando precisam alterar dados (cadastro, exclusão de conta, lote novo) e só leem o seed nas telas de indicadores.
 
 ## Dados de exemplo
 

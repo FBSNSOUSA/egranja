@@ -155,11 +155,16 @@ cmd_e2e() {
   [ -n "$cid" ] || die "flutter-web nao esta rodando"
   # O Playwright compartilha a rede do flutter-web: http://localhost:<porta>
   # e contexto seguro (WebCrypto/armazenamento seguro funcionam).
+  # O Mailpit e visto pelo nome do servico (mailpit:8025); node_modules fica
+  # num volume. Filtro opcional: E2E_ARGS="tests/01-auth.spec.ts -g login".
+  # shellcheck disable=SC2086  # E2E_ARGS e dividido de proposito
   docker run --rm --ipc=host --network "container:$cid" \
-    -v "$ROOT_DOCKER/e2e:/e2e" -w /e2e \
-    -e BASE_URL="http://localhost:$web" -e CI="${CI:-}" \
-    "$PLAYWRIGHT_IMAGE" sh -c 'npm ci && npx playwright test'
-  info "o flutter-web ficou com E2E=true; rode 'make up' para voltar ao build normal"
+    -v "$ROOT_DOCKER/e2e:/e2e" -v egranja-e2e-node-modules:/e2e/node_modules -w /e2e \
+    -e BASE_URL="http://localhost:$web" -e MAILPIT_URL="http://mailpit:8025" -e CI="${CI:-}" \
+    -e E2E_WORKERS="${E2E_WORKERS:-2}" \
+    "$PLAYWRIGHT_IMAGE" sh -c "npm ci --silent && npx playwright test ${E2E_ARGS:-}"
+  info "relatorio HTML: e2e/playwright-report/index.html"
+  info "o flutter-web ficou com E2E=true (so liga a semantica e desliga animacoes)"
 }
 
 cmd_ollama_pull() {

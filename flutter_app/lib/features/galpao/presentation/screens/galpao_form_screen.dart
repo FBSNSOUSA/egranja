@@ -62,7 +62,7 @@ class _GalpaoFormScreenState extends ConsumerState<GalpaoFormScreen> {
         'comprimento_m': ?_num(_comprimento),
         'largura_m': ?_num(_largura),
       };
-      await ref.read(apiClientProvider).dio.post('/galpoes', data: body);
+      await ref.read(apiClientProvider).dio.post('/galpaos', data: body);
       ref.invalidate(granjaListProvider);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Galpão criado com sucesso!')));
