@@ -21,13 +21,15 @@ var todosModels = []interface{}{
 	&model.WhatsappSendHistory{}, &model.BenchmarkLinhagem{}, &model.Vacinacao{}, &model.Medicamento{},
 	&model.Visitante{}, &model.CustoLote{}, &model.Remuneracao{}, &model.IotReading{},
 	&model.RastreabilidadeChain{}, &model.IAInteracao{}, &model.PrevisaoTempo{}, &model.RefreshToken{},
+	&model.Midia{}, &model.Notificacao{}, &model.NotificacaoPreferencia{}, &model.NtfyAssinatura{},
+	&model.IoTGateway{}, &model.IoTSensor{}, &model.IoTAlerta{}, &model.ClimaAlerta{},
 }
 
 func TestExpectedVersion(t *testing.T) {
 	v, err := database.ExpectedVersion()
 	require.NoError(t, err)
 	assert.GreaterOrEqual(t, v, uint(2))
-	assert.Less(t, v, uint(100), "P1-A usa apenas a faixa 000001-000099")
+	assert.Less(t, v, uint(1000), "migrations usam as faixas 000001-000999 dos pacotes")
 }
 
 // DB-001 / DB-002: todo campo de todo model existe no banco criado pelas
