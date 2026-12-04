@@ -28,6 +28,10 @@ func (a *API) Rotas(p *gin.RouterGroup, log *slog.Logger) {
 	p.POST("/galpoes/:id/ciclo/etapas", galpaoReg, a.RegistrarEtapa)
 	p.PATCH("/granjas/:id/vazio-sanitario", az.GranjaParam(authz.Write, log), a.ConfigVazio)
 
+	// L12: PDF de auditoria sanitaria
+	p.GET("/lotes/:id/auditoria-sanitaria.pdf", az.LoteParam(authz.ReadGestao, log), a.AuditoriaLote)
+	p.GET("/granjas/:id/auditoria-sanitaria.pdf", az.GranjaParam(authz.ReadGestao, log), a.AuditoriaGranja)
+
 	// L2: simulador de resultado do lote (gestao: o operador nao ve financeiro)
 	loteG := az.LoteParam(authz.ReadGestao, log)
 	loteW := az.LoteParam(authz.Write, log)
