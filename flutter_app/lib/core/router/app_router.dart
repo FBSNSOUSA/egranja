@@ -46,6 +46,7 @@ import '../../features/ia/presentation/screens/ia_analise_screen.dart';
 import '../../features/admin_ia/presentation/screens/admin_ia_screen.dart';
 import '../../features/whatsapp/presentation/screens/whatsapp_screen.dart';
 import '../../features/clima/presentation/screens/clima_screen.dart';
+import '../../features/mapa_tempo/presentation/screens/mapa_tempo_screen.dart';
 import '../../features/iot/presentation/screens/iot_dashboard_screen.dart';
 import '../../features/iot/presentation/screens/iot_historico_screen.dart';
 import '../../features/iot/presentation/screens/iot_config_screen.dart';
@@ -565,6 +566,17 @@ final goRouterProvider = Provider<GoRouter>((ref) {
               state: state,
               child: ClimaScreen(
                 galpaoId: state.uri.queryParameters['galpaoId'] ?? '',
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/clima/mapa', // P3-A: mapa de tempo (D50)
+            name: RouteNames.climaMapa,
+            pageBuilder: (context, state) => buildFadeSlideTransition(
+              state: state,
+              child: MapaTempoScreen(
+                granjaId: state.uri.queryParameters['granjaId'],
+                galpaoId: state.uri.queryParameters['galpaoId'],
               ),
             ),
           ),

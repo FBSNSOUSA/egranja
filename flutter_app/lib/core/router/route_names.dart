@@ -73,6 +73,7 @@ class RouteNames {
 
   // ── Clima ─────────────────────────────────────────────────────────────
   static const String clima = 'clima';
+  static const String climaMapa = 'clima-mapa'; // P3-A
 
   // ── Galpao ────────────────────────────────────────────────────────────
   static const String mapaGalpoes = 'mapa-galpoes';

@@ -1,6 +1,7 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import 'package:egranja_flutter/core/theme/app_colors.dart';
 import 'package:egranja_flutter/core/widgets/empty_state.dart';
@@ -56,8 +57,26 @@ class _ClimaScreenState extends ConsumerState<ClimaScreen> {
 
     return Column(
       children: [
-        // Seletor de galpao
-        _buildGalpaoSelector(galpaosAsync, theme),
+        // Seletor de galpao + acesso ao mapa de tempo (P3-A)
+        Row(
+          children: [
+            Expanded(child: _buildGalpaoSelector(galpaosAsync, theme)),
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Semantics(
+                button: true,
+                label: 'Abrir mapa de tempo',
+                child: IconButton.filledTonal(
+                  key: const Key('clima_btn_mapa_tempo'),
+                  tooltip: 'Mapa de tempo',
+                  icon: const Icon(Icons.map),
+                  onPressed: () => GoRouter.of(context).push(
+                      '/clima/mapa?galpaoId=${_selectedGalpaoId ?? ''}'),
+                ),
+              ),
+            ),
+          ],
+        ),
 
         // Conteudo principal
         Expanded(
