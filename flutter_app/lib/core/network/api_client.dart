@@ -112,6 +112,15 @@ class ApiClient {
     );
   }
 
+  /// DELETE com corpo JSON (ex.: exclusão de conta com reautenticação).
+  Future<SuccessResponse<T>> apiDeleteWithBody<T>(
+    String path, {
+    required dynamic data,
+    required T Function(dynamic json) fromJson,
+  }) {
+    return _send(() => _dio.delete<dynamic>(path, data: data), fromJson);
+  }
+
   /// Upload multipart de um arquivo local (foto/áudio).
   Future<SuccessResponse<Map<String, dynamic>>> apiUpload(
     String filePath,

@@ -186,6 +186,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     required String telefone,
     required String senha,
     required String tipo,
+    required String aceitePrivacidadeVersao,
   }) async {
     state = state.copyWith(status: AuthStatus.loading, errorMessage: null);
 
@@ -196,6 +197,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         telefone: telefone,
         senha: senha,
         tipo: tipo,
+        aceitePrivacidadeVersao: aceitePrivacidadeVersao,
       );
       if (!mounted) return null;
       state = const AuthState(status: AuthStatus.unauthenticated);

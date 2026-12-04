@@ -119,6 +119,17 @@ type Config struct {
 	WhatsAppMaxMPS        int
 	WhatsAppAppDeepLink   string
 
+	// LGPD (P2-E): contato do encarregado e retencao em dias (D62, D63).
+	// Zero ou negativo = padrao de privacidade.PoliticaPadrao.
+	PrivacyContactEmail           string
+	RetencaoIoTDias               int
+	RetencaoMidiaChatDias         int
+	RetencaoAudioIADias           int
+	RetencaoVisitantesDias        int
+	RetencaoIAInteracoesDias      int
+	RetencaoWhatsAppHistoricoDias int
+	RetencaoIntervalo             time.Duration
+
 	// MQTT (IoT)
 	MQTTBrokerURL   string
 	MQTTUsername    string
@@ -220,6 +231,15 @@ func Load() *Config {
 		WhatsAppDefaultLang:   getEnv("WHATSAPP_DEFAULT_LANG", "pt_BR"),
 		WhatsAppMaxMPS:        getEnvInt("WHATSAPP_MAX_MPS", 20),
 		WhatsAppAppDeepLink:   os.Getenv("WHATSAPP_APP_DEEP_LINK"),
+
+		PrivacyContactEmail:           getEnv("PRIVACY_CONTACT_EMAIL", "privacidade@egranja.local"),
+		RetencaoIoTDias:               getEnvInt("RETENCAO_IOT_DIAS", 180),
+		RetencaoMidiaChatDias:         getEnvInt("RETENCAO_MIDIA_CHAT_DIAS", 1825),
+		RetencaoAudioIADias:           getEnvInt("RETENCAO_AUDIO_IA_DIAS", 365),
+		RetencaoVisitantesDias:        getEnvInt("RETENCAO_VISITANTES_DIAS", 730),
+		RetencaoIAInteracoesDias:      getEnvInt("RETENCAO_IA_INTERACOES_DIAS", 365),
+		RetencaoWhatsAppHistoricoDias: getEnvInt("RETENCAO_WHATSAPP_HISTORICO_DIAS", 90),
+		RetencaoIntervalo:             parseDuration("RETENCAO_INTERVALO", 24*time.Hour),
 
 		MQTTBrokerURL:   getEnv("MQTT_BROKER_URL", "tcp://localhost:1883"),
 		MQTTUsername:    getEnv("MQTT_USERNAME", ""),

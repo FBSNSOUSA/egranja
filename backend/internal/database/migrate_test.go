@@ -27,6 +27,8 @@ func TestExpectedVersion(t *testing.T) {
 	v, err := database.ExpectedVersion()
 	require.NoError(t, err)
 	assert.GreaterOrEqual(t, v, uint(2))
+	// P2-E usa 000500-000599, entao a versao esperada passa de 500.
+	assert.GreaterOrEqual(t, v, uint(503))
 	assert.Less(t, v, uint(1000), "faixas dos pacotes: 000001-000999")
 }
 

@@ -79,6 +79,10 @@ var rotasLote = []rota{
 	{"GET", "/api/v1/lotes/%s/rastreabilidade/completa", "read"},
 	{"GET", "/api/v1/lotes/%s/rastreabilidade/verificar", "read"},
 	{"GET", "/api/v1/lotes/%s/rastreabilidade/certificado", "read"},
+	{"POST", "/api/v1/lotes/%s/gta", "write"},
+	{"GET", "/api/v1/lotes/%s/vacinas-programadas", "read"},
+	{"POST", "/api/v1/lotes/%s/vacinas-programadas", "write"},
+	{"PATCH", "/api/v1/lotes/%s/vacinas-programadas/00000000-0000-0000-0000-000000000000/cancelar", "write"},
 }
 
 var rotasGranja = []rota{
@@ -88,6 +92,8 @@ var rotasGranja = []rota{
 	{"DELETE", "/api/v1/granjas/%s/colaboradores/00000000-0000-0000-0000-000000000000", "manage"},
 	{"GET", "/api/v1/granjas/%s/visitantes", "read"},
 	{"POST", "/api/v1/granjas/%s/visitantes", "write"},
+	{"GET", "/api/v1/granjas/%s/biosseguranca", "read"},
+	{"POST", "/api/v1/granjas/%s/biosseguranca", "write"},
 	{"PATCH", "/api/v1/granjas/%s/visitantes/00000000-0000-0000-0000-000000000000/saida", "write"},
 }
 

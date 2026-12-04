@@ -25,6 +25,7 @@ class FakeAuthNotifier extends StateNotifier<AuthState>
     required String telefone,
     required String senha,
     required String tipo,
+    required String aceitePrivacidadeVersao,
   }) async => null;
   @override
   Future<void> logout() async {}
