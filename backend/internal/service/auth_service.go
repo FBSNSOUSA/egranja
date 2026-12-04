@@ -215,13 +215,17 @@ func (s *AuthService) Logout(ctx context.Context, userID uuid.UUID, refreshToken
 // tecnicos sao criados pelo admin.
 func (s *AuthService) Register(req dto.RegisterRequest) (*dto.RegisterResponse, error) {
 	email := strings.ToLower(strings.TrimSpace(req.Email))
+	aceiteEm := time.Now().UTC()
+	versao := req.AceitePrivacidadeVersao
 	usuario := &model.Usuario{
-		Login:    email,
-		Nome:     strings.TrimSpace(req.Nome),
-		Email:    email,
-		Telefone: strings.TrimSpace(req.Telefone),
-		Tipo:     model.TipoProdutor,
-		Ativo:    true,
+		Login:           email,
+		Nome:            strings.TrimSpace(req.Nome),
+		Email:           email,
+		Telefone:        strings.TrimSpace(req.Telefone),
+		Tipo:            model.TipoProdutor,
+		Ativo:           true,
+		TermosVersao:    &versao, // validada pelo handler contra a versao vigente (D60)
+		TermosAceitosEm: &aceiteEm,
 	}
 	if err := usuario.SetPassword(req.Senha, s.cfg.BcryptCost); err != nil {
 		return nil, err

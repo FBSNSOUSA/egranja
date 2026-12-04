@@ -38,6 +38,10 @@ class RouteNames {
   static const String novoMedicamento = 'novo-medicamento';
   static const String visitantes = 'visitantes';
   static const String novoVisitante = 'novo-visitante';
+  static const String gta = 'gta';
+  static const String vacinasProgramadas = 'vacinas-programadas';
+  static const String biosseguridade = 'biosseguridade';
+  static const String trilhaAuditoria = 'trilha-auditoria';
 
   // ── Financeiro ────────────────────────────────────────────────────────
   static const String financeiroResumo = 'financeiro-resumo';
@@ -78,6 +82,8 @@ class RouteNames {
   // ── Configuracoes ─────────────────────────────────────────────────────
   static const String configuracoes = 'configuracoes';
   static const String editarPerfil = 'editar-perfil';
+  static const String privacidade = 'privacidade';
+  static const String meusDados = 'meus-dados';
 
   // ── Notificacoes ────────────────────────────────────────────────────
   static const String notificacoes = 'notificacoes';

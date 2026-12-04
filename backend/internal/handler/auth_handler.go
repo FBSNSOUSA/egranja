@@ -7,6 +7,7 @@ import (
 
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
+	"github.com/FBSNSOUSA/egranja/backend/internal/privacidade"
 	"github.com/FBSNSOUSA/egranja/backend/internal/service"
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
@@ -133,6 +134,12 @@ func (h *AuthHandler) Logout(c *gin.Context) {
 func (h *AuthHandler) Register(c *gin.Context) {
 	var req dto.RegisterRequest
 	if !bindAndValidate(c, h.validate, &req) {
+		return
+	}
+	if req.AceitePrivacidadeVersao != privacidade.VersaoAviso {
+		dto.RespondError(c, http.StatusUnprocessableEntity, "AVISO_PRIVACIDADE_NAO_ACEITO",
+			"E preciso ler e aceitar a versao vigente do aviso de privacidade para criar a conta.",
+			dto.ErrorDetail{Field: "aceite_privacidade_versao", Message: "Informe a versao vigente do aviso (GET /privacidade/aviso)."})
 		return
 	}
 	result, err := h.authService.Register(req)

@@ -2,205 +2,152 @@ package handler
 
 import (
 	"encoding/json"
-	"fmt"
+	"log/slog"
 	"net/http"
 
-	"log/slog"
-
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
-	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
-	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
-	"github.com/FBSNSOUSA/egranja/backend/internal/service"
+	"github.com/FBSNSOUSA/egranja/backend/internal/model"
+	"github.com/FBSNSOUSA/egranja/backend/internal/trilha"
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 )
 
-// BlockchainHandler gerencia os endpoints de rastreabilidade blockchain.
+// BlockchainHandler expoe a trilha de auditoria do lote (D17). O nome do tipo
+// e historico; as rotas continuam em /lotes/:id/rastreabilidade/*.
 type BlockchainHandler struct {
-	blockchainService *service.BlockchainService
-	loteRepo          *repository.LoteRepository
-	colaboradorRepo   *repository.GranjaColaboradorRepository
-	logger            *slog.Logger
+	trilha *trilha.Service
+	logger *slog.Logger
 }
 
-// NewBlockchainHandler cria uma nova instancia de BlockchainHandler.
-func NewBlockchainHandler(blockchainService *service.BlockchainService, loteRepo *repository.LoteRepository, colaboradorRepo *repository.GranjaColaboradorRepository, logger *slog.Logger) *BlockchainHandler {
-	return &BlockchainHandler{
-		blockchainService: blockchainService,
-		loteRepo:          loteRepo,
-		colaboradorRepo:   colaboradorRepo,
-		logger:            logger,
+// NewBlockchainHandler cria o handler da trilha de auditoria.
+func NewBlockchainHandler(t *trilha.Service, logger *slog.Logger) *BlockchainHandler {
+	return &BlockchainHandler{trilha: t, logger: logger}
+}
+
+func problemasDTO(ps []trilha.Problema) []dto.TrilhaProblema {
+	out := make([]dto.TrilhaProblema, 0, len(ps))
+	for _, p := range ps {
+		out = append(out, dto.TrilhaProblema{Seq: p.Seq, Evento: p.Evento, Codigo: p.Codigo, Mensagem: p.Mensagem})
 	}
+	return out
+}
+
+func elosDTO(chains []model.RastreabilidadeChain) []dto.TrilhaItemResponse {
+	out := make([]dto.TrilhaItemResponse, 0, len(chains))
+	for _, ch := range chains {
+		out = append(out, dto.TrilhaItemResponse{
+			ID: ch.ID, Seq: ch.Seq, Evento: ch.Evento, Dados: ch.Dados,
+			HashAtual: ch.HashAtual, HashAnterior: ch.HashAnterior, CreatedAt: ch.CreatedAt,
+		})
+	}
+	return out
+}
+
+// montarCadeia le a trilha, verifica de verdade e monta a resposta.
+func montarCadeia(c *gin.Context, t *trilha.Service, loteID uuid.UUID) (*dto.TrilhaCadeiaResponse, error) {
+	res, chains, err := t.Verificar(c.Request.Context(), loteID)
+	if err != nil {
+		return nil, err
+	}
+	return &dto.TrilhaCadeiaResponse{
+		LoteID: loteID, Integra: res.Integra, TotalElos: res.TotalElos, Cadeia: elosDTO(chains),
+	}, nil
 }
 
 // GetRastreabilidade godoc
-// @Summary      Cadeia de rastreabilidade completa
-// @Description  Retorna a cadeia completa de rastreabilidade do lote com detalhes de blockchain
-// @Tags         blockchain
+// @Summary      Trilha de auditoria completa
+// @Tags         trilha
 // @Produce      json
 // @Security     BearerAuth
 // @Param        id path string true "ID do lote"
-// @Success      200 {object} dto.SuccessResponse{data=dto.BlockchainCadeiaResponse}
-// @Failure      404 {object} dto.ErrorResponse
+// @Success      200 {object} dto.SuccessResponse{data=dto.TrilhaCadeiaResponse}
 // @Router       /lotes/{id}/rastreabilidade/completa [get]
 func (h *BlockchainHandler) GetRastreabilidade(c *gin.Context) {
-	userID, ok := middleware.GetUserIDFromContext(c)
-	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
-		return
-	}
-
-	loteID, err := loteIDAutorizado(c, userID)
+	loteID, err := loteIDAutorizado(c, uuid.Nil)
 	if err != nil {
 		return
 	}
-
-	chains, integra, err := h.blockchainService.GetCadeia(loteID)
+	resp, err := montarCadeia(c, h.trilha, loteID)
 	if err != nil {
-		h.logger.Error("Erro ao buscar cadeia de rastreabilidade", slog.Any("error", err))
-		dto.RespondInternalError(c, "Erro ao buscar rastreabilidade.")
+		h.logger.Error("Erro ao buscar a trilha de auditoria", slog.Any("error", err))
+		dto.RespondInternalError(c, "Erro ao buscar a trilha de auditoria.")
 		return
 	}
-
-	response := dto.BlockchainCadeiaResponse{
-		LoteID:    loteID,
-		Integra:   integra,
-		TotalElos: len(chains),
-		Cadeia:    make([]dto.BlockchainItemResponse, 0, len(chains)),
-	}
-
-	for _, chain := range chains {
-		response.Cadeia = append(response.Cadeia, dto.BlockchainItemResponse{
-			ID:           chain.ID,
-			Evento:       chain.Evento,
-			Dados:        chain.Dados,
-			HashAtual:    chain.HashAtual,
-			HashAnterior: chain.HashAnterior,
-			CreatedAt:    chain.CreatedAt,
-		})
-	}
-
-	dto.RespondSuccess(c, http.StatusOK, response)
+	dto.RespondSuccess(c, http.StatusOK, resp)
 }
 
 // Verificar godoc
-// @Summary      Verificar integridade da cadeia
-// @Description  Verifica a integridade da cadeia de rastreabilidade do lote
-// @Tags         blockchain
+// @Summary      Verificar a integridade da trilha
+// @Description  Recalcula o SHA-256 de cada elo e confere o encadeamento, a sequencia e os dados.
+// @Tags         trilha
 // @Produce      json
 // @Security     BearerAuth
 // @Param        id path string true "ID do lote"
-// @Success      200 {object} dto.SuccessResponse{data=dto.VerificacaoIntegridadeResponse}
+// @Success      200 {object} dto.SuccessResponse{data=dto.TrilhaVerificacaoResponse}
 // @Router       /lotes/{id}/rastreabilidade/verificar [get]
 func (h *BlockchainHandler) Verificar(c *gin.Context) {
-	userID, ok := middleware.GetUserIDFromContext(c)
-	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
-		return
-	}
-
-	loteID, err := loteIDAutorizado(c, userID)
+	loteID, err := loteIDAutorizado(c, uuid.Nil)
 	if err != nil {
 		return
 	}
-
-	chains, integra, err := h.blockchainService.GetCadeia(loteID)
+	res, _, err := h.trilha.Verificar(c.Request.Context(), loteID)
 	if err != nil {
-		h.logger.Error("Erro ao verificar cadeia", slog.Any("error", err))
-		dto.RespondInternalError(c, "Erro ao verificar integridade.")
+		h.logger.Error("Erro ao verificar a trilha", slog.Any("error", err))
+		dto.RespondInternalError(c, "Erro ao verificar a integridade.")
 		return
 	}
-
-	errosIntegridade := make([]string, 0)
-
-	// Verificacao detalhada de encadeamento
-	for i := 1; i < len(chains); i++ {
-		if chains[i].HashAnterior == nil {
-			errosIntegridade = append(errosIntegridade,
-				fmt.Sprintf("Bloco %d (%s): hash anterior ausente", i, chains[i].Evento))
-		} else if *chains[i].HashAnterior != chains[i-1].HashAtual {
-			errosIntegridade = append(errosIntegridade,
-				fmt.Sprintf("Bloco %d (%s): hash anterior nao corresponde ao bloco %d", i, chains[i].Evento, i-1))
-		}
-	}
-
-	// Verificar hash de cada bloco
-	for i, chain := range chains {
-		hashRecalculado := chain.CalculaHash()
-		if hashRecalculado != chain.HashAtual {
-			errosIntegridade = append(errosIntegridade,
-				fmt.Sprintf("Bloco %d (%s): hash recalculado nao corresponde (dados podem ter sido alterados)", i, chain.Evento))
-		}
-	}
-
-	response := dto.VerificacaoIntegridadeResponse{
-		LoteID:    loteID,
-		Integra:   integra && len(errosIntegridade) == 0,
-		TotalElos: len(chains),
-		Erros:     errosIntegridade,
-	}
-
-	dto.RespondSuccess(c, http.StatusOK, response)
+	dto.RespondSuccess(c, http.StatusOK, dto.TrilhaVerificacaoResponse{
+		LoteID: loteID, Integra: res.Integra, TotalElos: res.TotalElos, HashFinal: res.HashFinal,
+		VerificadoEm: res.VerificadoEm, Problemas: problemasDTO(res.Problemas),
+	})
 }
 
 // Certificado godoc
-// @Summary      Certificado de rastreabilidade
-// @Description  Gera dados do certificado de rastreabilidade do lote
-// @Tags         blockchain
+// @Summary      Certificado da trilha de auditoria
+// @Description  Integridade verificada agora, com o que a trilha garante e o que nao garante.
+// @Tags         trilha
 // @Produce      json
 // @Security     BearerAuth
 // @Param        id path string true "ID do lote"
-// @Success      200 {object} dto.SuccessResponse{data=dto.CertificadoRastreabilidadeResponse}
+// @Success      200 {object} dto.SuccessResponse{data=dto.TrilhaCertificadoResponse}
 // @Router       /lotes/{id}/rastreabilidade/certificado [get]
 func (h *BlockchainHandler) Certificado(c *gin.Context) {
-	userID, ok := middleware.GetUserIDFromContext(c)
-	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
-		return
-	}
-
-	loteID, err := loteIDAutorizado(c, userID)
+	loteID, err := loteIDAutorizado(c, uuid.Nil)
 	if err != nil {
 		return
 	}
-
-	chains, integra, err := h.blockchainService.GetCadeia(loteID)
+	res, chains, err := h.trilha.Verificar(c.Request.Context(), loteID)
 	if err != nil {
-		h.logger.Error("Erro ao gerar certificado", slog.Any("error", err))
+		h.logger.Error("Erro ao gerar o certificado", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao gerar certificado.")
 		return
 	}
-
 	if len(chains) == 0 {
-		dto.RespondNotFound(c, "Nenhum evento de rastreabilidade registrado para este lote.")
+		dto.RespondNotFound(c, "Nenhum evento registrado na trilha deste lote.")
 		return
 	}
-
-	// Contagem por tipo de evento
-	resumo := make(map[string]int)
-	for _, chain := range chains {
-		resumo[chain.Evento]++
+	resumo := map[string]int{}
+	for _, ch := range chains {
+		resumo[ch.Evento]++
 	}
-
-	// QR code data: JSON com info essencial
-	qrData := map[string]interface{}{
-		"lote_id":    loteID,
-		"integra":    integra,
-		"total":      len(chains),
-		"hash_final": chains[len(chains)-1].HashAtual,
-	}
-	qrJSON, _ := json.Marshal(qrData)
-
-	response := dto.CertificadoRastreabilidadeResponse{
-		LoteID:         loteID,
-		Integra:        integra,
-		TotalEventos:   len(chains),
-		PrimeiroEvento: chains[0].CreatedAt,
-		UltimoEvento:   chains[len(chains)-1].CreatedAt,
-		HashRaiz:       chains[0].HashAtual,
-		HashFinal:      chains[len(chains)-1].HashAtual,
-		QRCodeData:     string(qrJSON),
-		Resumo:         resumo,
-	}
-
-	dto.RespondSuccess(c, http.StatusOK, response)
+	qr, _ := json.Marshal(map[string]interface{}{
+		"lote_id": loteID, "total": len(chains), "hash_final": res.HashFinal,
+		"integra": res.Integra, "verificado_em": res.VerificadoEm,
+	})
+	dto.RespondSuccess(c, http.StatusOK, dto.TrilhaCertificadoResponse{
+		LoteID: loteID, Tipo: "trilha_de_auditoria", Integra: res.Integra, VerificadoEm: res.VerificadoEm,
+		TotalEventos: len(chains), PrimeiroEvento: chains[0].CreatedAt, UltimoEvento: chains[len(chains)-1].CreatedAt,
+		HashRaiz: res.HashRaiz, HashFinal: res.HashFinal, QRCodeData: string(qr), Resumo: resumo,
+		AncoraExterna: false, Problemas: problemasDTO(res.Problemas),
+		Garantias: []string{
+			"Cada evento do lote tem um SHA-256 encadeado ao do evento anterior.",
+			"Alterar, remover ou reordenar um evento e detectado ao verificar a trilha.",
+			"A insercao e serializada: nao existem dois elos concorrentes para o mesmo ponto da cadeia.",
+		},
+		Limitacoes: []string{
+			"Garante integridade interna do registro. Nao e uma ancora externa: nao ha assinatura de terceiro nem carimbo de tempo independente.",
+			"Quem controla o banco de dados por completo poderia reescrever a cadeia inteira de forma consistente.",
+			"Este certificado nao substitui documentos oficiais, como a GTA emitida pelo orgao sanitario.",
+		},
+	})
 }

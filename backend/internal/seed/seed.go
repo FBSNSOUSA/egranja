@@ -20,8 +20,8 @@ import (
 	"github.com/FBSNSOUSA/egranja/backend/internal/benchmark"
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
-	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
-	"github.com/FBSNSOUSA/egranja/backend/internal/service"
+	"github.com/FBSNSOUSA/egranja/backend/internal/privacidade"
+	"github.com/FBSNSOUSA/egranja/backend/internal/trilha"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
@@ -126,7 +126,8 @@ func (s *seeder) run(cost int) error {
 		Tecnico.Email: "(49) 99900-0003", Visualizadora.Email: "(49) 99900-0004",
 	}
 	for _, c := range Todas() {
-		u := model.Usuario{Login: c.Email, Email: c.Email, Nome: c.Nome, Tipo: c.Tipo, Ativo: true, Telefone: tel[c.Email]}
+		aceite, versao := time.Now().UTC(), privacidade.VersaoAviso
+		u := model.Usuario{Login: c.Email, Email: c.Email, Nome: c.Nome, Tipo: c.Tipo, Ativo: true, Telefone: tel[c.Email], TermosVersao: &versao, TermosAceitosEm: &aceite}
 		if err := u.SetPassword(c.Senha, cost); err != nil {
 			return err
 		}
@@ -476,7 +477,7 @@ func (s *seeder) apoio(la, lb *model.Lote, gA, gB, pA, tec uuid.UUID) error {
 	}
 
 	// Trilha de auditoria: evento de alojamento dos lotes ativos (como faz o POST /lotes).
-	bc := service.NewBlockchainService(repository.NewRastreabilidadeRepository(s.tx), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	bc := trilha.New(s.tx, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	for _, l := range []*model.Lote{la, lb} {
 		if err := bc.RegistrarEvento(l.ID, "alojamento", map[string]interface{}{
 			"quantidade": l.Quantidade, "tipo": l.Tipo, "linhagem": l.Linhagem,

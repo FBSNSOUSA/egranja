@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import 'package:egranja_flutter/core/theme/app_colors.dart';
 import 'package:egranja_flutter/features/auth/presentation/providers/auth_provider.dart';
+import 'package:egranja_flutter/features/privacidade/presentation/providers/privacidade_provider.dart';
+import 'package:egranja_flutter/features/privacidade/presentation/widgets/aviso_privacidade_view.dart';
 
 /// Tela de registro de novo usuario do eGranja.
 ///
@@ -31,6 +33,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
   bool _isSubmitting = false;
+  bool _aceitouPrivacidade = false;
+  String? _erroAceite;
   String _tipoUsuario = 'produtor';
 
   @override
@@ -44,12 +48,33 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   }
 
   Future<void> _handleRegister() async {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+    final formOk = _formKey.currentState?.validate() ?? false;
+    if (!_aceitouPrivacidade) {
+      setState(() => _erroAceite =
+          'Para criar a conta, leia e aceite o aviso de privacidade.');
+      return;
+    }
+    if (!formOk) return;
 
     // Esconder teclado
     FocusScope.of(context).unfocus();
 
     setState(() => _isSubmitting = true);
+
+    // Versao vigente do aviso, lida do servidor (publica): e a que o usuario aceita.
+    final String versao;
+    try {
+      versao = (await ref.read(avisoPrivacidadeProvider.future)).versao;
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+          _erroAceite =
+              'Nao foi possivel carregar o aviso de privacidade. Verifique sua conexao.';
+        });
+      }
+      return;
+    }
 
     final message = await ref.read(authNotifierProvider.notifier).register(
           nome: _nomeController.text.trim(),
@@ -57,6 +82,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           telefone: _telefoneController.text.trim(),
           senha: _senhaController.text,
           tipo: _tipoUsuario,
+          aceitePrivacidadeVersao: versao,
         );
 
     if (mounted) {
@@ -362,6 +388,45 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 16,
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                      ),
+
+                    // ── Aceite do aviso de privacidade (D60) ──────────
+                    Semantics(
+                      label: 'Li e aceito o aviso de privacidade',
+                      child: CheckboxListTile(
+                        key: const Key('register_aceite_privacidade'),
+                        contentPadding: EdgeInsets.zero,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        value: _aceitouPrivacidade,
+                        onChanged: isLoading
+                            ? null
+                            : (v) => setState(() {
+                                  _aceitouPrivacidade = v ?? false;
+                                  if (_aceitouPrivacidade) _erroAceite = null;
+                                }),
+                        title: const Text('Li e aceito o aviso de privacidade'),
+                        subtitle: TextButton(
+                          key: const Key('register_ler_aviso'),
+                          style: TextButton.styleFrom(
+                            padding: EdgeInsets.zero,
+                            alignment: Alignment.centerLeft,
+                            minimumSize: const Size(48, 32),
+                          ),
+                          onPressed: () => mostrarAvisoPrivacidade(context),
+                          child: const Text('Ler o aviso de privacidade'),
+                        ),
+                      ),
+                    ),
+                    if (_erroAceite != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text(
+                          _erroAceite!,
+                          key: const Key('register_erro_aceite'),
+                          style: TextStyle(
                             color: Theme.of(context).colorScheme.error,
                           ),
                         ),
