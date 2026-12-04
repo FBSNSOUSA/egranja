@@ -30,6 +30,20 @@ func (a *API) Rotas(p *gin.RouterGroup, log *slog.Logger) {
 	p.GET("/lotes/:id/simulacoes", loteG, a.ListarSimulacoes)
 	p.POST("/lotes/:id/simulacoes", loteW, a.SalvarSimulacao)
 
+	// L3: tarefas da equipe e linha do tempo do lote
+	granjaR := az.GranjaParam(authz.Read, log)
+	granjaW := az.GranjaParam(authz.Write, log)
+	loteR := az.LoteParam(authz.Read, log)
+	tarefaGranja := func(act authz.Action) gin.HandlerFunc {
+		return az.ViaGranja(act, log, "SELECT granja_id FROM tarefas WHERE id = ? AND deleted_at IS NULL")
+	}
+	p.GET("/granjas/:id/tarefas", granjaR, a.ListarTarefas)
+	p.POST("/granjas/:id/tarefas", granjaW, a.CriarTarefa)
+	p.PATCH("/tarefas/:id", tarefaGranja(authz.Write), a.AtualizarTarefa)
+	p.DELETE("/tarefas/:id", tarefaGranja(authz.Write), a.ExcluirTarefa)
+	p.POST("/tarefas/:id/concluir", tarefaGranja(authz.Registro), a.ConcluirTarefaHTTP)
+	p.GET("/lotes/:id/linha-do-tempo", loteR, a.LinhaDoTempo)
+
 	// L4: pragas e roedores
 	pontoR := az.ViaGalpao(authz.Read, log, "SELECT galpao_id FROM pontos_controle_pragas WHERE id = ? AND deleted_at IS NULL")
 	pontoReg := az.ViaGalpao(authz.Registro, log, "SELECT galpao_id FROM pontos_controle_pragas WHERE id = ? AND deleted_at IS NULL")

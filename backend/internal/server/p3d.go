@@ -44,6 +44,11 @@ func (s *Server) startP3D() {
 		return
 	}
 	s.jobs = append(s.jobs,
+		periodic.Start("lembretes-tarefas", 4*time.Minute, 15*time.Minute, s.logger, func(ctx context.Context) {
+			if _, err := s.p3d.LembretesTarefas(ctx); err != nil {
+				s.logger.Error("falha nos lembretes de tarefas", "error", err)
+			}
+		}),
 		periodic.Start("lembretes-pragas", 3*time.Minute, 6*time.Hour, s.logger, func(ctx context.Context) {
 			if n, err := s.p3d.LembretesPragas(ctx); err != nil {
 				s.logger.Error("falha nos lembretes de pragas", "error", err)

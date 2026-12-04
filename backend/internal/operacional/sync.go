@@ -4,6 +4,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/FBSNSOUSA/egranja/backend/internal/authz"
 	"github.com/FBSNSOUSA/egranja/backend/internal/service"
 	"github.com/google/uuid"
 )
@@ -30,6 +31,19 @@ func paraRejeicao(a *service.ApplyCtx, err error) error {
 // RegistrarSync acrescenta as entidades de campo ao protocolo. Chamado na
 // montagem do servidor com o SyncService.Register.
 func RegistrarSync(reg func(service.SyncEntity)) {
+	reg(service.SyncEntity{
+		Name: SyncTarefa, Table: "tarefas", Parent: service.SyncParentGranja, ParentColumn: "granja_id",
+		Deletable: true, Registro: true,
+		Upsert: func(a *service.ApplyCtx) error {
+			var in TarefaInput
+			if err := a.Decode(&in); err != nil {
+				return err
+			}
+			// Operador (sem Write) so conclui tarefas; criar e editar e do dono e editor.
+			_, err := GravarTarefa(a.Tx, a.ParentID, &a.UserID, in, a.ID, &a.OpID, a.Exists, a.Decision.Can(authz.Write), time.Now())
+			return paraRejeicao(a, err)
+		},
+	})
 	reg(service.SyncEntity{
 		Name: SyncCloro, Table: "medicoes_cloro", Parent: service.SyncParentGalpao, ParentColumn: "galpao_id",
 		Deletable: true, Registro: true,

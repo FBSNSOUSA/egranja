@@ -192,6 +192,7 @@ type ApplyCtx struct {
 	Lote     *model.Lote   // pai autorizado, quando a entidade e filha de lote
 	Payload  json.RawMessage
 	UserID   uuid.UUID // usuario que enviou a operacao
+	Decision authz.Decision // papel do usuario na granja (preenchido pela autorizacao)
 
 	validate *validator.Validate
 	repo     *repository.SyncRepository
@@ -472,11 +473,11 @@ func (s *SyncService) authorize(ctx context.Context, userID uuid.UUID, spec *Syn
 	var err error
 	switch spec.Parent {
 	case SyncParentLote:
-		actx.Lote, _, err = s.az.Lote(ctx, userID, parentID, authz.Registro)
+		actx.Lote, actx.Decision, err = s.az.Lote(ctx, userID, parentID, authz.Registro)
 	case SyncParentGalpao:
-		actx.Galpao, _, err = s.az.Galpao(ctx, userID, parentID, spec.acao())
+		actx.Galpao, actx.Decision, err = s.az.Galpao(ctx, userID, parentID, spec.acao())
 	case SyncParentGranja, SyncParentNone:
-		_, _, err = s.az.Granja(ctx, userID, parentID, spec.acao())
+		_, actx.Decision, err = s.az.Granja(ctx, userID, parentID, spec.acao())
 	default:
 		err = fmt.Errorf("pai desconhecido para %s", spec.Name)
 	}
