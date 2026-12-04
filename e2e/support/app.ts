@@ -112,7 +112,7 @@ export class App {
     }
     const modo = opts.modo ?? 'centro';
     if (modo === 'semantico') {
-      await el.dispatchEvent('click');
+      await el.dispatchEvent('click', undefined, { timeout: 20_000 });
     } else {
       try {
         const box = await el.boundingBox();

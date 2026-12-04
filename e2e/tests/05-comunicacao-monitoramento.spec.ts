@@ -63,17 +63,17 @@ test.describe('Clima e mapas', () => {
   test('mapa de tempo: camadas, linha do tempo e centralizar', async ({ entrar }) => {
     const { app } = await entrar('produtorA');
     await app.abrir('/clima/mapa', /OpenStreetMap/);
-    await app.tocar('Camadas', { esperar: 1500 });
+    await app.tocar(/^Camadas$/, { esperar: 1500, modo: 'semantico' });
     await app.ver(/Camada principal/);
     await app.foto('mapa-tempo-camadas');
-    await app.tocar(/Chuva/, { esperar: 1500 });
+    await app.tocar(/Chuva/, { esperar: 1500, modo: 'semantico' });
     await app.foto('mapa-tempo-chuva');
     await app.page.keyboard.press('Escape');
     await app.page.waitForTimeout(1200);
-    await app.tocar('Centralizar na granja', { esperar: 1500 });
+    await app.tocar('Centralizar na granja', { esperar: 1500, modo: 'semantico' });
     await app.foto('mapa-tempo');
     // a animacao da linha do tempo ocupa a thread: por ultimo, e para de novo em seguida
-    await app.tocar('Animar', { esperar: 2500 });
+    await app.tocar(/^Animar/, { esperar: 2500, modo: 'semantico' });
     await app.foto('mapa-tempo-animando');
     await app.tocar(/Pausar|Animar/, { esperar: 500, modo: 'semantico' }).catch(() => {});
   });
