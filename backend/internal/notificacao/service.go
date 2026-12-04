@@ -408,3 +408,25 @@ func truncar(s string, n int) string {
 	}
 	return string(r[:n-1]) + "…"
 }
+
+// DestinatariosLote devolve quem acompanha a granja do lote: dono e
+// colaboradores ativos e, se incluirTecnicos, os tecnicos vinculados.
+func (s *Service) DestinatariosLote(ctx context.Context, loteID uuid.UUID, incluirTecnicos bool) ([]uuid.UUID, error) {
+	var rows []struct{ ID uuid.UUID }
+	err := s.db.WithContext(ctx).Raw(`
+		WITH g AS (SELECT gp.granja_id AS id FROM lotes l JOIN galpaos gp ON gp.id = l.galpao_id WHERE l.id = @l)
+		SELECT gr.usuario_id AS id FROM granjas gr JOIN g ON g.id = gr.id
+		UNION
+		SELECT gc.usuario_id AS id FROM granja_colaboradores gc
+		  JOIN g ON g.id = gc.granja_id JOIN usuarios u ON u.id = gc.usuario_id AND u.ativo
+		UNION
+		SELECT tp.tecnico_id AS id FROM granjas gr JOIN g ON g.id = gr.id
+		  JOIN tecnico_produtores tp ON tp.produtor_id = gr.usuario_id
+		  JOIN usuarios t ON t.id = tp.tecnico_id AND t.ativo AND t.tipo = 'tecnico'
+		 WHERE @tec`, map[string]interface{}{"l": loteID, "tec": incluirTecnicos}).Scan(&rows).Error
+	ids := make([]uuid.UUID, 0, len(rows))
+	for _, r := range rows {
+		ids = append(ids, r.ID)
+	}
+	return ids, err
+}

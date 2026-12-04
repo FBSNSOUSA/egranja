@@ -83,6 +83,7 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	iotGwH := handler.NewIoTGatewayHandler(s.IoT, cfg.MQTTTopicPrefix, log)
 	tipoRacaoH := handler.NewTipoRacaoHandler(r.tipoRacao, log)
 	wsH := handler.NewWSHandler(s.Hub, msgH, az, s.db, tickets, cfg.CORSOrigins, log)
+	s.alertas = alertaService
 	alertaH := handler.NewAlertaHandler(alertaService, r.lote, r.colaborador, log)
 	iotH := handler.NewIoTHandler(r.iot, r.galpao, r.colaborador, log)
 	climaH := handler.NewClimaHandler(s.clima, r.galpao, r.colaborador, log)

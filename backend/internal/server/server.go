@@ -50,6 +50,7 @@ type Server struct {
 	aiAdmin   *ai.Admin
 	wa        *service.WhatsappService
 	scheduler *service.SchedulerService
+	alertas   *service.AlertaService // P2-A, notificado pelo job da integracao
 	mqtt      *service.MQTTService
 
 	// P2-E: LGPD e sanidade
@@ -239,7 +240,7 @@ func (s *Server) StartBackground() {
 
 	sqlDB, _ := s.db.DB()
 	s.scheduler = service.NewSchedulerService(sqlDB, s.logger)
-	for _, j := range s.jobsP2C() {
+	for _, j := range append(s.jobsP2C(), s.jobsIntegracao()...) {
 		if err := s.scheduler.Registrar(j); err != nil {
 			s.logger.Error("job nao agendado", slog.Any("error", err))
 		}
