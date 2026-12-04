@@ -7,24 +7,33 @@ import (
 )
 
 // CreateMortalidadeRequest representa o payload de criacao de um registro de mortalidade.
+// causa: codigo da lista unica (model.CausasMortalidade, D25); rotulos antigos
+// ("Morte Subita", "Natural", "Descarte") sao aceitos e normalizados.
+// tipo: "morte" (padrao) ou "eliminacao"; causa "refugo" e sempre eliminacao.
 type CreateMortalidadeRequest struct {
 	Data       string  `json:"data" validate:"required"` // formato: YYYY-MM-DD
 	Quantidade int     `json:"quantidade" validate:"required,gt=0"`
-	Causa      string  `json:"causa,omitempty" validate:"omitempty,oneof=Indefinida Ascite 'Morte Subita' 'Problemas Locomotores' Refugo Onfalite Infecciosa Outra"`
+	Causa      string  `json:"causa,omitempty" validate:"omitempty,max=60"`
+	Tipo       string  `json:"tipo,omitempty" validate:"omitempty,oneof=morte eliminacao"`
 	Observacao *string `json:"observacao,omitempty"`
 	FotoURL    *string `json:"foto_url,omitempty"`
 }
 
 // MortalidadeResponse representa a resposta de um registro de mortalidade.
 type MortalidadeResponse struct {
-	ID         uuid.UUID  `json:"id"`
-	LoteID     uuid.UUID  `json:"lote_id"`
-	Data       time.Time  `json:"data"`
-	Quantidade int        `json:"quantidade"`
-	Causa      string     `json:"causa"`
-	Observacao *string    `json:"observacao,omitempty"`
-	FotoURL    *string    `json:"foto_url,omitempty"`
-	CreatedAt  time.Time  `json:"created_at"`
+	ID         uuid.UUID `json:"id"`
+	LoteID     uuid.UUID `json:"lote_id"`
+	Data       time.Time `json:"data"`
+	Quantidade int       `json:"quantidade"`
+	Tipo       string    `json:"tipo"`
+	Causa      string    `json:"causa"`
+	Observacao *string   `json:"observacao,omitempty"`
+	FotoURL    *string   `json:"foto_url,omitempty"`
+	CreatedAt  time.Time `json:"created_at"`
+	// So no POST: baixas do dia sobre as vivas no inicio do dia e se passou de
+	// 0,5% (§4.8: o app exibe o alerta depois de salvar).
+	PercentualDia *float64 `json:"percentual_dia,omitempty"`
+	AlertaDia     bool     `json:"alerta_dia,omitempty"`
 }
 
 // MortalidadeResumoResponse representa o resumo de mortalidade de um lote.

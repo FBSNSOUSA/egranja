@@ -11,6 +11,7 @@ import (
 	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
+	"github.com/FBSNSOUSA/egranja/backend/internal/service"
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
 )
@@ -21,6 +22,7 @@ type RacaoHandler struct {
 	loteRepo *repository.LoteRepository
 	validate *validator.Validate
 	logger   *slog.Logger
+	dominio  *service.IndicadoresService
 }
 
 // NewRacaoHandler cria uma nova instancia de RacaoHandler.
@@ -135,6 +137,14 @@ func (h *RacaoHandler) CreateReceipt(c *gin.Context) {
 	dataRecebimento, err := time.Parse("2006-01-02", req.DataRecebimento)
 	if err != nil {
 		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Data invalida. Use formato YYYY-MM-DD.")
+		return
+	}
+	if req.Origem == "sobra_final" {
+		// A sobra e lancada pelo fechamento do lote (D22), nunca avulsa.
+		dto.RespondError(c, http.StatusUnprocessableEntity, dto.CodeValidation, "A sobra final e registrada ao finalizar o lote.")
+		return
+	}
+	if !validarRegistro(c, h.dominio, lote, dataRecebimento, h.logger) {
 		return
 	}
 
@@ -268,6 +278,9 @@ func (h *RacaoHandler) CreateConsumption(c *gin.Context) {
 		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Data invalida. Use formato YYYY-MM-DD.")
 		return
 	}
+	if !validarRegistro(c, h.dominio, lote, data, h.logger) {
+		return
+	}
 
 	consumption := model.FeedConsumption{
 		LoteID:       lote.ID,
@@ -313,30 +326,28 @@ func (h *RacaoHandler) Saldo(c *gin.Context) {
 		return
 	}
 
-	recebido, consumido, err := h.feedRepo.SaldoAtual(lote.ID)
+	if h.dominio == nil {
+		dto.RespondInternalError(c, "Servico de indicadores indisponivel.")
+		return
+	}
+	// D28 / DOM-009: dias de estoque pelo consumo medio dos ultimos 3 dias.
+	ind, err := h.dominio.Calcular(lote)
 	if err != nil {
 		h.logger.Error("Erro ao calcular saldo de racao", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao calcular saldo de racao.")
 		return
 	}
-
-	saldo := recebido - consumido
-
-	resp := dto.SaldoRacaoResponse{
-		RecebidoTotalKg: recebido,
-		ConsumoTotalKg:  consumido,
-		SaldoKg:         saldo,
-	}
-
-	// Estimar dias restantes
-	diasDeVida := lote.DiasDeVida()
-	if diasDeVida > 0 && consumido > 0 {
-		consumoMedioDiario := consumido / float64(diasDeVida)
-		if consumoMedioDiario > 0 {
-			dias := saldo / consumoMedioDiario
-			resp.DiasEstoqueRestante = &dias
+	val := func(p *float64) float64 {
+		if p == nil {
+			return 0
 		}
+		return *p
 	}
-
+	resp := dto.SaldoRacaoResponse{
+		RecebidoTotalKg:     val(ind.RecebidoTotalRacaoKg),
+		ConsumoTotalKg:      val(ind.ConsumoTotalRacaoKg),
+		SaldoKg:             val(ind.SaldoRacaoKg),
+		DiasEstoqueRestante: ind.DiasEstoqueRacao,
+	}
 	dto.RespondSuccess(c, http.StatusOK, resp)
 }

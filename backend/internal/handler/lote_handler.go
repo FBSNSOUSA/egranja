@@ -185,6 +185,13 @@ func (h *LoteHandler) Create(c *gin.Context) {
 		})
 	}
 
+	// D22: sobra do lote anterior do galpao marcada para transferencia.
+	if h.indicadores != nil {
+		if _, err := h.indicadores.TransferirSobraPendente(&lote); err != nil {
+			h.logger.Error("Erro ao transferir sobra do lote anterior", slog.Any("error", err))
+		}
+	}
+
 	// Recarregar com galpao
 	lote.Galpao = *galpao
 
@@ -243,7 +250,7 @@ func (h *LoteHandler) Finalizar(c *gin.Context) {
 	}
 
 	if !lote.IsAtivo() {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Lote ja foi finalizado.")
+		dto.RespondError(c, http.StatusConflict, service.CodeLoteFinalizado, "Lote ja foi finalizado.")
 		return
 	}
 
@@ -254,38 +261,52 @@ func (h *LoteHandler) Finalizar(c *gin.Context) {
 	}
 
 	if err := h.validate.Struct(req); err != nil {
+		var validationErrors validator.ValidationErrors
+		if errors.As(err, &validationErrors) {
+			details := make([]dto.ErrorDetail, 0, len(validationErrors))
+			for _, fe := range validationErrors {
+				details = append(details, dto.ErrorDetail{Field: fe.Field(), Message: translateValidationError(fe)})
+			}
+			dto.RespondValidationError(c, details)
+			return
+		}
 		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Erro de validacao.")
 		return
 	}
 
-	dataFinalizacao, err := time.Parse("2006-01-02", req.DataFinalizacao)
+	// D22/D26/GO-005: tudo numa transacao no service (sobra, snapshot,
+	// carencia, alertas e transferencia da sobra).
+	res, err := h.indicadores.FinalizarLote(lote, req, userID)
 	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Data de finalizacao invalida.")
+		if !respondErroDominio(c, err) {
+			h.logger.Error("Erro ao finalizar lote", slog.Any("error", err))
+			dto.RespondInternalError(c, "Erro ao finalizar lote.")
+		}
 		return
 	}
+	f := res.Fechamento
 
-	lote.Status = "finalizado"
-	lote.DataFinalizacao = &dataFinalizacao
-	lote.AvesEntregues = &req.AvesEntregues
-	lote.PesoTotalEntregue = &req.PesoTotalEntregue
-
-	if err := h.loteRepo.Update(lote); err != nil {
-		h.logger.Error("Erro ao finalizar lote", slog.Any("error", err))
-		dto.RespondInternalError(c, "Erro ao finalizar lote.")
-		return
-	}
-
-	// Registrar na cadeia de rastreabilidade
+	// Trilha de auditoria: evento de finalizacao com os indicadores oficiais (REQ-018).
 	if h.blockchain != nil {
 		_ = h.blockchain.RegistrarEvento(lote.ID, "finalizacao", map[string]interface{}{
-			"data_finalizacao":    dataFinalizacao.Format("2006-01-02"),
-			"aves_entregues":      req.AvesEntregues,
-			"peso_total_entregue": req.PesoTotalEntregue,
+			"data_finalizacao":  f.DataFechamento.Format("2006-01-02"),
+			"aves_entregues":    f.AvesEntregues,
+			"peso_entregue_g":   f.PesoEntregueG,
+			"mortalidade":       f.MortalidadeRegistrada,
+			"viabilidade_pct":   f.ViabilidadePct,
+			"ca":                f.CA,
+			"iep":               f.IEP,
+			"sobra_racao_kg":    f.SobraRacaoKg,
+			"abate_em_carencia": f.CarenciaJustificativa != nil,
 		})
 	}
 
-	resp := h.buildLoteResponse(lote)
-	dto.RespondSuccess(c, http.StatusOK, resp)
+	res.Lote.Galpao = lote.Galpao
+	dto.RespondSuccess(c, http.StatusOK, gin.H{
+		"lote":                   h.buildLoteResponse(res.Lote),
+		"fechamento":             f,
+		"sobra_transferida_para": res.SobraTransferidaPara,
+	})
 }
 
 // buildLoteResponse constroi a resposta de um lote.
@@ -302,8 +323,10 @@ func (h *LoteHandler) buildLoteResponse(lote *model.Lote) dto.LoteResponse {
 		Linhagem:          lote.Linhagem,
 		PesoInicialG:      lote.PesoInicialG,
 		Status:            lote.Status,
-		DiasDeVida:        lote.DiasDeVida(),
+		DiasDeVida:        lote.DiasDeVidaEm(time.Now(), h.indicadores.Fuso(lote)), // D27
 		DataFinalizacao:   lote.DataFinalizacao,
+		AvesEntregues:     lote.AvesEntregues,
+		PesoEntregueG:     lote.PesoEntregueG,
 		CreatedAt:         lote.CreatedAt,
 		UpdatedAt:         lote.UpdatedAt,
 	}

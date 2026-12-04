@@ -23,6 +23,7 @@ type MortalidadeHandler struct {
 	blockchain      *service.BlockchainService
 	validate        *validator.Validate
 	logger          *slog.Logger
+	dominio         *service.IndicadoresService
 }
 
 // NewMortalidadeHandler cria uma nova instancia de MortalidadeHandler.
@@ -91,6 +92,7 @@ func (h *MortalidadeHandler) List(c *gin.Context) {
 			LoteID:     m.LoteID,
 			Data:       m.Data,
 			Quantidade: m.Quantidade,
+			Tipo:       m.Tipo,
 			Causa:      m.Causa,
 			Observacao: m.Observacao,
 			FotoURL:    m.FotoURL,
@@ -154,16 +156,40 @@ func (h *MortalidadeHandler) Create(c *gin.Context) {
 		return
 	}
 
+	// D25 / DOM-006: lista unica de causas; rotulos antigos sao normalizados.
+	causa, ok := model.NormalizarCausa(req.Causa)
+	if !ok {
+		codigos := make([]string, 0, len(model.CausasMortalidade))
+		for _, cm := range model.CausasMortalidade {
+			codigos = append(codigos, cm.Codigo)
+		}
+		dto.RespondErrorDetails(c, http.StatusUnprocessableEntity, service.CodeCausaInvalida,
+			"Causa de mortalidade invalida.", map[string]interface{}{"causas": codigos})
+		return
+	}
+	tipo := model.BaixaMorte
+	if req.Tipo == model.BaixaEliminacao || causa == model.CausaRefugo {
+		tipo = model.BaixaEliminacao
+	}
+
+	if h.dominio != nil {
+		if err := h.dominio.ValidarMortalidade(lote, data, req.Quantidade); err != nil {
+			if !respondErroDominio(c, err) {
+				h.logger.Error("Erro ao validar mortalidade", slog.Any("error", err))
+				dto.RespondInternalError(c, "Erro ao validar o registro.")
+			}
+			return
+		}
+	}
+
 	mortalidade := model.Mortalidade{
 		LoteID:     lote.ID,
 		Data:       data,
 		Quantidade: req.Quantidade,
-		Causa:      req.Causa,
+		Tipo:       tipo,
+		Causa:      causa,
 		Observacao: req.Observacao,
 		FotoURL:    req.FotoURL,
-	}
-	if mortalidade.Causa == "" {
-		mortalidade.Causa = "Indefinida"
 	}
 
 	if err := h.mortalidadeRepo.Create(&mortalidade); err != nil {
@@ -186,10 +212,17 @@ func (h *MortalidadeHandler) Create(c *gin.Context) {
 		LoteID:     mortalidade.LoteID,
 		Data:       mortalidade.Data,
 		Quantidade: mortalidade.Quantidade,
+		Tipo:       mortalidade.Tipo,
 		Causa:      mortalidade.Causa,
 		Observacao: mortalidade.Observacao,
 		FotoURL:    mortalidade.FotoURL,
 		CreatedAt:  mortalidade.CreatedAt,
+	}
+	if h.dominio != nil {
+		if pct, err := h.dominio.PercentualBaixasDia(lote, data); err == nil && pct != nil {
+			resp.PercentualDia = pct
+			resp.AlertaDia = *pct > service.LimiteMortalidadeDiaPct
+		}
 	}
 
 	dto.RespondSuccess(c, http.StatusCreated, resp)
