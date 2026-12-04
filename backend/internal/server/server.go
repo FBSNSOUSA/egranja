@@ -14,6 +14,7 @@ import (
 	"github.com/FBSNSOUSA/egranja/backend/internal/config"
 	"github.com/FBSNSOUSA/egranja/backend/internal/consentimento"
 	"github.com/FBSNSOUSA/egranja/backend/internal/database"
+	"github.com/FBSNSOUSA/egranja/backend/internal/mapa"
 	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
 	"github.com/FBSNSOUSA/egranja/backend/internal/notificacao"
 	"github.com/FBSNSOUSA/egranja/backend/internal/periodic"
@@ -58,6 +59,7 @@ type Server struct {
 	consentimento *consentimento.Service
 	retencao      *privacidade.Retencao
 	jobs          []*periodic.Job
+	mapa          *mapa.Modulo // P3-A (mapa.go)
 }
 
 // deps sao as integracoes externas (substituiveis nos testes).
@@ -240,7 +242,7 @@ func (s *Server) StartBackground() {
 
 	sqlDB, _ := s.db.DB()
 	s.scheduler = service.NewSchedulerService(sqlDB, s.logger)
-	for _, j := range append(s.jobsP2C(), s.jobsIntegracao()...) {
+	for _, j := range append(append(s.jobsP2C(), s.jobsIntegracao()...), s.jobsMapa()...) {
 		if err := s.scheduler.Registrar(j); err != nil {
 			s.logger.Error("job nao agendado", slog.Any("error", err))
 		}
