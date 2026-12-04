@@ -249,6 +249,7 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	l.GET("/alertas", loteR, alertaH.ListByLote)
 	l.GET("/alertas/historico", loteR, alertaH.Historico)
 	s.whatsappRoutes(router, p, adm, l, loteR, loteW) // P2-D (whatsapp.go)
+	s.mapaRoutes(router, p, granjaR)                  // P3-A (mapa.go)
 	l.GET("/vacinacoes", loteR, sanH.ListVacinacoes)
 	l.POST("/vacinacoes", loteW, sanH.CreateVacinacao)
 	l.GET("/medicamentos", loteR, sanH.ListMedicamentos)
