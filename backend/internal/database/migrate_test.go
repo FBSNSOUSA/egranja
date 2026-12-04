@@ -27,7 +27,8 @@ func TestExpectedVersion(t *testing.T) {
 	v, err := database.ExpectedVersion()
 	require.NoError(t, err)
 	assert.GreaterOrEqual(t, v, uint(2))
-	assert.Less(t, v, uint(100), "P1-A usa apenas a faixa 000001-000099")
+	// P2-E usa 000500-000599, entao a versao esperada passa de 500.
+	assert.GreaterOrEqual(t, v, uint(503))
 }
 
 // DB-001 / DB-002: todo campo de todo model existe no banco criado pelas
