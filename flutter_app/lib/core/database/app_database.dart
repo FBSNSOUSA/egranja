@@ -1,53 +1,98 @@
-/// Drift database definition for eGranja.
+/// Banco local Drift do eGranja (offline-first, P2-B).
 ///
-/// Defines all 12 local tables that mirror the backend PostgreSQL schema,
-/// plus a sync_queue table for offline operation queue.
-///
-/// Tables use integer auto-increment primary keys locally and nullable
-/// server_id (text) for mapping to backend UUIDs after synchronization.
+/// - [LocalRecords]: cópia local de cada registro sincronizável, guardada
+///   como o JSON do protocolo (`docs/sync.md`). O id é o UUID definitivo,
+///   gerado no aparelho quando o registro nasce offline (SYNC-004/007).
+///   Cada linha pertence a um usuário (SYNC-011).
+/// - [SyncOutbox]: fila de operações a enviar (`op_id`, retry com backoff,
+///   rejeição permanente visível). Gravada na MESMA transação do registro.
+/// - [SyncMeta]: cursor do pull e id do aparelho.
+/// - [Pesagens]/[PesagemItems]: rascunho da pesagem ave a ave em andamento.
 library;
 
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
-import 'daos/benchmarks_dao.dart';
-import 'daos/checklists_dao.dart';
-import 'daos/feed_consumptions_dao.dart';
-import 'daos/feed_receipts_dao.dart';
-import 'daos/galpaos_dao.dart';
-import 'daos/lotes_dao.dart';
-import 'daos/mensagens_dao.dart';
-import 'daos/mortalidades_dao.dart';
 import 'daos/pesagens_dao.dart';
-import 'daos/sync_queue_dao.dart';
-import 'daos/water_consumptions_dao.dart';
 
 part 'app_database.g.dart';
 
 // ============================================================================
-// TABLE DEFINITIONS
+// SYNC
 // ============================================================================
 
-/// Lotes de aves — tabela principal.
-class Lotes extends Table {
-  IntColumn get id => integer().autoIncrement()();
-  TextColumn get serverId => text().nullable()();
+/// Registro sincronizável no aparelho.
+@DataClassName('LocalRecord')
+class LocalRecords extends Table {
+  /// Dono da cópia local (o mesmo aparelho pode ter mais de um usuário).
   TextColumn get usuarioId => text()();
-  TextColumn get galpaoId => text()();
-  TextColumn get galpaoNome => text().nullable()();
-  DateTimeColumn get dataAlojamento => dateTime()();
-  DateTimeColumn get dataPrevistaAbate => dateTime()();
-  IntColumn get quantidade => integer()();
-  TextColumn get tipo => text()();
-  TextColumn get linhagem => text().nullable()();
-  RealColumn get pesoInicialG => real()();
-  TextColumn get status => text().withDefault(const Constant('ativo'))();
-  DateTimeColumn get dataFinalizacao => dateTime().nullable()();
-  DateTimeColumn get createdAt => dateTime()();
-  DateTimeColumn get updatedAt => dateTime()();
+
+  /// Entidade do protocolo (`mortalidade`, `lote`...).
+  TextColumn get entity => text()();
+
+  /// UUID do registro (definitivo, igual no servidor).
+  TextColumn get id => text()();
+
+  /// Id do pai (granja do galpão, galpão do lote, lote do registro diário).
+  TextColumn get parentId => text().nullable()();
+
+  /// Registro no formato do protocolo (as colunas do servidor).
+  TextColumn get dataJson => text()();
+
+  /// `updated_at` do servidor que o aparelho conhece (base para editar).
+  TextColumn get serverVersion => text().nullable()();
+
+  /// `synced`, `pending` (aguardando envio) ou `error` (recusado).
+  TextColumn get syncStatus => text().withDefault(const Constant('synced'))();
+
+  DateTimeColumn get updatedAtLocal => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {usuarioId, entity, id};
 }
 
-/// Pesagens semanais do lote.
+/// Operação pendente de envio (outbox).
+@DataClassName('OutboxOp')
+class SyncOutbox extends Table {
+  /// Ordem de criação (o envio respeita a ordem causal).
+  IntColumn get seq => integer().autoIncrement()();
+  TextColumn get opId => text().unique()();
+  TextColumn get usuarioId => text()();
+  TextColumn get entity => text()();
+  TextColumn get entityId => text()();
+  TextColumn get parentId => text().nullable()();
+
+  /// `upsert` ou `delete`.
+  TextColumn get action => text()();
+  TextColumn get payloadJson => text().nullable()();
+  TextColumn get baseVersion => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  /// `pending` (envia quando [nextAttemptAt] passar) ou `rejected`
+  /// (recusa permanente: fica visível até o usuário descartar).
+  TextColumn get status => text().withDefault(const Constant('pending'))();
+  IntColumn get attempts => integer().withDefault(const Constant(0))();
+  DateTimeColumn get nextAttemptAt => dateTime().nullable()();
+  TextColumn get lastErrorCode => text().nullable()();
+  TextColumn get lastErrorMessage => text().nullable()();
+}
+
+/// Metadados do sync por usuário (`*` = do aparelho).
+@DataClassName('SyncMetaEntry')
+class SyncMeta extends Table {
+  TextColumn get usuarioId => text()();
+  TextColumn get key => text()();
+  TextColumn get value => text()();
+
+  @override
+  Set<Column> get primaryKey => {usuarioId, key};
+}
+
+// ============================================================================
+// RASCUNHO DA PESAGEM
+// ============================================================================
+
+/// Rascunho da pesagem em andamento (antes de salvar).
 class Pesagens extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get serverId => text().nullable()();
@@ -58,15 +103,9 @@ class Pesagens extends Table {
   RealColumn get pesoMedio => real()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
-
-  @override
-  List<Set<Column>> get uniqueKeys => [];
-
-  @override
-  List<String> get customConstraints => [];
 }
 
-/// Itens (amostras) de uma pesagem.
+/// Amostras do rascunho da pesagem.
 class PesagemItems extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get serverId => text().nullable()();
@@ -77,174 +116,53 @@ class PesagemItems extends Table {
   DateTimeColumn get createdAt => dateTime()();
 }
 
-/// Registro diario de mortalidade.
-class Mortalidades extends Table {
-  IntColumn get id => integer().autoIncrement()();
-  TextColumn get serverId => text().nullable()();
-  TextColumn get loteId => text()();
-  DateTimeColumn get data => dateTime()();
-  IntColumn get quantidade => integer()();
-  TextColumn get causa => text()();
-  TextColumn get observacao => text().nullable()();
-  TextColumn get fotoUrl => text().nullable()();
-  DateTimeColumn get createdAt => dateTime()();
-  DateTimeColumn get updatedAt => dateTime()();
-}
-
-/// Recebimentos de racao (entradas de estoque).
-class FeedReceipts extends Table {
-  IntColumn get id => integer().autoIncrement()();
-  TextColumn get serverId => text().nullable()();
-  TextColumn get loteId => text()();
-  TextColumn get tipoRacaoId => text().nullable()();
-  TextColumn get tipoRacaoNome => text().nullable()();
-  RealColumn get quantidadeKg => real()();
-  DateTimeColumn get dataRecebimento => dateTime()();
-  TextColumn get fornecedor => text().nullable()();
-  TextColumn get loteRacao => text().nullable()();
-  TextColumn get origem => text().withDefault(const Constant('compra'))();
-  DateTimeColumn get createdAt => dateTime()();
-  DateTimeColumn get updatedAt => dateTime()();
-}
-
-/// Consumo diario de racao.
-class FeedConsumptions extends Table {
-  IntColumn get id => integer().autoIncrement()();
-  TextColumn get serverId => text().nullable()();
-  TextColumn get loteId => text()();
-  DateTimeColumn get data => dateTime()();
-  RealColumn get quantidadeKg => real()();
-  DateTimeColumn get createdAt => dateTime()();
-  DateTimeColumn get updatedAt => dateTime()();
-}
-
-/// Consumo diario de agua (litros).
-class WaterConsumptions extends Table {
-  IntColumn get id => integer().autoIncrement()();
-  TextColumn get serverId => text().nullable()();
-  TextColumn get loteId => text()();
-  DateTimeColumn get data => dateTime()();
-  RealColumn get quantidadeLitros => real()();
-  DateTimeColumn get createdAt => dateTime()();
-  DateTimeColumn get updatedAt => dateTime()();
-}
-
-/// Checklist diario de manejo.
-class Checklists extends Table {
-  IntColumn get id => integer().autoIncrement()();
-  TextColumn get serverId => text().nullable()();
-  TextColumn get loteId => text()();
-  DateTimeColumn get data => dateTime()();
-  TextColumn get itensJson => text()();
-  BoolColumn get completado => boolean().withDefault(const Constant(false))();
-  DateTimeColumn get createdAt => dateTime()();
-  DateTimeColumn get updatedAt => dateTime()();
-}
-
-/// Mensagens do chat produtor-tecnico.
-class Mensagens extends Table {
-  IntColumn get id => integer().autoIncrement()();
-  TextColumn get serverId => text().nullable()();
-  TextColumn get loteId => text()();
-  TextColumn get remetenteId => text()();
-  TextColumn get remetenteNome => text().nullable()();
-  TextColumn get tipo => text()();
-  TextColumn get conteudo => text().nullable()();
-  TextColumn get midiaUrl => text().nullable()();
-  TextColumn get midiaThumbnailUrl => text().nullable()();
-  BoolColumn get lida => boolean().withDefault(const Constant(false))();
-  DateTimeColumn get createdAt => dateTime()();
-}
-
-/// Galpoes do usuario.
-class Galpaos extends Table {
-  IntColumn get id => integer().autoIncrement()();
-  TextColumn get serverId => text().nullable()();
-  TextColumn get usuarioId => text()();
-  TextColumn get nome => text()();
-  IntColumn get capacidade => integer()();
-  RealColumn get latitude => real().nullable()();
-  RealColumn get longitude => real().nullable()();
-  RealColumn get orientacaoGraus => real().nullable()();
-  RealColumn get comprimentoM => real().nullable()();
-  RealColumn get larguraM => real().nullable()();
-  TextColumn get tipoVentilacao => text().nullable()();
-  TextColumn get ladoCortinas => text().nullable()();
-  DateTimeColumn get createdAt => dateTime()();
-  DateTimeColumn get updatedAt => dateTime()();
-}
-
-/// Benchmarks de linhagem (Cobb 500, Ross 308, etc.).
-class BenchmarksLinhagem extends Table {
-  IntColumn get id => integer().autoIncrement()();
-  TextColumn get serverId => text().nullable()();
-  TextColumn get linhagem => text()();
-  IntColumn get dia => integer()();
-  RealColumn get pesoG => real()();
-  RealColumn get consumoAcumG => real().nullable()();
-  RealColumn get ca => real().nullable()();
-  RealColumn get gpdG => real().nullable()();
-}
-
-/// Fila de operacoes pendentes para sincronizacao offline.
-class SyncQueueEntries extends Table {
-  IntColumn get id => integer().autoIncrement()();
-  TextColumn get method => text()();
-  TextColumn get url => text()();
-  TextColumn get dataJson => text().nullable()();
-  DateTimeColumn get createdAt => dateTime()();
-  TextColumn get status => text().withDefault(const Constant('pending'))();
-}
-
 // ============================================================================
 // DATABASE
 // ============================================================================
 
 @DriftDatabase(
-  tables: [
-    Lotes,
-    Pesagens,
-    PesagemItems,
-    Mortalidades,
-    FeedReceipts,
-    FeedConsumptions,
-    WaterConsumptions,
-    Checklists,
-    Mensagens,
-    Galpaos,
-    BenchmarksLinhagem,
-    SyncQueueEntries,
-  ],
-  daos: [
-    LotesDao,
-    PesagensDao,
-    MortalidadesDao,
-    FeedReceiptsDao,
-    FeedConsumptionsDao,
-    WaterConsumptionsDao,
-    ChecklistsDao,
-    MensagensDao,
-    GalpaosDao,
-    BenchmarksDao,
-    SyncQueueDao,
-  ],
+  tables: [LocalRecords, SyncOutbox, SyncMeta, Pesagens, PesagemItems],
+  daos: [PesagensDao],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
-  /// Constructor for testing with a custom query executor.
+  /// Construtor para testes (ex.: `NativeDatabase.memory()`).
   AppDatabase.forTesting(super.executor);
 
+  /// v1: 12 tabelas espelho com PK inteira e fila por URL (nunca usadas
+  /// em campo, D70). v2: armazenamento por entidade + outbox (P2-B).
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-        onCreate: (Migrator m) async {
-          await m.createAll();
-        },
+        onCreate: (Migrator m) => m.createAll(),
         onUpgrade: (Migrator m, int from, int to) async {
-          // Future migrations go here.
+          if (from < 2) {
+            // Tabelas da v1 sem uso real: o aparelho volta a ser preenchido
+            // pelo pull. O rascunho da pesagem (pesagens) é preservado.
+            for (final t in const [
+              'lotes', 'mortalidades', 'feed_receipts', 'feed_consumptions',
+              'water_consumptions', 'checklists', 'mensagens', 'galpaos',
+              'benchmarks_linhagem', 'sync_queue_entries',
+            ]) {
+              await customStatement('DROP TABLE IF EXISTS $t');
+            }
+            await m.createTable(localRecords);
+            await m.createTable(syncOutbox);
+            await m.createTable(syncMeta);
+          }
+        },
+        beforeOpen: (details) async {
+          await customStatement(
+            'CREATE INDEX IF NOT EXISTS idx_local_records_parent '
+            'ON local_records (usuario_id, entity, parent_id)',
+          );
+          await customStatement(
+            'CREATE INDEX IF NOT EXISTS idx_sync_outbox_user '
+            'ON sync_outbox (usuario_id, status, seq)',
+          );
         },
       );
 }
