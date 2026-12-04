@@ -55,3 +55,20 @@ func TestNotificadorAdmins(t *testing.T) {
 	assert.EqualValues(t, 1, e.count(`SELECT count(*) FROM notificacoes WHERE usuario_id = ? AND tipo = 'ia'`, admin))
 	assert.Zero(t, e.count(`SELECT count(*) FROM notificacoes WHERE usuario_id = ? AND tipo = 'ia'`, produtor))
 }
+
+// Retencao do log do sync (P2-B): sync_ops e sync_conflicts com mais de 90 dias.
+func TestRetencaoSync(t *testing.T) {
+	e := newEnv(t)
+	u := e.seed.Usuarios[seed.Produtor1.Email]
+	velho, novo := time.Now().AddDate(0, 0, -91), time.Now().AddDate(0, 0, -10)
+	for _, ts := range []time.Time{velho, novo} {
+		require.NoError(t, e.db.Exec(`INSERT INTO sync_ops (op_id, usuario_id, entity, entity_id, action, received_at)
+			VALUES (gen_random_uuid(), ?, 'mortalidade', gen_random_uuid(), 'upsert', ?)`, u, ts).Error)
+		require.NoError(t, e.db.Exec(`INSERT INTO sync_conflicts (op_id, usuario_id, entity, entity_id, server_version, resolution, overwritten, created_at)
+			VALUES (gen_random_uuid(), ?, 'mortalidade', gen_random_uuid(), now(), 'lww', '{}', ?)`, u, ts).Error)
+	}
+	e.srv.Retencao().Executar(context.Background(), time.Now())
+	assert.EqualValues(t, 1, e.count(`SELECT count(*) FROM sync_ops WHERE usuario_id = ?`, u))
+	assert.EqualValues(t, 1, e.count(`SELECT count(*) FROM sync_conflicts WHERE usuario_id = ?`, u))
+	assert.Zero(t, e.count(`SELECT count(*) FROM sync_ops WHERE received_at < now() - interval '90 days'`))
+}

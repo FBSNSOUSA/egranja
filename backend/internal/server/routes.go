@@ -37,6 +37,7 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	s.retencao = privacidade.NewRetencao(s.db, politicaRetencao(cfg), log).ComMidia(s.Midias)
 	s.retencao.Registrar(expurgadorMidias(s.Midias))
 	s.retencao.Registrar(expurgadorMidiasIA(s.Midias))
+	s.registrarRetencaoSync() // P2-B (integracao.go)
 	relatorioService := service.NewRelatorioService(
 		r.lote, r.mortalidade, r.pesagem, r.feed, r.water,
 		r.custo, r.remuneracao, indicadoresService, log,

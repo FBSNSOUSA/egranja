@@ -8,6 +8,7 @@ import (
 
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
 	"github.com/FBSNSOUSA/egranja/backend/internal/notificacao"
+	"github.com/FBSNSOUSA/egranja/backend/internal/privacidade"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
 	"github.com/FBSNSOUSA/egranja/backend/internal/service"
 	"github.com/google/uuid"
@@ -71,4 +72,29 @@ func (p pdfFechamento) PDFFechamento(_ context.Context, loteID uuid.UUID) ([]byt
 		return nil, errors.New("lote sem fechamento")
 	}
 	return p.relatorios.GerarRelatorioPDF(lote)
+}
+
+// registrarRetencaoSync expurga o log do protocolo de sync (P2-B): operacoes
+// aplicadas (idempotencia por op_id) e conflitos resolvidos. Depois do prazo
+// (RETENCAO_SYNC_DIAS, padrao 90), reenviar um op_id antigo vira uma edicao
+// comum do mesmo registro (o id e do cliente), sem duplicar.
+func (s *Server) registrarRetencaoSync() {
+	if s.retencao == nil {
+		return
+	}
+	dias := func(p privacidade.Politica) int { return p.SyncDias }
+	s.retencao.Registrar(privacidade.Expurgador{
+		Nome: "sync_ops", Dias: dias,
+		Expurgar: func(ctx context.Context, db *gorm.DB, corte time.Time) (int64, error) {
+			res := db.WithContext(ctx).Exec(`DELETE FROM sync_ops WHERE received_at < ?`, corte)
+			return res.RowsAffected, res.Error
+		},
+	})
+	s.retencao.Registrar(privacidade.Expurgador{
+		Nome: "sync_conflicts", Dias: dias,
+		Expurgar: func(ctx context.Context, db *gorm.DB, corte time.Time) (int64, error) {
+			res := db.WithContext(ctx).Exec(`DELETE FROM sync_conflicts WHERE created_at < ?`, corte)
+			return res.RowsAffected, res.Error
+		},
+	})
 }

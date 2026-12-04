@@ -20,6 +20,7 @@ func politicaRetencao(cfg *config.Config) privacidade.Politica {
 		VisitantesDias:        cfg.RetencaoVisitantesDias,
 		IAInteracoesDias:      cfg.RetencaoIAInteracoesDias,
 		WhatsAppHistoricoDias: cfg.RetencaoWhatsAppHistoricoDias,
+		SyncDias:              cfg.RetencaoSyncDias,
 	}
 }
 

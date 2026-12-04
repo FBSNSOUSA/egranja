@@ -102,7 +102,6 @@ type Config struct {
 	IoTRetencao      time.Duration
 	MidiaPendenteTTL time.Duration
 
-
 	// Registro de Provedores de IA (D40, P2-D). Os provedores sao cadastrados
 	// pelo admin; GEMINI_API_KEY/GEMINI_MODEL so criam um provedor no 1o boot.
 	AIMaxCallsPerUserDay  int
@@ -132,6 +131,7 @@ type Config struct {
 	RetencaoVisitantesDias        int
 	RetencaoIAInteracoesDias      int
 	RetencaoWhatsAppHistoricoDias int
+	RetencaoSyncDias              int
 	RetencaoIntervalo             time.Duration
 
 	// MQTT (IoT)
@@ -217,8 +217,8 @@ func Load() *Config {
 
 		OpenMeteoBaseURL: getEnv("OPEN_METEO_BASE_URL", "https://api.open-meteo.com"),
 
-		AppPublicURL:    os.Getenv("APP_PUBLIC_URL"),
-		IoTRetencao:     parseDuration("IOT_RETENCAO", 180*24*time.Hour),
+		AppPublicURL:     os.Getenv("APP_PUBLIC_URL"),
+		IoTRetencao:      parseDuration("IOT_RETENCAO", 180*24*time.Hour),
 		MidiaPendenteTTL: parseDuration("MIDIA_PENDENTE_TTL", 24*time.Hour),
 
 		AIMaxCallsPerUserDay:  getEnvInt("AI_MAX_CALLS_PER_USER_DAY", 100),
@@ -238,7 +238,7 @@ func Load() *Config {
 		WhatsAppMaxMPS:        getEnvInt("WHATSAPP_MAX_MPS", 20),
 		WhatsAppAppDeepLink:   os.Getenv("WHATSAPP_APP_DEEP_LINK"),
 
-		MQTTBrokerURL:   os.Getenv("MQTT_BROKER_URL"),
+		MQTTBrokerURL:                 os.Getenv("MQTT_BROKER_URL"),
 		PrivacyContactEmail:           getEnv("PRIVACY_CONTACT_EMAIL", "privacidade@egranja.local"),
 		RetencaoIoTDias:               getEnvInt("RETENCAO_IOT_DIAS", 180),
 		RetencaoMidiaChatDias:         getEnvInt("RETENCAO_MIDIA_CHAT_DIAS", 1825),
@@ -246,6 +246,7 @@ func Load() *Config {
 		RetencaoVisitantesDias:        getEnvInt("RETENCAO_VISITANTES_DIAS", 730),
 		RetencaoIAInteracoesDias:      getEnvInt("RETENCAO_IA_INTERACOES_DIAS", 365),
 		RetencaoWhatsAppHistoricoDias: getEnvInt("RETENCAO_WHATSAPP_HISTORICO_DIAS", 90),
+		RetencaoSyncDias:              getEnvInt("RETENCAO_SYNC_DIAS", 90),
 		RetencaoIntervalo:             parseDuration("RETENCAO_INTERVALO", 24*time.Hour),
 
 		MQTTUsername:    getEnv("MQTT_USERNAME", ""),

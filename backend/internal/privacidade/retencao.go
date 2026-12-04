@@ -19,6 +19,7 @@ type Politica struct {
 	VisitantesDias        int // registro de visitantes
 	IAInteracoesDias      int // perguntas e respostas do assistente
 	WhatsAppHistoricoDias int // texto dos envios por WhatsApp
+	SyncDias              int // log de operacoes e conflitos do sync (P2-B)
 }
 
 // PoliticaPadrao: D63 (IoT 180 d, midia do chat 5 anos, audio IA 1 ano),
@@ -31,6 +32,7 @@ func PoliticaPadrao() Politica {
 		VisitantesDias:        730,
 		IAInteracoesDias:      365,
 		WhatsAppHistoricoDias: 90,
+		SyncDias:              90,
 	}
 }
 
@@ -50,6 +52,7 @@ func (p Politica) ComPadroes() Politica {
 		VisitantesDias:        pick(p.VisitantesDias, d.VisitantesDias),
 		IAInteracoesDias:      pick(p.IAInteracoesDias, d.IAInteracoesDias),
 		WhatsAppHistoricoDias: pick(p.WhatsAppHistoricoDias, d.WhatsAppHistoricoDias),
+		SyncDias:              pick(p.SyncDias, d.SyncDias),
 	}
 }
 
