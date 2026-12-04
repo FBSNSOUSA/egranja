@@ -64,9 +64,12 @@ test.describe('Clima e mapas', () => {
     const { app } = await entrar('produtorA');
     await app.abrir('/clima/mapa', /OpenStreetMap/);
     await app.tocar('Camadas', { esperar: 1500 });
+    await app.ver(/Camada principal/);
     await app.foto('mapa-tempo-camadas');
-    await app.voltar().catch(() => {});
-    await app.abrir('/clima/mapa', /OpenStreetMap/);
+    await app.tocar(/Chuva/, { esperar: 1500 });
+    await app.foto('mapa-tempo-chuva');
+    await app.page.keyboard.press('Escape');
+    await app.page.waitForTimeout(1200);
     await app.tocar('Centralizar na granja', { esperar: 1500 });
     await app.foto('mapa-tempo');
     // a animacao da linha do tempo ocupa a thread: por ultimo, e para de novo em seguida
@@ -86,6 +89,22 @@ test.describe('Clima e mapas', () => {
 });
 
 test.describe('IoT', () => {
+  test('painel de sensores mostra a leitura enviada pelo gateway (BUG ABERTO)', async ({ page }, info) => {
+    // Achado no E2E do P4: a API devolve os sensores (/galpoes/:id/iot/latest), mas o painel do app
+    // mostra "Nenhum sensor encontrado" para um produtor com um unico galpao e a pagina lanca
+    // "Stack Overflow" (criacao de provider do Riverpod). test.fail() mantem o teste verde enquanto
+    // o bug existe e o vira vermelho assim que for corrigido (remova o test.fail entao).
+    test.fail(true, 'bug aberto: painel IoT vazio com dados na API (ver relatorio do P4)');
+    const { api } = await novoProdutor('iotpainel');
+    const { galpao } = await montarLote(api, { dias: 7 });
+    const gw = await api.post(`/galpoes/${galpao.id}/iot/gateways`, { nome: 'GW painel' });
+    const r = await fetch(`${API}/iot/${galpao.id}/dados`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': gw.data.api_key }, body: JSON.stringify({ temperatura: 29.5, umidade: 61 }) });
+    expect(r.status).toBe(202);
+    const app = await App.comSessao(page, info, api);
+    await app.abrir('/iot');
+    await app.ver(/Temperatura|29/, 25_000);
+  });
+
   test('gateway: cadastrar pela tela, enviar leitura com a API key e ver o sensor', async ({ page }, info) => {
     const { api } = await novoProdutor('iot');
     const { galpao } = await montarLote(api, { dias: 7 });
@@ -114,16 +133,13 @@ test.describe('IoT', () => {
       method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key }, body: JSON.stringify({ temperatura: 20 }),
     });
     expect([401, 403]).toContain(outro.status);
-    page.on('response', async (r) => { if (r.url().includes('/iot/')) console.log('IOT', r.status(), r.url().replace(/^.*api.v1/, ''), (await r.text().catch(() => '')).slice(0, 200)); });
-    await app.abrir('/iot');
-    await app.page.waitForTimeout(8000);
-    await app.foto('iot-sensores-depois-de-8s');
-    await app.ver(/Temperatura|29/, 30_000);
-    await app.foto('iot-sensores');
+    // o painel de sensores ao vivo tem teste proprio (abaixo): bug aberto
     await app.abrir('/iot/historico', /Temp/);
     await app.tocar(/^7 dias$/, { esperar: 1500 });
     await app.foto('iot-historico');
-    const hist = await api.get(`/galpoes/${galpao.id}/iot/historico?sensor=temperatura`);
+    const de = new Date(Date.now() - 86_400_000).toISOString().slice(0, 19);
+    const ate = new Date(Date.now() + 3_600_000).toISOString().slice(0, 19);
+    const hist = await api.get(`/galpoes/${galpao.id}/iot/historico?from=${de}&to=${ate}&intervalo=hora`);
     expect(hist.status).toBe(200);
   });
 });

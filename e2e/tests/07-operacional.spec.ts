@@ -54,8 +54,9 @@ test.describe('Operacional (produtor novo, lote próprio)', () => {
     await app.ver(/Novo ponto/);
     await app.tocar(/^Novo ponto$/, { esperar: 1200 });
     await app.foto('pragas-novo-ponto');
-    await app.digitar('Nome', 'Isca 01 - porta norte');
-    await app.tocar(/^(Salvar|Criar|Cadastrar)/, { esperar: 3000 });
+    await app.digitar('Código', 'ISCA-01');
+    await app.digitar('Posição', 'Porta norte, lado esquerdo');
+    await app.tocar(/^Salvar$/, { esperar: 3000 });
     await app.foto('pragas-ponto-criado');
     const pontos = (await api.get(`/galpoes/${galpao.id}/pragas/pontos`)).data as any[];
     expect(pontos.length).toBe(1);
@@ -125,14 +126,20 @@ test.describe('Operacional (produtor novo, lote próprio)', () => {
     await chooser.setFiles({ name: 'nfe.xml', mimeType: 'text/xml', buffer: Buffer.from(xmlNFe(chave)) });
     await page.waitForTimeout(3000);
     await app.foto('nfe-xml-importado');
-    await app.ver(/Boa Safra|1234|Racao inicial/);
+    await app.ver(/Revisar nota/);
+    await app.ver(/Boa Safra/);
+    await app.tocar(/Confirmar nota/, { esperar: 3500 });
+    await app.ver(/Chave de acesso/);
     const notas = (await api.get(`/granjas/${granja.id}/notas`)).data as any[];
     expect(notas.length).toBe(1);
 
     const chave2 = chaveNFe('4226111234567800019555001000009999100000123');
     await app.digitar('Chave de acesso', chave2);
     await app.tocar('Criar rascunho pela chave', { esperar: 3000 });
+    await app.ver(/Revisar nota/);
     await app.foto('nfe-rascunho-pela-chave');
+    await app.tocar(/Confirmar nota/, { esperar: 3500 });
+    await app.ver(/Chave de acesso/);
     expect(((await api.get(`/granjas/${granja.id}/notas`)).data as any[]).length).toBe(2);
 
     // chave com digito errado e recusada
