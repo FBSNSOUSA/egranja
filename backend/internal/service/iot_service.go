@@ -199,11 +199,13 @@ func (s *IoTService) atualizarSensor(ctx context.Context, galpaoID uuid.UUID, ga
 	}
 }
 
-// idadeLoteAtivo devolve a idade (dias) do lote ativo do galpao, ou -1.
+// idadeLoteAtivo devolve a idade (dias) do lote ativo do galpao no fuso da
+// granja (D27), ou -1.
 func (s *IoTService) idadeLoteAtivo(ctx context.Context, galpaoID uuid.UUID) int {
 	var r struct{ Idade *int }
-	s.db.WithContext(ctx).Raw(`SELECT (CURRENT_DATE - data_alojamento) AS idade FROM lotes
-		WHERE galpao_id = ? AND status = 'ativo' ORDER BY data_alojamento DESC LIMIT 1`, galpaoID).Scan(&r)
+	s.db.WithContext(ctx).Raw(`SELECT ((now() AT TIME ZONE gr.timezone)::date - l.data_alojamento) AS idade
+		FROM lotes l JOIN galpaos gp ON gp.id = l.galpao_id JOIN granjas gr ON gr.id = gp.granja_id
+		WHERE l.galpao_id = ? AND l.status = 'ativo' ORDER BY l.data_alojamento DESC LIMIT 1`, galpaoID).Scan(&r)
 	if r.Idade == nil {
 		return -1
 	}

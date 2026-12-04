@@ -3,7 +3,10 @@ package service
 import (
 	"errors"
 	"fmt"
+	"math"
 	"time"
+
+	"github.com/FBSNSOUSA/egranja/backend/internal/benchmark"
 )
 
 // Regras de validacao e de alerta das leituras IoT (IOT-006, IOT-019, D45).
@@ -65,26 +68,33 @@ type Limite struct {
 	Histerese float64
 }
 
+// Tolerancia do alerta de temperatura sobre a faixa ideal por idade (DOM-014).
+// Valores a validar pelo veterinario.
+const (
+	MargemTempAltaC   = 3.0  // acima do maximo ideal
+	MargemTempBaixaC  = 4.0  // abaixo do minimo ideal
+	TempAltaMaxC      = 33.0 // especificacao §4.18
+	TempAltaMaxPintoC = 35.0 // 1a semana
+)
 
 // LimitesSensor devolve os limites do tipo para a idade do lote (dias).
 // idade < 0 = galpao sem lote ativo (so os limites absolutos).
 func LimitesSensor(tipo string, idade int) (Limite, bool) {
 	switch tipo {
 	case "temperatura":
-		// Especificacao §4.18: alerta acima de 33 °C. Pintinhos (1-7 dias)
-		// precisam de 30-33 °C: o alto sobe para 35 e o frio e critico abaixo de 28.
-		switch {
-		case idade < 0:
-			return Limite{Alto: f64(33), Histerese: 1}, true
-		case idade <= 7:
-			return Limite{Alto: f64(35), Baixo: f64(28), Histerese: 1}, true
-		case idade <= 14:
-			return Limite{Alto: f64(33), Baixo: f64(24), Histerese: 1}, true
-		case idade <= 21:
-			return Limite{Alto: f64(33), Baixo: f64(21), Histerese: 1}, true
-		default:
-			return Limite{Alto: f64(33), Baixo: f64(16), Histerese: 1}, true
+		if idade < 0 {
+			// Galpao sem lote ativo: so o limiar absoluto da especificacao (§4.18).
+			return Limite{Alto: f64(TempAltaMaxC), Histerese: 1}, true
 		}
+		// DOM-014: faixa ideal da tabela §5.5 pela idade do lote (benchmark do
+		// P2-A), com tolerancia. O alto nunca passa de 33 °C (§4.18), exceto
+		// na 1a semana, em que o ideal ja e 30-33 °C.
+		f := benchmark.FaixaAmbientePorIdade(idade)
+		teto := TempAltaMaxC
+		if idade <= 7 {
+			teto = TempAltaMaxPintoC
+		}
+		return Limite{Alto: f64(math.Min(f.TempMaxC+MargemTempAltaC, teto)), Baixo: f64(f.TempMinC - MargemTempBaixaC), Histerese: 1}, true
 	case "umidade":
 		return Limite{Alto: f64(80), Baixo: f64(40), Histerese: 3}, true
 	case "nh3":

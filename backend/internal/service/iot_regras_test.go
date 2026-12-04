@@ -21,25 +21,37 @@ func TestValidarLeitura(t *testing.T) {
 	assert.NoError(t, ValidarLeitura("temperatura", 25, agora.Add(4*time.Minute), agora))
 }
 
-// IOT-019: limiar de temperatura depende da idade do lote.
+// IOT-019 / DOM-014: limiar de temperatura pela faixa ideal da idade (§5.5).
 func TestLimitesSensor_PorIdade(t *testing.T) {
-	pinto, _ := LimitesSensor("temperatura", 3)
-	r, lim := pinto.Violacao(25) // frio critico para pintinho
+	pinto, _ := LimitesSensor("temperatura", 3) // ideal 32-33
+	r, lim := pinto.Violacao(25)                // frio critico para pintinho
 	assert.Equal(t, "baixo", r)
 	assert.Equal(t, 28.0, lim)
 	r, _ = pinto.Violacao(34) // normal para pintinho
 	assert.Empty(t, r)
 
-	adulto, _ := LimitesSensor("temperatura", 30)
-	r, lim = adulto.Violacao(34) // especificacao: > 33 C
+	semana3, _ := LimitesSensor("temperatura", 18) // ideal 25-27
+	assert.Equal(t, 30.0, *semana3.Alto)
+	assert.Equal(t, 21.0, *semana3.Baixo)
+
+	adulto, _ := LimitesSensor("temperatura", 40) // ideal 18-21
+	r, lim = adulto.Violacao(31)                  // estresse: antes nao alertava
 	assert.Equal(t, "alto", r)
-	assert.Equal(t, 33.0, lim)
-	r, _ = adulto.Violacao(25)
+	assert.Equal(t, 24.0, lim)
+	r, _ = adulto.Violacao(20)
 	assert.Empty(t, r)
+
+	for idade := 8; idade <= 60; idade++ {
+		l, _ := LimitesSensor("temperatura", idade)
+		assert.LessOrEqual(t, *l.Alto, 33.0, "especificacao: nunca acima de 33 C (idade %d)", idade)
+	}
 
 	semLote, _ := LimitesSensor("temperatura", -1)
 	r, _ = semLote.Violacao(5)
 	assert.Empty(t, r, "sem lote nao ha alerta de frio")
+	r, lim = semLote.Violacao(34)
+	assert.Equal(t, "alto", r)
+	assert.Equal(t, 33.0, lim)
 
 	nh3, _ := LimitesSensor("nh3", 10)
 	r, _ = nh3.Violacao(21)
@@ -49,9 +61,9 @@ func TestLimitesSensor_PorIdade(t *testing.T) {
 }
 
 func TestLimite_Histerese(t *testing.T) {
-	l, _ := LimitesSensor("temperatura", 30) // alto 33, histerese 1
-	assert.False(t, l.Normalizou("alto", 32.5), "ainda dentro da histerese")
-	assert.True(t, l.Normalizou("alto", 32))
+	l, _ := LimitesSensor("temperatura", 30) // ideal 20-22: alto 25, histerese 1
+	assert.False(t, l.Normalizou("alto", 24.5), "ainda dentro da histerese")
+	assert.True(t, l.Normalizou("alto", 24))
 	l2, _ := LimitesSensor("temperatura", 3) // baixo 28
 	assert.False(t, l2.Normalizou("baixo", 28.5))
 	assert.True(t, l2.Normalizou("baixo", 29))
