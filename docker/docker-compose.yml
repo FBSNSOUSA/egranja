@@ -248,6 +248,9 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-noreply@egranja.local}
+      # IA de campo (P3-B): vazio = servico desligado (capturas ficam na fila)
+      INFERENCE_URL: ${INFERENCE_URL:-http://inference:8000}
+      INFERENCE_TOKEN: ${INFERENCE_TOKEN:-}
     ports:
       - "${BIND_ADDR:-127.0.0.1}:${BACKEND_PORT:-18080}:8080"
     # /ready checa banco e versao do schema (P1-A)
@@ -334,22 +337,26 @@ services:
     volumes:
       - open_meteo_data:/app/data
 
-  # Microservico de IA de campo (nasce no P3-B; D51). Descomente quando existir.
-  # inference:
-  #   build:
-  #     context: ../inference
-  #   image: egranja/inference:dev
-  #   profiles: ["inference"]
-  #   <<: *restart
-  #   environment:
-  #     APP_ENV: ${APP_ENV:-development}
-  #   ports:
-  #     - "${BIND_ADDR:-127.0.0.1}:${INFERENCE_PORT:-18086}:8000"
-  #   healthcheck:
-  #     test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
-  #     interval: 15s
-  #     timeout: 5s
-  #     retries: 10
+  # Microservico de IA de campo (P3-B, D51) - make up PROFILES=inference
+  # FastAPI + ONNX Runtime + OpenCV + librosa (OSS; modelos baixados no build,
+  # licencas em inference/MODELS.md). Sem este perfil o backend continua
+  # funcionando: as capturas ficam na fila e a API avisa.
+  inference:
+    build:
+      context: ../inference
+      target: runtime
+    image: egranja/inference:dev
+    profiles: ["inference"]
+    <<: *restart
+    environment:
+      INFERENCE_TOKEN: ${INFERENCE_TOKEN:-}
+    ports:
+      - "${BIND_ADDR:-127.0.0.1}:${INFERENCE_PORT:-18086}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
 
 volumes:
   postgres_data:
