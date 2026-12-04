@@ -16,6 +16,9 @@ class Granja {
   final int totalGalpaos;
   final int totalLotesAtivos;
   final String? permissao;
+
+  /// Foto da granja (midia contexto granja; a URL vem de GET /midias/{id}).
+  final String? fotoMidiaId;
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
@@ -31,6 +34,7 @@ class Granja {
     this.totalGalpaos = 0,
     this.totalLotesAtivos = 0,
     this.permissao,
+    this.fotoMidiaId,
     this.createdAt,
     this.updatedAt,
   });

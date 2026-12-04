@@ -53,3 +53,9 @@ final connectivityProvider = StreamProvider<bool>((ref) async* {
   }
   yield* connectivity.onConnectivityChanged.map(online);
 });
+
+/// URL atual (pré-assinada, 15 min) de uma mídia guardada pelo id. As telas
+/// guardam o `midia_id` e pedem a URL na hora de exibir. [INT-001]
+final midiaUrlProvider = FutureProvider.autoDispose.family<String, String>((ref, midiaId) {
+  return ref.watch(mediaUploadHelperProvider).buscarUrl(midiaId);
+});

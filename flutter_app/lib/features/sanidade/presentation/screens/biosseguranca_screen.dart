@@ -1,9 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
+import 'package:egranja_flutter/core/di/providers.dart';
+import 'package:egranja_flutter/core/di/providers.dart';
 import 'package:egranja_flutter/core/error/exceptions.dart';
 import 'package:egranja_flutter/core/theme/app_colors.dart';
+import 'package:egranja_flutter/core/utils/media_upload_helper.dart';
+import 'package:egranja_flutter/core/utils/media_upload_helper.dart';
 import 'package:egranja_flutter/core/widgets/error_widget.dart';
 
 import '../../domain/entities/sanidade_models.dart';
@@ -45,6 +51,8 @@ class BiosseguridadeConteudo extends ConsumerStatefulWidget {
 
 class _BiosseguridadeConteudoState extends ConsumerState<BiosseguridadeConteudo> {
   final Map<String, bool> _respostas = {};
+  final Map<String, List<String>> _fotos = {}; // codigo -> midia_ids
+  String? _enviandoFoto;
   bool _enviando = false;
 
   void _snack(String m) => ScaffoldMessenger.of(context)
@@ -58,16 +66,40 @@ class _BiosseguridadeConteudoState extends ConsumerState<BiosseguridadeConteudo>
         widget.granjaId,
         data: DateFormat('yyyy-MM-dd').format(DateTime.now()),
         respostas: {for (final i in itens) i.codigo: _respostas[i.codigo] ?? false},
+        fotos: _fotos,
       );
       ref.invalidate(biosseguridadeProvider(widget.granjaId));
       if (mounted) {
-        setState(_respostas.clear);
+        setState(() {
+          _respostas.clear();
+          _fotos.clear();
+        });
         _snack('Checklist registrado. Score: ${r.score.toStringAsFixed(0)}%');
       }
     } catch (e) {
       if (mounted) _snack(_erro(e));
     } finally {
       if (mounted) setState(() => _enviando = false);
+    }
+  }
+
+  /// Anexa uma foto ao item (midia da granja; guarda-se o midia_id).
+  Future<void> _anexarFoto(String codigo) async {
+    final xFile = await ImagePicker().pickImage(
+        source: ImageSource.camera, maxWidth: 1280, maxHeight: 1280, imageQuality: 80);
+    if (xFile == null || !mounted) return;
+    setState(() => _enviandoFoto = codigo);
+    try {
+      final midia = await ref.read(mediaUploadHelperProvider).enviarXFile(
+            xFile,
+            granjaId: widget.granjaId,
+            contexto: MidiaContexto.biosseguranca,
+          );
+      if (mounted) setState(() => (_fotos[codigo] ??= []).add(midia.id));
+    } catch (e) {
+      if (mounted) _snack(_erro(e));
+    } finally {
+      if (mounted) setState(() => _enviandoFoto = null);
     }
   }
 
@@ -101,6 +133,19 @@ class _BiosseguridadeConteudoState extends ConsumerState<BiosseguridadeConteudo>
                 title: Text(i.descricao),
                 value: _respostas[i.codigo] ?? false,
                 onChanged: (v) => setState(() => _respostas[i.codigo] = v ?? false),
+                secondary: _enviandoFoto == i.codigo
+                    ? const SizedBox(
+                        width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
+                    : IconButton(
+                        key: Key('bio_foto_${i.codigo}'),
+                        tooltip: 'Anexar foto',
+                        icon: Badge(
+                          isLabelVisible: (_fotos[i.codigo] ?? const []).isNotEmpty,
+                          label: Text('${(_fotos[i.codigo] ?? const []).length}'),
+                          child: const Icon(Icons.photo_camera_outlined),
+                        ),
+                        onPressed: _enviandoFoto != null ? null : () => _anexarFoto(i.codigo),
+                      ),
               ),
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),

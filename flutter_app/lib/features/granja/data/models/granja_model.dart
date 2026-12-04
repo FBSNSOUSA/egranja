@@ -16,6 +16,7 @@ class GranjaModel extends Granja {
     super.totalGalpaos,
     super.totalLotesAtivos,
     super.permissao,
+    super.fotoMidiaId,
     super.createdAt,
     super.updatedAt,
   });
@@ -34,6 +35,7 @@ class GranjaModel extends Granja {
       totalGalpaos: (json['total_galpaos'] as num?)?.toInt() ?? 0,
       totalLotesAtivos: (json['total_lotes_ativos'] as num?)?.toInt() ?? 0,
       permissao: json['permissao'] as String?,
+      fotoMidiaId: json['foto_midia_id'] as String?,
       createdAt: json['created_at'] != null
           ? DateTime.tryParse(json['created_at'].toString())
           : null,
@@ -57,6 +59,7 @@ class GranjaModel extends Granja {
       'total_galpaos': totalGalpaos,
       'total_lotes_ativos': totalLotesAtivos,
       if (permissao != null) 'permissao': permissao,
+      if (fotoMidiaId != null) 'foto_midia_id': fotoMidiaId,
     };
   }
 }

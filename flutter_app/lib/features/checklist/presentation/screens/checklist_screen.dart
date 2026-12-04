@@ -4,10 +4,12 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
 import 'package:egranja_flutter/core/theme/app_colors.dart';
+import 'package:egranja_flutter/core/utils/media_upload_helper.dart';
 import 'package:egranja_flutter/core/utils/whatsapp_utils.dart';
 import 'package:egranja_flutter/core/widgets/dropdown_field.dart';
 import 'package:egranja_flutter/core/widgets/empty_state.dart';
 import 'package:egranja_flutter/core/widgets/error_widget.dart';
+import 'package:egranja_flutter/core/widgets/midia_image.dart';
 import 'package:egranja_flutter/core/di/providers.dart';
 import 'package:egranja_flutter/features/checklist/domain/entities/checklist_item.dart';
 import 'package:egranja_flutter/features/checklist/presentation/providers/checklist_provider.dart';
@@ -120,19 +122,18 @@ class _ChecklistScreenState extends ConsumerState<ChecklistScreen> {
 
     // Upload the file via apiUpload
     try {
-      final api = ref.read(apiClientProvider);
-      // Bytes funcionam no mobile e na web (IA-004); a midia pertence ao lote (SEC-016).
-      final result = await api.apiUploadBytes(
-        await xFile.readAsBytes(),
-        'image/jpeg',
-        xFile.name,
-        fields: {'lote_id': _selectedLoteId, 'contexto': 'checklist'},
+      // Bytes funcionam no mobile e na web (IA-004); a midia pertence ao lote
+      // (SEC-016) e o checklist guarda o midia_id, nao a URL que expira.
+      final midia = await ref.read(mediaUploadHelperProvider).enviarXFile(
+        xFile,
+        loteId: _selectedLoteId,
+        contexto: MidiaContexto.checklist,
       );
-      final url = result.data['url'] as String?;
-      if (url != null && url.isNotEmpty && mounted) {
+      if (mounted) {
         ref.read(checklistProvider(_selectedLoteId).notifier).updateItemDetails(
               index,
-              fotoUrl: url,
+              midiaId: midia.id,
+              fotoUrl: midia.url,
             );
       }
     } catch (e) {
@@ -156,7 +157,7 @@ class _ChecklistScreenState extends ConsumerState<ChecklistScreen> {
     setState(() => _expandedIndex = -1);
   }
 
-  void _viewPhoto(String url) {
+  void _viewPhoto(ChecklistItem item) {
     showDialog(
       context: context,
       builder: (ctx) => Dialog(
@@ -167,10 +168,11 @@ class _ChecklistScreenState extends ConsumerState<ChecklistScreen> {
               children: [
                 ClipRRect(
                   borderRadius: BorderRadius.circular(12),
-                  child: Image.network(
-                    url,
+                  child: MidiaImage(
+                    midiaId: item.midiaId,
+                    previewUrl: item.fotoUrl,
                     fit: BoxFit.contain,
-                    errorBuilder: (_, _, _) => const SizedBox(
+                    placeholder: const SizedBox(
                       height: 200,
                       child: Center(child: Icon(Icons.broken_image, size: 48)),
                     ),
@@ -620,7 +622,7 @@ class _ChecklistScreenState extends ConsumerState<ChecklistScreen> {
     final isExpanded = _expandedIndex == index;
     final hasDetails =
         (item.observacao != null && item.observacao!.isNotEmpty) ||
-            (item.fotoUrl != null && item.fotoUrl!.isNotEmpty);
+            item.temFoto;
 
     return Column(
       children: [
@@ -698,8 +700,7 @@ class _ChecklistScreenState extends ConsumerState<ChecklistScreen> {
                                       ),
                                       const SizedBox(width: 4),
                                     ],
-                                    if (item.fotoUrl != null &&
-                                        item.fotoUrl!.isNotEmpty) ...[
+                                    if (item.temFoto) ...[
                                       Icon(
                                         Icons.photo,
                                         size: 14,
@@ -725,7 +726,7 @@ class _ChecklistScreenState extends ConsumerState<ChecklistScreen> {
                         IconButton(
                           icon: Icon(
                             Icons.camera_alt_outlined,
-                            color: item.fotoUrl != null
+                            color: item.temFoto
                                 ? AppColors.success
                                 : AppColors.gray400,
                             size: 20,
@@ -862,11 +863,11 @@ class _ChecklistScreenState extends ConsumerState<ChecklistScreen> {
           ),
           const SizedBox(height: 4),
 
-          if (item.fotoUrl != null && item.fotoUrl!.isNotEmpty)
+          if (item.temFoto)
             GestureDetector(
-              onTap: () => _viewPhoto(item.fotoUrl!),
+              onTap: () => _viewPhoto(item),
               onLongPress: isEnabled
-                  ? () => _showPhotoOptions(index, item.fotoUrl!)
+                  ? () => _showPhotoOptions(index, item)
                   : null,
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(8),
@@ -876,10 +877,10 @@ class _ChecklistScreenState extends ConsumerState<ChecklistScreen> {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      Image.network(
-                        item.fotoUrl!,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => Container(
+                      MidiaImage(
+                        midiaId: item.midiaId,
+                        previewUrl: item.fotoUrl,
+                        placeholder: Container(
                           color: AppColors.gray200,
                           child: const Icon(
                             Icons.broken_image,
@@ -939,7 +940,7 @@ class _ChecklistScreenState extends ConsumerState<ChecklistScreen> {
     );
   }
 
-  void _showPhotoOptions(int index, String url) {
+  void _showPhotoOptions(int index, ChecklistItem item) {
     showModalBottomSheet(
       context: context,
       builder: (ctx) => SafeArea(
@@ -951,7 +952,7 @@ class _ChecklistScreenState extends ConsumerState<ChecklistScreen> {
               title: const Text('Ver em tela cheia'),
               onTap: () {
                 Navigator.pop(ctx);
-                _viewPhoto(url);
+                _viewPhoto(item);
               },
             ),
             ListTile(

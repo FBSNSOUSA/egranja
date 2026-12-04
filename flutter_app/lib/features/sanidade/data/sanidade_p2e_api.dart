@@ -86,11 +86,13 @@ class SanidadeP2eApi {
     return r.data;
   }
 
-  /// Registra o checklist. [respostas] mapeia codigo do item -> conforme.
+  /// Registra o checklist. [respostas] mapeia codigo do item -> conforme;
+  /// [fotos], codigo -> midia_ids (midias contexto biosseguranca da granja).
   Future<ChecklistBiosseguranca> registrarBiosseguranca(
     String granjaId, {
     required String data,
     required Map<String, bool> respostas,
+    Map<String, List<String>> fotos = const {},
   }) async {
     final r = await _api.apiPost<ChecklistBiosseguranca>(
       '/granjas/$granjaId/biosseguranca',
@@ -98,7 +100,11 @@ class SanidadeP2eApi {
         'data': data,
         'itens': [
           for (final e in respostas.entries)
-            {'codigo': e.key, 'conforme': e.value},
+            {
+              'codigo': e.key,
+              'conforme': e.value,
+              if ((fotos[e.key] ?? const []).isNotEmpty) 'midia_ids': fotos[e.key],
+            },
         ],
       },
       fromJson: (j) => ChecklistBiosseguranca.fromJson(j as Map<String, dynamic>),

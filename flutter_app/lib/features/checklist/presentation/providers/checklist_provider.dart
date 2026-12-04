@@ -190,6 +190,7 @@ class ChecklistNotifier extends StateNotifier<ChecklistState> {
   Future<void> updateItemDetails(
     int itemIndex, {
     String? observacao,
+    String? midiaId,
     String? fotoUrl,
     bool clearFoto = false,
   }) async {
@@ -204,8 +205,9 @@ class ChecklistNotifier extends StateNotifier<ChecklistState> {
         if (entry.key == itemIndex) {
           return entry.value.copyWith(
             observacao: observacao ?? entry.value.observacao,
+            midiaId: midiaId,
             fotoUrl: fotoUrl,
-            clearFotoUrl: clearFoto,
+            clearFoto: clearFoto,
           );
         }
         return entry.value;

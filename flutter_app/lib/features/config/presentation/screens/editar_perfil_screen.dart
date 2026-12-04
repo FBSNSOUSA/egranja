@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:egranja_flutter/core/theme/app_colors.dart';
 import 'package:egranja_flutter/core/di/providers.dart';
 import 'package:egranja_flutter/core/error/exceptions.dart';
+import 'package:egranja_flutter/core/utils/media_upload_helper.dart';
 import 'package:egranja_flutter/features/auth/presentation/providers/auth_provider.dart';
 
 /// Tela de edicao de perfil do eGranja.
@@ -16,7 +17,9 @@ import 'package:egranja_flutter/features/auth/presentation/providers/auth_provid
 /// - Email
 /// - Telefone
 ///
-/// Usa o endpoint PATCH /auth/profile e POST /upload para foto.
+/// Usa PATCH /auth/profile para os dados. A foto vai por POST /upload
+/// (contexto perfil, por bytes: funciona na web) e PUT /auth/profile/foto,
+/// que guarda o midia_id; a URL pre-assinada e pedida ao abrir a tela.
 class EditarPerfilScreen extends ConsumerStatefulWidget {
   const EditarPerfilScreen({super.key});
 
@@ -67,9 +70,17 @@ class _EditarPerfilScreenState extends ConsumerState<EditarPerfilScreen> {
           _nomeController.text = (data['nome'] as String?) ?? '';
           _emailController.text = (data['email'] as String?) ?? '';
           _telefoneController.text = (data['telefone'] as String?) ?? '';
-          _fotoUrl = (data['foto_url'] as String?) ?? '';
           _isLoadingProfile = false;
         });
+        final fotoId = data['foto_midia_id'] as String?;
+        if (fotoId != null && fotoId.isNotEmpty) {
+          try {
+            final url = await ref.read(mediaUploadHelperProvider).buscarUrl(fotoId);
+            if (mounted) setState(() => _fotoUrl = url);
+          } catch (_) {
+            // Sem a URL, o avatar mostra a inicial.
+          }
+        }
       }
     } on NetworkException catch (e) {
       if (mounted) {
@@ -125,19 +136,14 @@ class _EditarPerfilScreenState extends ConsumerState<EditarPerfilScreen> {
 
       setState(() => _isUploadingPhoto = true);
 
-      // Upload da foto
-      final apiClient = ref.read(apiClientProvider);
-      final result = await apiClient.apiUpload(
-        pickedFile.path,
-        'image/jpeg',
-        'avatar_${DateTime.now().millisecondsSinceEpoch}.jpg',
-      );
+      // Envia por bytes (mobile e web) e grava o midia_id como foto de perfil.
+      final helper = ref.read(mediaUploadHelperProvider);
+      final midia = await helper.enviarXFile(pickedFile, contexto: MidiaContexto.perfil);
+      await helper.definirFotoPerfil(midia.id);
 
       if (mounted) {
-        final uploadData = result.data;
-        final url = (uploadData['url'] as String?) ?? '';
         setState(() {
-          _fotoUrl = url;
+          _fotoUrl = midia.url;
           _isUploadingPhoto = false;
         });
       }
@@ -183,9 +189,6 @@ class _EditarPerfilScreenState extends ConsumerState<EditarPerfilScreen> {
       }
       if (_telefoneController.text.trim().isNotEmpty) {
         data['telefone'] = _telefoneController.text.trim();
-      }
-      if (_fotoUrl != null && _fotoUrl!.isNotEmpty) {
-        data['foto_url'] = _fotoUrl;
       }
 
       await apiClient.apiPatch<Map<String, dynamic>>(

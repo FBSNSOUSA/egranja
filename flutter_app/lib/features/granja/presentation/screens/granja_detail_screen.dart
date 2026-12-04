@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 
+import 'package:egranja_flutter/core/di/providers.dart';
 import 'package:egranja_flutter/core/router/route_names.dart';
 import 'package:egranja_flutter/core/theme/app_colors.dart';
+import 'package:egranja_flutter/core/utils/media_upload_helper.dart';
 import 'package:egranja_flutter/core/widgets/error_widget.dart' as ew;
 import 'package:egranja_flutter/core/widgets/loading_skeleton.dart'
     show SkeletonList;
+import 'package:egranja_flutter/core/widgets/midia_image.dart';
 import 'package:egranja_flutter/features/granja/domain/entities/granja.dart';
 import 'package:egranja_flutter/features/granja/presentation/providers/granja_provider.dart';
 
@@ -299,6 +303,97 @@ class _InfoTile extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Foto da granja (midia contexto granja). Quem pode editar a granja troca a
+/// foto; o app guarda so o midia_id e pede a URL na hora (expira em 15 min).
+class _FotoGranja extends ConsumerStatefulWidget {
+  const _FotoGranja({required this.granja});
+
+  final Granja granja;
+
+  @override
+  ConsumerState<_FotoGranja> createState() => _FotoGranjaState();
+}
+
+class _FotoGranjaState extends ConsumerState<_FotoGranja> {
+  String? _midiaId;
+  String? _preview;
+  bool _enviando = false;
+
+  bool get _podeEditar => widget.granja.permissao == 'proprietario' || widget.granja.permissao == 'editor';
+
+  @override
+  void initState() {
+    super.initState();
+    _midiaId = widget.granja.fotoMidiaId;
+  }
+
+  Future<void> _trocar() async {
+    final xFile = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1280, maxHeight: 1280, imageQuality: 80);
+    if (xFile == null || !mounted) return;
+    setState(() => _enviando = true);
+    try {
+      final helper = ref.read(mediaUploadHelperProvider);
+      final midia = await helper.enviarXFile(xFile, granjaId: widget.granja.id, contexto: MidiaContexto.granja);
+      await helper.definirFotoGranja(widget.granja.id, midia.id);
+      if (!mounted) return;
+      setState(() {
+        _midiaId = midia.id;
+        _preview = midia.url;
+      });
+      ref.invalidate(granjaDetailProvider(widget.granja.id));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Não foi possível enviar a foto. Tente novamente.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _enviando = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final temFoto = (_midiaId != null && _midiaId!.isNotEmpty) || _preview != null;
+    if (!temFoto && !_podeEditar) return const SizedBox.shrink();
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: SizedBox(
+        height: 160,
+        width: double.infinity,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (temFoto)
+              MidiaImage(midiaId: _midiaId, previewUrl: _preview)
+            else
+              Container(
+                color: AppColors.primary.withAlpha(20),
+                child: const Icon(Icons.add_a_photo_outlined, color: AppColors.primary, size: 40),
+              ),
+            if (_enviando) const Center(child: CircularProgressIndicator()),
+            if (_podeEditar)
+              Positioned(
+                right: 8,
+                bottom: 8,
+                child: Semantics(
+                  button: true,
+                  label: 'Trocar foto da granja',
+                  child: FilledButton.icon(
+                    key: const Key('granja_trocar_foto'),
+                    onPressed: _enviando ? null : _trocar,
+                    icon: const Icon(Icons.photo_camera_outlined),
+                    label: Text(temFoto ? 'Trocar foto' : 'Adicionar foto'),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
