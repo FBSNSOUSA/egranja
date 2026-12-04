@@ -38,6 +38,9 @@ func (a *API) Rotas(p *gin.RouterGroup, log *slog.Logger) {
 	p.PUT("/granjas/:id/operadores/:uid/pin", az.GranjaParam(authz.Write, log), a.DefinirPin)
 	p.DELETE("/granjas/:id/operadores/:uid/pin", az.GranjaParam(authz.Write, log), a.RemoverPin)
 
+	// I3: registro por voz (propoe; o usuario confirma e grava pelas rotas normais ou sync)
+	p.POST("/lotes/:id/voz/propostas", az.LoteParam(authz.Registro, log), a.Voz)
+
 	// L12: PDF de auditoria sanitaria
 	p.GET("/lotes/:id/auditoria-sanitaria.pdf", az.LoteParam(authz.ReadGestao, log), a.AuditoriaLote)
 	p.GET("/granjas/:id/auditoria-sanitaria.pdf", az.GranjaParam(authz.ReadGestao, log), a.AuditoriaGranja)

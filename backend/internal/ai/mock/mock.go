@@ -112,6 +112,11 @@ func (a *adapter) Transcribe(_ context.Context, audio ai.Part, _ string) (string
 	if err := a.falha(); err != nil {
 		return "", ai.Usage{}, err
 	}
+	// Dev/E2E: um "audio" text/plain e devolvido como a propria transcricao
+	// (permite testar o registro por voz sem gravar som).
+	if audio.MIMEType == "text/plain" && len(audio.Data) > 0 {
+		return string(audio.Data), ai.Usage{InputTokens: len(audio.Data) / 1000}, nil
+	}
 	return fmt.Sprintf("transcricao simulada de %d bytes", len(audio.Data)), ai.Usage{InputTokens: len(audio.Data) / 1000}, nil
 }
 

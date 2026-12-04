@@ -17,6 +17,7 @@ import (
 
 	"github.com/FBSNSOUSA/egranja/backend/internal/auth"
 	"github.com/FBSNSOUSA/egranja/backend/internal/authz"
+	"github.com/FBSNSOUSA/egranja/backend/internal/consentimento"
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
 	"github.com/FBSNSOUSA/egranja/backend/internal/service"
@@ -42,6 +43,9 @@ type API struct {
 	Indicadores *service.IndicadoresService
 	// Tokens emite o token curto do terminal (L7).
 	Tokens *auth.TokenManager
+	// IA (roteador de provedores) e Consent atendem o registro por voz (I3).
+	IA      VozIA
+	Consent consentimento.Consulta
 }
 
 // New cria a API.
