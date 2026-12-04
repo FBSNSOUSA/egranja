@@ -15,6 +15,7 @@ import 'package:egranja_flutter/features/lote_detail/domain/entities/indicadores
 import 'package:egranja_flutter/core/utils/number_utils.dart';
 import 'package:egranja_flutter/features/lote_detail/presentation/utils/cores_indicadores.dart';
 import 'package:egranja_flutter/features/lote_detail/presentation/widgets/resumo_widgets.dart';
+import 'package:egranja_flutter/features/painel/presentation/analise_lote_card.dart';
 import '../../providers/lote_detail_provider.dart';
 
 /// Aba de resumo/dashboard do lote.
@@ -123,6 +124,12 @@ class _LoteResumoTabState extends ConsumerState<LoteResumoTab>
             // ── Projecao de peso (REQ-003) ───────────────────────────
             if (indicadores.projecaoPeso != null && isAtivo) ...[
               ProjecaoPesoCard(projecao: indicadores.projecaoPeso!),
+              const SizedBox(height: 16),
+            ],
+
+            // ── Previsao de peso e anomalias (REQ-007) ───────────────
+            if (isAtivo) ...[
+              AnaliseLoteCard(loteId: widget.loteId),
               const SizedBox(height: 16),
             ],
 
