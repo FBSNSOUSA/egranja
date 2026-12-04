@@ -88,26 +88,35 @@ type IoTAgregado struct {
 func (r *IoTRepository) FindAgregado(galpaoID uuid.UUID, from, to time.Time, intervalo string) ([]IoTAgregado, error) {
 	var agregados []IoTAgregado
 
-	truncExpr := "date_trunc('hour', timestamp)"
+	unit := "hour"
 	if intervalo == "dia" {
-		truncExpr = "date_trunc('day', timestamp)"
+		unit = "day"
 	}
 
+	// Leituras brutas (dentro da retencao) + agregados horarios permanentes para
+	// as horas que ja nao tem leitura bruta (D45). Medias ponderadas pela contagem.
 	query := r.db.Raw(`
-		SELECT 
-			`+truncExpr+` AS periodo,
-			sensor_tipo,
-			AVG(valor) AS media,
-			MIN(valor) AS minimo,
-			MAX(valor) AS maximo,
-			COUNT(*) AS contagem
-		FROM iot_readings
-		WHERE galpao_id = ?
-			AND timestamp >= ?
-			AND timestamp <= ?
-		GROUP BY periodo, sensor_tipo
-		ORDER BY periodo ASC, sensor_tipo ASC
-	`, galpaoID, from, to)
+		WITH horas AS (
+			SELECT date_trunc('hour', timestamp) AS hora, sensor_tipo,
+			       AVG(valor) AS media, MIN(valor) AS minimo, MAX(valor) AS maximo, COUNT(*) AS contagem
+			  FROM iot_readings
+			 WHERE galpao_id = @g AND timestamp >= @from AND timestamp <= @to
+			 GROUP BY 1, 2
+		), todas AS (
+			SELECT * FROM horas
+			UNION ALL
+			SELECT a.hora, a.sensor_tipo, a.media, a.minimo, a.maximo, a.contagem
+			  FROM iot_agregados_hora a
+			 WHERE a.galpao_id = @g AND a.hora >= date_trunc('hour', CAST(@from AS timestamptz)) AND a.hora <= @to
+			   AND NOT EXISTS (SELECT 1 FROM horas h WHERE h.hora = a.hora AND h.sensor_tipo = a.sensor_tipo)
+		)
+		SELECT date_trunc('`+unit+`', hora) AS periodo, sensor_tipo,
+		       SUM(media * contagem) / NULLIF(SUM(contagem), 0) AS media,
+		       MIN(minimo) AS minimo, MAX(maximo) AS maximo, SUM(contagem) AS contagem
+		  FROM todas
+		 GROUP BY 1, 2
+		 ORDER BY 1, 2
+	`, map[string]interface{}{"g": galpaoID, "from": from, "to": to})
 
 	if err := query.Scan(&agregados).Error; err != nil {
 		return nil, err

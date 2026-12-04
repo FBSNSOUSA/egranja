@@ -195,6 +195,16 @@ func (h *IoTHandler) Historico(c *gin.Context) {
 		return
 	}
 
+	// IOT-018: intervalo maximo (90 dias por hora, 1 ano por dia).
+	maxRange := 90 * 24 * time.Hour
+	if intervalo == "dia" {
+		maxRange = 366 * 24 * time.Hour
+	}
+	if !to.After(from) || to.Sub(from) > maxRange {
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Periodo invalido: 'to' deve ser depois de 'from' e o intervalo maximo e de 90 dias (hora) ou 1 ano (dia).")
+		return
+	}
+
 	agregados, err := h.iotRepo.FindAgregado(galpao.ID, from, to, intervalo)
 	if err != nil {
 		h.logger.Error("Erro ao buscar historico agregado IoT", slog.Any("error", err))
