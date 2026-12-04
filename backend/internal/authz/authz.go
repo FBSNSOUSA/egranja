@@ -39,6 +39,12 @@ const (
 	Chat
 	// Manage administra a granja (colaboradores). So o dono.
 	Manage
+	// Registro grava os registros diarios do galpao (pesagem, mortalidade,
+	// racao, agua, checklist, tarefas...). Inclui o operador (P3-D, L3).
+	Registro
+	// ReadGestao le dados de gestao (financeiro, IA, configuracao): tudo o
+	// que Read permite, menos o operador.
+	ReadGestao
 )
 
 func (a Action) String() string {
@@ -51,6 +57,10 @@ func (a Action) String() string {
 		return "chat"
 	case Manage:
 		return "manage"
+	case Registro:
+		return "registro"
+	case ReadGestao:
+		return "read_gestao"
 	}
 	return "unknown"
 }
@@ -66,6 +76,9 @@ var (
 const (
 	PermEditor       = "editor"
 	PermVisualizador = "visualizador"
+	// PermOperador (P3-D, L3): escreve registros diarios e conclui tarefas,
+	// sem acesso a financeiro, IA ou configuracao.
+	PermOperador = "operador"
 )
 
 // Decision descreve a relacao do usuario com uma granja.
@@ -89,6 +102,10 @@ func (d Decision) Can(a Action) bool {
 		return d.Colaborador == PermEditor
 	case Chat:
 		return d.Colaborador == PermEditor || d.TecnicoAtivo
+	case Registro:
+		return d.Colaborador == PermEditor || d.Colaborador == PermOperador
+	case ReadGestao:
+		return d.TecnicoAtivo || (d.Colaborador != "" && d.Colaborador != PermOperador)
 	default: // Manage
 		return false
 	}
@@ -105,6 +122,8 @@ func (d Decision) Papel() string {
 		return "tecnico"
 	case d.Colaborador == PermVisualizador:
 		return PermVisualizador
+	case d.Colaborador == PermOperador:
+		return PermOperador
 	}
 	return ""
 }
@@ -174,6 +193,10 @@ func (a *Authorizer) Granja(ctx context.Context, userID, granjaID uuid.UUID, act
 	if err := d.check(act); err != nil {
 		return nil, d, err
 	}
+	// Token de terminal (preso a um galpao): na granja so le e registra.
+	if _, preso := EscopoGalpao(ctx); preso && act != Read && act != Registro {
+		return nil, d, ErrForbidden
+	}
 	var g model.Granja
 	if err := a.db.WithContext(ctx).Preload("Galpaos").First(&g, "id = ?", granjaID).Error; err != nil {
 		return nil, d, mapNotFound(err)
@@ -187,7 +210,7 @@ func (a *Authorizer) Galpao(ctx context.Context, userID, galpaoID uuid.UUID, act
 	if err := a.db.WithContext(ctx).First(&g, "id = ?", galpaoID).Error; err != nil {
 		return nil, Decision{}, mapNotFound(err)
 	}
-	if g.GranjaID == nil {
+	if g.GranjaID == nil || foraDoEscopo(ctx, g.ID) {
 		return nil, Decision{}, ErrNotFound
 	}
 	d, err := a.DecisionForGranja(ctx, userID, *g.GranjaID)
@@ -206,7 +229,7 @@ func (a *Authorizer) Lote(ctx context.Context, userID, loteID uuid.UUID, act Act
 	if err := a.db.WithContext(ctx).Preload("Galpao").First(&l, "id = ?", loteID).Error; err != nil {
 		return nil, Decision{}, mapNotFound(err)
 	}
-	if l.Galpao.GranjaID == nil {
+	if l.Galpao.GranjaID == nil || foraDoEscopo(ctx, l.GalpaoID) {
 		return nil, Decision{}, ErrNotFound
 	}
 	d, err := a.DecisionForGranja(ctx, userID, *l.Galpao.GranjaID)

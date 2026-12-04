@@ -191,6 +191,8 @@ type ApplyCtx struct {
 	Galpao   *model.Galpao // pai autorizado, quando a entidade e filha de galpao
 	Lote     *model.Lote   // pai autorizado, quando a entidade e filha de lote
 	Payload  json.RawMessage
+	UserID   uuid.UUID // usuario que enviou a operacao
+	Decision authz.Decision // papel do usuario na granja (preenchido pela autorizacao)
 
 	validate *validator.Validate
 	repo     *repository.SyncRepository
@@ -315,7 +317,7 @@ func (s *SyncService) applyOp(ctx context.Context, userID uuid.UUID, deviceID *u
 				details: map[string]interface{}{spec.ParentColumn: "required"}}
 		}
 
-		actx := &ApplyCtx{Tx: tx, OpID: op.OpID, ID: op.ID, Exists: state.Found && state.DeletedAt == nil,
+		actx := &ApplyCtx{UserID: userID, Tx: tx, OpID: op.OpID, ID: op.ID, Exists: state.Found && state.DeletedAt == nil,
 			ParentID: parentID, Payload: op.Payload, validate: s.validate, repo: s.repo, table: table, dominio: s.dominio}
 		// Autoriza no pai ATUAL da linha antes de qualquer outra resposta, para
 		// nao revelar a existencia de registros alheios.
@@ -471,11 +473,11 @@ func (s *SyncService) authorize(ctx context.Context, userID uuid.UUID, spec *Syn
 	var err error
 	switch spec.Parent {
 	case SyncParentLote:
-		actx.Lote, _, err = s.az.Lote(ctx, userID, parentID, authz.Write)
+		actx.Lote, actx.Decision, err = s.az.Lote(ctx, userID, parentID, authz.Registro)
 	case SyncParentGalpao:
-		actx.Galpao, _, err = s.az.Galpao(ctx, userID, parentID, authz.Write)
+		actx.Galpao, actx.Decision, err = s.az.Galpao(ctx, userID, parentID, spec.acao())
 	case SyncParentGranja, SyncParentNone:
-		_, _, err = s.az.Granja(ctx, userID, parentID, authz.Write)
+		_, actx.Decision, err = s.az.Granja(ctx, userID, parentID, spec.acao())
 	default:
 		err = fmt.Errorf("pai desconhecido para %s", spec.Name)
 	}
@@ -609,3 +611,8 @@ func parseSyncDate(field, v string) (time.Time, error) {
 	return time.Time{}, &opRejected{code: syncCodeValidation, message: "Data invalida. Use AAAA-MM-DD.",
 		details: map[string]interface{}{field: "date"}}
 }
+
+// Register acrescenta uma entidade ao protocolo depois da criacao (P3-D: as
+// entidades do pacote vivem em internal/operacional e se registram na
+// montagem do servidor, sem ciclo de importacao com este pacote).
+func (s *SyncService) Register(e SyncEntity) { s.registry.Register(e) }
