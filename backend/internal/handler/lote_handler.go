@@ -296,6 +296,7 @@ func (h *LoteHandler) Finalizar(c *gin.Context) {
 		"lote":                   h.buildLoteResponse(res.Lote),
 		"fechamento":             f,
 		"sobra_transferida_para": res.SobraTransferidaPara,
+		"entrega_do_romaneio":    res.EntregaDoRomaneio,
 	})
 }
 

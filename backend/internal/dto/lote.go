@@ -126,8 +126,9 @@ type ProjecaoPesoDTO struct {
 // FinalizarLoteRequest representa o payload para finalizar um lote (D22, D26).
 type FinalizarLoteRequest struct {
 	DataFinalizacao       string   `json:"data_finalizacao" validate:"required"` // formato: YYYY-MM-DD
-	AvesEntregues         int      `json:"aves_entregues" validate:"required,gt=0"`
-	PesoEntregueG         int64    `json:"peso_entregue_g" validate:"required,gt=0"`
+	// Omitidos (0) usam a soma dos romaneios do lote (I2, D22).
+	AvesEntregues         int      `json:"aves_entregues" validate:"gte=0"`
+	PesoEntregueG         int64    `json:"peso_entregue_g" validate:"gte=0"`
 	SobraRacaoKg          *float64 `json:"sobra_racao_kg,omitempty" validate:"omitempty,gte=0"`
 	TransferirSobra       bool     `json:"transferir_sobra,omitempty"`
 	CarenciaJustificativa *string  `json:"justificativa_carencia,omitempty" validate:"omitempty,min=10,max=2000"`

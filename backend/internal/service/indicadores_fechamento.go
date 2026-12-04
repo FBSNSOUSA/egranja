@@ -22,6 +22,8 @@ type ResultadoFinalizacao struct {
 	// SobraTransferidaPara e o lote que recebeu a sobra (nil se pendente/sem sobra).
 	SobraTransferidaPara *uuid.UUID
 	EmCarencia           []sanidade.Medicamento
+	// EntregaDoRomaneio: aves/peso entregues vieram da soma dos romaneios (I2).
+	EntregaDoRomaneio bool
 }
 
 // FinalizarLote fecha o lote numa unica transacao (D22, GO-005):
@@ -55,6 +57,35 @@ func (s *IndicadoresService) FinalizarLote(ctx context.Context, lote *model.Lote
 		l.Galpao = lote.Galpao
 		if !l.IsAtivo() {
 			return erroDominio(http.StatusConflict, CodeLoteFinalizado, "Lote ja foi finalizado.", nil)
+		}
+
+		// I2/D22: sem aves ou peso informados, usa a soma dos romaneios do lote.
+		if req.AvesEntregues == 0 || req.PesoEntregueG == 0 {
+			var rom struct {
+				Aves int
+				Peso int64
+				N    int
+			}
+			if err := tx.Raw(`SELECT count(*) AS n, COALESCE(sum(aves_carregadas - mortas_chegada - condenadas), 0) AS aves,
+			        COALESCE(sum(peso_liquido_g), 0) AS peso
+			   FROM romaneios WHERE lote_id = ? AND deleted_at IS NULL`, l.ID).Scan(&rom).Error; err != nil {
+				return err
+			}
+			if rom.N > 0 {
+				if req.AvesEntregues == 0 {
+					req.AvesEntregues = rom.Aves
+					res.EntregaDoRomaneio = true
+				}
+				if req.PesoEntregueG == 0 {
+					req.PesoEntregueG = rom.Peso
+					res.EntregaDoRomaneio = true
+				}
+			}
+		}
+		if req.AvesEntregues <= 0 || req.PesoEntregueG <= 0 {
+			return erroDominio(http.StatusUnprocessableEntity, "VALIDATION_ERROR",
+				"Informe as aves e o peso entregues (ou registre os romaneios do lote).",
+				map[string]interface{}{"campos": []string{"aves_entregues", "peso_entregue_g"}})
 		}
 
 		d, loc, err := s.carregarDados(tx, &l)
