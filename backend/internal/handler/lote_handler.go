@@ -11,6 +11,7 @@ import (
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
+	"github.com/FBSNSOUSA/egranja/backend/internal/operacional"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
 	"github.com/FBSNSOUSA/egranja/backend/internal/service"
 	"github.com/gin-gonic/gin"
@@ -152,6 +153,17 @@ func (h *LoteHandler) Create(c *gin.Context) {
 	dataPrevistaAbate, err := time.Parse("2006-01-02", req.DataPrevistaAbate)
 	if err != nil {
 		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Data prevista de abate invalida. Use formato YYYY-MM-DD.")
+		return
+	}
+
+	// I1: vazio sanitario (bloqueia com ciclo iniciado, salvo justificativa).
+	if err := operacional.VerificarVazio(h.loteRepo.DB().WithContext(c.Request.Context()), req.GalpaoID, dataAlojamento, req.VazioJustificativa, userID); err != nil {
+		if st, code, msg, det, ok := operacional.ErroParaResposta(err); ok {
+			dto.RespondErrorDetails(c, st, code, msg, det)
+			return
+		}
+		h.logger.Error("Erro ao verificar vazio sanitario", slog.Any("error", err))
+		dto.RespondInternalError(c, "Erro ao criar lote.")
 		return
 	}
 

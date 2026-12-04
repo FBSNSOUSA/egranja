@@ -23,6 +23,11 @@ func (a *API) Rotas(p *gin.RouterGroup, log *slog.Logger) {
 	p.POST("/galpoes/:id/agua/higienizacoes", galpaoReg, a.CriarHigienizacao)
 	p.GET("/galpoes/:id/agua/resumo", galpaoR, a.ResumoAgua)
 
+	// I1: ciclo do galpao e vazio sanitario
+	p.GET("/galpoes/:id/ciclo", galpaoR, a.CicloGalpao)
+	p.POST("/galpoes/:id/ciclo/etapas", galpaoReg, a.RegistrarEtapa)
+	p.PATCH("/granjas/:id/vazio-sanitario", az.GranjaParam(authz.Write, log), a.ConfigVazio)
+
 	// L2: simulador de resultado do lote (gestao: o operador nao ve financeiro)
 	loteG := az.LoteParam(authz.ReadGestao, log)
 	loteW := az.LoteParam(authz.Write, log)

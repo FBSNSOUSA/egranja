@@ -15,6 +15,8 @@ type CreateLoteRequest struct {
 	Tipo              string    `json:"tipo" validate:"required,oneof=Femea Macho Misto"`
 	Linhagem          *string   `json:"linhagem,omitempty"`
 	PesoInicialG      *float64  `json:"peso_inicial_g,omitempty" validate:"omitempty,gt=0"`
+	// Justificativa para alojar antes do fim do vazio sanitario (I1).
+	VazioJustificativa *string `json:"vazio_justificativa,omitempty" validate:"omitempty,max=2000"`
 }
 
 // LoteResponse representa a resposta de um lote com dados basicos.
