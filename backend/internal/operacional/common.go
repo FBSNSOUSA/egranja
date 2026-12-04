@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/FBSNSOUSA/egranja/backend/internal/auth"
 	"github.com/FBSNSOUSA/egranja/backend/internal/authz"
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
@@ -39,6 +40,8 @@ type API struct {
 	Notif Notificador
 	// Indicadores e o servico oficial de dominio (P2-A), reutilizado pelo simulador.
 	Indicadores *service.IndicadoresService
+	// Tokens emite o token curto do terminal (L7).
+	Tokens *auth.TokenManager
 }
 
 // New cria a API.

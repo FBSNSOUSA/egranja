@@ -17,6 +17,10 @@ const (
 	ContextKeyUserID = "user_id"
 	// ContextKeyUserTipo e a chave para o tipo do usuario no contexto do Gin.
 	ContextKeyUserTipo = "user_tipo"
+	// ContextKeyTerminalGalpao e ContextKeyTerminalDevice existem so quando a
+	// sessao e um token de terminal (L7).
+	ContextKeyTerminalGalpao = "terminal_galpao"
+	ContextKeyTerminalDevice = "terminal_device"
 )
 
 // Tipos de usuario (D10).
@@ -42,7 +46,7 @@ func AuthMiddleware(tm *auth.TokenManager, logger *slog.Logger) gin.HandlerFunc 
 			return
 		}
 
-		claims, err := tm.ParseAccess(strings.TrimSpace(parts[1]))
+		claims, err := tm.ParseSession(strings.TrimSpace(parts[1]))
 		if err != nil {
 			if errors.Is(err, auth.ErrTokenExpired) {
 				dto.AbortError(c, http.StatusUnauthorized, dto.CodeTokenExpired, "Token expirado. Renove usando o refresh token.")
@@ -55,6 +59,10 @@ func AuthMiddleware(tm *auth.TokenManager, logger *slog.Logger) gin.HandlerFunc 
 
 		c.Set(ContextKeyUserID, claims.UserID)
 		c.Set(ContextKeyUserTipo, claims.Tipo)
+		if claims.Typ == auth.TypeTerminal {
+			c.Set(ContextKeyTerminalGalpao, *claims.GalpaoID)
+			c.Set(ContextKeyTerminalDevice, *claims.DeviceID)
+		}
 		c.Next()
 	}
 }

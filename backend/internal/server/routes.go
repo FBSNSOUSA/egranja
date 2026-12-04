@@ -8,6 +8,7 @@ import (
 	"github.com/FBSNSOUSA/egranja/backend/internal/consentimento"
 	"github.com/FBSNSOUSA/egranja/backend/internal/handler"
 	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
+	"github.com/FBSNSOUSA/egranja/backend/internal/operacional"
 	"github.com/FBSNSOUSA/egranja/backend/internal/privacidade"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
 	"github.com/FBSNSOUSA/egranja/backend/internal/sanidade"
@@ -138,6 +139,7 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 
 	p := api.Group("")
 	p.Use(middleware.AuthMiddleware(s.Tokens, log))
+	p.Use(operacional.TerminalGuard(s.db)) // P3-D L7: token de terminal so nas rotas da whitelist, preso ao galpao
 
 	// Atalhos de autorizacao por acao.
 	loteR := az.LoteParam(authz.Read, log)
@@ -306,7 +308,7 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	p.POST("/notificacoes/push/assinatura", notifH.AssinarPush)
 	p.DELETE("/notificacoes/push/assinatura", notifH.RevogarPush)
 
-	s.p3dRoutes(p, az, syncService, indicadoresService) // P3-D: lacunas do benchmark (p3d.go)
+	s.p3dRoutes(api, p, az, syncService, indicadoresService) // P3-D: lacunas do benchmark (p3d.go)
 
 	return router
 }
