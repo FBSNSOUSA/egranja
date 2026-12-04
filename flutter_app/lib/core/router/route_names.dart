@@ -87,6 +87,7 @@ class RouteNames {
 
   // ── Notificacoes ────────────────────────────────────────────────────
   static const String notificacoes = 'notificacoes';
+  static const String preferenciasNotificacao = 'preferenciasNotificacao';
 
   // ── Produtores (visao tecnico) ──────────────────────────────────────
   static const String produtores = 'produtores';

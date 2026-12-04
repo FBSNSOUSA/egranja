@@ -87,6 +87,8 @@ class AppShell extends ConsumerWidget {
         return 'Configuracoes';
       case RouteNames.editarPerfil:
         return 'Editar Perfil';
+      case RouteNames.preferenciasNotificacao:
+        return 'Preferencias de notificacao';
       case RouteNames.notificacoes:
         return 'Alertas';
       case RouteNames.produtores:

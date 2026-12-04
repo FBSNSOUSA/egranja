@@ -53,6 +53,7 @@ import '../../features/granja/presentation/screens/granja_detail_screen.dart';
 import '../../features/granja/presentation/screens/granja_form_screen.dart';
 import '../../features/config/presentation/screens/configuracoes_screen.dart';
 import '../../features/notifications/presentation/screens/notificacoes_screen.dart';
+import '../../features/notifications/presentation/screens/preferencias_notificacao_screen.dart';
 import '../../features/produtores/presentation/screens/produtores_screen.dart';
 import '../../features/sanidade/presentation/screens/gta_screen.dart';
 import '../../features/sanidade/presentation/screens/vacinas_programadas_screen.dart';
@@ -647,6 +648,14 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             pageBuilder: (context, state) => buildFadeSlideTransition(
               state: state,
               child: const NotificacoesScreen(),
+            ),
+          ),
+          GoRoute(
+            path: '/notificacoes/preferencias',
+            name: RouteNames.preferenciasNotificacao,
+            pageBuilder: (context, state) => buildFadeSlideTransition(
+              state: state,
+              child: const PreferenciasNotificacaoScreen(),
             ),
           ),
         ],

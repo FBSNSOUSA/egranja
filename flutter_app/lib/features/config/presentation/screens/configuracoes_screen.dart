@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'package:egranja_flutter/core/router/route_names.dart';
 import 'package:egranja_flutter/core/theme/app_colors.dart';
 import 'package:egranja_flutter/core/sync/sync_state.dart';
 import 'package:egranja_flutter/features/auth/presentation/providers/auth_provider.dart';
@@ -24,16 +25,6 @@ class ConfiguracoesScreen extends ConsumerStatefulWidget {
 }
 
 class _ConfiguracoesScreenState extends ConsumerState<ConfiguracoesScreen> {
-  // Estado local dos toggles de notificacao
-  final Map<String, bool> _notificacoes = {
-    'mortalidade': true,
-    'peso': true,
-    'racao': true,
-    'agua': true,
-    'clima': true,
-    'iot': true,
-  };
-
   bool _isSyncing = false;
 
   // WhatsApp
@@ -44,12 +35,6 @@ class _ConfiguracoesScreenState extends ConsumerState<ConfiguracoesScreen> {
   void dispose() {
     _whatsappController.dispose();
     super.dispose();
-  }
-
-  void _toggleNotificacao(String key) {
-    setState(() {
-      _notificacoes[key] = !(_notificacoes[key] ?? false);
-    });
   }
 
   Future<void> _forcarSincronizacao() async {
@@ -278,51 +263,15 @@ class _ConfiguracoesScreenState extends ConsumerState<ConfiguracoesScreen> {
           _SecaoCard(
             icon: Icons.notifications,
             titulo: 'Notificacoes',
-            child: Column(
-              children: [
-                _NotificacaoToggle(
-                  icon: Icons.warning_amber,
-                  label: 'Mortalidade',
-                  descricao: 'Alertas de mortalidade acima do esperado',
-                  value: _notificacoes['mortalidade'] ?? true,
-                  onChanged: (_) => _toggleNotificacao('mortalidade'),
-                ),
-                _NotificacaoToggle(
-                  icon: Icons.monitor_weight,
-                  label: 'Peso',
-                  descricao: 'Alertas de peso abaixo do benchmark',
-                  value: _notificacoes['peso'] ?? true,
-                  onChanged: (_) => _toggleNotificacao('peso'),
-                ),
-                _NotificacaoToggle(
-                  icon: Icons.restaurant,
-                  label: 'Racao',
-                  descricao: 'Alertas de estoque baixo de racao',
-                  value: _notificacoes['racao'] ?? true,
-                  onChanged: (_) => _toggleNotificacao('racao'),
-                ),
-                _NotificacaoToggle(
-                  icon: Icons.water_drop,
-                  label: 'Agua',
-                  descricao: 'Alertas de consumo de agua anormal',
-                  value: _notificacoes['agua'] ?? true,
-                  onChanged: (_) => _toggleNotificacao('agua'),
-                ),
-                _NotificacaoToggle(
-                  icon: Icons.cloud,
-                  label: 'Clima',
-                  descricao: 'Alertas de condicoes climaticas extremas',
-                  value: _notificacoes['clima'] ?? true,
-                  onChanged: (_) => _toggleNotificacao('clima'),
-                ),
-                _NotificacaoToggle(
-                  icon: Icons.sensors,
-                  label: 'Sensores IoT',
-                  descricao: 'Alertas de sensores fora do range ideal',
-                  value: _notificacoes['iot'] ?? true,
-                  onChanged: (_) => _toggleNotificacao('iot'),
-                ),
-              ],
+            child: ListTile(
+              key: const Key('config_preferencias_notificacao'),
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.tune),
+              title: const Text('Preferencias de notificacao'),
+              subtitle: const Text(
+                  'Escolha o que chega por push (ntfy) e por e-mail. A central do app recebe tudo.'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.pushNamed(RouteNames.preferenciasNotificacao),
             ),
           ),
 
@@ -513,50 +462,6 @@ class _InfoRow extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// Toggle de notificacao usando SwitchListTile.
-class _NotificacaoToggle extends StatelessWidget {
-  const _NotificacaoToggle({
-    required this.icon,
-    required this.label,
-    required this.descricao,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final IconData icon;
-  final String label;
-  final String descricao;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return SwitchListTile(
-      secondary: Icon(
-        icon,
-        color: value ? AppColors.primary : AppColors.gray400,
-        size: 22,
-      ),
-      title: Text(
-        label,
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.w500,
-            ),
-      ),
-      subtitle: Text(
-        descricao,
-        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: AppColors.textSecondary,
-            ),
-      ),
-      value: value,
-      onChanged: onChanged,
-      contentPadding: EdgeInsets.zero,
-      dense: true,
     );
   }
 }
