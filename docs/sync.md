@@ -72,6 +72,9 @@ Uma operação recusada **não** fica registrada em `sync_ops`. Corrigida no apa
 - **Checklist é um por lote e dia** (`UNIQUE (lote_id, data)`). Se outro aparelho já criou o do dia com outro id, os itens do envio vencem, o conflito vai para o log (`merge_mesmo_dia`) e o resultado traz o **id do servidor**. O app troca o id local, inclusive nas operações ainda na fila. A data de um checklist existente não muda.
 - **Tombstone é definitivo.** `upsert` sobre registro excluído é recusado com `REGISTRO_EXCLUIDO` e o `record` do tombstone. Excluir de novo é idempotente.
 - **Lote:** o sync cria o lote (com `usuario_id` igual ao do dono da granja, mesmo quando um editor cria) e edita os dados básicos enquanto ele está `ativo`. A finalização continua na rota REST, e o lote não é excluído pelo sync.
+- **Regras de domínio do P2-A valem no push** (as mesmas da rota REST, pelo `IndicadoresService`): lote ativo (`LOTE_FINALIZADO`, inclusive no `delete`), data entre o alojamento e hoje no fuso da granja (`DATA_FORA_DO_LOTE`), baixas que não passam das aves vivas, com lock no lote (`MORTALIDADE_EXCEDE_AVES_VIVAS`), causa da lista única (`CAUSA_MORTALIDADE_INVALIDA`) e `sobra_final` só pelo fechamento. Todas viram `rejected` com o código e os `details` da REST.
+- **Pesagem em gramas (D24):** o payload é o do `POST /lotes/:id/pesagens`: `pesos_g` (ave a ave, inteiros) **ou** `items` com `quantidade` e `peso_g` (em grupo), mais `metodo` opcional. O servidor calcula totais, `metodo`, `cv_pct` e `uniformidade_pct` (`PESAGEM_INVALIDA` para peso fora de 20–6000 g por ave). O `record` traz `peso_total_g`, `peso_medio_g` e itens com `peso_g`/`peso_medio_g`.
+- **Fotos do checklist:** cada item guarda `midia_id` (mídia ativa do contexto `checklist` do mesmo lote), nunca a URL pré-assinada, que expira.
 - **Restrições do banco** (CHECK, FK, UNIQUE, tipo) viram `rejected / VALIDATION_ERROR` com o nome da constraint. Reenviar não resolveria.
 - **Rastreabilidade:** a criação de lote, pesagem e mortalidade registra o mesmo evento que a rota REST registra, depois do commit.
 
@@ -169,6 +172,6 @@ Exemplo: `pragas` (P3-D, L4), filha de galpão.
 
 ## 7. Limites conhecidos
 
-- **Arquivos (fotos, áudio)** não passam pela fila JSON: o upload é do P2-C (IA-007/IA-017). O registro sincroniza só a URL depois do upload.
+- **Arquivos (fotos, áudio)** não passam pela fila JSON: o upload é do P2-C (IA-007/IA-017). O registro sincroniza só o `midia_id` depois do upload; a URL sai de `GET /midias/{id}` na hora de exibir.
 - `sync_ops` e `sync_conflicts` crescem sem limite. A retenção (ex.: 90 dias) fica para o job de expurgo (P2-E/P2-C).
 - Revogar acesso não apaga do aparelho os registros com envio pendente daquela granja, e esses envios serão recusados com `NOT_FOUND`.
