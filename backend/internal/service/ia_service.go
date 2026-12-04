@@ -46,6 +46,7 @@ type IAService struct {
 	store       *ai.Store
 	indicadores IndicadoresCalc
 	iaRepo      *repository.IARepository
+	campo       ResumoCampo // P3-B: medicoes estimadas da IA de campo (opcional)
 	logger      *slog.Logger
 	now         func() time.Time
 }
@@ -87,6 +88,7 @@ func (s *IAService) ContextoLote(lote *model.Lote) prompts.ContextoLote {
 	if lote.Linhagem != nil {
 		c.Linhagem = *lote.Linhagem
 	}
+	c.IACampo = s.resumoCampo(lote.ID)
 	if s.indicadores == nil {
 		return c
 	}

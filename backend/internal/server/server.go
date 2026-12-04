@@ -14,6 +14,7 @@ import (
 	"github.com/FBSNSOUSA/egranja/backend/internal/config"
 	"github.com/FBSNSOUSA/egranja/backend/internal/consentimento"
 	"github.com/FBSNSOUSA/egranja/backend/internal/database"
+	"github.com/FBSNSOUSA/egranja/backend/internal/iacampo"
 	"github.com/FBSNSOUSA/egranja/backend/internal/mapa"
 	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
 	"github.com/FBSNSOUSA/egranja/backend/internal/notificacao"
@@ -60,8 +61,13 @@ type Server struct {
 	consentimento *consentimento.Service
 	retencao      *privacidade.Retencao
 	jobs          []*periodic.Job
-	mapa          *mapa.Modulo // P3-A (mapa.go)
+	mapa          *mapa.Modulo     // P3-A (mapa.go)
 	p3d           *operacional.API // P3-D (p3d.go)
+
+	// P3-B: IA de campo (iacampo.go)
+	iaCampo    *iacampo.Service
+	iaCampoCfg iacampo.Config
+	iaCampoJob *periodic.Job
 }
 
 // deps sao as integracoes externas (substituiveis nos testes).
@@ -73,6 +79,8 @@ type deps struct {
 	mailer    notificacao.Mailer
 	notifSet  bool
 	notifSync bool
+	infer     iacampo.Inferencia // P3-B
+	inferSet  bool
 }
 
 // Option altera as dependencias externas do servidor.
@@ -252,7 +260,8 @@ func (s *Server) StartBackground() {
 	s.scheduler.Start()
 	s.startP2E()
 	s.startP3D()
-	s.wa.Start() // P2-D: worker do outbox/webhook (so com a Cloud API ligada)
+	s.wa.Start()     // P2-D: worker do outbox/webhook (so com a Cloud API ligada)
+	s.startIACampo() // P3-B: fila da IA de campo
 }
 
 // jobsP2C devolve os jobs do P2-C (ARQ-008, MET-004, REQ-009, IOT-011, D45).
@@ -296,6 +305,7 @@ func (s *Server) Scheduler() *service.SchedulerService { return s.scheduler }
 // http.Server.Shutdown (GO-010).
 func (s *Server) StopBackground() {
 	s.stopP2E()
+	s.stopIACampo()
 	s.Hub.Stop()
 	if s.scheduler != nil {
 		s.scheduler.Stop()

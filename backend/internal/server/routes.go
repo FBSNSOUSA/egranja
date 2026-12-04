@@ -49,6 +49,7 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	pdf := pdfFechamento{lotes: r.lote, relatorios: relatorioService} // P2-A -> P2-D (integracao.go)
 	s.buildIA(indicadoresService)                                     // P2-D: registro de provedores de IA (ia.go)
 	s.buildWhatsapp(indicadoresService, pdf)                          // P2-D: WhatsApp (whatsapp.go)
+	s.buildIACampo()                                                  // P3-B: IA de campo (iacampo.go)
 	s.clima = service.NewClimaService(r.clima, cfg.OpenMeteoBaseURL, log)
 
 	az := authz.New(s.db)
@@ -142,7 +143,7 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	loteR := az.LoteParam(authz.Read, log)
 	loteW := az.LoteParam(authz.Write, log)
 	loteC := az.LoteParam(authz.Chat, log)
-	loteReg := az.LoteParam(authz.Registro, log)  // P3-D: editor, dono e operador
+	loteReg := az.LoteParam(authz.Registro, log) // P3-D: editor, dono e operador
 	loteG := az.LoteParam(authz.ReadGestao, log) // P3-D: gestao (sem operador)
 	granjaR := az.GranjaParam(authz.Read, log)
 	granjaW := az.GranjaParam(authz.Write, log)
@@ -274,8 +275,9 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	l.GET("/relatorio/conversao", loteG, relH.ConversaoAlimentar)
 	l.GET("/relatorio/consumo", loteG, relH.Consumo)
 	l.GET("/exportar/csv", loteG, relH.ExportCSV)
-	s.iaRoutes(l, adm, loteG, loteC) // P2-D (ia.go)
+	s.iaRoutes(l, adm, loteG, loteC)                // P2-D (ia.go)
 	s.painelRoutes(p, l, indicadoresService, loteR) // P3-C (p3c.go)
+	s.iaCampoRoutes(p, l, az)                       // P3-B (iacampo.go)
 	l.GET("/rastreabilidade/completa", loteR, bcH.GetRastreabilidade)
 	l.GET("/rastreabilidade/verificar", loteR, bcH.Verificar)
 	l.GET("/rastreabilidade/certificado", loteR, bcH.Certificado)

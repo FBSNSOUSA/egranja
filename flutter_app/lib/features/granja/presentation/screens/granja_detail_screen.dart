@@ -238,6 +238,19 @@ class _GranjaDetailContent extends StatelessWidget {
                 ),
                 const Divider(height: 1),
                 ListTile(
+                  key: const Key('tile_ia_campo_config'),
+                  leading: const Icon(Icons.auto_awesome,
+                      color: AppColors.primary),
+                  title: const Text('IA de campo (Beta)'),
+                  subtitle: const Text('Ligar cama, peso e som'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.pushNamed(
+                    RouteNames.iaCampoConfig,
+                    pathParameters: {'granjaId': granja.id},
+                  ),
+                ),
+                const Divider(height: 1),
+                ListTile(
                   leading: const Icon(Icons.edit_outlined,
                       color: AppColors.secondary),
                   title: const Text('Editar Granja'),
