@@ -1,0 +1,29 @@
+{
+  "vad": {
+    "arquivo": "silero_vad.onnx",
+    "versao": "5.1.2",
+    "licenca": "MIT",
+    "origem": "https://github.com/snakers4/silero-vad",
+    "url": "https://github.com/snakers4/silero-vad/raw/v5.1.2/src/silero_vad/data/silero_vad.onnx",
+    "sha256": "2623a2953f6ff3d2c1e61740c6cdb7168133479b267dfef114a4a3cc5bdd788f",
+    "fallback": "heuristica-vad-energia-v1"
+  },
+  "cama": {
+    "arquivo": "cama.onnx",
+    "versao": null,
+    "licenca": null,
+    "origem": null,
+    "url": null,
+    "sha256": null,
+    "fallback": "heuristica-cama-v1"
+  },
+  "peso_seg": {
+    "arquivo": "peso_seg.onnx",
+    "versao": null,
+    "licenca": null,
+    "origem": null,
+    "url": null,
+    "sha256": null,
+    "fallback": "heuristica-peso-v1"
+  }
+}

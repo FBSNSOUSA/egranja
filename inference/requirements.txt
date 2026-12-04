@@ -1,0 +1,12 @@
+# Dependencias de runtime (todas OSS de licenca permissiva; D04, D51).
+# Nada de Ultralytics (AGPL). Versoes fixas; licencas em MODELS.md.
+fastapi==0.115.6
+uvicorn==0.34.0
+python-multipart==0.0.20
+numpy==2.1.3
+scipy==1.14.1
+numba==0.61.0
+librosa==0.10.2.post1
+soundfile==0.12.1
+onnxruntime==1.20.1
+opencv-python-headless==4.10.0.84
