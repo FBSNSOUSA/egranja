@@ -96,6 +96,9 @@ type Config struct {
 	// Clima (Open-Meteo, D44; usado pelo P2-C/P3-A)
 	OpenMeteoBaseURL string
 
+	// Mapa de tempo (D50, P3-A): proxy de tiles e alerta de aproximacao.
+	Mapa MapaConfig
+
 	// URL publica do app (links de notificacao e de redefinicao de senha).
 	AppPublicURL string
 	// Retencao das leituras IoT brutas (D45/D63) e prazo dos uploads diretos pendentes.
@@ -216,6 +219,7 @@ func Load() *Config {
 		NtfyPassword:  os.Getenv("NTFY_PASSWORD"),
 
 		OpenMeteoBaseURL: getEnv("OPEN_METEO_BASE_URL", "https://api.open-meteo.com"),
+		Mapa:             loadMapa(),
 
 		AppPublicURL:     os.Getenv("APP_PUBLIC_URL"),
 		IoTRetencao:      parseDuration("IOT_RETENCAO", 180*24*time.Hour),
