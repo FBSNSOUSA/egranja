@@ -54,6 +54,9 @@ type ContextoLote struct {
 	ConsumoRacaoKg *float64
 	AguaDiaL       *float64
 	RelacaoAguaRac *float64
+	// IACampo sao linhas prontas das medicoes estimadas da IA de campo (P3-B),
+	// com selo Beta e precisao medida. Nunca midia bruta.
+	IACampo []string
 }
 
 // Dados e a entrada dos templates.
