@@ -44,6 +44,7 @@ import '../../features/relatorios/presentation/screens/relatorio_consumo_screen.
 import '../../features/ia/presentation/screens/ia_assistente_screen.dart';
 import '../../features/ia/presentation/screens/ia_analise_screen.dart';
 import '../../features/admin_ia/presentation/screens/admin_ia_screen.dart';
+import '../../features/galpao/presentation/screens/galpao_form_screen.dart';
 import '../../features/whatsapp/presentation/screens/whatsapp_screen.dart';
 import '../../features/ia_campo/presentation/screens/captura_audio_screen.dart';
 import '../../features/ia_campo/presentation/screens/captura_foto_screen.dart';
@@ -692,6 +693,16 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             pageBuilder: (context, state) => buildFadeSlideTransition(
               state: state,
               child: GranjaDetailScreen(
+                granjaId: state.pathParameters['granjaId']!,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/granjas/:granjaId/galpoes/novo',
+            name: RouteNames.galpaoForm,
+            pageBuilder: (context, state) => buildFadeSlideTransition(
+              state: state,
+              child: GalpaoFormScreen(
                 granjaId: state.pathParameters['granjaId']!,
               ),
             ),

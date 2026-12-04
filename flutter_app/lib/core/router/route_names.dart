@@ -86,6 +86,7 @@ class RouteNames {
   static const String mapaGalpoes = 'mapa-galpoes';
   static const String painel = 'painel';
   static const String galpaoDetalhe = 'galpao-detalhe';
+  static const String galpaoForm = 'galpao-form';
 
   // ── Granja ──────────────────────────────────────────────────────────
   static const String granjaList = 'granja-list';

@@ -238,6 +238,19 @@ class _GranjaDetailContent extends StatelessWidget {
                 ),
                 const Divider(height: 1),
                 ListTile(
+                  key: const Key('tile_novo_galpao'),
+                  leading: const Icon(Icons.add_business_outlined,
+                      color: AppColors.primary),
+                  title: const Text('Novo galpão'),
+                  subtitle: const Text('Cadastrar um aviário nesta granja'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.pushNamed(
+                    RouteNames.galpaoForm,
+                    pathParameters: {'granjaId': granja.id},
+                  ),
+                ),
+                const Divider(height: 1),
+                ListTile(
                   key: const Key('tile_ia_campo_config'),
                   leading: const Icon(Icons.auto_awesome,
                       color: AppColors.primary),
