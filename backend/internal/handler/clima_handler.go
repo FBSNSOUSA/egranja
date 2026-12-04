@@ -59,23 +59,19 @@ func (h *ClimaHandler) Previsao(c *gin.Context) {
 		return
 	}
 
-	previsao, err := h.climaService.BuscarPrevisao(c.Request.Context(), *galpao.Latitude, *galpao.Longitude)
+	// MET-001 / INT-011: cache com degradacao honesta. Sem dado real, 503:
+	// o app mostra o erro (ou o proprio cache), nunca uma previsao inventada.
+	pc, err := h.climaService.Previsao(c.Request.Context(), *galpao.Latitude, *galpao.Longitude)
 	if err != nil {
-		h.logger.Error("Erro ao buscar previsao do tempo", slog.Any("error", err))
-		dto.RespondInternalError(c, "Erro ao buscar previsao do tempo.")
+		h.logger.Warn("previsao do tempo indisponivel", slog.Any("error", err))
+		dto.RespondError(c, http.StatusServiceUnavailable, "CLIMA_INDISPONIVEL", "Previsao do tempo indisponivel no momento.")
 		return
 	}
 
-	// Salvar no cache (async, nao bloqueia resposta)
-	if galpao.GranjaID != nil {
-		go func() {
-			if err := h.climaService.SalvarPrevisao(*galpao.GranjaID, previsao); err != nil {
-				h.logger.Error("Erro ao salvar previsao em cache", slog.Any("error", err))
-			}
-		}()
-	}
-
-	response := h.climaService.ToPrevisaoResponse(galpao.ID, previsao)
+	response := h.climaService.ToPrevisaoResponse(galpao.ID, pc.Previsao)
+	response.UpdatedAt = pc.AtualizadoEm
+	response.Stale = pc.Stale
+	response.Fonte = "Open-Meteo"
 	dto.RespondSuccess(c, http.StatusOK, response)
 }
 
@@ -106,14 +102,13 @@ func (h *ClimaHandler) Alertas(c *gin.Context) {
 		return
 	}
 
-	previsao, err := h.climaService.BuscarPrevisao(c.Request.Context(), *galpao.Latitude, *galpao.Longitude)
+	pc, err := h.climaService.Previsao(c.Request.Context(), *galpao.Latitude, *galpao.Longitude)
 	if err != nil {
-		h.logger.Error("Erro ao buscar previsao do tempo para alertas", slog.Any("error", err))
-		dto.RespondInternalError(c, "Erro ao buscar previsao do tempo.")
+		dto.RespondError(c, http.StatusServiceUnavailable, "CLIMA_INDISPONIVEL", "Previsao do tempo indisponivel no momento.")
 		return
 	}
 
-	alertas := h.climaService.VerificarAlertasClima(previsao)
+	alertas := h.climaService.VerificarAlertasClima(pc.Previsao)
 	response := h.climaService.ToAlertasResponse(galpao.ID, alertas)
 
 	dto.RespondSuccess(c, http.StatusOK, response)

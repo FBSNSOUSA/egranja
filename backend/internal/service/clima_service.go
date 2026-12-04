@@ -3,9 +3,12 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
+	"sync"
 	"time"
 
 	"log/slog"
@@ -82,32 +85,105 @@ type openMeteoResponse struct {
 	Daily     openMeteoDailyResponse  `json:"daily"`
 }
 
+// ClimaCacheTTL e a idade maxima de uma previsao servida sem nova consulta (INT-011).
+const ClimaCacheTTL = 3 * time.Hour
+
+// ClimaCacheMax e a idade maxima de uma previsao antiga servida quando a
+// Open-Meteo falha (marcada stale; o app mostra "dados de HH:MM", MET-001).
+const ClimaCacheMax = 48 * time.Hour
+
+type climaCacheItem struct {
+	previsao *PrevisaoTempo
+	em       time.Time
+}
+
 // ClimaService gerencia a consulta de previsao do tempo via Open-Meteo.
 type ClimaService struct {
 	httpClient *http.Client
 	climaRepo  *repository.ClimaRepository
 	logger     *slog.Logger
+	baseURL    string
+	now        func() time.Time
+
+	mu    sync.Mutex
+	cache map[string]climaCacheItem
+	sf    map[string]*sync.Mutex // single-flight por celula
 }
 
-// NewClimaService cria uma nova instancia de ClimaService.
-func NewClimaService(climaRepo *repository.ClimaRepository, logger *slog.Logger) *ClimaService {
+// NewClimaService cria o servico. baseURL vem de OPEN_METEO_BASE_URL (D44).
+func NewClimaService(climaRepo *repository.ClimaRepository, baseURL string, logger *slog.Logger) *ClimaService {
+	if baseURL == "" {
+		baseURL = "https://api.open-meteo.com"
+	}
 	return &ClimaService{
-		httpClient: &http.Client{
-			Timeout: 10 * time.Second,
-		},
-		climaRepo: climaRepo,
-		logger:    logger,
+		httpClient: &http.Client{Timeout: 10 * time.Second},
+		climaRepo:  climaRepo,
+		logger:     logger,
+		baseURL:    strings.TrimRight(baseURL, "/"),
+		now:        time.Now,
+		cache:      map[string]climaCacheItem{},
+		sf:         map[string]*sync.Mutex{},
 	}
 }
 
-// BuscarPrevisao busca a previsao do tempo na API Open-Meteo.
+// ErrClimaIndisponivel indica que nao ha previsao real (nem em cache) para servir.
+var ErrClimaIndisponivel = errors.New("previsao do tempo indisponivel")
+
+// PrevisaoCache e uma previsao real com a hora em que foi obtida.
+type PrevisaoCache struct {
+	Previsao     *PrevisaoTempo
+	AtualizadoEm time.Time
+	Stale        bool // a consulta falhou e o dado e antigo
+}
+
+// celula arredonda a coordenada (~1 km) para compartilhar o cache entre galpoes vizinhos.
+func celula(lat, lon float64) string {
+	return fmt.Sprintf("%.2f,%.2f", lat, lon)
+}
+
+// Previsao devolve a previsao com cache e degradacao honesta: nunca inventa
+// dado. Se a API falhar, serve o ultimo dado real (stale) ou ErrClimaIndisponivel.
+func (s *ClimaService) Previsao(ctx context.Context, lat, lon float64) (*PrevisaoCache, error) {
+	k := celula(lat, lon)
+	s.mu.Lock()
+	lock, ok := s.sf[k]
+	if !ok {
+		lock = &sync.Mutex{}
+		s.sf[k] = lock
+	}
+	s.mu.Unlock()
+	lock.Lock()
+	defer lock.Unlock()
+
+	s.mu.Lock()
+	item, temCache := s.cache[k]
+	s.mu.Unlock()
+	if temCache && s.now().Sub(item.em) < ClimaCacheTTL {
+		return &PrevisaoCache{Previsao: item.previsao, AtualizadoEm: item.em}, nil
+	}
+	p, err := s.BuscarPrevisao(ctx, lat, lon)
+	if err != nil {
+		s.logger.Warn("falha ao consultar a Open-Meteo", slog.Any("error", err))
+		if temCache && s.now().Sub(item.em) < ClimaCacheMax {
+			return &PrevisaoCache{Previsao: item.previsao, AtualizadoEm: item.em, Stale: true}, nil
+		}
+		return nil, ErrClimaIndisponivel
+	}
+	now := s.now()
+	s.mu.Lock()
+	s.cache[k] = climaCacheItem{previsao: p, em: now}
+	s.mu.Unlock()
+	return &PrevisaoCache{Previsao: p, AtualizadoEm: now}, nil
+}
+
+// BuscarPrevisao busca a previsao do tempo na API Open-Meteo (sem cache).
 func (s *ClimaService) BuscarPrevisao(ctx context.Context, lat, lon float64) (*PrevisaoTempo, error) {
 	url := fmt.Sprintf(
-		"https://api.open-meteo.com/v1/forecast?latitude=%.7f&longitude=%.7f"+
+		"%s/v1/forecast?latitude=%.4f&longitude=%.4f"+
 			"&hourly=temperature_2m,relative_humidity_2m,precipitation_probability,precipitation,wind_speed_10m,wind_direction_10m"+
 			"&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max"+
 			"&timezone=America/Sao_Paulo&forecast_days=7",
-		lat, lon,
+		s.baseURL, lat, lon,
 	)
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
@@ -122,12 +198,12 @@ func (s *ClimaService) BuscarPrevisao(ctx context.Context, lat, lon float64) (*P
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return nil, fmt.Errorf("API Open-Meteo retornou status %d: %s", resp.StatusCode, string(body))
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 512)) // INT-017
+		return nil, fmt.Errorf("API Open-Meteo retornou status %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
 	}
 
 	var omResp openMeteoResponse
-	if err := json.NewDecoder(resp.Body).Decode(&omResp); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&omResp); err != nil {
 		return nil, fmt.Errorf("erro ao decodificar resposta Open-Meteo: %w", err)
 	}
 
@@ -221,77 +297,129 @@ func (s *ClimaService) SalvarPrevisao(granjaID uuid.UUID, previsao *PrevisaoTemp
 	return nil
 }
 
-// VerificarAlertasClima verifica se ha alertas climaticos na previsao.
+// Limiares dos alertas meteorologicos (especificacao §4.20, INT-013).
+const (
+	LimiteCalor       = 35.0 // previsao > 35 °C
+	LimiteCalorAlta   = 40.0
+	LimiteFrio        = 10.0 // previsao < 10 °C
+	LimiteFrioAlta    = 5.0
+	LimiteChuva       = 50.0 // > 50 mm
+	LimiteChuvaAlta   = 100.0
+	LimiteVento       = 60.0 // > 60 km/h
+	LimiteVentoAlta   = 80.0
+	LimiteQueda       = 10.0 // queda > 10 °C em 24 h
+	LimiteQuedaAlta   = 15.0
+	LimiteUmidade     = 30.0 // UR < 30 %
+	LimiteUmidadeAlta = 20.0
+)
+
+func sev(alta bool) string {
+	if alta {
+		return "alta"
+	}
+	return "media"
+}
+
+// VerificarAlertasClima aplica a tabela de alertas da especificacao (§4.20):
+// onda de calor, frio intenso, chuva forte, vento forte (por dia) e queda
+// brusca de temperatura e umidade extrema baixa (pela serie horaria).
 func (s *ClimaService) VerificarAlertasClima(previsao *PrevisaoTempo) []AlertaClima {
 	var alertas []AlertaClima
 
 	for _, d := range previsao.Diaria {
-		// Temperatura alta
-		if d.TemperaturaMax > 35 {
-			severidade := "media"
-			if d.TemperaturaMax > 40 {
-				severidade = "alta"
-			}
+		if d.TemperaturaMax > LimiteCalor {
 			alertas = append(alertas, AlertaClima{
-				Tipo:       "temperatura_alta",
-				Severidade: severidade,
-				Mensagem:   fmt.Sprintf("Temperatura maxima prevista de %.1f°C em %s. Risco de estresse termico.", d.TemperaturaMax, d.Data),
-				Valor:      d.TemperaturaMax,
-				Limite:     35,
-				Data:       d.Data,
+				Tipo: "temperatura_alta", Severidade: sev(d.TemperaturaMax > LimiteCalorAlta),
+				Mensagem: fmt.Sprintf("Onda de calor: maxima prevista de %.1f°C em %s. Verifique nebulizacao, ventilacao e agua.", d.TemperaturaMax, d.Data),
+				Valor:    d.TemperaturaMax, Limite: LimiteCalor, Data: d.Data,
 			})
 		}
-
-		// Temperatura baixa
-		if d.TemperaturaMin < 10 {
-			severidade := "media"
-			if d.TemperaturaMin < 5 {
-				severidade = "alta"
-			}
+		if d.TemperaturaMin < LimiteFrio {
 			alertas = append(alertas, AlertaClima{
-				Tipo:       "temperatura_baixa",
-				Severidade: severidade,
-				Mensagem:   fmt.Sprintf("Temperatura minima prevista de %.1f°C em %s. Risco de hipotermia.", d.TemperaturaMin, d.Data),
-				Valor:      d.TemperaturaMin,
-				Limite:     10,
-				Data:       d.Data,
+				Tipo: "temperatura_baixa", Severidade: sev(d.TemperaturaMin < LimiteFrioAlta),
+				Mensagem: fmt.Sprintf("Frio intenso: minima prevista de %.1f°C em %s. Ative o aquecimento e verifique os pintinhos.", d.TemperaturaMin, d.Data),
+				Valor:    d.TemperaturaMin, Limite: LimiteFrio, Data: d.Data,
 			})
 		}
-
-		// Vento forte
-		if d.VentoMaxKmh > 40 {
-			severidade := "media"
-			if d.VentoMaxKmh > 60 {
-				severidade = "alta"
-			}
+		if d.VentoMaxKmh > LimiteVento {
 			alertas = append(alertas, AlertaClima{
-				Tipo:       "vento_forte",
-				Severidade: severidade,
-				Mensagem:   fmt.Sprintf("Vento previsto de %.1f km/h em %s. Verificar estrutura do galpao.", d.VentoMaxKmh, d.Data),
-				Valor:      d.VentoMaxKmh,
-				Limite:     40,
-				Data:       d.Data,
+				Tipo: "vento_forte", Severidade: sev(d.VentoMaxKmh > LimiteVentoAlta),
+				Mensagem: fmt.Sprintf("Vento forte: %.1f km/h previsto em %s. Reforce as cortinas e verifique a estrutura.", d.VentoMaxKmh, d.Data),
+				Valor:    d.VentoMaxKmh, Limite: LimiteVento, Data: d.Data,
 			})
 		}
-
-		// Chuva intensa
-		if d.PrecipitacaoMM > 50 {
-			severidade := "media"
-			if d.PrecipitacaoMM > 100 {
-				severidade = "alta"
-			}
+		if d.PrecipitacaoMM > LimiteChuva {
 			alertas = append(alertas, AlertaClima{
-				Tipo:       "chuva_intensa",
-				Severidade: severidade,
-				Mensagem:   fmt.Sprintf("Precipitacao prevista de %.1f mm em %s. Verificar drenagem.", d.PrecipitacaoMM, d.Data),
-				Valor:      d.PrecipitacaoMM,
-				Limite:     50,
-				Data:       d.Data,
+				Tipo: "chuva_intensa", Severidade: sev(d.PrecipitacaoMM > LimiteChuvaAlta),
+				Mensagem: fmt.Sprintf("Chuva forte: %.1f mm previstos em %s. Verifique calhas e cortinas; evite transporte.", d.PrecipitacaoMM, d.Data),
+				Valor:    d.PrecipitacaoMM, Limite: LimiteChuva, Data: d.Data,
 			})
 		}
 	}
 
+	// Queda brusca: maior queda entre uma hora e qualquer hora das 24 seguintes.
+	// Um alerta por dia (o do dia em que a queda comeca).
+	quedaPorDia := map[string]float64{}
+	var diasQueda []string
+	h := previsao.Horaria
+	for i := range h {
+		maxQueda := 0.0
+		for j := i + 1; j < len(h) && j <= i+24; j++ {
+			if q := h[i].Temperatura - h[j].Temperatura; q > maxQueda {
+				maxQueda = q
+			}
+		}
+		if maxQueda > LimiteQueda {
+			dia := diaDe(h[i].Hora)
+			if _, ok := quedaPorDia[dia]; !ok {
+				diasQueda = append(diasQueda, dia)
+			}
+			if maxQueda > quedaPorDia[dia] {
+				quedaPorDia[dia] = maxQueda
+			}
+		}
+	}
+	for _, dia := range diasQueda {
+		q := quedaPorDia[dia]
+		alertas = append(alertas, AlertaClima{
+			Tipo: "queda_temperatura", Severidade: sev(q > LimiteQuedaAlta),
+			Mensagem: fmt.Sprintf("Queda brusca de temperatura: %.1f°C em 24 h a partir de %s. Prepare o aquecimento e feche as cortinas.", q, dia),
+			Valor:    q, Limite: LimiteQueda, Data: dia,
+		})
+	}
+
+	// Umidade extrema baixa: menor UR horaria do dia.
+	urMin := map[string]float64{}
+	var diasUR []string
+	for _, x := range h {
+		if x.Umidade <= 0 || x.Umidade >= LimiteUmidade {
+			continue // 0 = dado ausente
+		}
+		dia := diaDe(x.Hora)
+		v, ok := urMin[dia]
+		if !ok {
+			diasUR = append(diasUR, dia)
+		}
+		if !ok || x.Umidade < v {
+			urMin[dia] = x.Umidade
+		}
+	}
+	for _, dia := range diasUR {
+		v := urMin[dia]
+		alertas = append(alertas, AlertaClima{
+			Tipo: "umidade_baixa", Severidade: sev(v < LimiteUmidadeAlta),
+			Mensagem: fmt.Sprintf("Umidade muito baixa: %.0f%% prevista em %s. Ative a nebulizacao; risco de poeira e desidratacao.", v, dia),
+			Valor:    v, Limite: LimiteUmidade, Data: dia,
+		})
+	}
 	return alertas
+}
+
+func diaDe(hora string) string {
+	if len(hora) >= 10 {
+		return hora[:10]
+	}
+	return hora
 }
 
 // ToPrevisaoResponse converte PrevisaoTempo em PrevisaoTempoResponse.

@@ -33,7 +33,10 @@ type PrevisaoTempoResponse struct {
 	Longitude float64               `json:"longitude"`
 	Horaria   []PrevisaoHorariaDTO  `json:"horaria"`
 	Diaria    []PrevisaoDiariaDTO   `json:"diaria"`
-	UpdatedAt time.Time             `json:"updated_at"`
+	UpdatedAt time.Time             `json:"updated_at"` // quando o dado real foi obtido
+	// Stale: a Open-Meteo falhou e este e o ultimo dado real (MET-001).
+	Stale bool   `json:"stale"`
+	Fonte string `json:"fonte"`
 }
 
 // AlertaClimaResponse representa um alerta climatico.
