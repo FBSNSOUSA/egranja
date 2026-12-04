@@ -231,6 +231,18 @@ func (a *Authorizer) Mensagem(ctx context.Context, userID, mensagemID uuid.UUID,
 	return &m, nil
 }
 
+// Midia carrega a midia e verifica a acao no lote dono dela (SEC-016).
+func (a *Authorizer) Midia(ctx context.Context, userID, midiaID uuid.UUID, act Action) (*model.Midia, error) {
+	var m model.Midia
+	if err := a.db.WithContext(ctx).First(&m, "id = ?", midiaID).Error; err != nil {
+		return nil, mapNotFound(err)
+	}
+	if _, _, err := a.Lote(ctx, userID, m.LoteID, act); err != nil {
+		return nil, err
+	}
+	return &m, nil
+}
+
 func mapNotFound(err error) error {
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return ErrNotFound

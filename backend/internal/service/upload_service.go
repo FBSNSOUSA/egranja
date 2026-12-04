@@ -1,129 +1,333 @@
 package service
 
 import (
+	"bytes"
+	"context"
+	"errors"
 	"fmt"
 	"io"
-	"mime/multipart"
-	"path/filepath"
+	"log/slog"
+	"net/http"
 	"strings"
 	"time"
 
-	"log/slog"
-
+	"github.com/FBSNSOUSA/egranja/backend/internal/model"
+	"github.com/FBSNSOUSA/egranja/backend/internal/storage"
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 )
 
+// Limites de midia (INT-018, IA-001).
 const (
-	MaxPhotoSize = 5 * 1024 * 1024 // 5MB
-	MaxAudioSize = 2 * 1024 * 1024 // 2MB
+	MaxPhotoSize = 8 << 20 // 8 MB
+	MaxAudioSize = 8 << 20 // 8 MB
+
+	// MidiaURLTTL e a validade das URLs pre-assinadas de leitura.
+	MidiaURLTTL = 15 * time.Minute
+	// MidiaUploadTTL e a validade da URL pre-assinada de envio direto.
+	MidiaUploadTTL = 15 * time.Minute
 )
 
-var allowedPhotoTypes = map[string]bool{
-	"image/jpeg": true,
-	"image/png":  true,
-	"image/jpg":  true,
+// Contextos de midia (a quem a midia pertence dentro do lote).
+const (
+	ContextoChat        = "chat"
+	ContextoMortalidade = "mortalidade"
+	ContextoChecklist   = "checklist"
+	ContextoIACampo     = "ia_campo"
+)
+
+// ContextoValido informa se o contexto e conhecido.
+func ContextoValido(c string) bool {
+	switch c {
+	case ContextoChat, ContextoMortalidade, ContextoChecklist, ContextoIACampo:
+		return true
+	}
+	return false
 }
 
-var allowedAudioTypes = map[string]bool{
-	"audio/mpeg":  true,
-	"audio/mp3":   true,
-	"audio/ogg":   true,
-	"audio/opus":  true,
-	"audio/x-m4a": true,
-	"audio/mp4":   true,
+// Erros de midia.
+var (
+	ErrMidiaTipo       = errors.New("tipo de arquivo nao permitido (aceitos: JPEG, PNG, WebP, MP3, OGG, M4A, WebM, WAV)")
+	ErrMidiaTamanho    = errors.New("arquivo maior que o permitido")
+	ErrMidiaVazia      = errors.New("arquivo vazio")
+	ErrMidiaNaoExiste  = errors.New("midia nao encontrada")
+	ErrMidiaPendente   = errors.New("midia ainda nao confirmada")
+	ErrMidiaNaoEnviada = errors.New("o arquivo ainda nao foi enviado ao storage")
+	ErrStorageOff      = errors.New("storage de midia nao configurado")
+)
+
+// tiposMidia: MIME canonico -> extensao e categoria.
+var tiposMidia = map[string]struct {
+	ext   string
+	audio bool
+}{
+	"image/jpeg": {".jpg", false},
+	"image/png":  {".png", false},
+	"image/webp": {".webp", false},
+	"audio/mpeg": {".mp3", true},
+	"audio/ogg":  {".ogg", true},
+	"audio/mp4":  {".m4a", true},
+	"audio/webm": {".webm", true},
+	"audio/wav":  {".wav", true},
 }
 
-// UploadResult representa o resultado de um upload.
-type UploadResult struct {
-	URL          string `json:"url"`
-	ThumbnailURL string `json:"thumbnail_url,omitempty"`
-	FileName     string `json:"file_name"`
-	ContentType  string `json:"content_type"`
-	Size         int64  `json:"size"`
+// DetectarTipoMidia decide o MIME pelo conteudo (nunca so pelo que o cliente
+// declara, INT-018). declarado so desempata conteineres de audio/video
+// (MP4/WebM sao detectados como video).
+func DetectarTipoMidia(head []byte, declarado string) (string, error) {
+	det := http.DetectContentType(head)
+	if i := strings.IndexByte(det, ';'); i >= 0 {
+		det = det[:i]
+	}
+	decl := strings.ToLower(strings.TrimSpace(declarado))
+	if i := strings.IndexByte(decl, ';'); i >= 0 {
+		decl = decl[:i]
+	}
+	switch det {
+	case "image/jpeg", "image/png", "image/webp", "audio/mpeg":
+		return det, nil
+	case "application/ogg", "audio/ogg":
+		return "audio/ogg", nil
+	case "audio/wave":
+		return "audio/wav", nil
+	case "video/mp4":
+		if strings.HasPrefix(decl, "audio/") || decl == "" {
+			return "audio/mp4", nil
+		}
+	case "video/webm":
+		if strings.HasPrefix(decl, "audio/") || decl == "" {
+			return "audio/webm", nil
+		}
+	}
+	// Conteiner ISO-BMFF (ftyp) que o sniffer nao reconhece, declarado como audio.
+	if len(head) >= 12 && string(head[4:8]) == "ftyp" && strings.HasPrefix(decl, "audio/") {
+		return "audio/mp4", nil
+	}
+	// MP3 sem cabecalho ID3: frame sync 0xFFEx.
+	if len(head) >= 2 && head[0] == 0xFF && head[1]&0xE0 == 0xE0 && strings.HasPrefix(decl, "audio/") {
+		return "audio/mpeg", nil
+	}
+	return "", ErrMidiaTipo
 }
 
-// UploadService gerencia uploads de arquivos.
-type UploadService struct {
+func limiteDe(mime string) int64 {
+	if tiposMidia[mime].audio {
+		return MaxAudioSize
+	}
+	return MaxPhotoSize
+}
+
+// MidiaService grava e entrega midias pelo storage S3 (INT-001). A
+// autorizacao por lote e feita pelo handler com internal/authz (SEC-016).
+type MidiaService struct {
+	db     *gorm.DB
+	store  storage.ObjectStorage
 	logger *slog.Logger
+	now    func() time.Time
 }
 
-// NewUploadService cria uma nova instancia de UploadService.
-func NewUploadService(logger *slog.Logger) *UploadService {
-	return &UploadService{
-		logger: logger,
-	}
+// NewMidiaService cria o servico. store nil = storage desligado (501).
+func NewMidiaService(db *gorm.DB, store storage.ObjectStorage, logger *slog.Logger) *MidiaService {
+	return &MidiaService{db: db, store: store, logger: logger, now: time.Now}
 }
 
-// ValidateFile valida o tipo e tamanho do arquivo.
-func (s *UploadService) ValidateFile(header *multipart.FileHeader) error {
-	contentType := header.Header.Get("Content-Type")
+// Habilitado informa se ha storage configurado.
+func (s *MidiaService) Habilitado() bool { return s != nil && s.store != nil }
 
-	isPhoto := allowedPhotoTypes[contentType]
-	isAudio := allowedAudioTypes[contentType]
-
-	if !isPhoto && !isAudio {
-		return fmt.Errorf("tipo de arquivo nao permitido: %s. Tipos aceitos: JPEG, PNG, MP3, OGG", contentType)
-	}
-
-	if isPhoto && header.Size > MaxPhotoSize {
-		return fmt.Errorf("foto excede o tamanho maximo de 5MB (tamanho: %d bytes)", header.Size)
-	}
-
-	if isAudio && header.Size > MaxAudioSize {
-		return fmt.Errorf("audio excede o tamanho maximo de 2MB (tamanho: %d bytes)", header.Size)
-	}
-
-	return nil
+func objectKey(loteID uuid.UUID, contexto string, id uuid.UUID, ext string) string {
+	return fmt.Sprintf("lotes/%s/%s/%s%s", loteID, contexto, id, ext)
 }
 
-// ProcessUpload processa o upload de um arquivo.
-// Em producao, faria o upload para MinIO/S3. Neste momento, gera a URL esperada.
-func (s *UploadService) ProcessUpload(file multipart.File, header *multipart.FileHeader) (*UploadResult, error) {
-	if err := s.ValidateFile(header); err != nil {
+// Enviar grava o arquivo recebido pelo backend (multipart, inclusive bytes da web).
+func (s *MidiaService) Enviar(ctx context.Context, usuarioID, loteID uuid.UUID, contexto, declarado string, r io.Reader, size int64) (*model.Midia, error) {
+	if !s.Habilitado() {
+		return nil, ErrStorageOff
+	}
+	if size == 0 {
+		return nil, ErrMidiaVazia
+	}
+	head := make([]byte, 512)
+	n, err := io.ReadFull(r, head)
+	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
 		return nil, err
 	}
-
-	// Gerar nome unico para o arquivo
-	ext := filepath.Ext(header.Filename)
-	fileName := fmt.Sprintf("%s_%d%s",
-		uuid.New().String(),
-		time.Now().UnixMilli(),
-		ext,
-	)
-
-	contentType := header.Header.Get("Content-Type")
-
-	// Determinar pasta (fotos ou audios)
-	folder := "fotos"
-	if allowedAudioTypes[contentType] {
-		folder = "audios"
+	head = head[:n]
+	if n == 0 {
+		return nil, ErrMidiaVazia
 	}
-
-	// Em producao, aqui faria o upload para MinIO
-	// Por agora, geramos a URL que seria gerada
-	url := fmt.Sprintf("/media/%s/%s", folder, fileName)
-
-	// Consumir o reader para nao ter leak
-	_, _ = io.Copy(io.Discard, file)
-
-	result := &UploadResult{
-		URL:         url,
-		FileName:    fileName,
-		ContentType: contentType,
-		Size:        header.Size,
+	mime, err := DetectarTipoMidia(head, declarado)
+	if err != nil {
+		return nil, err
 	}
-
-	// Para fotos, gerar URL de thumbnail
-	if allowedPhotoTypes[contentType] {
-		thumbName := strings.TrimSuffix(fileName, ext) + "_thumb" + ext
-		result.ThumbnailURL = fmt.Sprintf("/media/%s/thumbs/%s", folder, thumbName)
+	if size > limiteDe(mime) {
+		return nil, ErrMidiaTamanho
 	}
+	id := uuid.New()
+	m := &model.Midia{
+		ID: id, UsuarioID: usuarioID, LoteID: loteID, Contexto: contexto,
+		ObjectKey:   objectKey(loteID, contexto, id, tiposMidia[mime].ext),
+		ContentType: mime, Tamanho: size, Status: "ativo", CreatedAt: s.now().UTC(),
+	}
+	now := m.CreatedAt
+	m.ConfirmadoEm = &now
+	body := io.MultiReader(bytes.NewReader(head), io.LimitReader(r, size-int64(n)))
+	if err := s.store.Put(ctx, m.ObjectKey, body, size, mime); err != nil {
+		return nil, fmt.Errorf("gravar no storage: %w", err)
+	}
+	if err := s.db.WithContext(ctx).Create(m).Error; err != nil {
+		_ = s.store.Delete(context.Background(), m.ObjectKey)
+		return nil, err
+	}
+	return m, nil
+}
 
-	s.logger.Info("Arquivo processado para upload",
-		slog.String("fileName", fileName),
-		slog.String("contentType", contentType),
-		slog.Int64("size", header.Size),
-	)
+// UploadPreparado e a resposta do envio direto ao storage.
+type UploadPreparado struct {
+	Midia     *model.Midia
+	UploadURL string
+	ExpiraEm  time.Time
+}
 
-	return result, nil
+// PrepararUpload cria a midia pendente e a URL PUT pre-assinada. O app envia
+// direto ao storage e chama Confirmar, que valida tamanho e conteudo.
+func (s *MidiaService) PrepararUpload(ctx context.Context, usuarioID, loteID uuid.UUID, contexto, declarado string, tamanho int64) (*UploadPreparado, error) {
+	if !s.Habilitado() {
+		return nil, ErrStorageOff
+	}
+	decl := strings.ToLower(strings.TrimSpace(declarado))
+	info, ok := tiposMidia[decl]
+	if !ok {
+		return nil, ErrMidiaTipo
+	}
+	if tamanho <= 0 {
+		return nil, ErrMidiaVazia
+	}
+	if tamanho > limiteDe(decl) {
+		return nil, ErrMidiaTamanho
+	}
+	id := uuid.New()
+	m := &model.Midia{
+		ID: id, UsuarioID: usuarioID, LoteID: loteID, Contexto: contexto,
+		ObjectKey:   objectKey(loteID, contexto, id, info.ext),
+		ContentType: decl, Tamanho: tamanho, Status: "pendente", CreatedAt: s.now().UTC(),
+	}
+	u, err := s.store.PresignPut(ctx, m.ObjectKey, MidiaUploadTTL)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.db.WithContext(ctx).Create(m).Error; err != nil {
+		return nil, err
+	}
+	return &UploadPreparado{Midia: m, UploadURL: u, ExpiraEm: s.now().Add(MidiaUploadTTL)}, nil
+}
+
+// Confirmar valida o objeto enviado direto ao storage e ativa a midia.
+// Arquivo ausente, grande demais ou de tipo invalido e apagado.
+func (s *MidiaService) Confirmar(ctx context.Context, usuarioID, midiaID uuid.UUID) (*model.Midia, error) {
+	if !s.Habilitado() {
+		return nil, ErrStorageOff
+	}
+	var m model.Midia
+	res := s.db.WithContext(ctx).Where("id = ? AND usuario_id = ?", midiaID, usuarioID).Limit(1).Find(&m)
+	if res.Error != nil {
+		return nil, res.Error
+	}
+	if res.RowsAffected == 0 {
+		return nil, ErrMidiaNaoExiste
+	}
+	if m.Status == "ativo" {
+		return &m, nil
+	}
+	info, err := s.store.Head(ctx, m.ObjectKey)
+	if errors.Is(err, storage.ErrNotFound) {
+		return nil, ErrMidiaNaoEnviada
+	}
+	if err != nil {
+		return nil, err
+	}
+	rejeitar := func(e error) (*model.Midia, error) {
+		_ = s.store.Delete(ctx, m.ObjectKey)
+		s.db.WithContext(ctx).Delete(&model.Midia{}, "id = ?", m.ID)
+		return nil, e
+	}
+	if info.Size == 0 {
+		return rejeitar(ErrMidiaVazia)
+	}
+	head, err := s.store.ReadPrefix(ctx, m.ObjectKey, 512)
+	if err != nil {
+		return nil, err
+	}
+	mime, err := DetectarTipoMidia(head, m.ContentType)
+	if err != nil || tiposMidia[mime].audio != tiposMidia[m.ContentType].audio {
+		return rejeitar(ErrMidiaTipo)
+	}
+	if info.Size > limiteDe(mime) {
+		return rejeitar(ErrMidiaTamanho)
+	}
+	now := s.now().UTC()
+	if err := s.db.WithContext(ctx).Model(&m).Updates(map[string]interface{}{
+		"status": "ativo", "content_type": mime, "tamanho": info.Size, "confirmado_em": now,
+	}).Error; err != nil {
+		return nil, err
+	}
+	m.Status, m.ContentType, m.Tamanho, m.ConfirmadoEm = "ativo", mime, info.Size, &now
+	return &m, nil
+}
+
+// Buscar devolve a midia (sem autorizacao; o handler autoriza pelo lote).
+func (s *MidiaService) Buscar(ctx context.Context, id uuid.UUID) (*model.Midia, error) {
+	var m model.Midia
+	res := s.db.WithContext(ctx).Where("id = ?", id).Limit(1).Find(&m)
+	if res.Error != nil {
+		return nil, res.Error
+	}
+	if res.RowsAffected == 0 {
+		return nil, ErrMidiaNaoExiste
+	}
+	return &m, nil
+}
+
+// URL gera a URL pre-assinada de leitura de uma midia ativa.
+func (s *MidiaService) URL(ctx context.Context, m *model.Midia) (string, time.Time, error) {
+	if !s.Habilitado() {
+		return "", time.Time{}, ErrStorageOff
+	}
+	if m.Status != "ativo" {
+		return "", time.Time{}, ErrMidiaPendente
+	}
+	u, err := s.store.PresignGet(ctx, m.ObjectKey, MidiaURLTTL)
+	return u, s.now().Add(MidiaURLTTL), err
+}
+
+// URLPorID gera a URL de uma midia pelo ID ("" se indisponivel).
+func (s *MidiaService) URLPorID(ctx context.Context, id uuid.UUID) string {
+	if !s.Habilitado() {
+		return ""
+	}
+	m, err := s.Buscar(ctx, id)
+	if err != nil {
+		return ""
+	}
+	u, _, err := s.URL(ctx, m)
+	if err != nil {
+		return ""
+	}
+	return u
+}
+
+// LimparPendentes apaga uploads diretos nunca confirmados (job do scheduler).
+func (s *MidiaService) LimparPendentes(ctx context.Context, idade time.Duration) (int, error) {
+	if !s.Habilitado() {
+		return 0, nil
+	}
+	var ms []model.Midia
+	if err := s.db.WithContext(ctx).Where("status = 'pendente' AND created_at < ?", s.now().Add(-idade)).
+		Limit(500).Find(&ms).Error; err != nil {
+		return 0, err
+	}
+	for _, m := range ms {
+		_ = s.store.Delete(ctx, m.ObjectKey)
+		s.db.WithContext(ctx).Delete(&model.Midia{}, "id = ?", m.ID)
+	}
+	return len(ms), nil
 }

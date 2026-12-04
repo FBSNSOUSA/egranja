@@ -8,11 +8,12 @@ import (
 
 // CreateMensagemRequest representa o payload de envio de mensagem.
 type CreateMensagemRequest struct {
-	Tipo              string     `json:"tipo" validate:"required,oneof=texto foto audio solicitacao visita"`
-	Conteudo          *string    `json:"conteudo,omitempty"`
-	MidiaURL          *string    `json:"midia_url,omitempty"`
-	MidiaThumbnailURL *string    `json:"midia_thumbnail_url,omitempty"`
-	SolicitacaoPrazo  *string    `json:"solicitacao_prazo,omitempty"` // formato: YYYY-MM-DDTHH:MM:SS
+	Tipo     string  `json:"tipo" validate:"required,oneof=texto foto audio solicitacao"`
+	Conteudo *string `json:"conteudo,omitempty"`
+	// MidiaID referencia uma midia enviada por POST /upload (contexto chat) no
+	// mesmo lote. URL externa nao e aceita (IOT-016, SEC-016).
+	MidiaID          *uuid.UUID `json:"midia_id,omitempty"`
+	SolicitacaoPrazo *string    `json:"solicitacao_prazo,omitempty"` // YYYY-MM-DDTHH:MM:SS ou RFC3339
 }
 
 // MensagemResponse representa a resposta de uma mensagem.
@@ -24,8 +25,8 @@ type MensagemResponse struct {
 	RemetenteTipo     string     `json:"remetente_tipo"`
 	Tipo              string     `json:"tipo"`
 	Conteudo          *string    `json:"conteudo,omitempty"`
-	MidiaURL          *string    `json:"midia_url,omitempty"`
-	MidiaThumbnailURL *string    `json:"midia_thumbnail_url,omitempty"`
+	MidiaID           *uuid.UUID `json:"midia_id,omitempty"`
+	MidiaURL          *string    `json:"midia_url,omitempty"` // pre-assinada, 15 min
 	SolicitacaoStatus *string    `json:"solicitacao_status,omitempty"`
 	SolicitacaoPrazo  *time.Time `json:"solicitacao_prazo,omitempty"`
 	Lida              bool       `json:"lida"`
