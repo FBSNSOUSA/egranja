@@ -1,14 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
 import 'package:egranja_flutter/core/di/providers.dart';
-import 'package:egranja_flutter/core/di/providers.dart';
 import 'package:egranja_flutter/core/error/exceptions.dart';
 import 'package:egranja_flutter/core/theme/app_colors.dart';
-import 'package:egranja_flutter/core/utils/media_upload_helper.dart';
 import 'package:egranja_flutter/core/utils/media_upload_helper.dart';
 import 'package:egranja_flutter/core/widgets/error_widget.dart';
 
