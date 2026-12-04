@@ -108,6 +108,17 @@ type Config struct {
 	GeminiModel              string
 	GeminiMaxCallsPerUserDay int
 
+	// LGPD (P2-E): contato do encarregado e retencao em dias (D62, D63).
+	// Zero ou negativo = padrao de privacidade.PoliticaPadrao.
+	PrivacyContactEmail           string
+	RetencaoIoTDias               int
+	RetencaoMidiaChatDias         int
+	RetencaoAudioIADias           int
+	RetencaoVisitantesDias        int
+	RetencaoIAInteracoesDias      int
+	RetencaoWhatsAppHistoricoDias int
+	RetencaoIntervalo             time.Duration
+
 	// MQTT (IoT)
 	MQTTBrokerURL   string
 	MQTTUsername    string
@@ -200,6 +211,15 @@ func Load() *Config {
 		GeminiMaxCallsPerUserDay: getEnvInt("GEMINI_MAX_CALLS_PER_USER_DAY", 100),
 
 		MQTTBrokerURL:   os.Getenv("MQTT_BROKER_URL"),
+		PrivacyContactEmail:           getEnv("PRIVACY_CONTACT_EMAIL", "privacidade@egranja.local"),
+		RetencaoIoTDias:               getEnvInt("RETENCAO_IOT_DIAS", 180),
+		RetencaoMidiaChatDias:         getEnvInt("RETENCAO_MIDIA_CHAT_DIAS", 1825),
+		RetencaoAudioIADias:           getEnvInt("RETENCAO_AUDIO_IA_DIAS", 365),
+		RetencaoVisitantesDias:        getEnvInt("RETENCAO_VISITANTES_DIAS", 730),
+		RetencaoIAInteracoesDias:      getEnvInt("RETENCAO_IA_INTERACOES_DIAS", 365),
+		RetencaoWhatsAppHistoricoDias: getEnvInt("RETENCAO_WHATSAPP_HISTORICO_DIAS", 90),
+		RetencaoIntervalo:             parseDuration("RETENCAO_INTERVALO", 24*time.Hour),
+
 		MQTTUsername:    getEnv("MQTT_USERNAME", ""),
 		MQTTPassword:    getEnv("MQTT_PASSWORD", ""),
 		MQTTTopicPrefix: getEnv("MQTT_TOPIC_PREFIX", "egranja/"),

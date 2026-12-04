@@ -11,10 +11,14 @@ import (
 
 	"github.com/FBSNSOUSA/egranja/backend/internal/auth"
 	"github.com/FBSNSOUSA/egranja/backend/internal/config"
+	"github.com/FBSNSOUSA/egranja/backend/internal/consentimento"
 	"github.com/FBSNSOUSA/egranja/backend/internal/database"
 	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
 	"github.com/FBSNSOUSA/egranja/backend/internal/notificacao"
+	"github.com/FBSNSOUSA/egranja/backend/internal/periodic"
+	"github.com/FBSNSOUSA/egranja/backend/internal/privacidade"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
+	"github.com/FBSNSOUSA/egranja/backend/internal/sanidade"
 	"github.com/FBSNSOUSA/egranja/backend/internal/service"
 	"github.com/FBSNSOUSA/egranja/backend/internal/storage"
 	ws "github.com/FBSNSOUSA/egranja/backend/internal/websocket"
@@ -43,6 +47,12 @@ type Server struct {
 	ia        *service.IAService
 	scheduler *service.SchedulerService
 	mqtt      *service.MQTTService
+
+	// P2-E: LGPD e sanidade
+	sanidade      *sanidade.Service
+	consentimento *consentimento.Service
+	retencao      *privacidade.Retencao
+	jobs          []*periodic.Job
 }
 
 // deps sao as integracoes externas (substituiveis nos testes).
@@ -89,7 +99,6 @@ type repos struct {
 	visitante   *repository.VisitanteRepository
 	custo       *repository.CustoRepository
 	remuneracao *repository.RemuneracaoRepository
-	rastreab    *repository.RastreabilidadeRepository
 	tipoRacao   *repository.TipoRacaoRepository
 	ia          *repository.IARepository
 	iot         *repository.IoTRepository
@@ -122,7 +131,6 @@ func New(cfg *config.Config, db *gorm.DB, logger *slog.Logger, opts ...Option) (
 		visitante:   repository.NewVisitanteRepository(db),
 		custo:       repository.NewCustoRepository(db),
 		remuneracao: repository.NewRemuneracaoRepository(db),
-		rastreab:    repository.NewRastreabilidadeRepository(db),
 		tipoRacao:   repository.NewTipoRacaoRepository(db),
 		ia:          repository.NewIARepository(db),
 		iot:         repository.NewIoTRepository(db),
@@ -227,16 +235,17 @@ func (s *Server) StartBackground() {
 
 	sqlDB, _ := s.db.DB()
 	s.scheduler = service.NewSchedulerService(sqlDB, s.logger)
-	for _, j := range s.jobs() {
+	for _, j := range s.jobsP2C() {
 		if err := s.scheduler.Registrar(j); err != nil {
 			s.logger.Error("job nao agendado", slog.Any("error", err))
 		}
 	}
 	s.scheduler.Start()
+	s.startP2E()
 }
 
-// jobs devolve os jobs do P2-C (ARQ-008, MET-004, REQ-009, IOT-011, D45).
-func (s *Server) jobs() []service.Job {
+// jobsP2C devolve os jobs do P2-C (ARQ-008, MET-004, REQ-009, IOT-011, D45).
+func (s *Server) jobsP2C() []service.Job {
 	climaJob := &service.ClimaJob{DB: s.db, Clima: s.clima, Notif: s.Notificacoes, Logger: s.logger}
 	spec := s.cfg.WeatherCronSchedule
 	if spec == "" {
@@ -275,6 +284,7 @@ func (s *Server) Scheduler() *service.SchedulerService { return s.scheduler }
 // notificacoes pendentes, a IA e os limitadores. Deve ser chamado depois de
 // http.Server.Shutdown (GO-010).
 func (s *Server) StopBackground() {
+	s.stopP2E()
 	s.Hub.Stop()
 	if s.scheduler != nil {
 		s.scheduler.Stop()

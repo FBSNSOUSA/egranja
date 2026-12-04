@@ -16,6 +16,7 @@ import (
 
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
 	"github.com/FBSNSOUSA/egranja/backend/internal/notificacao"
+	"github.com/FBSNSOUSA/egranja/backend/internal/sanidade"
 	"github.com/FBSNSOUSA/egranja/backend/internal/seed"
 	"github.com/FBSNSOUSA/egranja/backend/internal/storage"
 	"github.com/google/uuid"
@@ -364,6 +365,45 @@ func TestIoT_GatewayIngestaoAlertaEOffline(t *testing.T) {
 	require.NoError(t, e.srv.IoT.AgregarHoras(context.Background(), 2))
 	_, err = e.srv.IoT.ExpurgarLeituras(context.Background(), 180*24*time.Hour)
 	require.NoError(t, err)
+}
+
+// ── Ganchos do P2-E: sanidade notifica pela central; LGPD apaga do storage ─
+
+func TestGanchosP2E_NotificadorSanidadeERemocaoDeMidia(t *testing.T) {
+	e := newP2C(t)
+	ctx := context.Background()
+	uidA := e.seed.Usuarios[seed.Produtor1.Email]
+	g := e.seed.GranjaA
+	require.NoError(t, notificadorSanidade{e.srv.Notificacoes}.Notificar(ctx, sanidade.Notificacao{
+		UsuarioIDs: []uuid.UUID{uidA}, Tipo: sanidade.NotifVisitante48h, Titulo: "Visitante", Mensagem: "Visitante recente", GranjaID: &g,
+	}))
+	var n int64
+	e.db.Raw("SELECT count(*) FROM notificacoes WHERE usuario_id = ? AND tipo = 'sanidade'", uidA).Scan(&n)
+	assert.EqualValues(t, 1, n)
+
+	up := e.upload(atorA, s(e.seed.LoteAtivoA), "chat", "f.png", "image/png", pngBytes)
+	require.Equal(t, http.StatusCreated, up.Code)
+	var m model.Midia
+	require.NoError(t, e.db.First(&m, "id = ?", up.data(t)["id"]).Error)
+	require.True(t, e.store.Has(m.ObjectKey))
+
+	// Retencao (D63): midia mais nova que o corte fica; mais velha sai do storage e do banco.
+	exp := expurgadorMidias(e.srv.Midias)
+	apagadas, err := exp.Expurgar(ctx, e.db, time.Now().Add(-time.Hour))
+	require.NoError(t, err)
+	assert.Zero(t, apagadas)
+	// Gancho de referencias (MidiaRemover) aceita a chave ou a URL do proprio storage.
+	require.NoError(t, e.srv.Midias.Remover(ctx, []string{"https://outro.site/x.png", "memory://get/" + m.ObjectKey + "?X-Amz=1"}))
+	assert.False(t, e.store.Has(m.ObjectKey))
+
+	// Exclusao de conta (D61): as midias do titular saem do storage.
+	up2 := e.upload(atorA, s(e.seed.LoteAtivoA), "chat", "g.png", "image/png", pngBytes)
+	var m2 model.Midia
+	require.NoError(t, e.db.First(&m2, "id = ?", up2.data(t)["id"]).Error)
+	qtd, err := e.srv.Midias.ExpurgarDoTitular(ctx, uidA)
+	require.NoError(t, err)
+	assert.GreaterOrEqual(t, qtd, int64(1))
+	assert.False(t, e.store.Has(m2.ObjectKey))
 }
 
 // ── IOT-003/IOT-004: WebSocket por ticket, um JSON por frame ───────────

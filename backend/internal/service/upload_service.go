@@ -331,3 +331,87 @@ func (s *MidiaService) LimparPendentes(ctx context.Context, idade time.Duration)
 	}
 	return len(ms), nil
 }
+
+// Remover implementa privacidade.MidiaRemover: apaga do storage os objetos
+// referenciados por chave ("lotes/...") ou por URL do proprio storage
+// (pre-assinada ou nao). Referencias externas sao ignoradas.
+func (s *MidiaService) Remover(ctx context.Context, refs []string) error {
+	if !s.Habilitado() {
+		return nil
+	}
+	var errs []error
+	for _, ref := range refs {
+		key := ChaveDaReferencia(ref)
+		if key == "" {
+			continue
+		}
+		if err := s.store.Delete(ctx, key); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// ChaveDaReferencia extrai a chave "lotes/..." de uma chave ou URL ("" se externa).
+func ChaveDaReferencia(ref string) string {
+	ref = strings.TrimSpace(ref)
+	if i := strings.IndexByte(ref, '?'); i >= 0 {
+		ref = ref[:i]
+	}
+	i := strings.Index(ref, "lotes/")
+	if i < 0 {
+		return ""
+	}
+	k := ref[i:]
+	if strings.Contains(k, "..") {
+		return ""
+	}
+	return k
+}
+
+// ExpurgarAntigas apaga do storage e do banco as midias dos contextos mais
+// antigas que o corte (retencao D63). Ate 1000 por chamada; se o storage
+// falhar, as linhas restantes ficam para a proxima execucao.
+func (s *MidiaService) ExpurgarAntigas(ctx context.Context, contextos []string, corte time.Time) (int64, error) {
+	var ms []model.Midia
+	if err := s.db.WithContext(ctx).Where("contexto IN ? AND created_at < ?", contextos, corte).
+		Order("created_at").Limit(1000).Find(&ms).Error; err != nil {
+		return 0, err
+	}
+	var n int64
+	for _, m := range ms {
+		if s.Habilitado() {
+			if err := s.store.Delete(ctx, m.ObjectKey); err != nil {
+				return n, err
+			}
+		}
+		if err := s.db.WithContext(ctx).Delete(&model.Midia{}, "id = ?", m.ID).Error; err != nil {
+			return n, err
+		}
+		n++
+	}
+	return n, nil
+}
+
+// ExpurgarDoTitular apaga do storage e do banco, na exclusao de conta (D61),
+// as midias enviadas pelo titular e as do chat dos lotes dele.
+func (s *MidiaService) ExpurgarDoTitular(ctx context.Context, usuarioID uuid.UUID) (int64, error) {
+	var ms []model.Midia
+	if err := s.db.WithContext(ctx).Where(`usuario_id = ? OR (contexto = 'chat' AND lote_id IN (SELECT id FROM lotes WHERE usuario_id = ?))`,
+		usuarioID, usuarioID).Find(&ms).Error; err != nil {
+		return 0, err
+	}
+	var n int64
+	for _, m := range ms {
+		if s.Habilitado() {
+			if err := s.store.Delete(ctx, m.ObjectKey); err != nil {
+				return n, err
+			}
+		}
+		if err := s.db.WithContext(ctx).Delete(&model.Midia{}, "id = ?", m.ID).Error; err != nil {
+			return n, err
+		}
+		n++
+	}
+	return n, nil
+}

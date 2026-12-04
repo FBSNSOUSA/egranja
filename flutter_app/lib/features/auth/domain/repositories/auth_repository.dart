@@ -21,6 +21,7 @@ abstract class AuthRepository {
     required String telefone,
     required String senha,
     required String tipo,
+    required String aceitePrivacidadeVersao,
   });
 
   /// Solicita reset de senha via email.

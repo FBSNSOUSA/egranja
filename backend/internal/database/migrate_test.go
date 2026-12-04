@@ -30,6 +30,7 @@ func TestExpectedVersion(t *testing.T) {
 	require.NoError(t, err)
 	assert.GreaterOrEqual(t, v, uint(2))
 	assert.Less(t, v, uint(1000), "migrations usam as faixas 000001-000999 dos pacotes")
+	assert.GreaterOrEqual(t, v, uint(503))
 }
 
 // DB-001 / DB-002: todo campo de todo model existe no banco criado pelas
