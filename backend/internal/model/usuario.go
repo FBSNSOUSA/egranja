@@ -21,8 +21,12 @@ type Usuario struct {
 	Ativo          bool       `gorm:"not null;default:true" json:"ativo"`
 	ResetTokenHash string     `gorm:"type:varchar(64);column:reset_token_hash" json:"-"`
 	ResetTokenExp  *time.Time `gorm:"type:timestamptz" json:"-"`
-	CreatedAt      time.Time  `gorm:"not null;default:now()" json:"created_at"`
-	UpdatedAt      time.Time  `gorm:"not null;default:now()" json:"updated_at"`
+	// LGPD (D60, D61): versao do aviso aceito e data da anonimizacao.
+	TermosVersao    *string    `gorm:"type:varchar(30)" json:"-"`
+	TermosAceitosEm *time.Time `gorm:"type:timestamptz" json:"-"`
+	AnonimizadoEm   *time.Time `gorm:"type:timestamptz" json:"-"`
+	CreatedAt       time.Time  `gorm:"not null;default:now()" json:"created_at"`
+	UpdatedAt       time.Time  `gorm:"not null;default:now()" json:"updated_at"`
 
 	// Relacionamentos
 	Granjas []Granja `gorm:"foreignKey:UsuarioID" json:"granjas,omitempty"`
