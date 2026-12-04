@@ -3,6 +3,7 @@ package dto
 import (
 	"time"
 
+	"github.com/FBSNSOUSA/egranja/backend/internal/sanidade"
 	"github.com/google/uuid"
 )
 
@@ -58,6 +59,7 @@ type MedicamentoResponse struct {
 }
 
 // CreateVisitanteRequest representa o payload de registro de visitante.
+// O documento e guardado mascarado (D62): so os ultimos 4 caracteres.
 type CreateVisitanteRequest struct {
 	Nome              string  `json:"nome" validate:"required,max=200"`
 	Documento         *string `json:"documento,omitempty" validate:"omitempty,max=50"`
@@ -70,6 +72,7 @@ type CreateVisitanteRequest struct {
 }
 
 // VisitanteResponse representa a resposta de um registro de visitante.
+// Documento sempre mascarado; a placa so aparece inteira para dono e editor.
 type VisitanteResponse struct {
 	ID                uuid.UUID  `json:"id"`
 	GranjaID          uuid.UUID  `json:"granja_id"`
@@ -83,31 +86,59 @@ type VisitanteResponse struct {
 	DataSaida         *time.Time `json:"data_saida,omitempty"`
 	Observacao        *string    `json:"observacao,omitempty"`
 	CreatedAt         time.Time  `json:"created_at"`
+	// Alerta48h: entrou com menos de 48 h desde o contato com outras aves.
+	Alerta48h         bool     `json:"alerta_48h"`
+	HorasDesdeContato *float64 `json:"horas_desde_contato,omitempty"`
+	// Mascarado informa que a placa foi ocultada para o papel de quem consulta.
+	Mascarado bool `json:"mascarado"`
 }
 
-// GTARequest representa o payload para geracao de GTA digital.
-type GTARequest struct {
-	Origem             string `json:"origem" validate:"required"`
-	Destino            string `json:"destino" validate:"required"`
-	Quantidade         int    `json:"quantidade" validate:"required,gt=0"`
-	Especie            string `json:"especie" validate:"required"`
-	Finalidade         string `json:"finalidade" validate:"required"`
-	CertificadoSanitario *string `json:"certificado_sanitario,omitempty"`
+// EmitirGTARequest e o payload de emissao da GTA do lote (REQ-006).
+type EmitirGTARequest struct {
+	Numero                *string `json:"numero,omitempty" validate:"omitempty,max=40"`
+	Origem                string  `json:"origem" validate:"required,max=200"`
+	Destino               string  `json:"destino" validate:"required,max=200"`
+	Finalidade            string  `json:"finalidade" validate:"required,max=100"`
+	Especie               string  `json:"especie,omitempty" validate:"omitempty,max=60"`
+	Quantidade            int     `json:"quantidade" validate:"required,gt=0"`
+	DataAbate             string  `json:"data_abate" validate:"required"` // YYYY-MM-DD
+	CertificadoSanitario  *string `json:"certificado_sanitario,omitempty" validate:"omitempty,max=100"`
+	JustificativaCarencia *string `json:"justificativa_carencia,omitempty" validate:"omitempty,max=1000"`
 }
 
-// RastreabilidadeResponse representa a cadeia de rastreabilidade de um lote.
-type RastreabilidadeResponse struct {
-	LoteID    uuid.UUID                `json:"lote_id"`
-	Cadeia    []RastreabilidadeItemDTO `json:"cadeia"`
-	Integra   bool                     `json:"integra"`
+// GTAResumoResponse e o retorno de GET /lotes/:id/gta.
+type GTAResumoResponse struct {
+	LoteID            uuid.UUID              `json:"lote_id"`
+	Galpao            string                 `json:"galpao"`
+	DataAlojamento    string                 `json:"data_alojamento"`
+	DataPrevistaAbate string                 `json:"data_prevista_abate"`
+	Tipo              string                 `json:"tipo"`
+	Linhagem          *string                `json:"linhagem,omitempty"`
+	AvesAlojadas      int                    `json:"aves_alojadas"`
+	AvesVivas         int                    `json:"aves_vivas"`
+	EmCarencia        bool                   `json:"em_carencia"`
+	Carencia          []sanidade.Medicamento `json:"carencia"`
+	Vacinacoes        []VacinacaoResponse    `json:"vacinacoes"`
+	Medicamentos      []MedicamentoResponse  `json:"medicamentos"`
+	Gtas              []sanidade.GTA         `json:"gtas"`
 }
 
-// RastreabilidadeItemDTO representa um item na cadeia de rastreabilidade.
-type RastreabilidadeItemDTO struct {
-	ID           uuid.UUID `json:"id"`
-	Evento       string    `json:"evento"`
-	Dados        interface{} `json:"dados"`
-	HashAtual    string    `json:"hash_atual"`
-	HashAnterior *string   `json:"hash_anterior,omitempty"`
-	CreatedAt    time.Time `json:"created_at"`
+// BiosseguranciaRequest e o checklist de biosseguridade da granja.
+type BiosseguridadeRequest struct {
+	Data       string                           `json:"data" validate:"required"` // YYYY-MM-DD
+	Itens      []sanidade.RespostaBiosseguranca `json:"itens" validate:"required,min=1,dive"`
+	Observacao *string                          `json:"observacao,omitempty"`
+}
+
+// ProgramarVacinaRequest agenda uma vacina.
+type ProgramarVacinaRequest struct {
+	Vacina       string `json:"vacina" validate:"required,max=200"`
+	DataPrevista string `json:"data_prevista" validate:"required"` // YYYY-MM-DD
+}
+
+// CausaMortalidadeResponse e uma causa da lista unica (D25).
+type CausaMortalidadeResponse struct {
+	Codigo    string `json:"codigo"`
+	Nome      string `json:"nome"`
+	Categoria string `json:"categoria"` // mortalidade | eliminacao
 }
