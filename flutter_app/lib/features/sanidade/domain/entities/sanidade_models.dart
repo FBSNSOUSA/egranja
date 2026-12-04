@@ -1,0 +1,210 @@
+// Modelos de sanidade do P2-E: GTA, carencia, biosseguridade e vacinas
+// programadas (REQ-006, DOM-013).
+
+DateTime? _data(dynamic v) => v == null ? null : DateTime.tryParse(v as String);
+
+/// Medicamento que impede o abate na data prevista (carencia, D26).
+class MedicamentoCarencia {
+  final String id;
+  final String nome;
+  final int carenciaDias;
+  final DateTime? liberacaoEm;
+  final bool emTratamento;
+
+  const MedicamentoCarencia({
+    required this.id,
+    required this.nome,
+    required this.carenciaDias,
+    required this.liberacaoEm,
+    required this.emTratamento,
+  });
+
+  factory MedicamentoCarencia.fromJson(Map<String, dynamic> json) {
+    return MedicamentoCarencia(
+      id: json['id'] as String? ?? '',
+      nome: json['medicamento'] as String? ?? '',
+      carenciaDias: (json['periodo_carencia_dias'] as num?)?.toInt() ?? 0,
+      liberacaoEm: _data(json['liberacao_em']),
+      emTratamento: json['em_tratamento'] as bool? ?? false,
+    );
+  }
+
+  /// Texto curto: "Enrofloxacina: libera em 12/03" ou "em tratamento".
+  String get resumo {
+    if (emTratamento || liberacaoEm == null) {
+      return '$nome: ainda em tratamento ($carenciaDias dias de carencia)';
+    }
+    final d = liberacaoEm!;
+    final dia = d.day.toString().padLeft(2, '0');
+    final mes = d.month.toString().padLeft(2, '0');
+    return '$nome: liberado em $dia/$mes/${d.year}';
+  }
+}
+
+/// GTA emitida para o lote.
+class Gta {
+  final String id;
+  final String? numero;
+  final String origem;
+  final String destino;
+  final String finalidade;
+  final int quantidade;
+  final DateTime? dataEmissao;
+  final DateTime? dataAbate;
+  final String? certificadoSanitario;
+  final String? justificativaCarencia;
+
+  const Gta({
+    required this.id,
+    required this.numero,
+    required this.origem,
+    required this.destino,
+    required this.finalidade,
+    required this.quantidade,
+    required this.dataEmissao,
+    required this.dataAbate,
+    required this.certificadoSanitario,
+    required this.justificativaCarencia,
+  });
+
+  factory Gta.fromJson(Map<String, dynamic> json) => Gta(
+        id: json['id'] as String,
+        numero: json['numero'] as String?,
+        origem: json['origem'] as String? ?? '',
+        destino: json['destino'] as String? ?? '',
+        finalidade: json['finalidade'] as String? ?? '',
+        quantidade: (json['quantidade'] as num?)?.toInt() ?? 0,
+        dataEmissao: _data(json['data_emissao']),
+        dataAbate: _data(json['data_abate']),
+        certificadoSanitario: json['certificado_sanitario'] as String?,
+        justificativaCarencia: json['justificativa_carencia'] as String?,
+      );
+
+  bool get emitidaEmCarencia =>
+      justificativaCarencia != null && justificativaCarencia!.isNotEmpty;
+}
+
+/// Resumo do lote para a GTA (`GET /lotes/:id/gta`).
+class GtaResumo {
+  final String galpao;
+  final DateTime? dataPrevistaAbate;
+  final int avesAlojadas;
+  final int avesVivas;
+  final bool emCarencia;
+  final List<MedicamentoCarencia> carencia;
+  final List<Gta> gtas;
+
+  const GtaResumo({
+    required this.galpao,
+    required this.dataPrevistaAbate,
+    required this.avesAlojadas,
+    required this.avesVivas,
+    required this.emCarencia,
+    required this.carencia,
+    required this.gtas,
+  });
+
+  factory GtaResumo.fromJson(Map<String, dynamic> json) => GtaResumo(
+        galpao: json['galpao'] as String? ?? '',
+        dataPrevistaAbate: _data(json['data_prevista_abate']),
+        avesAlojadas: (json['aves_alojadas'] as num?)?.toInt() ?? 0,
+        avesVivas: (json['aves_vivas'] as num?)?.toInt() ?? 0,
+        emCarencia: json['em_carencia'] as bool? ?? false,
+        carencia: ((json['carencia'] as List<dynamic>?) ?? const [])
+            .map((e) => MedicamentoCarencia.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        gtas: ((json['gtas'] as List<dynamic>?) ?? const [])
+            .map((e) => Gta.fromJson(e as Map<String, dynamic>))
+            .toList(),
+      );
+}
+
+/// Item do catalogo de biosseguridade.
+class ItemBiosseguranca {
+  final String codigo;
+  final String descricao;
+
+  const ItemBiosseguranca({required this.codigo, required this.descricao});
+
+  factory ItemBiosseguranca.fromJson(Map<String, dynamic> json) =>
+      ItemBiosseguranca(
+        codigo: json['codigo'] as String,
+        descricao: json['descricao'] as String? ?? '',
+      );
+}
+
+/// Checklist de biosseguridade ja registrado.
+class ChecklistBiosseguranca {
+  final String id;
+  final DateTime? data;
+  final int conformes;
+  final int total;
+  final double score;
+
+  const ChecklistBiosseguranca({
+    required this.id,
+    required this.data,
+    required this.conformes,
+    required this.total,
+    required this.score,
+  });
+
+  factory ChecklistBiosseguranca.fromJson(Map<String, dynamic> json) =>
+      ChecklistBiosseguranca(
+        id: json['id'] as String,
+        data: _data(json['data']),
+        conformes: (json['conformes'] as num?)?.toInt() ?? 0,
+        total: (json['total'] as num?)?.toInt() ?? 0,
+        score: (json['score'] as num?)?.toDouble() ?? 0,
+      );
+}
+
+/// Vacina agendada no calendario do lote.
+class VacinaProgramada {
+  final String id;
+  final String vacina;
+  final DateTime dataPrevista;
+  final String status; // pendente | aplicada | cancelada
+  final bool atrasada;
+
+  const VacinaProgramada({
+    required this.id,
+    required this.vacina,
+    required this.dataPrevista,
+    required this.status,
+    required this.atrasada,
+  });
+
+  factory VacinaProgramada.fromJson(Map<String, dynamic> json) =>
+      VacinaProgramada(
+        id: json['id'] as String,
+        vacina: json['vacina'] as String? ?? '',
+        dataPrevista: DateTime.parse(json['data_prevista'] as String),
+        status: json['status'] as String? ?? 'pendente',
+        atrasada: json['atrasada'] as bool? ?? false,
+      );
+
+  bool get pendente => status == 'pendente';
+}
+
+/// Causa da lista unica de mortalidade (D25). `eliminacao` = refugo/descarte.
+class CausaMortalidade {
+  final String codigo;
+  final String nome;
+  final String categoria;
+
+  const CausaMortalidade({
+    required this.codigo,
+    required this.nome,
+    required this.categoria,
+  });
+
+  factory CausaMortalidade.fromJson(Map<String, dynamic> json) =>
+      CausaMortalidade(
+        codigo: json['codigo'] as String,
+        nome: json['nome'] as String? ?? json['codigo'] as String,
+        categoria: json['categoria'] as String? ?? 'mortalidade',
+      );
+
+  bool get eliminacao => categoria == 'eliminacao';
+}

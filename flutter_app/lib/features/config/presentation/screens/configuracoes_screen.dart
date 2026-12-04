@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:egranja_flutter/core/theme/app_colors.dart';
@@ -428,6 +429,15 @@ class _ConfiguracoesScreenState extends ConsumerState<ConfiguracoesScreen> {
                     },
                     icon: const Icon(Icons.description),
                     label: const Text('Termos de uso'),
+                  ),
+                ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    key: const Key('config_privacidade'),
+                    onPressed: () => context.push('/privacidade'),
+                    icon: const Icon(Icons.privacy_tip_outlined),
+                    label: const Text('Privacidade e meus dados'),
                   ),
                 ),
               ],

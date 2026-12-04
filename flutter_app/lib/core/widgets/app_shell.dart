@@ -37,6 +37,18 @@ class AppShell extends ConsumerWidget {
         return 'Medicamentos';
       case RouteNames.visitantes:
         return 'Visitantes';
+      case RouteNames.gta:
+        return 'GTA';
+      case RouteNames.vacinasProgramadas:
+        return 'Vacinas Programadas';
+      case RouteNames.biosseguridade:
+        return 'Biosseguridade';
+      case RouteNames.trilhaAuditoria:
+        return 'Trilha de Auditoria';
+      case RouteNames.privacidade:
+        return 'Privacidade';
+      case RouteNames.meusDados:
+        return 'Meus Dados';
       case RouteNames.financeiroResumo:
         return 'Financeiro';
       case RouteNames.custos:
@@ -386,6 +398,26 @@ class _AppDrawer extends ConsumerWidget {
             label: 'Visitantes',
             onTap: () => _navigate(context, RouteNames.visitantes),
           ),
+          _DrawerItem(
+            icon: Icons.event_available_outlined,
+            label: 'Vacinas programadas',
+            onTap: () => _navigate(context, RouteNames.vacinasProgramadas),
+          ),
+          _DrawerItem(
+            icon: Icons.local_shipping_outlined,
+            label: 'GTA',
+            onTap: () => _navigate(context, RouteNames.gta),
+          ),
+          _DrawerItem(
+            icon: Icons.fact_check_outlined,
+            label: 'Biosseguridade',
+            onTap: () => _navigate(context, RouteNames.biosseguridade),
+          ),
+          _DrawerItem(
+            icon: Icons.verified_outlined,
+            label: 'Trilha de auditoria',
+            onTap: () => _navigate(context, RouteNames.trilhaAuditoria),
+          ),
 
           const Divider(),
 
@@ -423,6 +455,11 @@ class _AppDrawer extends ConsumerWidget {
             icon: Icons.settings_outlined,
             label: 'Configuracoes',
             onTap: () => _navigate(context, RouteNames.configuracoes),
+          ),
+          _DrawerItem(
+            icon: Icons.privacy_tip_outlined,
+            label: 'Privacidade',
+            onTap: () => _navigate(context, RouteNames.privacidade),
           ),
           _DrawerItem(
             icon: Icons.logout,

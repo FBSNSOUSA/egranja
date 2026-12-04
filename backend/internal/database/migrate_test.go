@@ -27,6 +27,8 @@ func TestExpectedVersion(t *testing.T) {
 	v, err := database.ExpectedVersion()
 	require.NoError(t, err)
 	assert.GreaterOrEqual(t, v, uint(2))
+	// P2-E usa 000500-000599, entao a versao esperada passa de 500.
+	assert.GreaterOrEqual(t, v, uint(503))
 	// Cada pacote usa a sua faixa (000001-000999, prompts/execucao-ondas.md secao 3).
 	assert.Less(t, v, uint(1000), "migration fora das faixas dos pacotes")
 }

@@ -8,9 +8,13 @@ import (
 
 	"github.com/FBSNSOUSA/egranja/backend/internal/auth"
 	"github.com/FBSNSOUSA/egranja/backend/internal/config"
+	"github.com/FBSNSOUSA/egranja/backend/internal/consentimento"
 	"github.com/FBSNSOUSA/egranja/backend/internal/database"
 	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
+	"github.com/FBSNSOUSA/egranja/backend/internal/periodic"
+	"github.com/FBSNSOUSA/egranja/backend/internal/privacidade"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
+	"github.com/FBSNSOUSA/egranja/backend/internal/sanidade"
 	"github.com/FBSNSOUSA/egranja/backend/internal/service"
 	ws "github.com/FBSNSOUSA/egranja/backend/internal/websocket"
 	"github.com/gin-gonic/gin"
@@ -33,6 +37,12 @@ type Server struct {
 	ia        *service.IAService
 	scheduler *service.SchedulerService
 	mqtt      *service.MQTTService
+
+	// P2-E: LGPD e sanidade
+	sanidade      *sanidade.Service
+	consentimento *consentimento.Service
+	retencao      *privacidade.Retencao
+	jobs          []*periodic.Job
 }
 
 type repos struct {
@@ -54,7 +64,6 @@ type repos struct {
 	visitante   *repository.VisitanteRepository
 	custo       *repository.CustoRepository
 	remuneracao *repository.RemuneracaoRepository
-	rastreab    *repository.RastreabilidadeRepository
 	tipoRacao   *repository.TipoRacaoRepository
 	ia          *repository.IARepository
 	iot         *repository.IoTRepository
@@ -84,7 +93,6 @@ func New(cfg *config.Config, db *gorm.DB, logger *slog.Logger) (*Server, error) 
 		visitante:   repository.NewVisitanteRepository(db),
 		custo:       repository.NewCustoRepository(db),
 		remuneracao: repository.NewRemuneracaoRepository(db),
-		rastreab:    repository.NewRastreabilidadeRepository(db),
 		tipoRacao:   repository.NewTipoRacaoRepository(db),
 		ia:          repository.NewIARepository(db),
 		iot:         repository.NewIoTRepository(db),
@@ -115,11 +123,13 @@ func (s *Server) StartBackground() {
 	s.mqtt = service.NewMQTTService(s.cfg.MQTTBrokerURL, s.cfg.MQTTUsername, s.cfg.MQTTPassword, s.cfg.MQTTTopicPrefix, r.iot, s.logger)
 	s.scheduler = service.NewSchedulerService(s.clima, s.ia, r.galpao, r.lote, r.granja, s.logger)
 	s.scheduler.Start()
+	s.startP2E()
 }
 
 // StopBackground encerra, nesta ordem, o hub WS, o scheduler, o MQTT, a IA e
 // os limitadores. Deve ser chamado depois de http.Server.Shutdown (GO-010).
 func (s *Server) StopBackground() {
+	s.stopP2E()
 	s.Hub.Stop()
 	if s.scheduler != nil {
 		s.scheduler.Stop()
