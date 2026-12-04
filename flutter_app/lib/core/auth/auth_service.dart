@@ -240,6 +240,7 @@ class AuthService {
     required String telefone,
     required String senha,
     required String tipo,
+    required String aceitePrivacidadeVersao,
   }) async {
     try {
       final response = await _dio.post<Map<String, dynamic>>(
@@ -250,6 +251,7 @@ class AuthService {
           'telefone': telefone,
           'senha': senha,
           'tipo': tipo,
+          'aceite_privacidade_versao': aceitePrivacidadeVersao,
         },
         options: Options(
           sendTimeout: _authTimeout,

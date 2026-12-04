@@ -23,6 +23,7 @@ class AuthRepositoryImpl implements AuthRepository {
     required String telefone,
     required String senha,
     required String tipo,
+    required String aceitePrivacidadeVersao,
   }) {
     return _authService.register(
       nome: nome,
@@ -30,6 +31,7 @@ class AuthRepositoryImpl implements AuthRepository {
       telefone: telefone,
       senha: senha,
       tipo: tipo,
+      aceitePrivacidadeVersao: aceitePrivacidadeVersao,
     );
   }
 

@@ -44,6 +44,9 @@ type RegisterRequest struct {
 	Email    string `json:"email" validate:"required,email,max=200" example:"jose@exemplo.com"`
 	Telefone string `json:"telefone" validate:"required,min=8,max=20" example:"(11) 99999-9999"`
 	Senha    string `json:"senha" validate:"required,min=8,max=72" example:"senha-forte-123"`
+	// AceitePrivacidadeVersao e a versao do aviso de privacidade lida e aceita
+	// (GET /privacidade/aviso). Obrigatoria e igual a versao vigente (D60).
+	AceitePrivacidadeVersao string `json:"aceite_privacidade_versao" validate:"required,max=30" example:"2026-12-03"`
 }
 
 // RegisterResponse representa a resposta de registro com dados do usuario criado.

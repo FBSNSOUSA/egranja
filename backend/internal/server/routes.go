@@ -5,9 +5,13 @@ import (
 
 	"github.com/FBSNSOUSA/egranja/backend/internal/auth"
 	"github.com/FBSNSOUSA/egranja/backend/internal/authz"
+	"github.com/FBSNSOUSA/egranja/backend/internal/consentimento"
 	"github.com/FBSNSOUSA/egranja/backend/internal/handler"
 	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
+	"github.com/FBSNSOUSA/egranja/backend/internal/privacidade"
+	"github.com/FBSNSOUSA/egranja/backend/internal/sanidade"
 	"github.com/FBSNSOUSA/egranja/backend/internal/service"
+	"github.com/FBSNSOUSA/egranja/backend/internal/trilha"
 	"github.com/gin-gonic/gin"
 )
 
@@ -22,7 +26,12 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	authService := service.NewAuthService(r.usuario, r.refresh, s.Tokens, guard, cfg, log)
 	adminService := service.NewAdminService(r.usuario, r.refresh, cfg.BcryptCost)
 	indicadoresService := service.NewIndicadoresService(r.lote, log)
-	blockchainService := service.NewBlockchainService(r.rastreab, log)
+	blockchainService := trilha.New(s.db, log) // trilha de auditoria (D17)
+	consentimentoService := consentimento.New(s.db)
+	privacidadeService := privacidade.NewService(s.db, consentimentoService, log)
+	sanidadeService := sanidade.New(s.db, blockchainService, sanidade.NotificadorLog{Logger: log}, log) // TODO(P2-C): trocar pelo service de notificacao
+	s.sanidade, s.consentimento = sanidadeService, consentimentoService
+	s.retencao = privacidade.NewRetencao(s.db, politicaRetencao(cfg), log)
 	uploadService := service.NewUploadService(log)
 	relatorioService := service.NewRelatorioService(
 		r.lote, r.mortalidade, r.pesagem, r.feed, r.water,
@@ -56,7 +65,9 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	msgH := handler.NewMensagemHandler(r.mensagem, r.lote, log).WithAuthz(az)
 	waH := handler.NewWhatsappHandler(r.whatsapp, r.lote, log)
 	benchH := handler.NewBenchmarkHandler(log)
-	sanH := handler.NewSanidadeHandler(r.vacinacao, r.medicamento, r.visitante, r.granja, r.lote, r.colaborador, blockchainService, log)
+	sanH := handler.NewSanidadeHandler(r.vacinacao, r.medicamento, r.visitante, sanidadeService, blockchainService, log)
+	privH := handler.NewPrivacidadeHandler(privacidadeService, consentimentoService, cfg.PrivacyContactEmail, log)
+	causasH := handler.NewCausasHandler(s.db, log)
 	finH := handler.NewFinanceiroHandler(r.custo, r.remuneracao, r.lote, log)
 	relH := handler.NewRelatorioHandler(relatorioService, r.lote, log)
 	tecH := handler.NewTecnicoHandler(r.lote, r.usuario, indicadoresService, log)
@@ -68,7 +79,7 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	iaH := handler.NewIAHandler(s.ia, r.ia, r.lote, r.colaborador, cfg.GeminiMaxCallsPerUserDay, log)
 	iotH := handler.NewIoTHandler(r.iot, r.galpao, r.colaborador, log)
 	climaH := handler.NewClimaHandler(s.clima, r.galpao, r.colaborador, log)
-	bcH := handler.NewBlockchainHandler(blockchainService, r.lote, r.colaborador, log)
+	bcH := handler.NewBlockchainHandler(blockchainService, log)
 
 	// ── Router e middlewares globais ────────────────────────────────────
 	gin.SetMode(cfg.GinMode())
@@ -106,6 +117,7 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	forgot := s.limiter(cfg.RateLimitForgot).Middleware()
 	pub.POST("/forgot-password", forgot, authH.ForgotPassword)
 	pub.POST("/reset-password", forgot, authH.ResetPassword)
+	api.GET("/privacidade/aviso", privH.Aviso) // publico: o cadastro precisa ler antes de aceitar (D60)
 
 	p := api.Group("")
 	p.Use(middleware.AuthMiddleware(s.Tokens, log))
@@ -124,6 +136,18 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	p.GET("/auth/profile", authH.GetProfile)
 	p.PATCH("/auth/profile", authH.UpdateProfile)
 	p.POST("/ws/ticket", wsH.IssueTicket)
+
+	// LGPD (D60, D61): sempre sobre o proprio usuario autenticado
+	p.GET("/privacidade/status", privH.Status)
+	p.POST("/privacidade/aceite", privH.Aceitar)
+	p.GET("/privacidade/consentimentos", privH.ListConsentimentos)
+	p.PUT("/privacidade/consentimentos/:tipo", privH.SetConsentimento)
+	p.GET("/auth/account/export", privH.Exportar)
+	p.DELETE("/auth/account", privH.Excluir)
+
+	// Listas de referencia (sem recurso de dono)
+	p.GET("/causas-mortalidade", causasH.List)
+	p.GET("/biosseguranca/itens", sanH.ItensBiosseguranca)
 
 	// Administracao (D10)
 	adm := p.Group("/admin", middleware.RequireTipo(middleware.TipoAdmin))
@@ -156,6 +180,8 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	p.GET("/granjas/:id/colaboradores", granjaM, colabH.List)
 	p.POST("/granjas/:id/colaboradores", granjaM, colabH.Add)
 	p.DELETE("/granjas/:id/colaboradores/:uid", granjaM, colabH.Remove)
+	p.GET("/granjas/:id/biosseguranca", granjaR, sanH.ListBiosseguranca)
+	p.POST("/granjas/:id/biosseguranca", granjaW, sanH.CreateBiosseguranca)
 	p.GET("/granjas/:id/visitantes", granjaR, sanH.ListVisitantes)
 	p.POST("/granjas/:id/visitantes", granjaW, sanH.CreateVisitante)
 	p.PATCH("/granjas/:id/visitantes/:vid/saida", granjaW, sanH.RegistrarSaidaVisitante)
@@ -202,6 +228,11 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	l.GET("/medicamentos", loteR, sanH.ListMedicamentos)
 	l.POST("/medicamentos", loteW, sanH.CreateMedicamento)
 	l.GET("/gta", loteR, sanH.GetGTA)
+	l.POST("/gta", loteW, sanH.EmitirGTA)
+	l.GET("/gta/:gid/pdf", loteR, sanH.GetGTAPDF)
+	l.GET("/vacinas-programadas", loteR, sanH.ListVacinasProgramadas)
+	l.POST("/vacinas-programadas", loteW, sanH.CreateVacinaProgramada)
+	l.PATCH("/vacinas-programadas/:vid/cancelar", loteW, sanH.CancelVacinaProgramada)
 	l.GET("/rastreabilidade", loteR, sanH.GetRastreabilidade)
 	l.GET("/custos", loteR, finH.ListCustos)
 	l.POST("/custos", loteW, finH.CreateCusto)
