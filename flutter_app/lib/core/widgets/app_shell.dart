@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../features/auth/presentation/providers/auth_provider.dart';
 import '../../features/notifications/presentation/providers/alertas_provider.dart';
 import '../router/route_names.dart';
-import '../sync/sync_state.dart';
+import '../sync/logout_flow.dart';
 import '../theme/app_colors.dart';
 
 /// Shell principal do app: Scaffold com AppBar + Drawer.
@@ -486,42 +486,11 @@ class _AppDrawer extends ConsumerWidget {
   }
 
   void _handleLogout(BuildContext context, WidgetRef ref) {
+    // Contexto estavel (o do drawer some ao fechar).
+    final rootContext = Navigator.of(context, rootNavigator: true).context;
     Navigator.of(context).pop(); // fecha drawer
-
-    int pendingCount = 0;
-    try {
-      final syncState = ref.read(syncProvider);
-      pendingCount = syncState.pendingCount;
-    } catch (_) {}
-
-    if (pendingCount > 0) {
-      showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('Operacoes pendentes'),
-          content: Text(
-            'Voce tem $pendingCount '
-            '${pendingCount == 1 ? 'operacao pendente' : 'operacoes pendentes'}. '
-            'Deseja sair mesmo assim?',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Cancelar'),
-            ),
-            FilledButton(
-              onPressed: () {
-                Navigator.of(dialogContext).pop(true);
-                ref.read(authNotifierProvider.notifier).logout();
-              },
-              child: const Text('Sair'),
-            ),
-          ],
-        ),
-      );
-    } else {
-      ref.read(authNotifierProvider.notifier).logout();
-    }
+    // Tenta enviar as pendencias; descarte so com confirmacao explicita (D32).
+    sairComPendencias(rootContext, ref);
   }
 }
 

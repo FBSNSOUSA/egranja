@@ -32,6 +32,8 @@ func TestExpectedVersion(t *testing.T) {
 	assert.GreaterOrEqual(t, v, uint(2))
 	assert.Less(t, v, uint(1000), "migrations usam as faixas 000001-000999 dos pacotes")
 	assert.GreaterOrEqual(t, v, uint(503))
+	// Cada pacote usa a sua faixa (000001-000999, prompts/execucao-ondas.md secao 3).
+	assert.Less(t, v, uint(1000), "migration fora das faixas dos pacotes")
 }
 
 // DB-001 / DB-002: todo campo de todo model existe no banco criado pelas

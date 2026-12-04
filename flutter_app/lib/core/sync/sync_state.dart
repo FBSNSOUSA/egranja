@@ -1,41 +1,51 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'pending_operation.dart';
+import '../database/local_store.dart';
+import '../di/providers.dart';
+import '../di/provider_cache.dart';
+import 'sync_api.dart';
 import 'sync_service.dart';
 
-/// Immutable state representing the current sync status.
+/// Estado do sync exibido na UI (banner, configurações, logout). [UX-002]
 class SyncState {
-  /// Whether the device currently has network connectivity.
+  /// Há rede (rádio). O acesso real ao servidor aparece em [syncError].
   final bool isOnline;
 
-  /// Whether a sync operation is currently in progress.
+  /// Um ciclo de sync está em andamento.
   final bool isSyncing;
 
-  /// Number of operations waiting to be synced.
+  /// Operações salvas no aparelho aguardando envio.
   final int pendingCount;
 
-  /// Timestamp of the last successful sync.
+  /// Operações recusadas pelo servidor (precisam de ação do usuário).
+  final int rejectedCount;
+
+  /// Último ciclo completo (envio + recebimento) bem-sucedido.
   final DateTime? lastSync;
 
-  /// Error message from the last sync attempt, if any.
+  /// Por que o último ciclo não terminou, em pt-BR.
   final String? syncError;
 
   const SyncState({
     this.isOnline = true,
     this.isSyncing = false,
     this.pendingCount = 0,
+    this.rejectedCount = 0,
     this.lastSync,
     this.syncError,
   });
 
-  /// Create a copy with updated fields.
+  /// Total que impede um logout sem confirmação (D32).
+  int get unsentCount => pendingCount + rejectedCount;
+
   SyncState copyWith({
     bool? isOnline,
     bool? isSyncing,
     int? pendingCount,
+    int? rejectedCount,
     DateTime? lastSync,
     String? syncError,
     bool clearSyncError = false,
@@ -44,6 +54,7 @@ class SyncState {
       isOnline: isOnline ?? this.isOnline,
       isSyncing: isSyncing ?? this.isSyncing,
       pendingCount: pendingCount ?? this.pendingCount,
+      rejectedCount: rejectedCount ?? this.rejectedCount,
       lastSync: lastSync ?? this.lastSync,
       syncError: clearSyncError ? null : (syncError ?? this.syncError),
     );
@@ -53,153 +64,186 @@ class SyncState {
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is SyncState &&
-          runtimeType == other.runtimeType &&
           isOnline == other.isOnline &&
           isSyncing == other.isSyncing &&
           pendingCount == other.pendingCount &&
+          rejectedCount == other.rejectedCount &&
           lastSync == other.lastSync &&
           syncError == other.syncError;
 
   @override
-  int get hashCode => Object.hash(
-        isOnline,
-        isSyncing,
-        pendingCount,
-        lastSync,
-        syncError,
-      );
+  int get hashCode => Object.hash(isOnline, isSyncing, pendingCount, rejectedCount, lastSync, syncError);
 
   @override
-  String toString() =>
-      'SyncState(isOnline: $isOnline, isSyncing: $isSyncing, '
-      'pendingCount: $pendingCount, lastSync: $lastSync, '
-      'syncError: $syncError)';
+  String toString() => 'SyncState(isOnline: $isOnline, isSyncing: $isSyncing, '
+      'pendingCount: $pendingCount, rejectedCount: $rejectedCount, '
+      'lastSync: $lastSync, syncError: $syncError)';
 }
 
-/// StateNotifier that manages the sync lifecycle.
-///
-/// Responsibilities:
-/// - Track online/offline status
-/// - Enqueue pending operations via [addPendingOp]
-/// - Trigger sync via [triggerSync]
-/// - Auto-sync with 2-second delay when transitioning from offline to online
+/// Liga o [SyncService] aos gatilhos: rede voltou, app voltou ao primeiro
+/// plano, timer periódico e pedido explícito. [SYNC-010]
 class SyncNotifier extends StateNotifier<SyncState> {
-  final SyncService? _syncService;
+  final SyncService? _service;
+  StreamSubscription<OutboxCounts>? _countsSub;
   Timer? _autoSyncTimer;
+  Timer? _periodic;
+  AppLifecycleListener? _lifecycle;
+  DateTime? _lastRun;
 
-  SyncNotifier(this._syncService) : super(const SyncState()) {
-    if (_syncService != null) _refreshPendingCount();
+  /// Intervalo do timer periódico.
+  static const Duration tick = Duration(seconds: 30);
+
+  /// Sem pendências, um pull a cada [idlePull].
+  static const Duration idlePull = Duration(minutes: 5);
+
+  /// `service == null`: sem usuário logado (ou testes de widget).
+  SyncNotifier(this._service, {bool autoStart = true}) : super(const SyncState()) {
+    final service = _service;
+    if (service == null) return;
+    // Outro usuário entrou neste aparelho: os dados offline do anterior saem
+    // (a leitura já é filtrada por usuário; isto apaga a cópia). [LGPD-007]
+    unawaited(service.store.purgeOtherUsers(service.userId).catchError((Object e) {
+      debugPrint('[SyncNotifier] falha ao limpar dados de outros usuários: $e');
+    }));
+    _countsSub = service.store.watchCounts(service.userId).listen((c) {
+      if (!mounted) return;
+      state = state.copyWith(pendingCount: c.pending, rejectedCount: c.rejected);
+    });
+    unawaited(service.lastSync().then((v) {
+      if (mounted && v != null) state = state.copyWith(lastSync: v);
+    }));
+    if (!autoStart) return;
+    _periodic = Timer.periodic(tick, (_) => _onTick());
+    try {
+      _lifecycle = AppLifecycleListener(onResume: () => unawaited(triggerSync()));
+    } catch (_) {
+      // Sem binding (teste de unidade).
+    }
+    // Carga inicial ao entrar.
+    _autoSyncTimer = Timer(Duration.zero, () => unawaited(triggerSync()));
   }
 
-  /// Update the network connectivity status.
-  ///
-  /// If transitioning from offline to online, automatically triggers
-  /// a sync after a 2-second delay to allow the connection to stabilize.
+  void _onTick() {
+    final since = _lastRun == null ? idlePull : DateTime.now().difference(_lastRun!);
+    if (state.pendingCount > 0 || since >= idlePull) unawaited(triggerSync());
+  }
+
+  /// Atualiza a conectividade; ao voltar a rede, sincroniza em 2 s.
   void setOnline(bool online) {
     final wasOffline = !state.isOnline;
     state = state.copyWith(isOnline: online);
-
     if (wasOffline && online) {
-      debugPrint(
-        '[SyncNotifier] Conexao restaurada. '
-        'Sincronizacao automatica em 2 segundos...',
-      );
-
-      // Cancel any existing timer
       _autoSyncTimer?.cancel();
-
-      // Delay sync to let connection stabilize
-      _autoSyncTimer = Timer(const Duration(seconds: 2), () {
-        triggerSync();
-      });
+      _autoSyncTimer = Timer(const Duration(seconds: 2), () => unawaited(triggerSync()));
     }
   }
 
-  /// Trigger a full synchronization of all pending operations.
-  Future<void> triggerSync() async {
-    if (state.isSyncing) {
-      debugPrint('[SyncNotifier] Sincronizacao ja em andamento.');
-      return;
-    }
-
-    if (!state.isOnline) {
-      debugPrint('[SyncNotifier] Dispositivo offline. Sincronizacao adiada.');
-      return;
-    }
-
-    state = state.copyWith(isSyncing: true, clearSyncError: true);
-
-    try {
-      if (_syncService == null) {
-        state = state.copyWith(isSyncing: false);
-        return;
-      }
-      final result = await _syncService.syncAll();
-
-      state = state.copyWith(
-        isSyncing: false,
-        pendingCount: await _syncService.getPendingCount(),
-        lastSync: result.synced > 0 ? DateTime.now() : state.lastSync,
-        syncError: result.failed > 0
-            ? '${result.synced} sincronizadas, ${result.failed} falharam. '
-                'Serao reenviadas.'
-            : null,
-        clearSyncError: result.failed == 0,
-      );
-    } catch (error) {
-      debugPrint('[SyncNotifier] Erro na sincronizacao: $error');
-      state = state.copyWith(
-        isSyncing: false,
-        syncError: 'Erro na sincronizacao: $error',
-      );
-    }
+  /// Pede um ciclo em breve (depois de salvar no aparelho).
+  void requestSync() {
+    if (state.isOnline) _service?.requestSync();
   }
 
-  /// Add a pending operation to the sync queue.
-  ///
-  /// The operation is persisted to SQLite and the pending count is updated.
-  Future<void> addPendingOp(PendingOperation op) async {
-    if (_syncService == null) return;
-    await _syncService.addPendingOp(op);
-    await _refreshPendingCount();
-  }
-
-  /// Clear all pending operations (used on logout).
-  Future<void> clearAll() async {
-    if (_syncService == null) return;
-    await _syncService.clearAll();
+  /// Executa um ciclo agora. Devolve `null` quando não há o que fazer
+  /// (sem usuário ou sem rede).
+  Future<SyncRunResult?> triggerSync() async {
+    final service = _service;
+    if (service == null || !state.isOnline) return null;
+    if (mounted) state = state.copyWith(isSyncing: true);
+    final result = await service.syncNow();
+    _lastRun = DateTime.now();
+    if (!mounted) return result;
     state = state.copyWith(
-      pendingCount: 0,
-      clearSyncError: true,
+      isSyncing: false,
+      lastSync: result.ok ? await service.lastSync() : null,
+      syncError: result.ok ? null : describeSyncError(result.error!),
+      clearSyncError: result.ok,
     );
+    return result;
   }
 
-  /// Refresh the pending count from the database.
-  Future<void> _refreshPendingCount() async {
-    if (_syncService == null) return;
-    final count = await _syncService.getPendingCount();
-    state = state.copyWith(pendingCount: count);
+  /// Descarta uma operação recusada ou pendente (confirmada na UI).
+  Future<void> discard(String opId) async {
+    await _service?.discard(opId);
+  }
+
+  /// Descarta toda a fila e apaga os dados locais do usuário (logout com
+  /// descarte confirmado, D32).
+  Future<void> clearAll() async {
+    final service = _service;
+    if (service == null) return;
+    await service.store.clearUser(service.userId);
+    if (mounted) state = state.copyWith(pendingCount: 0, rejectedCount: 0, clearSyncError: true);
   }
 
   @override
   void dispose() {
+    _countsSub?.cancel();
     _autoSyncTimer?.cancel();
+    _periodic?.cancel();
+    _lifecycle?.dispose();
+    _service?.dispose();
     super.dispose();
   }
 }
 
-/// Riverpod provider for the [SyncNotifier].
-///
-/// Depends on a [SyncService] instance, which should be provided
-/// via a separate provider (e.g. from the DI layer).
-final syncServiceProvider = Provider<SyncService?>((ref) {
-  // Retorna null quando o SyncService nao esta configurado (ex: web).
-  // Sera sobrescrito com uma instancia real no ProviderScope quando
-  // o banco de dados estiver inicializado (mobile).
-  return null;
+/// Mensagem honesta para a falha de um ciclo.
+String describeSyncError(Object error) {
+  final s = error.toString();
+  if (s.contains('NetworkException')) {
+    return 'Sem conexão com o servidor. Os registros continuam salvos no aparelho.';
+  }
+  if (s.contains('AuthException')) {
+    return 'Sessão expirada. Entre de novo para enviar os registros.';
+  }
+  return 'Não foi possível sincronizar agora. Nova tentativa automática em instantes.';
+}
+
+/// Mensagem do resultado de um "sincronizar agora", sem prometer o que não
+/// aconteceu. [UX-002]
+String mensagemResultadoSync(SyncRunResult? r, SyncState s) {
+  if (r == null) {
+    return s.isOnline
+        ? 'Entre na sua conta para sincronizar.'
+        : 'Sem conexão: os registros continuam salvos no aparelho e serão enviados quando a conexão voltar.';
+  }
+  if (!r.ok) return describeSyncError(r.error!);
+  final partes = <String>[
+    '${r.sent} ${r.sent == 1 ? 'registro enviado' : 'registros enviados'}',
+    '${r.pulled} ${r.pulled == 1 ? 'atualização recebida' : 'atualizações recebidas'}',
+  ];
+  if (r.retrying > 0) partes.add('${r.retrying} aguardando nova tentativa');
+  if (r.rejected > 0) partes.add('${r.rejected} recusado(s): veja as pendências');
+  return 'Sincronização concluída: ${partes.join(', ')}.';
+}
+
+// ── Providers ────────────────────────────────────────────────────────────
+
+/// Repositório offline (cópia local + fila).
+final localStoreProvider = Provider<LocalStore>((ref) {
+  return LocalStore(ref.watch(databaseProvider));
 });
 
+/// Transporte do sync.
+final syncApiProvider = Provider<SyncApi>((ref) {
+  return HttpSyncApi(ref.watch(apiClientProvider));
+});
+
+/// Motor do sync do usuário logado (`null` sem sessão).
+final syncServiceProvider = Provider<SyncService?>((ref) {
+  final user = ref.watch(currentUserIdProvider);
+  if (user == null) return null;
+  return SyncService(
+    store: ref.watch(localStoreProvider),
+    api: ref.watch(syncApiProvider),
+    userId: user,
+  );
+});
+
+/// Estado do sync para a UI.
 final syncProvider = StateNotifierProvider<SyncNotifier, SyncState>((ref) {
-  final syncService = ref.watch(syncServiceProvider);
-  return SyncNotifier(syncService);
+  final notifier = SyncNotifier(ref.watch(syncServiceProvider));
+  ref.listen<AsyncValue<bool>>(connectivityProvider, (_, next) {
+    next.whenData(notifier.setOnline);
+  }, fireImmediately: true);
+  return notifier;
 });

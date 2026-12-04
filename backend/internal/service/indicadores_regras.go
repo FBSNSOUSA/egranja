@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
+	"github.com/google/uuid"
+	"gorm.io/gorm"
 )
 
 // ErroDominio e uma violacao de regra de negocio, ja com o status HTTP e o
@@ -56,11 +58,18 @@ func (s *IndicadoresService) ValidarRegistro(lote *model.Lote, data time.Time) e
 
 // ValidarMortalidade acrescenta a regra "baixas nao passam das aves vivas".
 func (s *IndicadoresService) ValidarMortalidade(lote *model.Lote, data time.Time, quantidade int) error {
+	return s.ValidarMortalidadeEm(s.db, lote, data, quantidade, uuid.Nil)
+}
+
+// ValidarMortalidadeEm e ValidarMortalidade dentro de uma transacao (sync
+// push, P2-B). ignorar e o registro em edicao, que sai da soma das baixas.
+// Registros excluidos (tombstones, D30) nao contam.
+func (s *IndicadoresService) ValidarMortalidadeEm(db *gorm.DB, lote *model.Lote, data time.Time, quantidade int, ignorar uuid.UUID) error {
 	if err := s.ValidarRegistro(lote, data); err != nil {
 		return err
 	}
 	var baixas int64
-	if err := s.db.Raw(`SELECT COALESCE(SUM(quantidade), 0) FROM mortalidades WHERE lote_id = ?`, lote.ID).Scan(&baixas).Error; err != nil {
+	if err := db.Raw(`SELECT COALESCE(SUM(quantidade), 0) FROM mortalidades WHERE lote_id = ? AND deleted_at IS NULL AND id <> ?`, lote.ID, ignorar).Scan(&baixas).Error; err != nil {
 		return err
 	}
 	vivas := lote.Quantidade - int(baixas)
@@ -82,7 +91,7 @@ func (s *IndicadoresService) PercentualBaixasDia(lote *model.Lote, dia time.Time
 	if err := s.db.Raw(`SELECT
 			COALESCE(SUM(quantidade) FILTER (WHERE data = ?), 0) AS no_dia,
 			COALESCE(SUM(quantidade) FILTER (WHERE data < ?), 0) AS antes
-		FROM mortalidades WHERE lote_id = ?`, dia, dia, lote.ID).Scan(&r).Error; err != nil {
+		FROM mortalidades WHERE lote_id = ? AND deleted_at IS NULL`, dia, dia, lote.ID).Scan(&r).Error; err != nil {
 		return nil, err
 	}
 	vivas := lote.Quantidade - r.Antes

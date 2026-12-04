@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:egranja_flutter/core/di/provider_cache.dart';
 
-import 'package:egranja_flutter/core/di/providers.dart';
+import 'package:egranja_flutter/core/sync/synced_records.dart';
 import 'package:egranja_flutter/features/checklist/data/repositories/checklist_repository_impl.dart';
 import 'package:egranja_flutter/features/checklist/domain/entities/checklist.dart';
 import 'package:egranja_flutter/features/checklist/domain/repositories/checklist_repository.dart';
@@ -12,8 +12,7 @@ import 'package:egranja_flutter/features/checklist/domain/repositories/checklist
 
 /// Provider do [ChecklistRepository].
 final checklistRepositoryProvider = Provider<ChecklistRepository>((ref) {
-  final apiClient = ref.watch(apiClientProvider);
-  return ChecklistRepositoryImpl(apiClient: apiClient);
+  return ChecklistRepositoryImpl(repo: ref.watch(syncedRecordsProvider));
 });
 
 // ── Estado ──────────────────────────────────────────────────────────────

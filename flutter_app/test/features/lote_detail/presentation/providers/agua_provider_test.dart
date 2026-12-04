@@ -1,230 +1,46 @@
-import 'package:flutter_test/flutter_test.dart';
-import 'package:mocktail/mocktail.dart';
+import 'dart:convert';
 
-import 'package:egranja_flutter/core/network/api_client.dart';
-import 'package:egranja_flutter/core/network/api_response.dart';
-import 'package:egranja_flutter/core/error/exceptions.dart';
-import 'package:egranja_flutter/features/lote_detail/domain/entities/agua.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:egranja_flutter/core/database/app_database.dart';
+import 'package:egranja_flutter/core/database/local_store.dart';
 import 'package:egranja_flutter/features/lote_detail/presentation/providers/agua_provider.dart';
 
-class MockApiClient extends Mock implements ApiClient {}
+import '../../../../helpers/offline_test_helpers.dart';
 
+/// Consumo de água offline-first. [SYNC-001]
 void main() {
-  late MockApiClient mockApi;
+  late AppDatabase db;
+  late LocalStore store;
   late AguaNotifier notifier;
 
-  const loteId = 'lote-test-agua';
-
-  final fakeConsumo = ConsumoAgua.fromJson({
-    'id': 'agua-1',
-    'lote_id': loteId,
-    'data': '2025-06-15',
-    'quantidade_litros': 1500.0,
-    'consumo_por_ave': 150.0,
-    'relacao_agua_racao': 1.8,
-    'created_at': '2025-06-15T18:00:00Z',
-  });
-
-  final fakePagination = const PaginationMeta(
-    page: 1,
-    pageSize: 50,
-    total: 1,
-  );
-
   setUp(() {
-    mockApi = MockApiClient();
-    notifier = AguaNotifier(api: mockApi, loteId: loteId);
+    db = memoryDb();
+    store = LocalStore(db);
+    notifier = AguaNotifier(repo: testRepo(store), loteId: 'L1');
+  });
+  tearDown(() async {
+    notifier.dispose();
+    await db.close();
   });
 
-  group('AguaNotifier', () {
-    group('fetch', () {
-      test('sucesso: seta lista de consumos e paginacao', () async {
-        when(() => mockApi.apiGet<List<ConsumoAgua>>(
-              any(),
-              queryParams: any(named: 'queryParams'),
-              fromJson: any(named: 'fromJson'),
-            )).thenAnswer((_) async => SuccessResponse(
-              data: [fakeConsumo],
-              meta: fakePagination,
-            ));
+  test('fetch le do aparelho em ordem decrescente de data', () async {
+    for (final (id, data) in [('a1', '2026-11-01'), ('a2', '2026-11-02')]) {
+      await store.applyServerRecord('u1', 'consumo_agua',
+          {'id': id, 'lote_id': 'L1', 'data': data, 'quantidade_litros': 1000, 'created_at': data, 'updated_at': 'v'});
+    }
+    await notifier.fetch();
+    expect(notifier.state.consumos.map((c) => c.id), ['a2', 'a1']);
+    expect(notifier.state.consumos.first.quantidadeLitros, 1000.0);
+  });
 
-        await notifier.fetch();
-
-        expect(notifier.state.consumos.length, 1);
-        expect(notifier.state.consumos[0].id, 'agua-1');
-        expect(notifier.state.pagination, fakePagination);
-        expect(notifier.state.isLoading, false);
-        expect(notifier.state.errorMessage, isNull);
-      });
-
-      test('NetworkException: seta erro "Sem conexao..."', () async {
-        when(() => mockApi.apiGet<List<ConsumoAgua>>(
-              any(),
-              queryParams: any(named: 'queryParams'),
-              fromJson: any(named: 'fromJson'),
-            )).thenThrow(const NetworkException());
-
-        await notifier.fetch();
-
-        expect(notifier.state.isLoading, false);
-        expect(notifier.state.errorMessage, 'Sem conexao. Tente novamente.');
-      });
-
-      test('erro generico: seta mensagem de erro', () async {
-        when(() => mockApi.apiGet<List<ConsumoAgua>>(
-              any(),
-              queryParams: any(named: 'queryParams'),
-              fromJson: any(named: 'fromJson'),
-            )).thenThrow(Exception('Falha'));
-
-        await notifier.fetch();
-
-        expect(notifier.state.isLoading, false);
-        expect(notifier.state.errorMessage,
-            'Erro ao carregar consumos de agua.');
-      });
-    });
-
-    group('loadMore', () {
-      test('sucesso: adiciona consumos a lista existente', () async {
-        // Primeiro fetch com paginacao que permite mais
-        when(() => mockApi.apiGet<List<ConsumoAgua>>(
-              any(),
-              queryParams: any(named: 'queryParams'),
-              fromJson: any(named: 'fromJson'),
-            )).thenAnswer((_) async => SuccessResponse(
-              data: [fakeConsumo],
-              meta: const PaginationMeta(
-                page: 1,
-                pageSize: 50,
-                total: 100,
-              ),
-            ));
-
-        await notifier.fetch();
-        expect(notifier.state.consumos.length, 1);
-
-        final fakeConsumo2 = ConsumoAgua.fromJson({
-          'id': 'agua-2',
-          'lote_id': loteId,
-          'data': '2025-06-16',
-          'quantidade_litros': 1600.0,
-          'consumo_por_ave': null,
-          'relacao_agua_racao': null,
-          'created_at': '2025-06-16T18:00:00Z',
-        });
-
-        when(() => mockApi.apiGet<List<ConsumoAgua>>(
-              any(),
-              queryParams: any(named: 'queryParams'),
-              fromJson: any(named: 'fromJson'),
-            )).thenAnswer((_) async => SuccessResponse(
-              data: [fakeConsumo2],
-              meta: const PaginationMeta(
-                page: 2,
-                pageSize: 50,
-                total: 100,
-              ),
-            ));
-
-        await notifier.loadMore();
-
-        expect(notifier.state.consumos.length, 2);
-        expect(notifier.state.consumos[1].id, 'agua-2');
-      });
-
-      test('sem mais paginas: nao faz requisicao', () async {
-        when(() => mockApi.apiGet<List<ConsumoAgua>>(
-              any(),
-              queryParams: any(named: 'queryParams'),
-              fromJson: any(named: 'fromJson'),
-            )).thenAnswer((_) async => SuccessResponse(
-              data: [fakeConsumo],
-              meta: fakePagination, // page 1, totalPages 1
-            ));
-
-        await notifier.fetch();
-        reset(mockApi);
-
-        await notifier.loadMore();
-
-        verifyNever(() => mockApi.apiGet<List<ConsumoAgua>>(
-              any(),
-              queryParams: any(named: 'queryParams'),
-              fromJson: any(named: 'fromJson'),
-            ));
-      });
-    });
-
-    group('criar', () {
-      test('sucesso: retorna true e seta successMessage', () async {
-        when(() => mockApi.apiPost<ConsumoAgua>(
-              any(),
-              data: any(named: 'data'),
-              fromJson: any(named: 'fromJson'),
-            )).thenAnswer(
-                (_) async => SuccessResponse(data: fakeConsumo));
-
-        when(() => mockApi.apiGet<List<ConsumoAgua>>(
-              any(),
-              queryParams: any(named: 'queryParams'),
-              fromJson: any(named: 'fromJson'),
-            )).thenAnswer((_) async => SuccessResponse(
-              data: [fakeConsumo],
-              meta: fakePagination,
-            ));
-
-        final result = await notifier.criar(
-          data: '2025-06-15',
-          quantidadeLitros: 1500.0,
-        );
-
-        expect(result, true);
-        expect(notifier.state.isSaving, false);
-      });
-
-      test('NetworkException: retorna false e avisa que NAO salvou [SYNC-001]', () async {
-        when(() => mockApi.apiPost<ConsumoAgua>(
-              any(),
-              data: any(named: 'data'),
-              fromJson: any(named: 'fromJson'),
-            )).thenThrow(const NetworkException());
-
-        final result = await notifier.criar(
-          data: '2025-06-15',
-          quantidadeLitros: 1500.0,
-        );
-
-        expect(result, false);
-        expect(notifier.state.successMessage, isNull);
-        expect(notifier.state.errorMessage, kMsgNaoSalvoSemConexao);
-      });
-
-      test('erro generico: retorna false e seta errorMessage', () async {
-        when(() => mockApi.apiPost<ConsumoAgua>(
-              any(),
-              data: any(named: 'data'),
-              fromJson: any(named: 'fromJson'),
-            )).thenThrow(Exception('Erro'));
-
-        final result = await notifier.criar(
-          data: '2025-06-15',
-          quantidadeLitros: 1500.0,
-        );
-
-        expect(result, false);
-        expect(notifier.state.errorMessage,
-            'Erro ao salvar consumo de agua. Tente novamente.');
-      });
-    });
-
-    group('clearMessages', () {
-      test('limpa error e success message', () {
-        notifier.clearMessages();
-
-        expect(notifier.state.errorMessage, isNull);
-        expect(notifier.state.successMessage, isNull);
-      });
-    });
+  test('criar sem rede grava registro e operacao com litros decimais', () async {
+    expect(await notifier.criar(data: '2026-11-20', quantidadeLitros: 1500.75), isTrue);
+    final op = (await store.outbox('u1')).single;
+    expect(op.entity, 'consumo_agua');
+    expect(jsonDecode(op.payloadJson!), {'lote_id': 'L1', 'data': '2026-11-20', 'quantidade_litros': 1500.75});
+    expect(notifier.state.successMessage, contains('no aparelho'));
+    await pumpEventQueue();
+    expect(notifier.state.consumos.single.quantidadeLitros, 1500.75);
   });
 }

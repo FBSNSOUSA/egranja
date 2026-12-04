@@ -1,15 +1,21 @@
-import 'package:egranja_flutter/core/network/api_client.dart';
+import 'package:egranja_flutter/core/sync/sync_entities.dart';
+import 'package:egranja_flutter/core/sync/synced_records.dart';
 import 'package:egranja_flutter/features/checklist/data/models/checklist_model.dart';
 import 'package:egranja_flutter/features/checklist/domain/entities/checklist.dart';
 import 'package:egranja_flutter/features/checklist/domain/entities/checklist_item.dart';
 import 'package:egranja_flutter/features/checklist/domain/repositories/checklist_repository.dart';
 
-/// Implementacao do [ChecklistRepository] usando [ApiClient].
+/// [ChecklistRepository] offline-first (P2-B): lê e grava no aparelho; o
+/// sync envia em segundo plano. Um checklist por lote e dia: se dois
+/// aparelhos criarem o do mesmo dia, o servidor mescla e devolve o id dele,
+/// que substitui o local.
 class ChecklistRepositoryImpl implements ChecklistRepository {
-  final ApiClient _apiClient;
+  final SyncedRecords _repo;
+  final DateTime Function() _now;
 
-  ChecklistRepositoryImpl({required ApiClient apiClient})
-      : _apiClient = apiClient;
+  ChecklistRepositoryImpl({required SyncedRecords repo, DateTime Function()? now})
+      : _repo = repo,
+        _now = now ?? DateTime.now;
 
   /// Itens padrao do checklist diario de manejo avicola.
   ///
@@ -36,81 +42,62 @@ class ChecklistRepositoryImpl implements ChecklistRepository {
     {'descricao': 'Inspecionar equipamentos (aquecedores, ventiladores, nebulizadores)', 'completado': false},
   ];
 
+  static String _dia(String data) => data.length >= 10 ? data.substring(0, 10) : data;
+
+  Future<Map<String, dynamic>?> _doDia(String loteId, String data) async {
+    for (final r in await _repo.list(SyncEntity.checklist, parentId: loteId)) {
+      if (_dia((r['data'] ?? '').toString()) == data) return r;
+    }
+    return null;
+  }
+
+  static Map<String, dynamic> _comPorcentagem(Map<String, dynamic> r) {
+    final itens = (r['itens'] as List?) ?? const [];
+    final feitos = itens.where((e) => (e as Map)['completado'] == true).length;
+    return {
+      ...r,
+      'porcentagem_conclusao': itens.isEmpty ? 0.0 : feitos * 100.0 / itens.length,
+    };
+  }
+
   @override
   Future<Checklist?> fetchChecklist(String loteId, String data) async {
-    try {
-      final response = await _apiClient.apiGet<List<ChecklistModel>>(
-        '/lotes/$loteId/checklists',
-        queryParams: {'page': 1, 'page_size': 100},
-        fromJson: (json) {
-          if (json == null) return <ChecklistModel>[];
-          final list = json as List<dynamic>;
-          return list
-              .map(
-                  (e) => ChecklistModel.fromJson(e as Map<String, dynamic>))
-              .toList();
-        },
-      );
+    final existente = await _doDia(loteId, data);
+    if (existente != null) return ChecklistModel.fromJson(_comPorcentagem(existente));
 
-      // Filtrar pelo checklist da data solicitada
-      final checklists = response.data;
-      for (final cl in checklists) {
-        // Backend retorna data como ISO timestamp (ex: "2026-03-22T00:00:00Z")
-        // Comparar apenas a parte da data (YYYY-MM-DD)
-        final clDate = cl.data.length >= 10 ? cl.data.substring(0, 10) : cl.data;
-        if (clDate == data) return cl;
-      }
-
-      // Nenhum checklist para esta data - criar automaticamente (somente para hoje)
-      final today = DateTime.now();
-      final todayStr =
-          '${today.year}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}';
-      if (data == todayStr) {
-        return await _criarChecklist(loteId, data);
-      }
-      return null;
-    } catch (e) {
-      // Se a API retornar 404 (sem checklist para a data), retorna null
-      if (e.toString().contains('404') ||
-          e.toString().contains('nao encontrado') ||
-          e.toString().contains('Recurso nao encontrado')) {
-        return null;
-      }
-      rethrow;
-    }
-  }
-
-  /// Cria um novo checklist para a data informada com itens padrao.
-  Future<Checklist> _criarChecklist(String loteId, String data) async {
-    final response = await _apiClient.apiPost<ChecklistModel>(
-      '/lotes/$loteId/checklists',
-      data: {
-        'data': data,
-        'itens': _itensPadrao,
-      },
-      fromJson: (json) =>
-          ChecklistModel.fromJson(json as Map<String, dynamic>),
-    );
-    return response.data;
+    // Nenhum checklist para esta data: cria o de hoje com os itens padrao.
+    final hoje = _now();
+    final hojeStr =
+        '${hoje.year}-${hoje.month.toString().padLeft(2, '0')}-${hoje.day.toString().padLeft(2, '0')}';
+    if (data != hojeStr) return null;
+    return _salvar(loteId, data, _itensPadrao.map((e) => Map<String, dynamic>.from(e)).toList(), null);
   }
 
   @override
-  Future<Checklist> atualizarItens(
+  Future<Checklist> atualizarItens(String loteId, String data, List<ChecklistItem> itens) async {
+    final existente = await _doDia(loteId, _dia(data));
+    return _salvar(loteId, _dia(data), itens.map((e) => e.toJson()).toList(), existente);
+  }
+
+  Future<Checklist> _salvar(
     String loteId,
     String data,
-    List<ChecklistItem> itens,
+    List<Map<String, dynamic>> itens,
+    Map<String, dynamic>? existente,
   ) async {
-    // Backend: PATCH /lotes/{loteId}/checklists/{data}
-    // onde {data} e no formato YYYY-MM-DD.
-    // O corpo deve conter a lista completa de itens com estados atualizados.
-    final response = await _apiClient.apiPatch<ChecklistModel>(
-      '/lotes/$loteId/checklists/$data',
-      data: {
-        'itens': itens.map((e) => e.toJson()).toList(),
-      },
-      fromJson: (json) =>
-          ChecklistModel.fromJson(json as Map<String, dynamic>),
-    );
-    return response.data;
+    final id = existente?['id'] as String? ?? _repo.newId();
+    final completo = itens.isNotEmpty && itens.every((e) => e['completado'] == true);
+    final payload = <String, dynamic>{'lote_id': loteId, 'data': data, 'itens': itens};
+    final agora = nowIsoUtc();
+    final record = <String, dynamic>{
+      ...?existente,
+      ...payload,
+      'id': id,
+      'completado': completo,
+      'created_at': existente?['created_at'] ?? agora,
+      'updated_at': existente?['updated_at'] ?? agora,
+    };
+    await _repo.save(entity: SyncEntity.checklist, id: id, payload: payload, record: record);
+    return ChecklistModel.fromJson(_comPorcentagem(record));
   }
 }

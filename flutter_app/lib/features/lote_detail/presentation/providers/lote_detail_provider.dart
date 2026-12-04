@@ -5,6 +5,9 @@ import 'package:egranja_flutter/core/di/provider_cache.dart';
 import 'package:egranja_flutter/core/di/providers.dart';
 import 'package:egranja_flutter/core/network/api_client.dart';
 import 'package:egranja_flutter/core/error/exceptions.dart';
+import 'package:egranja_flutter/core/sync/sync_entities.dart';
+import 'package:egranja_flutter/core/sync/synced_records.dart';
+import 'package:egranja_flutter/features/home/data/lote_local.dart';
 import 'package:egranja_flutter/features/lote_detail/domain/entities/indicadores.dart';
 import 'package:egranja_flutter/features/lote_detail/domain/entities/lote.dart';
 import 'package:egranja_flutter/features/lote_detail/domain/entities/grafico_data.dart';
@@ -62,14 +65,29 @@ class LoteDetailState {
 class LoteDetailNotifier extends StateNotifier<LoteDetailState> {
   final ApiClient _api;
   final String _loteId;
+
+  /// Lote lido do aparelho (offline-first, P2-B): sem rede, ou com o lote
+  /// criado offline ainda nao enviado, a tela mostra o lote e aceita
+  /// registros; so os indicadores esperam o servidor. [SYNC-007]
+  final Future<Lote?> Function()? _localLote;
   DateTime? _lastFetchIndicadores;
 
   LoteDetailNotifier({
     required ApiClient api,
     required String loteId,
+    Future<Lote?> Function()? localLote,
   })  : _api = api,
         _loteId = loteId,
+        _localLote = localLote,
         super(const LoteDetailState());
+
+  /// Sem o servidor: usa o lote do aparelho, se houver.
+  Future<bool> _usarLoteLocal(String mensagem) async {
+    final local = await _localLote?.call();
+    if (local == null || !mounted) return false;
+    state = state.copyWith(isLoading: false, lote: local, errorMessage: mensagem);
+    return true;
+  }
 
   /// Busca dados do lote e indicadores.
   /// Cache de 5 minutos para indicadores.
@@ -104,11 +122,26 @@ class LoteDetailNotifier extends StateNotifier<LoteDetailState> {
         indicadores: indicadoresResponse.data,
       );
     } on NetworkException {
+      if (await _usarLoteLocal(
+          'Sem conexão: os indicadores aparecem quando houver sinal. Os registros podem ser feitos normalmente.')) {
+        return;
+      }
       if (!mounted) return;
       state = state.copyWith(
         isLoading: false,
         errorMessage:
             'Sem conexao. Verifique sua internet e tente novamente.',
+      );
+    } on ServerException catch (e) {
+      if (e.statusCode == 404 &&
+          await _usarLoteLocal(
+              'Lote ainda não enviado ao servidor: os indicadores aparecem depois do envio.')) {
+        return;
+      }
+      if (!mounted) return;
+      state = state.copyWith(
+        isLoading: false,
+        errorMessage: 'Erro ao carregar indicadores. Tente novamente.',
       );
     } catch (e) {
       debugPrint('[LoteDetailNotifier] Erro ao buscar indicadores: $e');
@@ -291,6 +324,14 @@ final loteDetailProvider = StateNotifierProvider.autoDispose.family<LoteDetailNo
   (ref, loteId) {
     ref.cacheForScreen();
     final api = ref.watch(apiClientProvider);
-    return LoteDetailNotifier(api: api, loteId: loteId);
+    final repo = ref.watch(syncedRecordsProvider);
+    return LoteDetailNotifier(
+      api: api,
+      loteId: loteId,
+      localLote: () async {
+        final rec = await repo.get(SyncEntity.lote, loteId);
+        return rec == null ? null : Lote.fromJson(await enrichLoteLocal(repo, rec));
+      },
+    );
   },
 );

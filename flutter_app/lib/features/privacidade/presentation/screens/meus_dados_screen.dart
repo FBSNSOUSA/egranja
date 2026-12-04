@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:egranja_flutter/core/di/provider_cache.dart';
 import 'package:egranja_flutter/core/error/exceptions.dart';
+import 'package:egranja_flutter/core/sync/sync_state.dart';
 import 'package:egranja_flutter/core/theme/app_colors.dart';
 import 'package:egranja_flutter/features/auth/presentation/providers/auth_provider.dart';
 
@@ -64,6 +66,14 @@ class _MeusDadosScreenState extends ConsumerState<MeusDadosScreen> {
       builder: (_) => const _ExcluirContaDialog(),
     );
     if (confirmou != true || !mounted) return;
+    // Conta excluida: nada dela fica no aparelho (copia offline e fila). [LGPD-007]
+    final user = ref.read(currentUserIdProvider);
+    if (user != null) {
+      try {
+        await ref.read(localStoreProvider).clearUser(user);
+      } catch (_) {}
+    }
+    if (!mounted) return;
     await ref.read(authNotifierProvider.notifier).logout();
     if (mounted) context.go('/login');
   }
