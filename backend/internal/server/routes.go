@@ -7,6 +7,7 @@ import (
 	"github.com/FBSNSOUSA/egranja/backend/internal/authz"
 	"github.com/FBSNSOUSA/egranja/backend/internal/handler"
 	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
+	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
 	"github.com/FBSNSOUSA/egranja/backend/internal/service"
 	"github.com/gin-gonic/gin"
 )
@@ -60,7 +61,8 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	finH := handler.NewFinanceiroHandler(r.custo, r.remuneracao, r.lote, log)
 	relH := handler.NewRelatorioHandler(relatorioService, r.lote, log)
 	tecH := handler.NewTecnicoHandler(r.lote, r.usuario, indicadoresService, log)
-	syncH := handler.NewSyncHandler(s.db, log)
+	syncService := service.NewSyncService(repository.NewSyncRepository(s.db), az, blockchainService, log)
+	syncH := handler.NewSyncHandler(syncService, log)
 	uploadH := handler.NewUploadHandler(uploadService, log)
 	tipoRacaoH := handler.NewTipoRacaoHandler(r.tipoRacao, log)
 	wsH := handler.NewWSHandler(s.Hub, r.mensagem, az, tickets, cfg.CORSOrigins, log)
@@ -228,8 +230,9 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	tec.GET("/lotes", tecH.ListLotes)
 	tec.GET("/alertas", tecH.ListAlertas)
 
-	// Sync (stub; protocolo e autorizacao por operacao ficam com o P2-B, SEC-022)
-	p.POST("/sync", syncH.Sync)
+	// Sync offline-first (D30/D31): authz por operacao no service (SEC-022), docs/sync.md
+	p.POST("/sync/push", syncH.Push)
+	p.GET("/sync/pull", syncH.Pull)
 	// Upload (stub; storage real e validacao ficam com o P2-C, SEC-016)
 	p.POST("/upload", uploadH.Upload)
 
