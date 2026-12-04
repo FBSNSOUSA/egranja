@@ -100,38 +100,50 @@ class ApiClient {
     return _send(() => _dio.delete<dynamic>(path), fromJson);
   }
 
-  /// Upload multipart de um arquivo local (foto/áudio).
+  /// Upload multipart de um arquivo local (foto/áudio). Não funciona na web:
+  /// prefira [apiUploadBytes].
+  ///
+  /// [fields] vai junto no formulário. O backend exige `lote_id` e
+  /// `contexto` (chat, mortalidade, checklist, ia_campo). [SEC-016]
   Future<SuccessResponse<Map<String, dynamic>>> apiUpload(
     String filePath,
     String type,
-    String name,
-  ) async {
+    String name, {
+    Map<String, String> fields = const {},
+  }) async {
     final file = await MultipartFile.fromFile(
       filePath,
       filename: name,
       contentType: DioMediaType.parse(type),
     );
-    return _upload(file);
+    return _upload(file, fields);
   }
 
-  /// Upload multipart a partir de bytes (funciona também na web).
+  /// Upload multipart a partir de bytes (funciona também na web). [IA-004]
   Future<SuccessResponse<Map<String, dynamic>>> apiUploadBytes(
     List<int> bytes,
     String type,
-    String name,
-  ) {
-    return _upload(MultipartFile.fromBytes(
-      bytes,
-      filename: name,
-      contentType: DioMediaType.parse(type),
-    ));
+    String name, {
+    Map<String, String> fields = const {},
+  }) {
+    return _upload(
+      MultipartFile.fromBytes(
+        bytes,
+        filename: name,
+        contentType: DioMediaType.parse(type),
+      ),
+      fields,
+    );
   }
 
-  Future<SuccessResponse<Map<String, dynamic>>> _upload(MultipartFile file) {
+  Future<SuccessResponse<Map<String, dynamic>>> _upload(
+    MultipartFile file,
+    Map<String, String> fields,
+  ) {
     return _send(
       () => _dio.post<dynamic>(
         '/upload',
-        data: FormData.fromMap({'file': file}),
+        data: FormData.fromMap({...fields, 'file': file}),
         options: Options(
           contentType: 'multipart/form-data',
           sendTimeout: ApiConstants.uploadTimeout,
