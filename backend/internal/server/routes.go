@@ -49,6 +49,7 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	pdf := pdfFechamento{lotes: r.lote, relatorios: relatorioService} // P2-A -> P2-D (integracao.go)
 	s.buildIA(indicadoresService)                                     // P2-D: registro de provedores de IA (ia.go)
 	s.buildWhatsapp(indicadoresService, pdf)                          // P2-D: WhatsApp (whatsapp.go)
+	s.buildIACampo()                                                  // P3-B: IA de campo (iacampo.go)
 	s.clima = service.NewClimaService(r.clima, cfg.OpenMeteoBaseURL, log)
 
 	az := authz.New(s.db)
@@ -274,6 +275,7 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	l.GET("/relatorio/consumo", loteR, relH.Consumo)
 	l.GET("/exportar/csv", loteR, relH.ExportCSV)
 	s.iaRoutes(l, adm, loteR, loteC) // P2-D (ia.go)
+	s.iaCampoRoutes(p, l, az)         // P3-B (iacampo.go)
 	l.GET("/rastreabilidade/completa", loteR, bcH.GetRastreabilidade)
 	l.GET("/rastreabilidade/verificar", loteR, bcH.Verificar)
 	l.GET("/rastreabilidade/certificado", loteR, bcH.Certificado)
