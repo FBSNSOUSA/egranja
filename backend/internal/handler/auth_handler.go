@@ -18,6 +18,13 @@ type AuthHandler struct {
 	authService *service.AuthService
 	validate    *validator.Validate
 	logger      *slog.Logger
+	resetMailer func(email, token string)
+}
+
+// WithResetMailer define quem entrega o e-mail de redefinicao de senha (P2-C).
+func (h *AuthHandler) WithResetMailer(f func(email, token string)) *AuthHandler {
+	h.resetMailer = f
+	return h
 }
 
 // NewAuthHandler cria uma nova instancia de AuthHandler.
@@ -168,11 +175,16 @@ func (h *AuthHandler) ForgotPassword(c *gin.Context) {
 	if !bindAndValidate(c, h.validate, &req) {
 		return
 	}
-	result, _, err := h.authService.ForgotPassword(req)
+	result, token, err := h.authService.ForgotPassword(req)
 	if err != nil {
 		h.logger.Error("erro em esqueci-a-senha", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro interno ao processar solicitacao.")
 		return
+	}
+	// P2-C: e-mail de redefinicao por SMTP, assincrono (mesma latencia com ou
+	// sem conta cadastrada, sem enumeracao de e-mails).
+	if token != "" && h.resetMailer != nil {
+		go h.resetMailer(req.Email, token)
 	}
 	dto.RespondSuccess(c, http.StatusOK, result)
 }

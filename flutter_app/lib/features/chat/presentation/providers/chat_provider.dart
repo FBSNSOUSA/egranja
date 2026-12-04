@@ -159,7 +159,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
 
       if (!mounted) return;
       state = state.copyWith(
-        mensagens: [mensagem, ...state.mensagens],
+        mensagens: _comMensagem(mensagem),
         isSending: false,
       );
     } catch (e) {
@@ -174,19 +174,20 @@ class ChatNotifier extends StateNotifier<ChatState> {
 
   /// Envia uma foto (upload + mensagem).
   ///
-  /// [mediaUrl] URL retornada pelo endpoint de upload.
-  Future<void> enviarFoto(String mediaUrl) async {
+  /// [midiaId] ID devolvido por POST /upload (contexto chat). A URL da
+  /// mídia vem pré-assinada na resposta e no WebSocket.
+  Future<void> enviarFoto(String midiaId) async {
     state = state.copyWith(isSending: true, clearError: true);
 
     try {
       final mensagem = await _repository.enviarMensagem(loteId, {
         'tipo': 'foto',
-        'midia_url': mediaUrl,
+        'midia_id': midiaId,
       });
 
       if (!mounted) return;
       state = state.copyWith(
-        mensagens: [mensagem, ...state.mensagens],
+        mensagens: _comMensagem(mensagem),
         isSending: false,
       );
     } catch (e) {
@@ -201,19 +202,20 @@ class ChatNotifier extends StateNotifier<ChatState> {
 
   /// Envia um audio (upload + mensagem).
   ///
-  /// [mediaUrl] URL retornada pelo endpoint de upload.
-  Future<void> enviarAudio(String mediaUrl) async {
+  /// [midiaId] ID devolvido por POST /upload (contexto chat). A URL da
+  /// mídia vem pré-assinada na resposta e no WebSocket.
+  Future<void> enviarAudio(String midiaId) async {
     state = state.copyWith(isSending: true, clearError: true);
 
     try {
       final mensagem = await _repository.enviarMensagem(loteId, {
         'tipo': 'audio',
-        'midia_url': mediaUrl,
+        'midia_id': midiaId,
       });
 
       if (!mounted) return;
       state = state.copyWith(
-        mensagens: [mensagem, ...state.mensagens],
+        mensagens: _comMensagem(mensagem),
         isSending: false,
       );
     } catch (e) {
@@ -247,16 +249,19 @@ class ChatNotifier extends StateNotifier<ChatState> {
     }
   }
 
-  /// Adiciona uma mensagem recebida via WebSocket.
+  /// Adiciona uma mensagem recebida via WebSocket (inclusive o eco da
+  /// própria mensagem, que chega com o ID gerado pelo servidor).
   void onMensagemRecebida(Mensagem mensagem) {
-    // Evitar duplicatas
-    final exists = state.mensagens.any((m) => m.id == mensagem.id);
-    if (exists) return;
-
-    state = state.copyWith(
-      mensagens: [mensagem, ...state.mensagens],
-    );
+    if (!mounted) return;
+    if (state.mensagens.any((m) => m.id == mensagem.id)) return;
+    state = state.copyWith(mensagens: _comMensagem(mensagem));
   }
+
+  /// Insere no topo sem duplicar (REST e WebSocket entregam a mesma mensagem).
+  List<Mensagem> _comMensagem(Mensagem mensagem) => [
+        mensagem,
+        ...state.mensagens.where((m) => m.id != mensagem.id),
+      ];
 
   String _extractErrorMessage(Object error) {
     if (error is Exception) {

@@ -3,37 +3,41 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
-import '../auth/auth_service.dart';
 import '../constants/api_constants.dart';
+import '../di/providers.dart';
 import 'websocket_message.dart';
 
-/// Callback de mensagem recebida.
+/// Obtém um ticket de uso único (30 s) em `POST /api/v1/ws/ticket`.
+typedef WSTicketFetcher = Future<String?> Function();
+
+/// Abre o canal (substituível nos testes).
+typedef WSConnector = WebSocketChannel Function(Uri uri);
+
+/// Callback de frame recebido.
 typedef WSMessageHandler = void Function(WSMessage message);
 
-/// Callback de mudanca de estado da conexao.
+/// Callback de mudança de estado da conexão.
 typedef WSConnectionHandler = void Function(bool connected);
 
-/// Callback de digitacao.
-typedef WSTypingHandler = void Function(
-  String loteId,
-  String userId,
-  bool isTyping,
-);
+/// Código de fechamento do backend quando o acesso foi revogado.
+const int wsCloseForbidden = 4403;
 
-/// Cliente WebSocket para chat em tempo real do eGranja.
+/// Cliente WebSocket do eGranja.
 ///
-/// Funcionalidades:
-/// - Conexao autenticada via JWT (token em query params)
-/// - Reconexao automatica com backoff exponencial
-/// - Heartbeat periodico para manter conexao viva
-/// - Listeners com padrao de unsubscribe (retornam callback de remocao)
-/// - Envio/recebimento de mensagens tipadas
-///
-/// Portado de `/mobile/src/services/websocket.ts`.
+/// - Autenticação por **ticket** de uso único: `?ticket=` (IOT-003). O JWT
+///   nunca vai na URL; cada (re)conexão pede um ticket novo.
+/// - Salas: `/lotes/{id}` (chat), `/usuario` (notificações) e
+///   `/galpoes/{id}` (IoT ao vivo).
+/// - Um JSON por frame (IOT-004); frame inválido é descartado sem derrubar.
+/// - Reconexão com backoff exponencial (1 s … 30 s); não reconecta depois de
+///   [disconnect] nem quando o servidor fecha com 4403 (acesso revogado).
 class WebSocketClient {
-  final AuthService _authService;
+  final WSTicketFetcher _obterTicket;
+  final WSConnector _connector;
+  final String _baseUrl;
 
   WebSocketChannel? _channel;
   StreamSubscription<dynamic>? _subscription;
@@ -41,289 +45,208 @@ class WebSocketClient {
   Timer? _reconnectTimer;
 
   int _reconnectAttempts = 0;
-  bool _isConnecting = false;
+  bool _connecting = false;
+  bool _connected = false;
   bool _intentionalClose = false;
+  String? _path;
 
-  /// Canal atual (lote_id).
-  String? _currentLoteId;
-
-  /// Listeners registrados.
   final Set<WSMessageHandler> _messageHandlers = {};
   final Set<WSConnectionHandler> _connectionHandlers = {};
-  final Set<WSTypingHandler> _typingHandlers = {};
 
-  /// Intervalo de heartbeat.
-  static const Duration _heartbeatInterval = Duration(seconds: 30);
-
-  /// Tentativas maximas de reconexao.
-  static const int _maxReconnectAttempts = 10;
-
-  /// Backoff inicial (ms).
+  static const Duration heartbeatInterval = Duration(seconds: 30);
+  static const int maxReconnectAttempts = 10;
   static const int _initialBackoffMs = 1000;
-
-  /// Backoff maximo (ms).
   static const int _maxBackoffMs = 30000;
 
-  WebSocketClient({required AuthService authService})
-      : _authService = authService;
+  WebSocketClient({
+    required WSTicketFetcher obterTicket,
+    WSConnector? connector,
+    String? baseUrl,
+  })  : _obterTicket = obterTicket,
+        _connector = connector ?? WebSocketChannel.connect,
+        _baseUrl = baseUrl ?? ApiConstants.wsUrl;
 
-  /// Verifica se esta conectado.
-  bool get isConnected => _channel != null && !_isConnecting;
+  bool get isConnected => _connected;
 
-  // ==========================================
-  // CONEXAO
-  // ==========================================
+  /// Sala atual (ex.: `/lotes/abc`).
+  String? get path => _path;
 
-  /// Conecta ao WebSocket do backend com JWT.
-  ///
-  /// Se [loteId] for fornecido, conecta ao canal especifico do lote.
-  /// Se ja estiver conectado, desconecta e reconecta.
-  Future<void> connect(String? loteId) async {
-    if (_isConnecting) return;
-    _isConnecting = true;
+  /// Monta a URL da sala com o ticket (função pura, testável).
+  @visibleForTesting
+  static Uri buildUri(String baseUrl, String path, String ticket) {
+    final base = baseUrl.endsWith('/') ? baseUrl.substring(0, baseUrl.length - 1) : baseUrl;
+    final p = path.startsWith('/') ? path : '/$path';
+    return Uri.parse('$base$p').replace(queryParameters: {'ticket': ticket});
+  }
+
+  /// Conecta à sala [path] (`/lotes/{id}`, `/usuario` ou `/galpoes/{id}`).
+  Future<void> connect(String path) async {
+    if (_connecting) return;
+    _closeChannel();
+    _path = path;
     _intentionalClose = false;
-
+    _connecting = true;
     try {
-      // Fechar conexao anterior se existir
-      disconnect(intentional: false);
-
-      final token = await _authService.getToken();
-      if (token == null) {
-        debugPrint('[WS] Sem token JWT. Nao e possivel conectar.');
-        _isConnecting = false;
+      final ticket = await _obterTicket();
+      if (ticket == null || ticket.isEmpty) {
+        _connecting = false;
+        _scheduleReconnect();
         return;
       }
-
-      if (loteId != null) {
-        _currentLoteId = loteId;
-      }
-
-      final wsUrl = ApiConstants.wsUrl;
-      final url = _currentLoteId != null
-          ? '$wsUrl/lotes/$_currentLoteId?token=$token'
-          : '$wsUrl?token=$token';
-
-      final uri = Uri.parse(url);
-      _channel = WebSocketChannel.connect(uri);
-
-      // Aguardar conexao estar pronta
-      await _channel!.ready.then((_) {
-        debugPrint('[WS] Conectado com sucesso.');
-        _isConnecting = false;
-        _reconnectAttempts = 0;
-        _startHeartbeat();
-        _notifyConnectionHandlers(true);
-      }).catchError((Object error) {
-        debugPrint('[WS] Erro ao conectar: $error');
-        _isConnecting = false;
-        _scheduleReconnect();
-      });
-
-      // Escutar mensagens
-      _subscription = _channel!.stream.listen(
-        (dynamic data) {
-          try {
-            final json = jsonDecode(data as String) as Map<String, dynamic>;
-            final message = WSMessage.fromJson(json);
-            _handleMessage(message);
-          } catch (e) {
-            debugPrint('[WS] Erro ao parsear mensagem: $e');
-          }
-        },
-        onError: (Object error) {
-          debugPrint('[WS] Erro na conexao WebSocket: $error');
-          _isConnecting = false;
-        },
-        onDone: () {
-          debugPrint('[WS] Conexao fechada.');
-          _isConnecting = false;
-          _stopHeartbeat();
-          _notifyConnectionHandlers(false);
-
-          // Reconectar se nao foi intencional
-          if (!_intentionalClose) {
-            _scheduleReconnect();
-          }
-        },
+      final channel = _connector(buildUri(_baseUrl, path, ticket));
+      _channel = channel;
+      _subscription = channel.stream.listen(
+        _onData,
+        onError: (Object e) => debugPrint('[WS] erro: $e'),
+        onDone: () => _onDone(channel),
       );
+      await channel.ready;
+      if (!identical(_channel, channel)) return;
+      _connecting = false;
+      _connected = true;
+      _reconnectAttempts = 0;
+      _startHeartbeat();
+      _notifyConnection(true);
     } catch (e) {
-      debugPrint('[WS] Erro ao conectar: $e');
-      _isConnecting = false;
+      debugPrint('[WS] falha ao conectar: $e');
+      _connecting = false;
+      _connected = false;
       _scheduleReconnect();
     }
   }
 
-  /// Desconecta do WebSocket.
-  ///
-  /// Se [intentional] for `true`, nao tenta reconectar.
-  void disconnect({bool intentional = true}) {
-    _intentionalClose = intentional;
+  void _onData(dynamic raw) {
+    if (raw is! String) return;
+    try {
+      final json = jsonDecode(raw);
+      if (json is! Map<String, dynamic>) return;
+      final msg = WSMessage.fromJson(json);
+      if (msg.type == WSTipo.heartbeat) return;
+      for (final h in List.of(_messageHandlers)) {
+        h(msg);
+      }
+    } catch (e) {
+      debugPrint('[WS] frame ignorado: $e');
+    }
+  }
 
+  void _onDone(WebSocketChannel channel) {
+    if (!identical(_channel, channel)) return;
+    final code = channel.closeCode;
+    _connected = false;
+    _connecting = false;
+    _stopHeartbeat();
+    _notifyConnection(false);
+    if (_intentionalClose || code == wsCloseForbidden) return;
+    _scheduleReconnect();
+  }
+
+  /// Envia um frame. Devolve `false` se não estiver conectado.
+  bool send(WSMessage message) {
+    final ch = _channel;
+    if (ch == null || !_connected) return false;
+    try {
+      ch.sink.add(jsonEncode(message.toJson()));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  void sendTyping() => send(const WSMessage(type: WSTipo.typing));
+
+  /// Desconecta e não tenta reconectar.
+  void disconnect() {
+    _intentionalClose = true;
     _reconnectTimer?.cancel();
     _reconnectTimer = null;
+    _reconnectAttempts = 0;
+    final wasConnected = _connected;
+    _closeChannel();
+    if (wasConnected) _notifyConnection(false);
+  }
 
+  void _closeChannel() {
     _stopHeartbeat();
-
     _subscription?.cancel();
     _subscription = null;
-
-    if (_channel != null) {
-      _channel!.sink.close(1000, 'Client disconnect');
-      _channel = null;
-    }
-
-    if (intentional) {
-      _reconnectAttempts = 0;
-      _currentLoteId = null;
-      _notifyConnectionHandlers(false);
+    final ch = _channel;
+    _channel = null;
+    _connected = false;
+    if (ch != null) {
+      try {
+        ch.sink.close(1000);
+      } catch (_) {}
     }
   }
 
-  // ==========================================
-  // ENVIO
-  // ==========================================
-
-  /// Envia mensagem pelo WebSocket.
-  /// Retorna `true` se enviou com sucesso, `false` caso contrario.
-  bool send(WSSendPayload payload) {
-    if (_channel == null) {
-      debugPrint('[WS] Nao conectado. Mensagem nao enviada.');
-      return false;
-    }
-
-    try {
-      _channel!.sink.add(jsonEncode(payload.toJson()));
-      return true;
-    } catch (e) {
-      debugPrint('[WS] Erro ao enviar mensagem: $e');
-      return false;
-    }
-  }
-
-  /// Envia indicador de digitacao.
-  void sendTyping(String loteId) {
-    send(WSSendPayload(
-      type: WSMessageType.typing,
-      loteId: loteId,
-    ));
-  }
-
-  /// Marca mensagens como lidas.
-  void sendRead(String loteId) {
-    send(WSSendPayload(
-      type: WSMessageType.read,
-      loteId: loteId,
-    ));
-  }
-
-  // ==========================================
-  // LISTENERS
-  // ==========================================
-
-  /// Registra listener de mensagens. Retorna funcao de unsubscribe.
   void Function() onMessage(WSMessageHandler handler) {
     _messageHandlers.add(handler);
-    return () {
-      _messageHandlers.remove(handler);
-    };
+    return () => _messageHandlers.remove(handler);
   }
 
-  /// Registra listener de conexao. Retorna funcao de unsubscribe.
   void Function() onConnectionChange(WSConnectionHandler handler) {
     _connectionHandlers.add(handler);
-    return () {
-      _connectionHandlers.remove(handler);
-    };
+    return () => _connectionHandlers.remove(handler);
   }
 
-  /// Registra listener de typing. Retorna funcao de unsubscribe.
-  void Function() onTyping(WSTypingHandler handler) {
-    _typingHandlers.add(handler);
-    return () {
-      _typingHandlers.remove(handler);
-    };
-  }
-
-  // ==========================================
-  // METODOS PRIVADOS
-  // ==========================================
-
-  /// Processa mensagem recebida do servidor.
-  void _handleMessage(WSMessage message) {
-    switch (message.type) {
-      case WSMessageType.typing:
-        for (final handler in _typingHandlers) {
-          handler(message.loteId, message.senderId, true);
-        }
-
-      case WSMessageType.heartbeat:
-        // Resposta do servidor ao heartbeat; ignorar
-        break;
-
-      default:
-        // Mensagens de texto, foto, audio, solicitacao, system, read
-        for (final handler in _messageHandlers) {
-          handler(message);
-        }
+  void _notifyConnection(bool connected) {
+    for (final h in List.of(_connectionHandlers)) {
+      h(connected);
     }
   }
 
-  /// Notifica handlers de mudanca de conexao.
-  void _notifyConnectionHandlers(bool connected) {
-    for (final handler in _connectionHandlers) {
-      handler(connected);
-    }
-  }
-
-  /// Inicia heartbeat periodico.
   void _startHeartbeat() {
     _stopHeartbeat();
-    _heartbeatTimer = Timer.periodic(_heartbeatInterval, (_) {
-      if (_channel != null) {
-        try {
-          _channel!.sink.add(jsonEncode({'type': 'heartbeat'}));
-        } catch (e) {
-          debugPrint('[WS] Erro ao enviar heartbeat: $e');
-        }
-      }
+    _heartbeatTimer = Timer.periodic(heartbeatInterval, (_) {
+      send(const WSMessage(type: WSTipo.heartbeat));
     });
   }
 
-  /// Para heartbeat.
   void _stopHeartbeat() {
     _heartbeatTimer?.cancel();
     _heartbeatTimer = null;
   }
 
-  /// Agenda reconexao com backoff exponencial.
-  /// Backoff: 1s, 2s, 4s, 8s, 16s, 30s (max).
+  /// Atraso do backoff para a tentativa [attempt] (0, 1, 2…).
+  @visibleForTesting
+  static Duration backoff(int attempt) => Duration(
+        milliseconds: min(_initialBackoffMs * pow(2, attempt).toInt(), _maxBackoffMs),
+      );
+
   void _scheduleReconnect() {
-    if (_reconnectAttempts >= _maxReconnectAttempts) {
-      debugPrint('[WS] Maximo de tentativas de reconexao atingido.');
-      return;
-    }
-
-    final backoffMs = min(
-      _initialBackoffMs * pow(2, _reconnectAttempts).toInt(),
-      _maxBackoffMs,
-    );
-
-    debugPrint(
-      '[WS] Reconectando em ${backoffMs}ms '
-      '(tentativa ${_reconnectAttempts + 1}/$_maxReconnectAttempts)',
-    );
-
-    _reconnectTimer = Timer(Duration(milliseconds: backoffMs), () {
-      _reconnectAttempts++;
-      connect(_currentLoteId);
+    if (_intentionalClose || _path == null) return;
+    if (_reconnectAttempts >= maxReconnectAttempts) return;
+    _reconnectTimer?.cancel();
+    final delay = backoff(_reconnectAttempts);
+    _reconnectAttempts++;
+    _reconnectTimer = Timer(delay, () {
+      final p = _path;
+      if (p != null && !_intentionalClose) connect(p);
     });
   }
 
-  /// Libera todos os recursos.
   void dispose() {
-    disconnect(intentional: true);
+    disconnect();
     _messageHandlers.clear();
     _connectionHandlers.clear();
-    _typingHandlers.clear();
   }
 }
+
+/// Busca o ticket de WebSocket com o access token (header), via ApiClient.
+final wsTicketFetcherProvider = Provider<WSTicketFetcher>((ref) {
+  final api = ref.watch(apiClientProvider);
+  return () async {
+    final r = await api.apiPost<Map<String, dynamic>>(
+      '/ws/ticket',
+      fromJson: (json) => (json as Map<String, dynamic>?) ?? const {},
+    );
+    return r.data['ticket'] as String?;
+  };
+});
+
+/// Cria um cliente novo por tela/sala (quem cria chama dispose).
+final webSocketClientFactoryProvider = Provider<WebSocketClient Function()>((ref) {
+  final fetcher = ref.watch(wsTicketFetcherProvider);
+  return () => WebSocketClient(obterTicket: fetcher);
+});

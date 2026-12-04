@@ -37,12 +37,21 @@ type Service struct {
 	consentimento *consentimento.Service
 	logger        *slog.Logger
 	now           func() time.Time
+	midia         MidiaDoTitular
 }
 
 // NewService cria o servico.
 func NewService(db *gorm.DB, cons *consentimento.Service, logger *slog.Logger) *Service {
 	return &Service{db: db, consentimento: cons, logger: logger, now: time.Now}
 }
+
+// MidiaDoTitular apaga do storage as midias ligadas ao titular (P2-C).
+type MidiaDoTitular interface {
+	ExpurgarDoTitular(ctx context.Context, usuarioID uuid.UUID) (int64, error)
+}
+
+// ComMidia liga a exclusao de conta ao storage de midias (P2-C).
+func (s *Service) ComMidia(m MidiaDoTitular) *Service { s.midia = m; return s }
 
 // RegistrarAceite grava o aceite da versao vigente do aviso (D60). Versao
 // diferente da vigente e recusada: o usuario precisa ter lido o texto atual.
@@ -201,6 +210,13 @@ func (s *Service) Excluir(ctx context.Context, usuarioID uuid.UUID, senha string
 		`DELETE FROM tecnico_produtores WHERE tecnico_id = @u OR produtor_id = @u`,
 		`DELETE FROM refresh_tokens WHERE usuario_id = @u`,
 		`DELETE FROM consentimentos WHERE usuario_id = @u`,
+	}
+	// P2-C: os arquivos saem do storage antes das linhas (se falhar, nada muda
+	// e o titular pode tentar de novo).
+	if s.midia != nil {
+		if _, err := s.midia.ExpurgarDoTitular(ctx, usuarioID); err != nil {
+			return fmt.Errorf("remover midias do storage: %w", err)
+		}
 	}
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		for _, q := range passos {

@@ -121,10 +121,12 @@ class _ChecklistScreenState extends ConsumerState<ChecklistScreen> {
     // Upload the file via apiUpload
     try {
       final api = ref.read(apiClientProvider);
-      final result = await api.apiUpload(
-        xFile.path,
+      // Bytes funcionam no mobile e na web (IA-004); a midia pertence ao lote (SEC-016).
+      final result = await api.apiUploadBytes(
+        await xFile.readAsBytes(),
         'image/jpeg',
         xFile.name,
+        fields: {'lote_id': _selectedLoteId, 'contexto': 'checklist'},
       );
       final url = result.data['url'] as String?;
       if (url != null && url.isNotEmpty && mounted) {

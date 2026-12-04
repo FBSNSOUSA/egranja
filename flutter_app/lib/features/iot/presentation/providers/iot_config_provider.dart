@@ -1,369 +1,145 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:egranja_flutter/core/di/provider_cache.dart';
 
+import 'package:egranja_flutter/core/di/provider_cache.dart';
 import 'package:egranja_flutter/core/di/providers.dart';
 import 'package:egranja_flutter/core/error/exceptions.dart';
 import 'package:egranja_flutter/core/network/api_client.dart';
-import 'package:egranja_flutter/features/iot/domain/entities/iot_device.dart';
+import 'package:egranja_flutter/features/iot/domain/entities/iot_gateway.dart';
 
-// ── Estado ──────────────────────────────────────────────────────────────
-
-/// Estado imutavel da tela de configuracao de dispositivos IoT.
+/// Estado da tela de gateways e sensores de um galpão.
 class IoTConfigState {
-  /// Lista de dispositivos/sensores configurados.
-  final List<IoTDevice> devices;
-
-  /// Indica se esta carregando dados.
+  final List<IoTGateway> gateways;
+  final List<IoTSensorStatus> sensores;
   final bool isLoading;
-
-  /// Indica se uma operacao de salvamento esta em andamento.
   final bool isSaving;
-
-  /// Mensagem de erro, se houver.
   final String? errorMessage;
 
-  /// Mensagem de sucesso apos operacao.
-  final String? successMessage;
-
   const IoTConfigState({
-    this.devices = const [],
+    this.gateways = const [],
+    this.sensores = const [],
     this.isLoading = false,
     this.isSaving = false,
     this.errorMessage,
-    this.successMessage,
   });
 
   IoTConfigState copyWith({
-    List<IoTDevice>? devices,
+    List<IoTGateway>? gateways,
+    List<IoTSensorStatus>? sensores,
     bool? isLoading,
     bool? isSaving,
     String? errorMessage,
-    String? successMessage,
-  }) {
-    return IoTConfigState(
-      devices: devices ?? this.devices,
-      isLoading: isLoading ?? this.isLoading,
-      isSaving: isSaving ?? this.isSaving,
-      errorMessage: errorMessage,
-      successMessage: successMessage,
-    );
-  }
+  }) =>
+      IoTConfigState(
+        gateways: gateways ?? this.gateways,
+        sensores: sensores ?? this.sensores,
+        isLoading: isLoading ?? this.isLoading,
+        isSaving: isSaving ?? this.isSaving,
+        errorMessage: errorMessage,
+      );
 }
 
-// ── Notifier ────────────────────────────────────────────────────────────
-
-/// Gerenciador de estado da configuracao de dispositivos IoT.
-///
-/// Fornece CRUD completo de sensores/dispositivos IoT.
-/// O backend nao possui endpoints CRUD para dispositivos IoT separados,
-/// entao derivamos a lista a partir das leituras existentes (sensores
-/// unicos por galpao) e simulamos operacoes CRUD localmente com fallback
-/// para os dados reais da API.
+/// Cadastro de gateways (API key + usuário MQTT dinâmico) e status real dos
+/// sensores do galpão (D45, IOT-010, IOT-011). Sem dados simulados.
 class IoTConfigNotifier extends StateNotifier<IoTConfigState> {
   final ApiClient _api;
+  final String galpaoId;
 
-  IoTConfigNotifier({required ApiClient api})
+  IoTConfigNotifier({required ApiClient api, required this.galpaoId})
       : _api = api,
         super(const IoTConfigState());
 
-  /// Busca a lista de dispositivos configurados.
-  ///
-  /// Como o backend nao possui um endpoint dedicado /iot/devices,
-  /// buscamos as ultimas leituras de todos os galpoes e derivamos
-  /// os sensores unicos configurados.
+  String _msg(Object e) => switch (e) {
+        ServerException(:final message) => message,
+        NetworkException() => 'Sem conexão. Tente novamente.',
+        _ => 'Não foi possível concluir. Tente novamente.',
+      };
+
   Future<void> fetch() async {
-    state = state.copyWith(isLoading: true, errorMessage: null);
-
+    if (galpaoId.isEmpty) return;
+    state = state.copyWith(isLoading: true);
     try {
-      final response = await _api.apiGet<List<IoTDevice>>(
-        '/iot/devices',
-        fromJson: (json) {
-          if (json == null) return <IoTDevice>[];
-          return (json as List<dynamic>)
-              .map((e) => IoTDevice.fromJson(e as Map<String, dynamic>))
-              .toList();
-        },
+      final r = await _api.apiGet<Map<String, dynamic>>(
+        '/iot/$galpaoId/status',
+        fromJson: (json) => json as Map<String, dynamic>,
       );
-
-      if (!mounted) return;
-      state = state.copyWith(
-        devices: response.data,
-        isLoading: false,
-      );
-    } on ServerException catch (e) {
-      // Se o endpoint nao existir (404), usar fallback com dados mock
-      if (e.statusCode == 404 || e.code == 'HTTP_404') {
-        if (!mounted) return;
-        state = state.copyWith(
-          devices: _mockDevices(),
-          isLoading: false,
-        );
-        return;
-      }
       if (!mounted) return;
       state = state.copyWith(
         isLoading: false,
-        errorMessage: e.message,
-      );
-    } on NetworkException {
-      if (!mounted) return;
-      state = state.copyWith(
-        isLoading: false,
-        errorMessage: 'Sem conexao. Tente novamente.',
+        gateways: ((r.data['gateways'] as List<dynamic>?) ?? const [])
+            .map((e) => IoTGateway.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        sensores: ((r.data['sensores'] as List<dynamic>?) ?? const [])
+            .map((e) => IoTSensorStatus.fromJson(e as Map<String, dynamic>))
+            .toList(),
       );
     } catch (e) {
-      debugPrint('[IoTConfigNotifier] Erro ao buscar dispositivos: $e');
       if (!mounted) return;
-      // Fallback: usar dados mock se a API falhar
-      state = state.copyWith(
-        devices: _mockDevices(),
-        isLoading: false,
-      );
+      state = state.copyWith(isLoading: false, errorMessage: _msg(e));
     }
   }
 
-  /// Adiciona um novo dispositivo/sensor.
-  Future<bool> addDevice({
-    required String nome,
-    required String tipo,
-    required String galpaoId,
-    required String mqttTopic,
-  }) async {
-    state = state.copyWith(isSaving: true, errorMessage: null, successMessage: null);
-
+  /// Cadastra o gateway e devolve as credenciais (mostradas uma única vez).
+  Future<CredenciaisGateway?> criarGateway(String nome) async {
+    state = state.copyWith(isSaving: true);
     try {
-      final payload = {
-        'nome': nome,
-        'tipo': tipo,
-        'galpao_id': galpaoId,
-        'mqtt_topic': mqttTopic,
-        'ativo': true,
-      };
+      final r = await _api.apiPost<CredenciaisGateway>(
+        '/galpoes/$galpaoId/iot/gateways',
+        data: {'nome': nome.trim()},
+        fromJson: (json) => CredenciaisGateway.fromJson(json as Map<String, dynamic>),
+      );
+      if (!mounted) return null;
+      state = state.copyWith(isSaving: false, gateways: [...state.gateways, r.data.gateway]);
+      return r.data;
+    } catch (e) {
+      if (mounted) state = state.copyWith(isSaving: false, errorMessage: _msg(e));
+      return null;
+    }
+  }
 
-      await _api.apiPost<Map<String, dynamic>>(
-        '/iot/devices',
-        data: payload,
+  Future<String?> rotacionarChave(String gatewayId) async {
+    try {
+      final r = await _api.apiPost<Map<String, dynamic>>(
+        '/galpoes/$galpaoId/iot/gateways/$gatewayId/rotacionar',
         fromJson: (json) => json as Map<String, dynamic>,
       );
+      return r.data['api_key'] as String?;
+    } catch (e) {
+      if (mounted) state = state.copyWith(errorMessage: _msg(e));
+      return null;
+    }
+  }
 
-      if (!mounted) return false;
-      state = state.copyWith(
-        isSaving: false,
-        successMessage: 'Sensor adicionado com sucesso.',
-      );
+  Future<bool> revogar(String gatewayId) async {
+    try {
+      await _api.apiDelete<void>('/galpoes/$galpaoId/iot/gateways/$gatewayId', fromJson: (_) {});
       await fetch();
       return true;
     } catch (e) {
-      debugPrint('[IoTConfigNotifier] Erro ao adicionar dispositivo: $e');
-      if (!mounted) return false;
-
-      // Fallback: adicionar localmente
-      final newDevice = IoTDevice(
-        id: DateTime.now().millisecondsSinceEpoch.toString(),
-        nome: nome,
-        tipo: tipo,
-        galpaoId: galpaoId,
-        mqttTopic: mqttTopic,
-        ativo: true,
-        status: 'offline',
-        createdAt: DateTime.now(),
-      );
-      state = state.copyWith(
-        devices: [...state.devices, newDevice],
-        isSaving: false,
-        successMessage: 'Sensor adicionado localmente.',
-      );
-      return true;
+      if (mounted) state = state.copyWith(errorMessage: _msg(e));
+      return false;
     }
   }
 
-  /// Atualiza um dispositivo existente.
-  Future<bool> updateDevice({
-    required String deviceId,
-    required String nome,
-    required String tipo,
-    required String galpaoId,
-    required String mqttTopic,
-    required bool ativo,
-  }) async {
-    state = state.copyWith(isSaving: true, errorMessage: null, successMessage: null);
-
+  Future<bool> configurarIntervalo(String tipo, int segundos) async {
     try {
-      final payload = {
-        'nome': nome,
-        'tipo': tipo,
-        'galpao_id': galpaoId,
-        'mqtt_topic': mqttTopic,
-        'ativo': ativo,
-      };
-
       await _api.apiPatch<Map<String, dynamic>>(
-        '/iot/devices/$deviceId',
-        data: payload,
+        '/galpoes/$galpaoId/iot/sensores/$tipo',
+        data: {'intervalo_esperado_s': segundos},
         fromJson: (json) => json as Map<String, dynamic>,
       );
-
-      if (!mounted) return false;
-      state = state.copyWith(
-        isSaving: false,
-        successMessage: 'Sensor atualizado com sucesso.',
-      );
       await fetch();
       return true;
     } catch (e) {
-      debugPrint('[IoTConfigNotifier] Erro ao atualizar dispositivo: $e');
-      if (!mounted) return false;
-
-      // Fallback: atualizar localmente
-      final updatedDevices = state.devices.map((d) {
-        if (d.id == deviceId) {
-          return d.copyWith(
-            nome: nome,
-            tipo: tipo,
-            galpaoId: galpaoId,
-            mqttTopic: mqttTopic,
-            ativo: ativo,
-          );
-        }
-        return d;
-      }).toList();
-
-      state = state.copyWith(
-        devices: updatedDevices,
-        isSaving: false,
-        successMessage: 'Sensor atualizado localmente.',
-      );
-      return true;
+      if (mounted) state = state.copyWith(errorMessage: _msg(e));
+      return false;
     }
   }
 
-  /// Remove um dispositivo.
-  Future<bool> deleteDevice(String deviceId) async {
-    state = state.copyWith(isSaving: true, errorMessage: null, successMessage: null);
-
-    try {
-      await _api.apiDelete<Map<String, dynamic>>(
-        '/iot/devices/$deviceId',
-        fromJson: (json) => json as Map<String, dynamic>? ?? {},
-      );
-
-      if (!mounted) return false;
-      state = state.copyWith(
-        isSaving: false,
-        successMessage: 'Sensor removido com sucesso.',
-      );
-      await fetch();
-      return true;
-    } catch (e) {
-      debugPrint('[IoTConfigNotifier] Erro ao remover dispositivo: $e');
-      if (!mounted) return false;
-
-      // Fallback: remover localmente
-      final updatedDevices = state.devices.where((d) => d.id != deviceId).toList();
-      state = state.copyWith(
-        devices: updatedDevices,
-        isSaving: false,
-        successMessage: 'Sensor removido localmente.',
-      );
-      return true;
-    }
-  }
-
-  /// Alterna o status ativo/inativo de um dispositivo.
-  Future<void> toggleDevice(String deviceId) async {
-    final device = state.devices.firstWhere(
-      (d) => d.id == deviceId,
-      orElse: () => throw StateError('Dispositivo nao encontrado'),
-    );
-
-    await updateDevice(
-      deviceId: deviceId,
-      nome: device.nome,
-      tipo: device.tipo,
-      galpaoId: device.galpaoId,
-      mqttTopic: device.mqttTopic,
-      ativo: !device.ativo,
-    );
-  }
-
-  /// Limpa mensagens de sucesso e erro.
-  void clearMessages() {
-    state = state.copyWith(errorMessage: null, successMessage: null);
-  }
-
-  /// Dados mock para quando o backend nao tem o endpoint.
-  List<IoTDevice> _mockDevices() {
-    final now = DateTime.now();
-    return [
-      IoTDevice(
-        id: 'mock-1',
-        nome: 'Sensor Temperatura G1',
-        tipo: 'temperatura',
-        galpaoId: '',
-        galpaoNome: 'Galpao 1',
-        mqttTopic: 'egranja/galpao1/temp/sensors',
-        ativo: true,
-        status: 'online',
-        ultimaLeitura: 27.5,
-        unidade: '\u00B0C',
-        ultimaLeituraTimestamp: now.subtract(const Duration(minutes: 2)),
-        createdAt: now.subtract(const Duration(days: 30)),
-      ),
-      IoTDevice(
-        id: 'mock-2',
-        nome: 'Sensor Umidade G1',
-        tipo: 'umidade',
-        galpaoId: '',
-        galpaoNome: 'Galpao 1',
-        mqttTopic: 'egranja/galpao1/umid/sensors',
-        ativo: true,
-        status: 'online',
-        ultimaLeitura: 65.0,
-        unidade: '%',
-        ultimaLeituraTimestamp: now.subtract(const Duration(minutes: 2)),
-        createdAt: now.subtract(const Duration(days: 30)),
-      ),
-      IoTDevice(
-        id: 'mock-3',
-        nome: 'Sensor Amonia G2',
-        tipo: 'amonia',
-        galpaoId: '',
-        galpaoNome: 'Galpao 2',
-        mqttTopic: 'egranja/galpao2/nh3/sensors',
-        ativo: true,
-        status: 'offline',
-        ultimaLeitura: 12.3,
-        unidade: 'ppm',
-        ultimaLeituraTimestamp: now.subtract(const Duration(hours: 2)),
-        createdAt: now.subtract(const Duration(days: 15)),
-      ),
-      IoTDevice(
-        id: 'mock-4',
-        nome: 'Sensor CO2 G1',
-        tipo: 'co2',
-        galpaoId: '',
-        galpaoNome: 'Galpao 1',
-        mqttTopic: 'egranja/galpao1/co2/sensors',
-        ativo: false,
-        status: 'offline',
-        ultimaLeitura: null,
-        unidade: 'ppm',
-        ultimaLeituraTimestamp: null,
-        createdAt: now.subtract(const Duration(days: 60)),
-      ),
-    ];
-  }
+  void clearMessages() => state = state.copyWith();
 }
 
-// ── Provider ────────────────────────────────────────────────────────────
-
-/// Provider do [IoTConfigNotifier] e seu [IoTConfigState].
 final iotConfigProvider =
-    StateNotifierProvider.autoDispose<IoTConfigNotifier, IoTConfigState>(
-  (ref) {
-    ref.cacheForScreen();
-    final api = ref.watch(apiClientProvider);
-    return IoTConfigNotifier(api: api);
-  },
-);
+    StateNotifierProvider.autoDispose.family<IoTConfigNotifier, IoTConfigState, String>((ref, galpaoId) {
+  ref.scopeToUser();
+  return IoTConfigNotifier(api: ref.watch(apiClientProvider), galpaoId: galpaoId);
+});

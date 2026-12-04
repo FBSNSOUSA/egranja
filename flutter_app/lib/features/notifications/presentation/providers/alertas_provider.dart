@@ -5,6 +5,8 @@ import 'package:egranja_flutter/core/di/provider_cache.dart';
 import 'package:egranja_flutter/core/di/providers.dart';
 import 'package:egranja_flutter/features/notifications/data/repositories/alertas_repository.dart';
 import 'package:egranja_flutter/features/notifications/domain/entities/alerta.dart';
+import 'package:egranja_flutter/features/notifications/presentation/providers/notificacoes_provider.dart';
+import 'package:egranja_flutter/features/notifications/presentation/providers/push_provider.dart';
 
 // ── Repositorio ─────────────────────────────────────────────────────────
 
@@ -109,11 +111,11 @@ final alertasProvider =
   return AlertasNotifier(repository: repository);
 });
 
-/// Provider derivado que retorna apenas a contagem total de alertas.
+/// Badge do sino no AppBar: notificações não lidas da central (D42).
 ///
-/// Usado pelo badge do sino no AppBar para exibir o numero sem
-/// precisar reconstruir toda a tela.
+/// Observar este provider mantém a central ao vivo (WebSocket /ws/usuario)
+/// e a assinatura push do aparelho enquanto o app está aberto.
 final alertasCountProvider = Provider.autoDispose<int>((ref) {
-  final state = ref.watch(alertasProvider);
-  return state.alertas.length;
+  ref.watch(pushAparelhoProvider);
+  return ref.watch(notificacoesNaoLidasProvider);
 });

@@ -28,11 +28,12 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	indicadoresService := service.NewIndicadoresService(r.lote, log)
 	blockchainService := trilha.New(s.db, log) // trilha de auditoria (D17)
 	consentimentoService := consentimento.New(s.db)
-	privacidadeService := privacidade.NewService(s.db, consentimentoService, log)
-	sanidadeService := sanidade.New(s.db, blockchainService, sanidade.NotificadorLog{Logger: log}, log) // TODO(P2-C): trocar pelo service de notificacao
+	privacidadeService := privacidade.NewService(s.db, consentimentoService, log).ComMidia(s.Midias)
+	sanidadeService := sanidade.New(s.db, blockchainService, notificadorSanidade{s.Notificacoes}, log) // P2-C: central + ntfy + e-mail
 	s.sanidade, s.consentimento = sanidadeService, consentimentoService
-	s.retencao = privacidade.NewRetencao(s.db, politicaRetencao(cfg), log)
-	uploadService := service.NewUploadService(log)
+	s.retencao = privacidade.NewRetencao(s.db, politicaRetencao(cfg), log).ComMidia(s.Midias)
+	s.retencao.Registrar(expurgadorMidias(s.Midias))
+	s.retencao.Registrar(expurgadorMidiasIA(s.Midias))
 	relatorioService := service.NewRelatorioService(
 		r.lote, r.mortalidade, r.pesagem, r.feed, r.water,
 		r.custo, r.remuneracao, indicadoresService, log,
@@ -43,13 +44,13 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	)
 	s.buildIA(indicadoresService)       // P2-D: registro de provedores de IA (ia.go)
 	s.buildWhatsapp(indicadoresService) // P2-D: WhatsApp (whatsapp.go)
-	s.clima = service.NewClimaService(r.clima, log)
+	s.clima = service.NewClimaService(r.clima, cfg.OpenMeteoBaseURL, log)
 
 	az := authz.New(s.db)
 	tickets := auth.NewTicketStore(auth.WSTicketTTL)
 
 	// ── Handlers ────────────────────────────────────────────────────────
-	authH := handler.NewAuthHandler(authService, log)
+	authH := handler.NewAuthHandler(authService, log).WithResetMailer(s.resetMailer())
 	adminH := handler.NewAdminHandler(adminService, log)
 	healthH := handler.NewHealthHandler(sqlDB, expectedVersion, log)
 	granjaH := handler.NewGranjaHandler(r.granja, r.lote, r.colaborador, log)
@@ -63,7 +64,7 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	ambH := handler.NewAmbienciaHandler(r.ambiencia, r.lote, log)
 	indH := handler.NewIndicadoresHandler(indicadoresService, r.lote, log)
 	checkH := handler.NewChecklistHandler(r.checklist, r.lote, log)
-	msgH := handler.NewMensagemHandler(r.mensagem, r.lote, log).WithAuthz(az)
+	msgH := handler.NewMensagemHandler(r.mensagem, r.lote, log).WithAuthz(az).WithIntegracoes(s.Midias, s.Hub, s.Notificacoes)
 	benchH := handler.NewBenchmarkHandler(log)
 	sanH := handler.NewSanidadeHandler(r.vacinacao, r.medicamento, r.visitante, sanidadeService, blockchainService, log)
 	privH := handler.NewPrivacidadeHandler(privacidadeService, consentimentoService, cfg.PrivacyContactEmail, log)
@@ -72,9 +73,11 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	relH := handler.NewRelatorioHandler(relatorioService, r.lote, log)
 	tecH := handler.NewTecnicoHandler(r.lote, r.usuario, indicadoresService, log)
 	syncH := handler.NewSyncHandler(s.db, log)
-	uploadH := handler.NewUploadHandler(uploadService, log)
+	uploadH := handler.NewUploadHandler(s.Midias, az, log)
+	notifH := handler.NewNotificacaoHandler(s.Notificacoes, s.deps.assinante, cfg.NtfyPublicURL, log)
+	iotGwH := handler.NewIoTGatewayHandler(s.IoT, cfg.MQTTTopicPrefix, log)
 	tipoRacaoH := handler.NewTipoRacaoHandler(r.tipoRacao, log)
-	wsH := handler.NewWSHandler(s.Hub, r.mensagem, az, tickets, cfg.CORSOrigins, log)
+	wsH := handler.NewWSHandler(s.Hub, msgH, az, s.db, tickets, cfg.CORSOrigins, log)
 	alertaH := handler.NewAlertaHandler(alertaService, r.lote, r.colaborador, log)
 	iotH := handler.NewIoTHandler(r.iot, r.galpao, r.colaborador, log)
 	climaH := handler.NewClimaHandler(s.clima, r.galpao, r.colaborador, log)
@@ -104,9 +107,11 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 
 	// WebSocket: autenticado por ticket de uso unico (IOT-003), nunca por JWT na URL.
 	router.GET("/ws/lotes/:id", wsH.HandleWebSocket)
+	router.GET("/ws/usuario", wsH.HandleUsuario)
+	router.GET("/ws/galpoes/:id", wsH.HandleGalpao)
 
 	api := router.Group("/api/v1")
-	api.Use(s.limiter(cfg.RateLimitGeneral).Middleware(), middleware.BodyLimit(cfg.MaxBodyBytes, map[string]int64{"/api/v1/upload": 6 << 20}))
+	api.Use(s.limiter(cfg.RateLimitGeneral).Middleware(), middleware.BodyLimit(cfg.MaxBodyBytes, map[string]int64{"/api/v1/upload": 9 << 20}))
 
 	// ── Auth publica (limites proprios, D15) ────────────────────────────
 	pub := api.Group("/auth")
@@ -117,6 +122,9 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	pub.POST("/forgot-password", forgot, authH.ForgotPassword)
 	pub.POST("/reset-password", forgot, authH.ResetPassword)
 	api.GET("/privacidade/aviso", privH.Aviso) // publico: o cadastro precisa ler antes de aceitar (D60)
+
+	// Gateway IoT: autenticado pela API key do gateway, nao por JWT (D45).
+	api.POST("/iot/:id/dados", s.limiter(120).Middleware(), iotGwH.ReceberDados)
 
 	p := api.Group("")
 	p.Use(middleware.AuthMiddleware(s.Tokens, log))
@@ -129,6 +137,7 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	granjaW := az.GranjaParam(authz.Write, log)
 	granjaM := az.GranjaParam(authz.Manage, log)
 	galpaoR := az.GalpaoParam(authz.Read, log)
+	galpaoW := az.GalpaoParam(authz.Write, log)
 
 	// Conta e sessao
 	p.POST("/auth/logout", authH.Logout)
@@ -189,6 +198,15 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	p.GET("/galpoes/:id/iot/readings", galpaoR, iotH.ListReadings)
 	p.GET("/galpoes/:id/iot/latest", galpaoR, iotH.Latest)
 	p.GET("/galpoes/:id/iot/historico", galpaoR, iotH.Historico)
+	p.GET("/galpoes/:id/iot/status", galpaoR, iotGwH.Status)
+	p.GET("/galpoes/:id/iot/gateways", galpaoR, iotGwH.ListarGateways)
+	p.POST("/galpoes/:id/iot/gateways", galpaoW, iotGwH.CriarGateway)
+	p.POST("/galpoes/:id/iot/gateways/:gid/rotacionar", galpaoW, iotGwH.RotacionarChave)
+	p.DELETE("/galpoes/:id/iot/gateways/:gid", galpaoW, iotGwH.RevogarGateway)
+	p.PATCH("/galpoes/:id/iot/sensores/:tipo", galpaoW, iotGwH.ConfigurarSensor)
+	// Rotas da especificacao (§4.18): /iot/{galpao_id}/status e /historico.
+	p.GET("/iot/:id/status", galpaoR, iotGwH.Status)
+	p.GET("/iot/:id/historico", galpaoR, iotH.Historico)
 	p.GET("/galpoes/:id/clima/previsao", galpaoR, climaH.Previsao)
 	p.GET("/galpoes/:id/clima/alertas", galpaoR, climaH.Alertas)
 
@@ -255,8 +273,21 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 
 	// Sync (stub; protocolo e autorizacao por operacao ficam com o P2-B, SEC-022)
 	p.POST("/sync", syncH.Sync)
-	// Upload (stub; storage real e validacao ficam com o P2-C, SEC-016)
+	// Midias no storage S3 com authz por lote (INT-001, SEC-016)
 	p.POST("/upload", uploadH.Upload)
+	p.POST("/midias/presign", uploadH.Presign)
+	p.POST("/midias/:id/confirmar", uploadH.Confirmar)
+	p.GET("/midias/:id", uploadH.Get)
+
+	// Central de notificacoes e push (D42)
+	p.GET("/notificacoes", notifH.Listar)
+	p.GET("/notificacoes/nao-lidas", notifH.Contagem)
+	p.POST("/notificacoes/lidas", notifH.MarcarTodas)
+	p.PATCH("/notificacoes/:nid/lida", notifH.MarcarLida)
+	p.GET("/notificacoes/preferencias", notifH.Preferencias)
+	p.PUT("/notificacoes/preferencias", notifH.SalvarPreferencias)
+	p.POST("/notificacoes/push/assinatura", notifH.AssinarPush)
+	p.DELETE("/notificacoes/push/assinatura", notifH.RevogarPush)
 
 	return router
 }

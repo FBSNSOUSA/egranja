@@ -75,7 +75,7 @@ func TestVerificarAlertasClima_VentoForte(t *testing.T) {
 	svc := &ClimaService{}
 	previsao := &PrevisaoTempo{
 		Diaria: []PrevisaoDiaria{
-			{Data: "2026-03-10", TemperaturaMax: 28, TemperaturaMin: 18, PrecipitacaoMM: 0, VentoMaxKmh: 50},
+			{Data: "2026-03-10", TemperaturaMax: 28, TemperaturaMin: 18, PrecipitacaoMM: 0, VentoMaxKmh: 65},
 		},
 	}
 
@@ -84,15 +84,15 @@ func TestVerificarAlertasClima_VentoForte(t *testing.T) {
 	require.Len(t, alertas, 1)
 	assert.Equal(t, "vento_forte", alertas[0].Tipo)
 	assert.Equal(t, "media", alertas[0].Severidade)
-	assert.Equal(t, 50.0, alertas[0].Valor)
-	assert.Equal(t, 40.0, alertas[0].Limite)
+	assert.Equal(t, 65.0, alertas[0].Valor)
+	assert.Equal(t, 60.0, alertas[0].Limite)
 }
 
 func TestVerificarAlertasClima_VentoMuitoForte(t *testing.T) {
 	svc := &ClimaService{}
 	previsao := &PrevisaoTempo{
 		Diaria: []PrevisaoDiaria{
-			{Data: "2026-03-10", TemperaturaMax: 28, TemperaturaMin: 18, PrecipitacaoMM: 0, VentoMaxKmh: 70},
+			{Data: "2026-03-10", TemperaturaMax: 28, TemperaturaMin: 18, PrecipitacaoMM: 0, VentoMaxKmh: 85},
 		},
 	}
 
@@ -153,7 +153,7 @@ func TestVerificarAlertasClima_MultiplosAlertas(t *testing.T) {
 	svc := &ClimaService{}
 	previsao := &PrevisaoTempo{
 		Diaria: []PrevisaoDiaria{
-			{Data: "2026-03-10", TemperaturaMax: 42, TemperaturaMin: 28, PrecipitacaoMM: 80, VentoMaxKmh: 55},
+			{Data: "2026-03-10", TemperaturaMax: 42, TemperaturaMin: 28, PrecipitacaoMM: 80, VentoMaxKmh: 65},
 		},
 	}
 

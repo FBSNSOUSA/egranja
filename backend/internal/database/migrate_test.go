@@ -21,13 +21,15 @@ var todosModels = []interface{}{
 	&model.WhatsappSendHistory{}, &model.WhatsappOutbox{},&model.BenchmarkLinhagem{}, &model.Vacinacao{}, &model.Medicamento{},
 	&model.Visitante{}, &model.CustoLote{}, &model.Remuneracao{}, &model.IotReading{},
 	&model.RastreabilidadeChain{}, &model.IAInteracao{}, &model.PrevisaoTempo{}, &model.RefreshToken{},
+	&model.Midia{}, &model.Notificacao{}, &model.NotificacaoPreferencia{}, &model.NtfyAssinatura{},
+	&model.IoTGateway{}, &model.IoTSensor{}, &model.IoTAlerta{}, &model.ClimaAlerta{},
 }
 
 func TestExpectedVersion(t *testing.T) {
 	v, err := database.ExpectedVersion()
 	require.NoError(t, err)
 	assert.GreaterOrEqual(t, v, uint(2))
-	// P2-E usa 000500-000599, entao a versao esperada passa de 500.
+	assert.Less(t, v, uint(1000), "migrations usam as faixas 000001-000999 dos pacotes")
 	assert.GreaterOrEqual(t, v, uint(503))
 	assert.Less(t, v, uint(1000), "faixas dos pacotes: 000001-000999")
 }

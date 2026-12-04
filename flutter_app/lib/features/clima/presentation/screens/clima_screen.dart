@@ -211,7 +211,7 @@ class _ClimaScreenState extends ConsumerState<ClimaScreen> {
             _buildHourlyChart(previsao.previsaoHoraria, theme),
 
           // Footer de dados
-          _buildDataSourceFooter(theme),
+          _buildDataSourceFooter(theme, previsao),
         ],
       ),
     );
@@ -682,11 +682,20 @@ class _ClimaScreenState extends ConsumerState<ClimaScreen> {
 
   // ── Data source footer ────────────────────────────────────────────────
 
-  Widget _buildDataSourceFooter(ThemeData theme) {
+  Widget _buildDataSourceFooter(ThemeData theme, PrevisaoResponse previsao) {
+    // MET-001: a fonte e a hora do dado real; dado antigo vem marcado.
+    final hora = previsao.atualizadoEm;
+    final hhmm = hora == null
+        ? null
+        : "${hora.hour.toString().padLeft(2, '0')}:${hora.minute.toString().padLeft(2, '0')}";
+    final texto = previsao.stale
+        ? 'Dados de ${hhmm ?? 'horario desconhecido'} (desatualizados) - Open-Meteo'
+        : 'Dados de Open-Meteo${hhmm != null ? ' atualizados as $hhmm' : ''}';
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: Text(
-        'Dados de Open-Meteo',
+        texto,
+        key: const Key('clima_fonte'),
         style: theme.textTheme.labelSmall?.copyWith(
           color: theme.colorScheme.onSurfaceVariant,
           fontStyle: FontStyle.italic,

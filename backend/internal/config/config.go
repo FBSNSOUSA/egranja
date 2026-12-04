@@ -96,8 +96,12 @@ type Config struct {
 	// Clima (Open-Meteo, D44; usado pelo P2-C/P3-A)
 	OpenMeteoBaseURL string
 
-	// Firebase (sera removido pelo P2-C, D42)
-	FirebaseCredentialsFile string
+	// URL publica do app (links de notificacao e de redefinicao de senha).
+	AppPublicURL string
+	// Retencao das leituras IoT brutas (D45/D63) e prazo dos uploads diretos pendentes.
+	IoTRetencao      time.Duration
+	MidiaPendenteTTL time.Duration
+
 
 	// Registro de Provedores de IA (D40, P2-D). Os provedores sao cadastrados
 	// pelo admin; GEMINI_API_KEY/GEMINI_MODEL so criam um provedor no 1o boot.
@@ -213,7 +217,9 @@ func Load() *Config {
 
 		OpenMeteoBaseURL: getEnv("OPEN_METEO_BASE_URL", "https://api.open-meteo.com"),
 
-		FirebaseCredentialsFile: getEnv("FIREBASE_CREDENTIALS_FILE", ""),
+		AppPublicURL:    os.Getenv("APP_PUBLIC_URL"),
+		IoTRetencao:     parseDuration("IOT_RETENCAO", 180*24*time.Hour),
+		MidiaPendenteTTL: parseDuration("MIDIA_PENDENTE_TTL", 24*time.Hour),
 
 		AIMaxCallsPerUserDay:  getEnvInt("AI_MAX_CALLS_PER_USER_DAY", 100),
 		AIAllowedPrivateHosts: getEnvList("AI_ALLOWED_PRIVATE_HOSTS"),
@@ -232,6 +238,7 @@ func Load() *Config {
 		WhatsAppMaxMPS:        getEnvInt("WHATSAPP_MAX_MPS", 20),
 		WhatsAppAppDeepLink:   os.Getenv("WHATSAPP_APP_DEEP_LINK"),
 
+		MQTTBrokerURL:   os.Getenv("MQTT_BROKER_URL"),
 		PrivacyContactEmail:           getEnv("PRIVACY_CONTACT_EMAIL", "privacidade@egranja.local"),
 		RetencaoIoTDias:               getEnvInt("RETENCAO_IOT_DIAS", 180),
 		RetencaoMidiaChatDias:         getEnvInt("RETENCAO_MIDIA_CHAT_DIAS", 1825),
@@ -241,7 +248,6 @@ func Load() *Config {
 		RetencaoWhatsAppHistoricoDias: getEnvInt("RETENCAO_WHATSAPP_HISTORICO_DIAS", 90),
 		RetencaoIntervalo:             parseDuration("RETENCAO_INTERVALO", 24*time.Hour),
 
-		MQTTBrokerURL:   getEnv("MQTT_BROKER_URL", "tcp://localhost:1883"),
 		MQTTUsername:    getEnv("MQTT_USERNAME", ""),
 		MQTTPassword:    getEnv("MQTT_PASSWORD", ""),
 		MQTTTopicPrefix: getEnv("MQTT_TOPIC_PREFIX", "egranja/"),

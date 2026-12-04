@@ -9,20 +9,61 @@ import 'package:egranja_flutter/core/widgets/error_widget.dart';
 import 'package:egranja_flutter/core/widgets/loading_skeleton.dart';
 import 'package:egranja_flutter/features/notifications/domain/entities/alerta.dart';
 import 'package:egranja_flutter/features/notifications/presentation/providers/alertas_provider.dart';
+import 'package:egranja_flutter/features/notifications/presentation/screens/central_notificacoes_view.dart';
 
-/// Tela de alertas/notificacoes do sistema.
-///
-/// Exibe todos os alertas do usuario (produtor: seus lotes,
-/// tecnico: lotes vinculados) organizados por prioridade.
-class NotificacoesScreen extends ConsumerStatefulWidget {
+/// Tela de notificações: central (D42, ao vivo) e alertas zootécnicos ativos.
+class NotificacoesScreen extends StatelessWidget {
   const NotificacoesScreen({super.key});
 
   @override
-  ConsumerState<NotificacoesScreen> createState() =>
-      _NotificacoesScreenState();
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 2,
+      child: Column(
+        children: [
+          Material(
+            color: Theme.of(context).colorScheme.surface,
+            child: Row(
+              children: [
+                const Expanded(
+                  child: TabBar(
+                    tabs: [
+                      Tab(key: Key('tab_central'), text: 'Notificações'),
+                      Tab(key: Key('tab_alertas'), text: 'Alertas ativos'),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  key: const Key('abrir_preferencias_notificacao'),
+                  tooltip: 'Preferências de notificação',
+                  icon: const Icon(Icons.tune),
+                  onPressed: () => context.pushNamed(RouteNames.preferenciasNotificacao),
+                ),
+              ],
+            ),
+          ),
+          const Expanded(
+            child: TabBarView(children: [CentralNotificacoesView(), AlertasAtivosView()]),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-class _NotificacoesScreenState extends ConsumerState<NotificacoesScreen> {
+/// Alertas zootecnicos ativos (segunda aba da tela de notificacoes).
+///
+/// Exibe todos os alertas do usuario (produtor: seus lotes,
+/// tecnico: lotes vinculados) organizados por prioridade.
+class AlertasAtivosView extends ConsumerStatefulWidget {
+  const AlertasAtivosView({super.key});
+
+  @override
+  ConsumerState<AlertasAtivosView> createState() =>
+      _AlertasAtivosViewState();
+}
+
+class _AlertasAtivosViewState extends ConsumerState<AlertasAtivosView> {
   @override
   void initState() {
     super.initState();

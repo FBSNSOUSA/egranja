@@ -1,227 +1,271 @@
+// Package websocket implementa o hub de tempo real do eGranja.
+//
+// Cada conexao pertence a uma sala:
+//
+//	lote:<id>     chat do lote
+//	usuario:<id>  central de notificacoes do usuario (D42)
+//	galpao:<id>   leituras e alertas IoT ao vivo (D45, IOT-005)
+//
+// Protocolo: cada frame de texto carrega exatamente um JSON
+// {"type": "...", "data": {...}} (IOT-004: nunca dois JSON no mesmo frame).
+// O hub vive em memoria: o backend roda com 1 replica (D46). Para escalar,
+// troque o fan-out por um broker (PG LISTEN/NOTIFY ou Redis), ver docs/notificacoes.md.
 package websocket
 
 import (
 	"encoding/json"
-	"sync"
-
 	"log/slog"
+	"strings"
+	"sync"
 )
 
-// MessageHandler e o tipo do callback chamado quando um client envia uma mensagem.
+// Prefixos de sala.
+const (
+	RoomLote    = "lote:"
+	RoomUsuario = "usuario:"
+	RoomGalpao  = "galpao:"
+)
+
+// LoteRoom, UsuarioRoom e GalpaoRoom montam o nome da sala.
+func LoteRoom(id string) string    { return RoomLote + id }
+func UsuarioRoom(id string) string { return RoomUsuario + id }
+func GalpaoRoom(id string) string  { return RoomGalpao + id }
+
+// MessageHandler e chamado quando um cliente envia {"type":"message"}.
 type MessageHandler func(client *Client, data json.RawMessage)
 
-// Hub central de WebSocket que gerencia conexoes por lote.
-// Cada lote possui seu proprio conjunto de clients conectados.
+// WSMessage e o envelope de todo frame.
+type WSMessage struct {
+	Type string          `json:"type"`
+	Data json.RawMessage `json:"data,omitempty"`
+}
+
+type broadcastMsg struct {
+	room     string
+	payload  []byte
+	exceptID string
+	direct   *Client // entrega so a esta conexao
+}
+
+// Hub gerencia as salas. Um unico goroutine (Run) altera o mapa.
 type Hub struct {
-	// clients armazena os clients conectados, agrupados por lote_id.
-	// Estrutura: map[loteID]map[*Client]bool
-	clients map[string]map[*Client]bool
+	mu      sync.RWMutex
+	rooms   map[string]map[*Client]struct{}
+	perUser map[string]int
 
-	// register canal para registrar novos clients.
-	register chan *Client
-
-	// unregister canal para remover clients desconectados.
+	register   chan *Client
 	unregister chan *Client
+	broadcast  chan broadcastMsg
 
-	// broadcast canal para enviar mensagens para todos os clients de um lote.
-	broadcast chan *BroadcastMessage
-
-	// onMessage callback para processar mensagens recebidas dos clients.
 	onMessage MessageHandler
 
-	// quit encerra o loop Run (graceful shutdown, GO-010).
 	quit     chan struct{}
 	quitOnce sync.Once
-
-	// mu protege acesso concorrente ao mapa de clients.
-	mu sync.RWMutex
+	done     chan struct{}
 
 	logger *slog.Logger
 }
 
-// BroadcastMessage representa uma mensagem a ser enviada para todos os clients de um lote.
-type BroadcastMessage struct {
-	LoteID   string          `json:"-"`
-	Type     string          `json:"type"`
-	Data     json.RawMessage `json:"data"`
-	SenderID string          `json:"-"` // ID do remetente (para nao enviar de volta)
-}
-
-// WSMessage representa a estrutura padrao de uma mensagem WebSocket.
-type WSMessage struct {
-	Type string          `json:"type"`
-	Data json.RawMessage `json:"data"`
-}
-
-// NewHub cria uma nova instancia do Hub.
+// NewHub cria o hub.
 func NewHub(logger *slog.Logger) *Hub {
 	return &Hub{
-		clients:    make(map[string]map[*Client]bool),
+		rooms:      make(map[string]map[*Client]struct{}),
+		perUser:    make(map[string]int),
 		register:   make(chan *Client),
-		unregister: make(chan *Client),
-		broadcast:  make(chan *BroadcastMessage, 256),
+		unregister: make(chan *Client, 64),
+		broadcast:  make(chan broadcastMsg, 1024),
 		quit:       make(chan struct{}),
+		done:       make(chan struct{}),
 		logger:     logger,
 	}
 }
 
-// Stop encerra o hub: fecha o canal de envio de todos os clients (o WritePump
-// manda o frame de close e termina). Seguro para chamar mais de uma vez.
+// Stop encerra o hub: cada cliente recebe o close frame e a conexao termina.
+// Seguro para chamar mais de uma vez.
 func (h *Hub) Stop() {
 	h.quitOnce.Do(func() { close(h.quit) })
 }
 
-func (h *Hub) closeAll() {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	for loteID, clients := range h.clients {
-		for c := range clients {
-			close(c.send)
-		}
-		delete(h.clients, loteID)
-	}
-}
-
-// Run inicia o loop principal do hub em uma goroutine.
-// Deve ser chamado com go hub.Run() antes de aceitar conexoes.
+// Run e o loop principal (go hub.Run()).
 func (h *Hub) Run() {
+	defer close(h.done)
 	for {
 		select {
 		case <-h.quit:
 			h.closeAll()
 			return
-
-		case client := <-h.register:
+		case c := <-h.register:
 			h.mu.Lock()
-			if _, ok := h.clients[client.loteID]; !ok {
-				h.clients[client.loteID] = make(map[*Client]bool)
+			if h.rooms[c.room] == nil {
+				h.rooms[c.room] = make(map[*Client]struct{})
 			}
-			h.clients[client.loteID][client] = true
+			h.rooms[c.room][c] = struct{}{}
+			h.perUser[c.userID]++
 			h.mu.Unlock()
-
-			h.logger.Info("Client WebSocket registrado",
-				slog.String("user_id", client.userID),
-				slog.String("lote_id", client.loteID),
-				slog.Int("clients_no_lote", h.ClientCount(client.loteID)),
-			)
-
-		case client := <-h.unregister:
-			h.mu.Lock()
-			if clients, ok := h.clients[client.loteID]; ok {
-				if _, exists := clients[client]; exists {
-					delete(clients, client)
-					close(client.send)
-
-					// Limpar mapa do lote se nao houver mais clients
-					if len(clients) == 0 {
-						delete(h.clients, client.loteID)
-					}
-				}
-			}
-			h.mu.Unlock()
-
-			h.logger.Info("Client WebSocket desregistrado",
-				slog.String("user_id", client.userID),
-				slog.String("lote_id", client.loteID),
-			)
-
-		case message := <-h.broadcast:
-			h.mu.RLock()
-			clients, ok := h.clients[message.LoteID]
-			h.mu.RUnlock()
-
-			if !ok {
-				continue
-			}
-
-			// Serializar a mensagem uma vez para todos os clients
-			payload, err := json.Marshal(WSMessage{
-				Type: message.Type,
-				Data: message.Data,
-			})
-			if err != nil {
-				h.logger.Error("Erro ao serializar mensagem WS", slog.Any("error", err))
-				continue
-			}
-
-			h.mu.RLock()
-			for client := range clients {
-				// Nao enviar de volta para o remetente
-				if client.userID == message.SenderID {
-					continue
-				}
-				select {
-				case client.send <- payload:
-				default:
-					// Buffer cheio, remover client
-					go func(c *Client) {
-						h.unregister <- c
-					}(client)
-				}
-			}
-			h.mu.RUnlock()
+			h.logger.Debug("cliente WebSocket registrado", slog.String("sala", c.room), slog.String("user_id", c.userID))
+		case c := <-h.unregister:
+			h.remove(c)
+		case m := <-h.broadcast:
+			h.deliver(m)
 		}
 	}
 }
 
-// BroadcastToLote envia uma mensagem para todos os clients conectados a um lote.
-func (h *Hub) BroadcastToLote(loteID string, msgType string, data interface{}, senderID string) {
-	jsonData, err := json.Marshal(data)
-	if err != nil {
-		h.logger.Error("Erro ao serializar dados para broadcast",
-			slog.String("lote_id", loteID),
-			slog.Any("error", err),
-		)
+func (h *Hub) remove(c *Client) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	clients, ok := h.rooms[c.room]
+	if !ok {
 		return
 	}
-
-	h.broadcast <- &BroadcastMessage{
-		LoteID:   loteID,
-		Type:     msgType,
-		Data:     jsonData,
-		SenderID: senderID,
+	if _, exists := clients[c]; !exists {
+		return
+	}
+	delete(clients, c)
+	close(c.send)
+	if len(clients) == 0 {
+		delete(h.rooms, c.room)
+	}
+	if h.perUser[c.userID]--; h.perUser[c.userID] <= 0 {
+		delete(h.perUser, c.userID)
 	}
 }
 
-// Register registra um novo client no hub.
-func (h *Hub) Register(client *Client) {
-	h.register <- client
+func (h *Hub) deliver(m broadcastMsg) {
+	h.mu.RLock()
+	var lentos []*Client
+	if m.direct != nil {
+		if _, ok := h.rooms[m.direct.room][m.direct]; ok {
+			select {
+			case m.direct.send <- m.payload:
+			default:
+			}
+		}
+		h.mu.RUnlock()
+		return
+	}
+	for c := range h.rooms[m.room] {
+		if m.exceptID != "" && c.userID == m.exceptID {
+			continue
+		}
+		select {
+		case c.send <- m.payload:
+		default:
+			lentos = append(lentos, c) // buffer cheio: remove uma unica vez (IOT-015)
+		}
+	}
+	h.mu.RUnlock()
+	for _, c := range lentos {
+		h.logger.Warn("cliente WebSocket lento removido", slog.String("sala", c.room), slog.String("user_id", c.userID))
+		h.remove(c)
+	}
 }
 
-// SetOnMessage define o callback para processar mensagens recebidas.
-func (h *Hub) SetOnMessage(handler MessageHandler) {
-	h.onMessage = handler
+func (h *Hub) closeAll() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for room, clients := range h.rooms {
+		for c := range clients {
+			close(c.send)
+		}
+		delete(h.rooms, room)
+	}
+	h.perUser = map[string]int{}
 }
 
-// GetClientUserID retorna o userID de um client.
-func GetClientUserID(c *Client) string {
-	return c.userID
+// Broadcast envia {"type","data"} a todos da sala, exceto exceptUserID ("" = todos).
+func (h *Hub) Broadcast(room, msgType string, data interface{}, exceptUserID string) {
+	h.enqueue(broadcastMsg{room: room, exceptID: exceptUserID}, msgType, data)
 }
 
-// GetClientLoteID retorna o loteID de um client.
-func GetClientLoteID(c *Client) string {
-	return c.loteID
+// SendToClient envia so para uma conexao (ex.: erro de validacao do autor).
+func (h *Hub) SendToClient(c *Client, msgType string, data interface{}) {
+	h.enqueue(broadcastMsg{room: c.room, direct: c}, msgType, data)
 }
 
-// ClientCount retorna o numero de clients conectados a um lote.
-func (h *Hub) ClientCount(loteID string) int {
+func (h *Hub) enqueue(m broadcastMsg, msgType string, data interface{}) {
+	raw, err := json.Marshal(data)
+	if err != nil {
+		h.logger.Error("erro ao serializar dados do WebSocket", slog.Any("error", err))
+		return
+	}
+	payload, err := json.Marshal(WSMessage{Type: msgType, Data: raw})
+	if err != nil {
+		return
+	}
+	m.payload = payload
+	room := m.room
+	select {
+	case h.broadcast <- m:
+	case <-h.quit:
+	default:
+		h.logger.Warn("fila de broadcast do WebSocket cheia; mensagem descartada", slog.String("sala", room))
+	}
+}
+
+// BroadcastToLote envia para a sala do chat do lote.
+func (h *Hub) BroadcastToLote(loteID, msgType string, data interface{}, exceptUserID string) {
+	h.Broadcast(LoteRoom(loteID), msgType, data, exceptUserID)
+}
+
+// EnviarParaUsuario envia para todas as conexoes do usuario na sala pessoal.
+func (h *Hub) EnviarParaUsuario(userID, msgType string, data interface{}) {
+	h.Broadcast(UsuarioRoom(userID), msgType, data, "")
+}
+
+// BroadcastToGalpao envia para quem acompanha o galpao ao vivo.
+func (h *Hub) BroadcastToGalpao(galpaoID, msgType string, data interface{}) {
+	h.Broadcast(GalpaoRoom(galpaoID), msgType, data, "")
+}
+
+// Register registra um cliente.
+func (h *Hub) Register(c *Client) {
+	select {
+	case h.register <- c:
+	case <-h.quit:
+		close(c.send)
+	}
+}
+
+func (h *Hub) unregisterClient(c *Client) {
+	select {
+	case h.unregister <- c:
+	case <-h.done:
+	}
+}
+
+// SetOnMessage define o callback de mensagens de chat.
+func (h *Hub) SetOnMessage(handler MessageHandler) { h.onMessage = handler }
+
+// ClientCount devolve o numero de clientes na sala.
+func (h *Hub) ClientCount(room string) int {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
-
-	if clients, ok := h.clients[loteID]; ok {
-		return len(clients)
-	}
-	return 0
+	return len(h.rooms[room])
 }
 
-// TotalClients retorna o numero total de clients conectados.
+// UserConnCount devolve quantas conexoes o usuario tem abertas (IOT-014).
+func (h *Hub) UserConnCount(userID string) int {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return h.perUser[userID]
+}
+
+// TotalClients devolve o total de conexoes.
 func (h *Hub) TotalClients() int {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
-
-	total := 0
-	for _, clients := range h.clients {
-		total += len(clients)
+	n := 0
+	for _, c := range h.rooms {
+		n += len(c)
 	}
-	return total
+	return n
+}
+
+// RoomID devolve o ID depois do prefixo, se a sala tiver o prefixo.
+func RoomID(room, prefix string) (string, bool) {
+	if !strings.HasPrefix(room, prefix) {
+		return "", false
+	}
+	return strings.TrimPrefix(room, prefix), true
 }

@@ -53,7 +53,10 @@ class Mensagem {
   final bool lida;
   final DateTime createdAt;
 
-  /// URL de midia para mensagens de foto ou audio.
+  /// ID da midia no storage (foto ou audio).
+  final String? midiaId;
+
+  /// URL pre-assinada da midia (expira em 15 min; recarregue a lista).
   final String? midiaUrl;
 
   /// URL do thumbnail para mensagens de foto.
@@ -75,6 +78,7 @@ class Mensagem {
     required this.remetenteTipo,
     required this.lida,
     required this.createdAt,
+    this.midiaId,
     this.midiaUrl,
     this.midiaThumbnailUrl,
     this.solicitacaoStatus,
