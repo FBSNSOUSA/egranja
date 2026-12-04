@@ -8,6 +8,7 @@ import (
 	"mime"
 	"net"
 	"net/smtp"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -104,7 +105,9 @@ func TextoRedefinicaoSenha(appURL, token string) (assunto, corpo string) {
 	b.WriteString("Recebemos um pedido para redefinir a senha da sua conta no eGranja.\n\n")
 	if appURL != "" {
 		b.WriteString("Abra o link abaixo (valido por 1 hora):\n")
-		b.WriteString(strings.TrimRight(appURL, "/") + "/redefinir-senha?token=" + token + "\n\n")
+		// O app web usa a URL com hash (#/rota): o token fica no fragmento e
+		// nao vai aos logs do servidor (rota publica /redefinir-senha do app).
+		b.WriteString(strings.TrimRight(appURL, "/") + "/#/redefinir-senha?token=" + url.QueryEscape(token) + "\n\n")
 	}
 	b.WriteString("Ou informe este codigo no app: " + token + "\n\n")
 	b.WriteString("Se voce nao pediu a redefinicao, ignore este e-mail: sua senha continua a mesma.\n")

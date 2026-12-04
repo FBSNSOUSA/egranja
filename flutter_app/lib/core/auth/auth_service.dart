@@ -294,6 +294,21 @@ class AuthService {
     }
   }
 
+  /// Redefine a senha com o [token] do link do e-mail (rota publica
+  /// /redefinir-senha?token=...). Token invalido ou expirado: excecao com a
+  /// mensagem do servidor.
+  Future<void> resetPassword(String token, String novaSenha) async {
+    try {
+      await _dio.post<dynamic>(
+        '/auth/reset-password',
+        data: {'token': token, 'nova_senha': novaSenha},
+        options: Options(sendTimeout: _authTimeout, receiveTimeout: _authTimeout),
+      );
+    } on DioException catch (e) {
+      throw _mapAuthDioError(e);
+    }
+  }
+
   // ==========================================
   // LOGOUT / REFRESH
   // ==========================================

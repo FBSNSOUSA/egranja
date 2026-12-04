@@ -14,6 +14,10 @@ class RouteGuard {
   static const splash = '/splash';
   static const login = '/login';
 
+  /// Link do e-mail de redefinicao de senha: abre sempre (com ou sem sessao,
+  /// inclusive durante a verificacao do boot), sem perder o token da query.
+  static const redefinirSenha = '/redefinir-senha';
+
   /// Rotas acessíveis sem login.
   static const publicRoutes = {'/login', '/register', '/forgot-password'};
 
@@ -31,6 +35,7 @@ class RouteGuard {
     required String location,
     required Uri uri,
   }) {
+    if (location == redefinirSenha) return null;
     final isPublic = publicRoutes.contains(location);
     final isSplash = location == splash;
     final checking =
