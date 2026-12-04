@@ -81,3 +81,8 @@ backend/egranja
 
 # ---- Claude Code (worktrees locais) ----
 .claude/
+
+# ---- E2E (Playwright) ----
+test-results/
+playwright-report/
+e2e/node_modules/
