@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/config/app_config.dart';
 import 'core/router/app_router.dart';
+import 'core/sync/sync_state.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/presentation/providers/auth_provider.dart';
 
@@ -36,6 +37,10 @@ class _EGranjaAppState extends ConsumerState<EGranjaApp> {
     // Instância estável: mudanças de auth só reavaliam o redirect
     // (refreshListenable), sem recriar o router.
     final router = ref.read(goRouterProvider);
+    // Mantém o sync vivo desde o boot: sem isso o primeiro pull só acontecia ao abrir
+    // a tela inicial, e um link direto ou F5 numa tela offline-first (galpões,
+    // cloro, ciclo...) mostrava a lista vazia.
+    ref.listen(syncProvider, (_, _) {});
     return MaterialApp.router(
       title: 'eGranja',
       theme: AppTheme.lightTheme,
