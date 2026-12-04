@@ -1,233 +1,263 @@
-import 'dart:convert';
+import 'dart:async';
+import 'dart:math';
 
-import 'package:dio/dio.dart';
-import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 
 import '../database/app_database.dart';
-import '../database/daos/sync_queue_dao.dart';
-import 'pending_operation.dart';
+import '../database/local_store.dart';
+import '../error/exceptions.dart';
+import 'sync_api.dart';
 
-/// Result of a full sync cycle.
-class SyncResult {
-  /// Number of operations successfully synced.
-  final int synced;
+/// Resultado de um ciclo de sync (push + pull).
+class SyncRunResult {
+  /// Operações aplicadas (ou já aplicadas antes) no servidor.
+  final int sent;
 
-  /// Number of operations that failed.
-  final int failed;
+  /// Operações recusadas de forma permanente neste ciclo.
+  final int rejected;
 
-  /// Error messages for operations that failed.
-  final List<String> errors;
+  /// Operações que voltaram para a fila com backoff.
+  final int retrying;
 
-  const SyncResult({
-    required this.synced,
-    required this.failed,
-    required this.errors,
+  /// Mudanças recebidas no pull.
+  final int pulled;
+
+  /// Erro que interrompeu o ciclo (sem rede, sessão expirada...).
+  final Object? error;
+
+  const SyncRunResult({
+    this.sent = 0,
+    this.rejected = 0,
+    this.retrying = 0,
+    this.pulled = 0,
+    this.error,
   });
 
-  /// Whether all operations succeeded.
-  bool get isFullSuccess => failed == 0;
+  bool get ok => error == null;
 
   @override
   String toString() =>
-      'SyncResult(synced: $synced, failed: $failed, errors: $errors)';
+      'SyncRunResult(sent: $sent, rejected: $rejected, retrying: $retrying, pulled: $pulled, error: $error)';
 }
 
-/// Service responsible for synchronizing offline-queued operations
-/// with the backend server.
+/// Motor do sync offline-first de um usuário (P2-B).
 ///
-/// Operations flow:
-/// 1. When offline, mutations are saved to [SyncQueueEntries] via [addPendingOp]
-/// 2. When connectivity is restored, [syncAll] is called
-/// 3. First attempts batch sync via POST /sync endpoint
-/// 4. If batch fails, falls back to individual request replay
-/// 5. Completed operations are marked/removed from the queue
+/// Ciclo ([syncNow]): envia a fila em ordem causal (pai antes do filho; um
+/// registro com operação presa bloqueia as seguintes dele e dos filhos),
+/// aplica os resultados e depois puxa o delta desde o cursor salvo.
+///
+/// - Falha transitória (sem rede, timeout, 5xx, `error`): a operação volta
+///   para a fila com backoff exponencial ([backoffFor]); nunca fica presa.
+/// - Recusa permanente (`rejected`): fica visível até o usuário descartar.
+/// - `applied`/`duplicate`: sai da fila e a cópia local recebe a versão do
+///   servidor.
 class SyncService {
-  final Dio _dio;
-  final SyncQueueDao _syncQueueDao;
+  final LocalStore store;
+  final SyncApi api;
+  final String userId;
+  final DateTime Function() _now;
+  final Random _random;
 
-  /// Whether a sync is currently in progress.
-  bool isSyncing = false;
+  /// Máximo de operações por push (o servidor aceita até 200).
+  static const int maxOpsPorPush = 200;
 
-  /// Timestamp of the last successful sync.
-  DateTime? lastSync;
+  static const String _cursorKey = 'pull_cursor';
+
+  Future<SyncRunResult>? _running;
+  Timer? _debounce;
 
   SyncService({
-    required Dio dio,
-    required SyncQueueDao syncQueueDao,
-  })  : _dio = dio,
-        _syncQueueDao = syncQueueDao;
+    required this.store,
+    required this.api,
+    required this.userId,
+    DateTime Function()? now,
+    Random? random,
+  })  : _now = now ?? DateTime.now,
+        _random = random ?? Random();
 
-  /// Add a pending operation to the sync queue (persisted in SQLite).
-  Future<void> addPendingOp(PendingOperation op) async {
-    await _syncQueueDao.insertRow(
-      SyncQueueEntriesCompanion.insert(
-        method: op.method,
-        url: op.url,
-        dataJson: Value(op.data != null ? jsonEncode(op.data) : null),
-        createdAt: op.createdAt,
-      ),
-    );
-
-    debugPrint(
-      '[SyncService] Operacao adicionada a fila: ${op.method} ${op.url}',
-    );
+  /// Espera antes da tentativa número [attempts] (1, 2, ...): 5 s, 10 s,
+  /// 20 s... até 15 min, com ±20% de variação para não sincronizar todos
+  /// os aparelhos no mesmo instante.
+  Duration backoffFor(int attempts) {
+    final base = 5 * pow(2, max(0, attempts - 1));
+    final seconds = min(base.toDouble(), 900.0);
+    final jitter = 0.8 + _random.nextDouble() * 0.4;
+    return Duration(milliseconds: (seconds * 1000 * jitter).round());
   }
 
-  /// Sync all pending operations with the server.
-  ///
-  /// Strategy:
-  /// 1. Get all pending ops from DB ordered by created_at (FIFO)
-  /// 2. Try batch: POST /sync with all operations
-  /// 3. If batch fails, try individual: replay each request one by one
-  /// 4. Mark completed/failed in DB
-  /// 5. Update lastSync timestamp
-  Future<SyncResult> syncAll() async {
-    // Avoid concurrent syncs
-    if (isSyncing) {
-      debugPrint('[SyncService] Sincronizacao ja em andamento.');
-      return const SyncResult(synced: 0, failed: 0, errors: []);
-    }
+  /// Executa um ciclo agora. Chamadas simultâneas compartilham o mesmo ciclo.
+  Future<SyncRunResult> syncNow() {
+    return _running ??= _run().whenComplete(() => _running = null);
+  }
 
-    final pendingOps = await _syncQueueDao.getPending();
+  /// Pede um ciclo em breve (agrupa gravações seguidas).
+  void requestSync({Duration delay = const Duration(milliseconds: 800)}) {
+    _debounce?.cancel();
+    _debounce = Timer(delay, () => unawaited(syncNow()));
+  }
 
-    if (pendingOps.isEmpty) {
-      debugPrint('[SyncService] Nenhuma operacao pendente para sincronizar.');
-      return const SyncResult(synced: 0, failed: 0, errors: []);
-    }
+  void dispose() {
+    _debounce?.cancel();
+  }
 
-    isSyncing = true;
-
-    debugPrint(
-      '[SyncService] Iniciando sincronizacao de ${pendingOps.length} operacoes...',
-    );
-
+  Future<SyncRunResult> _run() async {
+    var sent = 0, rejected = 0, retrying = 0, pulled = 0;
     try {
-      // Try batch sync first
-      return await _syncBatch(pendingOps);
-    } catch (batchError) {
-      debugPrint(
-        '[SyncService] Erro na sincronizacao em lote: $batchError. '
-        'Tentando individualmente...',
-      );
-
-      // Fallback: sync individually
-      return await _syncIndividually(pendingOps);
-    } finally {
-      isSyncing = false;
+      // Envia em rodadas até esvaziar o que está elegível agora.
+      for (var round = 0; round < 20; round++) {
+        final r = await _pushOnce();
+        sent += r.sent;
+        rejected += r.rejected;
+        retrying += r.retrying;
+        if (r.error != null) {
+          return SyncRunResult(sent: sent, rejected: rejected, retrying: retrying, error: r.error);
+        }
+        if (r.sent + r.rejected + r.retrying == 0 || r.retrying > 0) break;
+      }
+      pulled = await _pullAll();
+      return SyncRunResult(sent: sent, rejected: rejected, retrying: retrying, pulled: pulled);
+    } catch (e) {
+      debugPrint('[SyncService] ciclo interrompido: $e');
+      return SyncRunResult(sent: sent, rejected: rejected, retrying: retrying, pulled: pulled, error: e);
     }
   }
 
-  /// Attempt batch synchronization via POST /sync endpoint.
-  Future<SyncResult> _syncBatch(List<SyncQueueEntry> pendingOps) async {
-    // Prepare payload for batch sync
-    final syncPayload = pendingOps.map((op) {
-      return {
-        'id': op.id.toString(),
-        'method': op.method,
-        'url': op.url,
-        'data': op.dataJson != null ? jsonDecode(op.dataJson!) : null,
-        'created_at': op.createdAt.toIso8601String(),
-      };
-    }).toList();
+  /// Seleciona as operações elegíveis respeitando a ordem causal.
+  @visibleForTesting
+  static List<OutboxOp> selectBatch(List<OutboxOp> ops, DateTime now, {int limit = maxOpsPorPush}) {
+    final blocked = <String>{};
+    final batch = <OutboxOp>[];
+    for (final op in ops) {
+      final dependsOnBlocked =
+          blocked.contains(op.entityId) || (op.parentId != null && blocked.contains(op.parentId));
+      final waiting = op.status != OutboxStatus.pending ||
+          (op.nextAttemptAt != null && op.nextAttemptAt!.isAfter(now));
+      if (dependsOnBlocked || waiting || batch.length >= limit) {
+        blocked.add(op.entityId);
+        continue;
+      }
+      batch.add(op);
+    }
+    return batch;
+  }
 
-    // Send batch to the server
-    final response = await _dio.post<Map<String, dynamic>>(
-      '/sync',
-      data: {'operations': syncPayload},
-    );
+  Future<SyncRunResult> _pushOnce() async {
+    final batch = selectBatch(await store.outbox(userId), _now());
+    if (batch.isEmpty) return const SyncRunResult();
+    await store.markAttempted(batch.map((o) => o.seq));
+    final attempts = {for (final o in batch) o.opId: o.attempts + 1};
 
-    final responseData = response.data!;
-    final results = responseData['results'] as List<dynamic>;
-    final synced = (responseData['synced'] as num).toInt();
-    final failed = (responseData['failed'] as num).toInt();
+    final List<SyncOpResult> results;
+    try {
+      results = await api.push(await store.deviceId(), batch);
+    } on AuthException catch (e) {
+      // Sessão expirada: a fila espera o novo login (nada é perdido).
+      return SyncRunResult(error: e);
+    } on ServerException catch (e) {
+      final code = e.statusCode ?? 0;
+      if (code >= 400 && code < 500 && code != 408 && code != 429) {
+        // Envio inteiro recusado (contrato): não adianta repetir igual.
+        for (final op in batch) {
+          await store.rejectOp(op, code: e.code, message: e.message);
+        }
+        return SyncRunResult(rejected: batch.length);
+      }
+      await _retryAll(batch, attempts, e.code, e.message);
+      return SyncRunResult(retrying: batch.length, error: e);
+    } on NetworkException catch (e) {
+      await _retryAll(batch, attempts, e.code, e.message);
+      return SyncRunResult(retrying: batch.length, error: e);
+    }
 
-    // Process results: mark completed or keep as pending
-    final errors = <String>[];
-
-    for (final result in results) {
-      final resultMap = result as Map<String, dynamic>;
-      final operationId = int.tryParse(resultMap['operationId'].toString());
-      final success = resultMap['success'] as bool;
-
-      if (operationId == null) continue;
-
-      if (success) {
-        await _syncQueueDao.markCompleted(operationId);
+    final byOp = {for (final r in results) r.opId: r};
+    var sent = 0, rejected = 0, retrying = 0;
+    for (final op in batch) {
+      final r = byOp[op.opId];
+      if (r == null) {
+        await store.retryOp(op.opId, nextAttemptAt: _now().add(backoffFor(attempts[op.opId]!)));
+        retrying++;
+        continue;
+      }
+      if (r.isDone) {
+        await store.completeOp(op.opId);
+        if (r.record != null) {
+          final rec = r.record!;
+          if (rec['deleted_at'] != null) {
+            await store.applyTombstone(userId, op.entity, rec['id'] as String);
+          } else {
+            await store.applyServerRecord(userId, op.entity, rec, replacesId: op.entityId);
+          }
+        }
+        sent++;
+      } else if (r.status == 'rejected') {
+        if (r.errorCode == 'REGISTRO_EXCLUIDO' || (op.action == 'delete' && r.errorCode == 'NOT_FOUND')) {
+          // Excluído em outro aparelho (ou já inexistente): segue o servidor.
+          await store.applyTombstone(userId, op.entity, op.entityId);
+          sent++;
+        } else {
+          await store.rejectOp(op,
+              code: r.errorCode ?? 'REJECTED', message: r.errorMessage ?? 'Recusado pelo servidor.');
+          rejected++;
+        }
       } else {
-        final error = resultMap['error'] as String? ?? 'Erro desconhecido';
-        errors.add(error);
-        await _syncQueueDao.markFailed(operationId);
+        await store.retryOp(op.opId,
+            nextAttemptAt: _now().add(backoffFor(attempts[op.opId]!)),
+            code: r.errorCode,
+            message: r.errorMessage);
+        retrying++;
       }
     }
-
-    // Clean up completed entries
-    await _syncQueueDao.clearCompleted();
-
-    if (synced > 0) {
-      lastSync = DateTime.now();
-    }
-
-    debugPrint(
-      '[SyncService] Sync em lote concluido: $synced sucesso, $failed falhas.',
-    );
-
-    return SyncResult(synced: synced, failed: failed, errors: errors);
+    return SyncRunResult(sent: sent, rejected: rejected, retrying: retrying);
   }
 
-  /// Fallback: replay each pending operation individually.
-  Future<SyncResult> _syncIndividually(List<SyncQueueEntry> pendingOps) async {
-    int synced = 0;
-    int failed = 0;
-    final errors = <String>[];
+  Future<void> _retryAll(List<OutboxOp> batch, Map<String, int> attempts, String code, String message) async {
+    for (final op in batch) {
+      await store.retryOp(op.opId,
+          nextAttemptAt: _now().add(backoffFor(attempts[op.opId]!)), code: code, message: message);
+    }
+  }
 
-    for (final op in pendingOps) {
-      try {
-        final data = op.dataJson != null ? jsonDecode(op.dataJson!) : null;
-
-        await _dio.request(
-          op.url,
-          data: data,
-          options: Options(method: op.method.toLowerCase()),
-        );
-
-        // Success: mark completed and remove
-        await _syncQueueDao.markCompleted(op.id);
-        synced++;
-      } catch (error) {
-        debugPrint(
-          '[SyncService] Falha ao sincronizar operacao ${op.id}: $error',
-        );
-        await _syncQueueDao.markFailed(op.id);
-        errors.add('Operacao ${op.id}: $error');
-        failed++;
-        // Keep in queue for next retry
+  Future<int> _pullAll() async {
+    var cursor = await store.getMeta(userId, _cursorKey);
+    var total = 0;
+    List<String>? granjas;
+    for (var page = 0; page < 1000; page++) {
+      final p = await api.pull(cursor);
+      granjas ??= p.granjas;
+      for (final c in p.changes) {
+        if (c.deleted || c.record == null) {
+          await store.applyTombstone(userId, c.entity, c.id);
+        } else {
+          await store.applyServerRecord(userId, c.entity, c.record!);
+        }
       }
+      total += p.changes.length;
+      if (p.cursor.isNotEmpty) {
+        cursor = p.cursor;
+        await store.setMeta(userId, _cursorKey, cursor);
+      }
+      if (!p.hasMore) break;
     }
-
-    // Clean up completed entries
-    await _syncQueueDao.clearCompleted();
-
-    if (synced > 0) {
-      lastSync = DateTime.now();
+    if (granjas != null) {
+      await store.purgeOutsideGranjas(userId, granjas.toSet());
     }
-
-    debugPrint(
-      '[SyncService] Sync individual concluido: $synced sucesso, $failed falhas.',
-    );
-
-    return SyncResult(synced: synced, failed: failed, errors: errors);
+    await store.setMeta(userId, 'last_sync', _now().toUtc().toIso8601String());
+    return total;
   }
 
-  /// Get count of pending operations.
-  Future<int> getPendingCount() => _syncQueueDao.getPendingCount();
+  /// Esquece o cursor: o próximo ciclo refaz a carga completa.
+  Future<void> resetCursor() => store.setMeta(userId, _cursorKey, null);
 
-  /// Watch pending count as a reactive stream.
-  Stream<int> watchPendingCount() => _syncQueueDao.watchPendingCount();
+  /// Descarta uma operação (confirmada pelo usuário).
+  Future<void> discard(String opId) async {
+    if (await store.discardOp(userId, opId)) {
+      await resetCursor();
+    }
+  }
 
-  /// Clear all pending operations (used on logout).
-  Future<void> clearAll() async {
-    await _syncQueueDao.clearAll();
-    debugPrint('[SyncService] Todas as operacoes pendentes foram removidas.');
+  /// Último ciclo completo (pull) deste usuário.
+  Future<DateTime?> lastSync() async {
+    final v = await store.getMeta(userId, 'last_sync');
+    return v == null ? null : DateTime.tryParse(v)?.toLocal();
   }
 }
