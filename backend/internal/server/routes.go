@@ -45,8 +45,9 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 		r.lote, r.mortalidade, r.pesagem, r.water, r.feed,
 		r.checklist, indicadoresService, r.usuario, log,
 	)
-	s.buildIA(indicadoresService)       // P2-D: registro de provedores de IA (ia.go)
-	s.buildWhatsapp(indicadoresService) // P2-D: WhatsApp (whatsapp.go)
+	pdf := pdfFechamento{lotes: r.lote, relatorios: relatorioService} // P2-A -> P2-D (integracao.go)
+	s.buildIA(indicadoresService)                                     // P2-D: registro de provedores de IA (ia.go)
+	s.buildWhatsapp(indicadoresService, pdf)                          // P2-D: WhatsApp (whatsapp.go)
 	s.clima = service.NewClimaService(r.clima, cfg.OpenMeteoBaseURL, log)
 
 	az := authz.New(s.db)

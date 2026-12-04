@@ -46,7 +46,7 @@ func (s *Server) registrarRetencaoWhatsapp() {
 // buildWhatsapp monta o WhatsApp (D43). A Cloud API so liga com
 // WHATSAPP_ENABLED=true e todas as credenciais; faltando algo, loga e segue
 // so com o deep link (nunca derruba o servidor).
-func (s *Server) buildWhatsapp(ind service.IndicadoresCalc) {
+func (s *Server) buildWhatsapp(ind service.IndicadoresCalc, pdf service.RelatorioPDF) {
 	cfg, log := s.cfg, s.logger
 	var sender service.WhatsAppSender
 	if cfg.WhatsAppEnabled {
@@ -71,7 +71,7 @@ func (s *Server) buildWhatsapp(ind service.IndicadoresCalc) {
 	}
 	s.registrarRetencaoWhatsapp()
 	s.wa = service.NewWhatsappService(s.repos.whatsapp, s.repos.usuario, ind, sender,
-		nil, // TODO(P2-A): PDF do fechamento (REQ-004) para o template com documento
+		pdf, // P2-A: PDF real do fechamento (REQ-004) no template com documento
 		notificadorAdmins{db: s.db, notif: s.Notificacoes, tipo: notificacao.TipoWhatsApp, logger: log}, // D42
 		service.WhatsAppConfig{
 			Enabled: sender != nil, Lang: cfg.WhatsAppDefaultLang, MaxMPS: cfg.WhatsAppMaxMPS,

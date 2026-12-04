@@ -2,11 +2,13 @@ package server
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"time"
 
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
 	"github.com/FBSNSOUSA/egranja/backend/internal/notificacao"
+	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
 	"github.com/FBSNSOUSA/egranja/backend/internal/service"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -51,4 +53,22 @@ func (n notificadorAdmins) NotificarAdmins(ctx context.Context, titulo, mensagem
 	if err := n.notif.EnviarParaUsuarios(ctx, ids, m); err != nil {
 		n.logger.Error("falha ao notificar admins", slog.Any("error", err))
 	}
+}
+
+// pdfFechamento entrega ao WhatsApp (template de fechamento da Cloud API,
+// P2-D) o PDF real do relatorio de fechamento do P2-A (REQ-004).
+type pdfFechamento struct {
+	lotes      *repository.LoteRepository
+	relatorios *service.RelatorioService
+}
+
+func (p pdfFechamento) PDFFechamento(_ context.Context, loteID uuid.UUID) ([]byte, error) {
+	lote, err := p.lotes.FindByID(loteID)
+	if err != nil {
+		return nil, err
+	}
+	if lote.Status != "finalizado" || lote.DataFinalizacao == nil {
+		return nil, errors.New("lote sem fechamento")
+	}
+	return p.relatorios.GerarRelatorioPDF(lote)
 }

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -28,12 +29,23 @@ type graphFake struct {
 	reqs  []map[string]interface{}
 	erros map[string]string // por numero "to": corpo de erro
 	n     int
+	midia []byte // ultimo arquivo enviado a /media
 }
 
 func newGraphFake(t *testing.T) *graphFake {
 	g := &graphFake{erros: map[string]string{}}
 	g.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "Bearer token-de-teste", r.Header.Get("Authorization"))
+		if r.URL.Path == "/v23.0/PNID/media" {
+			f, _, err := r.FormFile("file")
+			require.NoError(t, err)
+			b, _ := io.ReadAll(f)
+			g.mu.Lock()
+			g.midia = b
+			g.mu.Unlock()
+			_, _ = io.WriteString(w, `{"id":"media.1"}`)
+			return
+		}
 		assert.Equal(t, "/v23.0/PNID/messages", r.URL.Path)
 		var body map[string]interface{}
 		_ = json.NewDecoder(r.Body).Decode(&body)
@@ -323,4 +335,30 @@ func TestWhatsApp_DeepLinkPadrao(t *testing.T) {
 	require.Equal(t, http.StatusOK, res.Code)
 	assert.Contains(t, string(res.Body), "egranja_fechamento_lote")
 	assert.Equal(t, http.StatusForbidden, e.do("GET", "/api/v1/admin/whatsapp/templates", atorA, nil).Code)
+}
+
+// Fechamento pela Cloud API com o PDF real do relatorio do P2-A (REQ-004):
+// antes da integracao, respondia 409 (PDF indisponivel).
+func TestWhatsApp_FechamentoComPDF(t *testing.T) {
+	g := newGraphFake(t)
+	e := newEnv(t, waLigado(g))
+	require.NoError(t, e.srv.Consentimentos().Definir(context.Background(), e.seed.Usuarios[seed.Produtor1.Email], consentimento.WhatsApp, true, "v1"))
+	agora, origem := time.Now(), "app_titular"
+	r := model.WhatsappRecipient{LoteID: e.seed.LoteFinalA, Numero: "5549966665555", ConsentimentoEm: &agora, ConsentimentoOrigem: &origem}
+	require.NoError(t, e.db.Create(&r).Error)
+
+	res := e.do("POST", "/api/v1/lotes/"+s(e.seed.LoteFinalA)+"/whatsapp/envios", atorA,
+		map[string]interface{}{"recipient_id": r.ID, "tipo_envio": "fechamento"})
+	require.Equal(t, http.StatusAccepted, res.Code, string(res.Body))
+	e.processarWA()
+
+	var o model.WhatsappOutbox
+	require.NoError(t, e.db.First(&o, "recipient_id = ?", r.ID).Error)
+	assert.Equal(t, model.WAStatusSentAPI, o.Status, o.LastErrorTitle)
+	require.NotNil(t, o.MediaID)
+	assert.Equal(t, "media.1", *o.MediaID)
+	g.mu.Lock()
+	assert.True(t, bytes.HasPrefix(g.midia, []byte("%PDF")), "PDF real do relatorio")
+	g.mu.Unlock()
+	assert.Contains(t, fmt.Sprint(g.ultimo()), "media.1")
 }

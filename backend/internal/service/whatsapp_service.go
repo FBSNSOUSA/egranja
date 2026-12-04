@@ -59,9 +59,9 @@ type WhatsAppSender interface {
 	UploadMedia(ctx context.Context, mime, filename string, data []byte) (string, error)
 }
 
-// RelatorioPDF gera o PDF do fechamento. TODO(P2-A): ligar ao PDF real do
-// relatorio (REQ-004); sem ele, o fechamento pela Cloud API fica indisponivel
-// e o app compartilha o PDF pelo share sheet.
+// RelatorioPDF gera o PDF do fechamento (o servidor liga o relatorio do P2-A,
+// REQ-004). Sem ele, o fechamento pela Cloud API fica indisponivel (409) e o
+// app compartilha o PDF pelo share sheet.
 type RelatorioPDF interface {
 	PDFFechamento(ctx context.Context, loteID uuid.UUID) ([]byte, error)
 }
