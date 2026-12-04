@@ -258,6 +258,8 @@ func TestWhatsApp_CodigosDeErroDaGraph(t *testing.T) {
 	var r model.WhatsappRecipient
 	require.NoError(t, e.db.First(&r, "id = ?", semWA.ID).Error)
 	assert.NotNil(t, r.NaoEntregavelEm, "numero sem WhatsApp fica marcado")
+	assert.Positive(t, e.count(`SELECT count(*) FROM notificacoes WHERE usuario_id = ? AND tipo = 'whatsapp'`, uidA),
+		"produtor e avisado no app (D42)")
 
 	assert.Equal(t, model.WAStatusRetry, o2.Status)
 	assert.Equal(t, 1, o2.Attempts)

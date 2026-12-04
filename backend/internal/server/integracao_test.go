@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/FBSNSOUSA/egranja/backend/internal/logging"
+	"github.com/FBSNSOUSA/egranja/backend/internal/notificacao"
 	"github.com/FBSNSOUSA/egranja/backend/internal/seed"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -41,4 +43,15 @@ func TestJobAlertasNotifica(t *testing.T) {
 	require.NoError(t, job.Run(context.Background()))
 	assert.Equal(t, nProd, notifs(produtor))
 	assert.Equal(t, nTec, notifs(tecnico))
+}
+
+// Alertas operacionais da IA e do WhatsApp (P2-D) chegam aos admins pela
+// central de notificacoes (P2-C).
+func TestNotificadorAdmins(t *testing.T) {
+	e := newEnv(t)
+	n := notificadorAdmins{db: e.db, notif: e.srv.Notificacoes, tipo: notificacao.TipoIA, logger: logging.Discard()}
+	n.NotificarAdmins(context.Background(), "Custo de IA estourado", "Provedor X passou do limite mensal.")
+	admin, produtor := e.seed.Usuarios[seed.Admin.Email], e.seed.Usuarios[seed.Produtor1.Email]
+	assert.EqualValues(t, 1, e.count(`SELECT count(*) FROM notificacoes WHERE usuario_id = ? AND tipo = 'ia'`, admin))
+	assert.Zero(t, e.count(`SELECT count(*) FROM notificacoes WHERE usuario_id = ? AND tipo = 'ia'`, produtor))
 }

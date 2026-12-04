@@ -13,6 +13,7 @@ import (
 
 	"github.com/FBSNSOUSA/egranja/backend/internal/consentimento"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
+	"github.com/FBSNSOUSA/egranja/backend/internal/notificacao"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
 	"github.com/FBSNSOUSA/egranja/backend/internal/whatsapp"
 	"github.com/google/uuid"
@@ -96,6 +97,7 @@ type WhatsappService struct {
 	sender      WhatsAppSender
 	pdf         RelatorioPDF
 	notifier    AdminNotifier
+	avisos      LoteAvisador // central de notificacoes (P2-C), opcional
 	consent     ConsultaConsentimento
 	cfg         WhatsAppConfig
 	logger      *slog.Logger
@@ -129,6 +131,18 @@ func NewWhatsappService(repo *repository.WhatsappRepository, usuarios *repositor
 		limiter: rate.NewLimiter(rate.Limit(cfg.MaxMPS), cfg.MaxMPS), now: time.Now, rnd: rand.New(rand.NewSource(time.Now().UnixNano())),
 		wake: make(chan struct{}, 1), stop: make(chan struct{}),
 	}
+}
+
+// LoteAvisador avisa no app quem acompanha a granja do lote (notificacao.Service).
+type LoteAvisador interface {
+	EnviarParaLote(ctx context.Context, loteID uuid.UUID, exceto uuid.UUID, m notificacao.Mensagem) error
+}
+
+// WithAvisos liga os avisos ao produtor no app (D42), como o numero que o
+// WhatsApp marcou como nao entregavel.
+func (s *WhatsappService) WithAvisos(a LoteAvisador) *WhatsappService {
+	s.avisos = a
+	return s
 }
 
 // WithConsentimento liga a consulta de consentimentos (D60). Sem ela, a
@@ -856,8 +870,20 @@ func (s *WhatsappService) tratarErro(tx *gorm.DB, o *model.WhatsappOutbox, r *mo
 		if uerr := tx.Model(&model.WhatsappRecipient{}).Where("numero = ?", r.Numero).Update("nao_entregavel_em", agora).Error; uerr != nil {
 			return uerr
 		}
-		// TODO(P2-C): avisar o produtor no app (central de notificacoes).
 		s.logger.Info("whatsapp: numero nao entregavel", slog.String("recipient_id", r.ID.String()))
+		if s.avisos != nil {
+			nome := "o destinatario"
+			if r.Nome != nil && *r.Nome != "" {
+				nome = *r.Nome
+			}
+			if aerr := s.avisos.EnviarParaLote(context.Background(), r.LoteID, uuid.Nil, notificacao.Mensagem{
+				Tipo: notificacao.TipoWhatsApp, Titulo: "WhatsApp nao entregue",
+				Corpo: "O WhatsApp nao conseguiu entregar a mensagem para " + nome + ". Confira o numero na tela de WhatsApp do lote.",
+				Dados: map[string]interface{}{"lote_id": r.LoteID.String(), "recipient_id": r.ID.String(), "rota": "/lotes/" + r.LoteID.String() + "/whatsapp"},
+			}); aerr != nil {
+				s.logger.Warn("whatsapp: aviso de nao entregavel falhou", slog.Any("error", aerr))
+			}
+		}
 	case whatsapp.AcaoOptOut:
 		if uerr := tx.Model(&model.WhatsappRecipient{}).Where("numero = ?", r.Numero).Update("opt_out_em", agora).Error; uerr != nil {
 			return uerr

@@ -48,8 +48,8 @@ type Notifier interface {
 	NotificarAdmins(ctx context.Context, titulo, mensagem string)
 }
 
-// LogNotifier so registra em log. TODO(P2-C): ligar ao service de
-// notificacoes (central in-app + ntfy, D42) na integracao.
+// LogNotifier so registra em log (testes). Em producao o servidor usa a
+// central de notificacoes (server/integracao.go, D42).
 type LogNotifier struct{ Logger *slog.Logger }
 
 // NotificarAdmins registra o alerta em log (nivel warn).

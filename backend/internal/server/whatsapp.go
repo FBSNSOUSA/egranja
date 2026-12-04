@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/FBSNSOUSA/egranja/backend/internal/ai"
 	"github.com/FBSNSOUSA/egranja/backend/internal/handler"
+	"github.com/FBSNSOUSA/egranja/backend/internal/notificacao"
 	"github.com/FBSNSOUSA/egranja/backend/internal/privacidade"
 	"github.com/FBSNSOUSA/egranja/backend/internal/service"
 	"github.com/FBSNSOUSA/egranja/backend/internal/whatsapp"
@@ -71,12 +71,13 @@ func (s *Server) buildWhatsapp(ind service.IndicadoresCalc) {
 	}
 	s.registrarRetencaoWhatsapp()
 	s.wa = service.NewWhatsappService(s.repos.whatsapp, s.repos.usuario, ind, sender,
-		nil,                         // TODO(P2-A): PDF do fechamento (REQ-004) para o template com documento
-		ai.LogNotifier{Logger: log}, // TODO(P2-C): service de notificacoes (D42)
+		nil, // TODO(P2-A): PDF do fechamento (REQ-004) para o template com documento
+		notificadorAdmins{db: s.db, notif: s.Notificacoes, tipo: notificacao.TipoWhatsApp, logger: log}, // D42
 		service.WhatsAppConfig{
 			Enabled: sender != nil, Lang: cfg.WhatsAppDefaultLang, MaxMPS: cfg.WhatsAppMaxMPS,
 			AppDeepLink: cfg.WhatsAppAppDeepLink, AppSecret: cfg.WhatsAppAppSecret, VerifyToken: cfg.WhatsAppVerifyToken,
-		}, log).WithConsentimento(s.consentimento) // D60: consentimento.WhatsApp
+		}, log).WithConsentimento(s.consentimento). // D60: consentimento.WhatsApp
+		WithAvisos(s.Notificacoes)                  // D42: aviso ao produtor no app
 }
 
 // whatsappRoutes registra as rotas do WhatsApp.

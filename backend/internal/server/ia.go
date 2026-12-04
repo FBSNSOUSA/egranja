@@ -8,6 +8,7 @@ import (
 	"github.com/FBSNSOUSA/egranja/backend/internal/ai"
 	"github.com/FBSNSOUSA/egranja/backend/internal/ai/adapters"
 	"github.com/FBSNSOUSA/egranja/backend/internal/handler"
+	"github.com/FBSNSOUSA/egranja/backend/internal/notificacao"
 	"github.com/FBSNSOUSA/egranja/backend/internal/privacidade"
 	"github.com/FBSNSOUSA/egranja/backend/internal/service"
 	"github.com/gin-gonic/gin"
@@ -47,7 +48,7 @@ func (s *Server) buildIA(ind service.IndicadoresCalc) {
 		log.Warn("AI_MASTER_KEY ausente fora de development: chaves de IA cifradas com a chave de desenvolvimento")
 	}
 	guard := ai.NewNetGuard(cfg.AIAllowedPrivateHosts)
-	notifier := ai.LogNotifier{Logger: log} // TODO(P2-C): service de notificacoes (D42)
+	notifier := notificadorAdmins{db: s.db, notif: s.Notificacoes, tipo: notificacao.TipoIA, logger: log} // D42: custo, circuito, chave invalida
 	s.aiRouter = ai.NewRouter(ai.NewStore(s.db), ai.RouterOptions{
 		Registry:           adapters.Default(cfg.IsDevelopment()),
 		Box:                box,
