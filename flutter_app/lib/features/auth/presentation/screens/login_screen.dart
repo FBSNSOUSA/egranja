@@ -277,7 +277,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             : const Text('Entrar'),
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      height: 48,
+                      child: TextButton.icon(
+                        key: const Key('login_modo_terminal'),
+                        onPressed: isLoading ? null : () => context.go('/terminal'),
+                        icon: const Icon(Icons.tablet_android),
+                        label: const Text('Modo terminal (tablet do galpão)'),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
 
                     // ── Criar Conta ──────────────────────────────────
                     Row(

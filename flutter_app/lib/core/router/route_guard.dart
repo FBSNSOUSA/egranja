@@ -19,7 +19,7 @@ class RouteGuard {
   static const redefinirSenha = '/redefinir-senha';
 
   /// Rotas acessíveis sem login.
-  static const publicRoutes = {'/login', '/register', '/forgot-password'};
+  static const publicRoutes = {'/login', '/register', '/forgot-password', '/terminal'};
 
   /// Prefixos de rota permitidos só para alguns perfis.
   static const Map<String, Set<String>> restrictedPrefixes = {

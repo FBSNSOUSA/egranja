@@ -31,6 +31,10 @@ func paraRejeicao(a *service.ApplyCtx, err error) error {
 // RegistrarSync acrescenta as entidades de campo ao protocolo. Chamado na
 // montagem do servidor com o SyncService.Register.
 func RegistrarSync(reg func(service.SyncEntity)) {
+	// I1: o lote criado offline passa pela mesma regra de vazio sanitario da REST.
+	service.HookAlojamento = func(a *service.ApplyCtx, alojamento time.Time, justificativa *string) error {
+		return paraRejeicao(a, VerificarVazio(a.Tx, a.ParentID, alojamento, justificativa, a.UserID))
+	}
 	reg(service.SyncEntity{
 		Name: SyncRomaneio, Table: "romaneios", Parent: service.SyncParentLote, ParentColumn: "lote_id",
 		Deletable: true, Registro: true,

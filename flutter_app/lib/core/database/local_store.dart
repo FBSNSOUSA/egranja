@@ -380,7 +380,13 @@ class LocalStore {
       }
 
       await removeWhere(SyncEntity.granja, (r) => !granjas.contains(r.id));
+      for (final entity in kEntidadesDeGranja) {
+        await removeWhere(entity, (r) => !granjas.contains(r.parentId));
+      }
       final galpoesFora = await removeWhere(SyncEntity.galpao, (r) => !granjas.contains(r.parentId));
+      for (final entity in kEntidadesDeGalpao) {
+        await removeWhere(entity, (r) => galpoesFora.contains(r.parentId));
+      }
       final lotesFora = await removeWhere(SyncEntity.lote, (r) => galpoesFora.contains(r.parentId));
       if (lotesFora.isEmpty) return;
       for (final entity in kEntidadesDeLote) {

@@ -10,6 +10,7 @@ import 'tabs/lote_pesagens_tab.dart';
 import 'tabs/lote_mortalidade_tab.dart';
 import 'tabs/lote_racao_tab.dart';
 import 'tabs/lote_agua_tab.dart';
+import 'package:egranja_flutter/features/operacional/presentation/screens/linha_do_tempo_screen.dart';
 
 /// Tela de detalhe de um lote com navegacao por abas.
 ///
@@ -36,7 +37,7 @@ class _LoteDetailScreenState extends ConsumerState<LoteDetailScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 5, vsync: this);
+    _tabController = TabController(length: 6, vsync: this);
 
     // Buscar indicadores ao abrir a tela
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -80,6 +81,7 @@ class _LoteDetailScreenState extends ConsumerState<LoteDetailScreen>
                   Tab(text: 'Mortalidade'),
                   Tab(text: 'Racao'),
                   Tab(text: 'Agua'),
+                  Tab(text: 'Linha do tempo'),
                 ],
               ),
             ),
@@ -92,6 +94,7 @@ class _LoteDetailScreenState extends ConsumerState<LoteDetailScreen>
                   LoteMortalidadeTab(loteId: widget.loteId),
                   LoteRacaoTab(loteId: widget.loteId),
                   LoteAguaTab(loteId: widget.loteId),
+                  LinhaDoTempoConteudo(loteId: widget.loteId),
                 ],
               ),
             ),

@@ -9,6 +9,7 @@ import (
 	"math"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
@@ -186,7 +187,14 @@ type lotePayload struct {
 	Tipo              string   `json:"tipo" validate:"required,oneof=Femea Macho Misto"`
 	Linhagem          *string  `json:"linhagem" validate:"omitempty,max=50"`
 	PesoInicialG      *float64 `json:"peso_inicial_g" validate:"omitempty,gt=0"`
+	// VazioJustificativa libera o alojamento antes do fim do vazio sanitario (I1).
+	VazioJustificativa *string `json:"vazio_justificativa" validate:"omitempty,max=2000"`
 }
+
+// HookAlojamento e a regra de vazio sanitario (I1) aplicada na criacao de lote
+// pelo sync. E injetada pelo pacote operacional (RegistrarSync) para evitar
+// ciclo de importacao; nil = sem a regra.
+var HookAlojamento func(a *ApplyCtx, alojamento time.Time, justificativa *string) error
 
 // upsertLote: lote criado offline (SYNC-007) ou edicao dos dados basicos de
 // um lote ativo. A finalizacao continua na rota REST (P2-A).
@@ -221,6 +229,11 @@ func upsertLote(a *ApplyCtx) error {
 		return a.Tx.Exec(`UPDATE lotes SET data_alojamento = ?, data_prevista_abate = ?, quantidade = ?, tipo = ?,
 		                  linhagem = ?, peso_inicial_g = ?, op_id = ? WHERE id = ?`,
 			aloj, abate, p.Quantidade, p.Tipo, p.Linhagem, peso, a.OpID, a.ID).Error
+	}
+	if HookAlojamento != nil {
+		if err := HookAlojamento(a, aloj, p.VazioJustificativa); err != nil {
+			return err
+		}
 	}
 	if err := a.Tx.Exec(`INSERT INTO lotes (id, usuario_id, galpao_id, data_alojamento, data_prevista_abate,
 	                     quantidade, tipo, linhagem, peso_inicial_g, op_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,

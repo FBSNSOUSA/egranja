@@ -18,6 +18,13 @@ abstract final class SyncEntity {
   static const consumoAgua = 'consumo_agua';
   static const ambiencia = 'ambiencia';
   static const checklist = 'checklist';
+  // P3-D (operacional)
+  static const medicaoCloro = 'medicao_cloro';
+  static const higienizacaoCaixa = 'higienizacao_caixa';
+  static const pontoPraga = 'ponto_praga';
+  static const inspecaoPraga = 'inspecao_praga';
+  static const tarefa = 'tarefa';
+  static const romaneio = 'romaneio';
 }
 
 /// Coluna do registro que aponta para o pai (`null` = raiz).
@@ -32,7 +39,23 @@ const Map<String, String?> kSyncParentField = {
   SyncEntity.consumoAgua: 'lote_id',
   SyncEntity.ambiencia: 'lote_id',
   SyncEntity.checklist: 'lote_id',
+  SyncEntity.medicaoCloro: 'galpao_id',
+  SyncEntity.higienizacaoCaixa: 'galpao_id',
+  SyncEntity.pontoPraga: 'galpao_id',
+  SyncEntity.inspecaoPraga: 'galpao_id',
+  SyncEntity.tarefa: 'granja_id',
+  SyncEntity.romaneio: 'lote_id',
 };
+
+/// Entidades filhas de galpão (apagadas junto quando o galpão sai do escopo).
+Iterable<String> get kEntidadesDeGalpao => kSyncParentField.entries
+    .where((e) => e.value == 'galpao_id' && e.key != SyncEntity.lote)
+    .map((e) => e.key);
+
+/// Entidades filhas direto de granja, além do galpão (ex.: tarefa).
+Iterable<String> get kEntidadesDeGranja => kSyncParentField.entries
+    .where((e) => e.value == 'granja_id' && e.key != SyncEntity.galpao)
+    .map((e) => e.key);
 
 /// Entidades filhas de lote (apagadas junto quando o lote sai do escopo).
 Iterable<String> get kEntidadesDeLote =>

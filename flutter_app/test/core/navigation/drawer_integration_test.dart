@@ -30,6 +30,9 @@ class FakeAuthNotifier extends StateNotifier<AuthState>
   FakeAuthNotifier(super.initial);
 
   @override
+  void entrarComoTerminal(User user) {}
+
+  @override
   Future<void> login(String username, String password) async {}
   @override
   Future<String?> register({
@@ -141,7 +144,7 @@ Widget _createFullBootstrapApp(List<Override> overrides) {
 
 /// Sets a larger viewport to prevent overflow in widget tests.
 void _useWideViewport(WidgetTester tester) {
-  tester.view.physicalSize = const Size(1200, 1800);
+  tester.view.physicalSize = const Size(1200, 3600);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(() {
     tester.view.resetPhysicalSize();

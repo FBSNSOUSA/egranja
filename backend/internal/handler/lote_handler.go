@@ -11,6 +11,7 @@ import (
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
+	"github.com/FBSNSOUSA/egranja/backend/internal/operacional"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
 	"github.com/FBSNSOUSA/egranja/backend/internal/service"
 	"github.com/gin-gonic/gin"
@@ -155,6 +156,17 @@ func (h *LoteHandler) Create(c *gin.Context) {
 		return
 	}
 
+	// I1: vazio sanitario (bloqueia com ciclo iniciado, salvo justificativa).
+	if err := operacional.VerificarVazio(h.loteRepo.DB().WithContext(c.Request.Context()), req.GalpaoID, dataAlojamento, req.VazioJustificativa, userID); err != nil {
+		if st, code, msg, det, ok := operacional.ErroParaResposta(err); ok {
+			dto.RespondErrorDetails(c, st, code, msg, det)
+			return
+		}
+		h.logger.Error("Erro ao verificar vazio sanitario", slog.Any("error", err))
+		dto.RespondInternalError(c, "Erro ao criar lote.")
+		return
+	}
+
 	lote := model.Lote{
 		UsuarioID:         galpao.UsuarioID, // dono da granja, mesmo quando um editor cria
 		GalpaoID:          req.GalpaoID,
@@ -296,6 +308,7 @@ func (h *LoteHandler) Finalizar(c *gin.Context) {
 		"lote":                   h.buildLoteResponse(res.Lote),
 		"fechamento":             f,
 		"sobra_transferida_para": res.SobraTransferidaPara,
+		"entrega_do_romaneio":    res.EntregaDoRomaneio,
 	})
 }
 

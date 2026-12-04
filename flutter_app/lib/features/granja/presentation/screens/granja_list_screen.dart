@@ -237,6 +237,10 @@ class _PermissaoBadge extends StatelessWidget {
         bgColor = AppColors.gray200;
         textColor = AppColors.gray700;
         label = 'Visualizador';
+      case 'operador':
+        bgColor = AppColors.warningLight;
+        textColor = AppColors.warning;
+        label = 'Operador';
       default:
         bgColor = AppColors.gray200;
         textColor = AppColors.gray700;

@@ -29,8 +29,14 @@ func (a notificadorOperacional) NotificarGranja(ctx context.Context, granjaID uu
 }
 
 // p3dRoutes liga o pacote P3-D (lacunas do benchmark): rotas e entidades de sync.
-func (s *Server) p3dRoutes(p *gin.RouterGroup, az *authz.Authorizer, sync *service.SyncService, ind *service.IndicadoresService) {
+func (s *Server) p3dRoutes(pub, p *gin.RouterGroup, az *authz.Authorizer, sync *service.SyncService, ind *service.IndicadoresService) {
 	api := operacional.New(s.db, az, s.logger)
+	api.Tokens = s.Tokens
+	api.Consent = s.consentimento
+	if s.aiRouter != nil {
+		api.IA = s.aiRouter
+	}
+	api.RotasTerminal(pub, p, s.limiter(s.cfg.RateLimitLogin).Middleware())
 	api.Notif = notificadorOperacional{s.Notificacoes}
 	api.Indicadores = ind
 	s.p3d = api

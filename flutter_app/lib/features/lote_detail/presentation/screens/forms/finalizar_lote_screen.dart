@@ -11,6 +11,7 @@ import 'package:egranja_flutter/core/widgets/date_picker_field.dart';
 import 'package:egranja_flutter/features/lote_detail/domain/entities/finalizar_lote_payload.dart';
 import 'package:egranja_flutter/features/lote_detail/domain/entities/indicadores.dart';
 import 'package:egranja_flutter/features/relatorios/data/relatorio_arquivo_service.dart';
+import 'package:egranja_flutter/features/operacional/presentation/providers/operacional_providers.dart';
 import '../../providers/lote_detail_provider.dart';
 
 /// Tela de finalizacao de lote.
@@ -249,6 +250,37 @@ class _FinalizarLoteScreenState
     }
   }
 
+  /// Romaneios do lote (I2): aves e peso entregues já somados (D22).
+  Map<String, dynamic>? _sugestaoRomaneio;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _preencherPeloRomaneio());
+  }
+
+  /// Quando há romaneio, a tela de fechamento já vem preenchida. Offline ou
+  /// sem romaneio, o produtor digita como antes.
+  Future<void> _preencherPeloRomaneio() async {
+    try {
+      final r = await ref.read(operacionalApiProvider).resumoRomaneios(widget.loteId);
+      final totais = (r['totais'] as Map?)?.cast<String, dynamic>();
+      if (totais == null || ((totais['romaneios'] as num?) ?? 0) == 0 || !mounted) return;
+      final sug = (r['sugestao_fechamento'] as Map).cast<String, dynamic>();
+      setState(() {
+        _sugestaoRomaneio = totais;
+        if (_avesController.text.isEmpty) {
+          _avesController.text = '${(sug['aves_entregues'] as num).toInt()}';
+        }
+        if (_pesoTotalController.text.isEmpty) {
+          _pesoTotalController.text = NumberUtils.formatInput((sug['peso_entregue_g'] as num) / 1000, maxDecimals: 2);
+        }
+      });
+    } catch (_) {
+      // Sem rede ou sem permissão: segue com a digitação manual.
+    }
+  }
+
   @override
   void dispose() {
     _avesController.dispose();
@@ -289,6 +321,22 @@ class _FinalizarLoteScreenState
               ),
             ),
           ),
+          if (_sugestaoRomaneio != null) ...[
+            const SizedBox(height: 12),
+            Card(
+              key: const Key('finalizar_romaneio_aviso'),
+              color: AppColors.infoLight,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(
+                  'Preenchido pelos ${_sugestaoRomaneio!['romaneios']} romaneio(s) do lote: '
+                  '${NumberUtils.formatInt((_sugestaoRomaneio!['aves_entregues'] as num?) ?? 0)} aves entregues. '
+                  'Confira e ajuste se precisar.',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 24),
 
           DatePickerField(
@@ -302,6 +350,7 @@ class _FinalizarLoteScreenState
           const SizedBox(height: 16),
 
           FormFieldWidget(
+            key: const Key('finalizar_aves'),
             label: 'Aves Entregues',
             placeholder: 'Quantidade de aves entregues ao abate',
             keyboardType: NumericInput.integerKeyboard,
@@ -313,6 +362,7 @@ class _FinalizarLoteScreenState
           const SizedBox(height: 16),
 
           FormFieldWidget(
+            key: const Key('finalizar_peso'),
             label: 'Peso Total Entregue',
             placeholder: 'Peso total em kg',
             keyboardType: NumericInput.decimalKeyboard,

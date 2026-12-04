@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/auth/presentation/providers/auth_provider.dart';
 import '../../features/notifications/presentation/providers/alertas_provider.dart';
+import '../../features/operacional/operacional_routes.dart' show tituloOperacional;
 import '../router/route_names.dart';
 import '../sync/logout_flow.dart';
 import '../theme/app_colors.dart';
@@ -130,7 +131,7 @@ class AppShell extends ConsumerWidget {
       case RouteNames.granjaFormEdit:
         return 'Editar Granja';
       default:
-        return 'eGranja';
+        return tituloOperacional(routeName) ?? 'eGranja';
     }
   }
 
@@ -421,6 +422,76 @@ class _AppDrawer extends ConsumerWidget {
             icon: Icons.verified_outlined,
             label: 'Trilha de auditoria',
             onTap: () => _navigate(context, RouteNames.trilhaAuditoria),
+          ),
+
+          const Divider(),
+
+          // ── Operacional (P3-D) ──────────────────────────────────────
+          _DrawerSectionHeader(label: 'Operacional'),
+          _DrawerItem(
+            icon: Icons.task_alt_outlined,
+            label: 'Tarefas',
+            onTap: () => _navigate(context, RouteNames.tarefas),
+          ),
+          _DrawerItem(
+            icon: Icons.water_drop_outlined,
+            label: "Cloro e caixa d'agua",
+            onTap: () => _navigate(context, RouteNames.agua),
+          ),
+          _DrawerItem(
+            icon: Icons.pest_control_rodent_outlined,
+            label: 'Pragas e roedores',
+            onTap: () => _navigate(context, RouteNames.pragas),
+          ),
+          _DrawerItem(
+            icon: Icons.timeline,
+            label: 'Linha do tempo do lote',
+            onTap: () => _navigate(context, RouteNames.linhaDoTempo),
+          ),
+          _DrawerItem(
+            icon: Icons.local_shipping_outlined,
+            label: 'Romaneio de entrega',
+            onTap: () => _navigate(context, RouteNames.romaneio),
+          ),
+          _DrawerItem(
+            icon: Icons.calculate_outlined,
+            label: 'Simulador do lote',
+            onTap: () => _navigate(context, RouteNames.simulador),
+          ),
+          _DrawerItem(
+            icon: Icons.account_balance_wallet_outlined,
+            label: 'Caixa da propriedade',
+            onTap: () => _navigate(context, RouteNames.caixa),
+          ),
+          _DrawerItem(
+            icon: Icons.receipt_long_outlined,
+            label: 'Notas fiscais',
+            onTap: () => _navigate(context, RouteNames.notasFiscais),
+          ),
+          _DrawerItem(
+            icon: Icons.cleaning_services_outlined,
+            label: 'Ciclo do galpao',
+            onTap: () => _navigate(context, RouteNames.cicloGalpao),
+          ),
+          _DrawerItem(
+            icon: Icons.mic_none,
+            label: 'Registro por voz',
+            onTap: () => _navigate(context, RouteNames.registroVoz),
+          ),
+          _DrawerItem(
+            icon: Icons.picture_as_pdf_outlined,
+            label: 'Auditoria sanitaria (PDF)',
+            onTap: () => _navigate(context, RouteNames.auditoriaSanitaria),
+          ),
+          _DrawerItem(
+            icon: Icons.groups_outlined,
+            label: 'Equipe',
+            onTap: () => _navigate(context, RouteNames.equipe),
+          ),
+          _DrawerItem(
+            icon: Icons.tablet_android,
+            label: 'Tablets e PIN',
+            onTap: () => _navigate(context, RouteNames.terminaisAdmin),
           ),
 
           const Divider(),

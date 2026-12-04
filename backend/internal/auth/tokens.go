@@ -35,6 +35,9 @@ type Claims struct {
 	UserID uuid.UUID `json:"user_id"`
 	Tipo   string    `json:"tipo"`
 	Typ    string    `json:"typ"`
+	// Terminal (L7): so presentes no token do modo terminal.
+	GalpaoID *uuid.UUID `json:"galpao_id,omitempty"`
+	DeviceID *uuid.UUID `json:"device_id,omitempty"`
 	jwt.RegisteredClaims
 }
 
@@ -97,6 +100,66 @@ func (m *TokenManager) ParseAccess(token string) (*Claims, error) {
 		return nil, ErrTokenInvalid
 	}
 	return claims, nil
+}
+
+// TypeTerminal e o valor da claim typ nos tokens curtos do modo terminal
+// (tablet no galpao, L7). Carregam o galpao e o dispositivo e so valem nas
+// rotas da whitelist do terminal; nunca servem como access token comum.
+const TypeTerminal = "terminal"
+
+// IssueTerminal emite o token curto do terminal, preso a um galpao e a um dispositivo.
+func (m *TokenManager) IssueTerminal(userID uuid.UUID, tipo string, galpaoID, deviceID uuid.UUID, ttl time.Duration) (string, error) {
+	now := m.now()
+	claims := Claims{
+		UserID:   userID,
+		Tipo:     tipo,
+		Typ:      TypeTerminal,
+		GalpaoID: &galpaoID,
+		DeviceID: &deviceID,
+		RegisteredClaims: jwt.RegisteredClaims{
+			ID:        uuid.NewString(),
+			Subject:   userID.String(),
+			Issuer:    m.issuer,
+			Audience:  jwt.ClaimStrings{m.audience},
+			IssuedAt:  jwt.NewNumericDate(now),
+			NotBefore: jwt.NewNumericDate(now),
+			ExpiresAt: jwt.NewNumericDate(now.Add(ttl)),
+		},
+	}
+	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(m.secret)
+}
+
+// ParseSession valida um access token OU um token de terminal (typ=terminal,
+// com galpao e dispositivo). Usado so pelo middleware de autenticacao.
+func (m *TokenManager) ParseSession(token string) (*Claims, error) {
+	claims := &Claims{}
+	parsed, err := jwt.ParseWithClaims(token, claims,
+		func(*jwt.Token) (interface{}, error) { return m.secret, nil },
+		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}),
+		jwt.WithIssuer(m.issuer),
+		jwt.WithAudience(m.audience),
+		jwt.WithExpirationRequired(),
+		jwt.WithTimeFunc(m.now),
+	)
+	if err != nil {
+		if errors.Is(err, jwt.ErrTokenExpired) {
+			return nil, ErrTokenExpired
+		}
+		return nil, fmt.Errorf("%w: %v", ErrTokenInvalid, err)
+	}
+	if !parsed.Valid || claims.UserID == uuid.Nil {
+		return nil, ErrTokenInvalid
+	}
+	switch claims.Typ {
+	case TypeAccess:
+		return claims, nil
+	case TypeTerminal:
+		if claims.GalpaoID == nil || claims.DeviceID == nil {
+			return nil, ErrTokenInvalid
+		}
+		return claims, nil
+	}
+	return nil, ErrTokenInvalid
 }
 
 // NewOpaqueToken gera um token opaco aleatorio (256 bits) e o seu hash.

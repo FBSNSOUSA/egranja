@@ -23,6 +23,28 @@ func (a *API) Rotas(p *gin.RouterGroup, log *slog.Logger) {
 	p.POST("/galpoes/:id/agua/higienizacoes", galpaoReg, a.CriarHigienizacao)
 	p.GET("/galpoes/:id/agua/resumo", galpaoR, a.ResumoAgua)
 
+	// I1: ciclo do galpao e vazio sanitario
+	p.GET("/galpoes/:id/ciclo", galpaoR, a.CicloGalpao)
+	p.POST("/galpoes/:id/ciclo/etapas", galpaoReg, a.RegistrarEtapa)
+	p.PATCH("/granjas/:id/vazio-sanitario", az.GranjaParam(authz.Write, log), a.ConfigVazio)
+
+	// L7: modo terminal (administracao de dispositivos e PINs; dono e editor)
+	galpaoW := az.GalpaoParam(authz.Write, log)
+	dispW := az.ViaGalpao(authz.Write, log, "SELECT galpao_id FROM terminal_dispositivos WHERE id = ?")
+	p.POST("/galpoes/:id/terminais", galpaoW, a.CriarDispositivo)
+	p.GET("/galpoes/:id/terminais", galpaoW, a.ListarDispositivos)
+	p.DELETE("/terminais/:id", dispW, a.RevogarDispositivo)
+	p.GET("/granjas/:id/operadores", az.GranjaParam(authz.Write, log), a.ListarOperadores)
+	p.PUT("/granjas/:id/operadores/:uid/pin", az.GranjaParam(authz.Write, log), a.DefinirPin)
+	p.DELETE("/granjas/:id/operadores/:uid/pin", az.GranjaParam(authz.Write, log), a.RemoverPin)
+
+	// I3: registro por voz (propoe; o usuario confirma e grava pelas rotas normais ou sync)
+	p.POST("/lotes/:id/voz/propostas", az.LoteParam(authz.Registro, log), a.Voz)
+
+	// L12: PDF de auditoria sanitaria
+	p.GET("/lotes/:id/auditoria-sanitaria.pdf", az.LoteParam(authz.ReadGestao, log), a.AuditoriaLote)
+	p.GET("/granjas/:id/auditoria-sanitaria.pdf", az.GranjaParam(authz.ReadGestao, log), a.AuditoriaGranja)
+
 	// L2: simulador de resultado do lote (gestao: o operador nao ve financeiro)
 	loteG := az.LoteParam(authz.ReadGestao, log)
 	loteW := az.LoteParam(authz.Write, log)

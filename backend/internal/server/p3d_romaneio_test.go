@@ -47,3 +47,24 @@ func TestRomaneioAlimentaFechamento(t *testing.T) {
 		"lote_id": s(e.seed.LoteAtivoA), "data": e.hoje(), "aves_carregadas": 100, "peso_liquido_g": 250000}))
 	assert.Equal(t, "applied", res[0].Status, "%v", res[0].Error)
 }
+
+// I2/D22: o fechamento sem aves e peso informados usa a soma dos romaneios;
+// sem romaneio, a recusa e VALIDATION_ERROR.
+func TestFinalizarLoteConsomeRomaneios(t *testing.T) {
+	e := newEnv(t)
+	lote := "/api/v1/lotes/" + s(e.seed.LoteAtivoA)
+	corpo := map[string]interface{}{"data_finalizacao": e.hoje()}
+
+	res := e.do("PATCH", lote+"/finalizar", atorA, corpo)
+	assert.Equal(t, http.StatusUnprocessableEntity, res.Code, string(res.Body))
+	assert.Equal(t, "VALIDATION_ERROR", res.errCode(t))
+
+	created(t, e.do("POST", lote+"/romaneios", atorA, map[string]interface{}{"data": e.hoje(), "aves_carregadas": 120,
+		"peso_liquido_g": 300000, "mortas_chegada": 2, "condenadas": 3}))
+	res = expect(t, e.do("PATCH", lote+"/finalizar", atorA, corpo), http.StatusOK)
+	d := res.data(t)
+	assert.Equal(t, true, d["entrega_do_romaneio"])
+	f := d["fechamento"].(map[string]interface{})
+	assert.EqualValues(t, 115, f["aves_entregues"])
+	assert.EqualValues(t, 300000, f["peso_entregue_g"])
+}

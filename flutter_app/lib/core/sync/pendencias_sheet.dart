@@ -19,6 +19,12 @@ String rotuloEntidade(String entity) => switch (entity) {
       SyncEntity.consumoAgua => 'Consumo de água',
       SyncEntity.ambiencia => 'Ambiência',
       SyncEntity.checklist => 'Checklist',
+      SyncEntity.medicaoCloro => 'Medição de cloro',
+      SyncEntity.higienizacaoCaixa => "Higienização da caixa d'água",
+      SyncEntity.pontoPraga => 'Ponto de controle de pragas',
+      SyncEntity.inspecaoPraga => 'Inspeção de pragas',
+      SyncEntity.tarefa => 'Tarefa',
+      SyncEntity.romaneio => 'Romaneio',
       _ => entity,
     };
 
