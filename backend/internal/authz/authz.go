@@ -231,14 +231,27 @@ func (a *Authorizer) Mensagem(ctx context.Context, userID, mensagemID uuid.UUID,
 	return &m, nil
 }
 
-// Midia carrega a midia e verifica a acao no lote dono dela (SEC-016).
+// Midia carrega a midia e verifica a acao no dono dela (SEC-016): o lote, a
+// granja (foto da granja, biosseguridade) ou o proprio usuario (perfil).
 func (a *Authorizer) Midia(ctx context.Context, userID, midiaID uuid.UUID, act Action) (*model.Midia, error) {
 	var m model.Midia
 	if err := a.db.WithContext(ctx).First(&m, "id = ?", midiaID).Error; err != nil {
 		return nil, mapNotFound(err)
 	}
-	if _, _, err := a.Lote(ctx, userID, m.LoteID, act); err != nil {
-		return nil, err
+	switch {
+	case m.LoteID != nil:
+		if _, _, err := a.Lote(ctx, userID, *m.LoteID, act); err != nil {
+			return nil, err
+		}
+	case m.GranjaID != nil:
+		if _, _, err := a.Granja(ctx, userID, *m.GranjaID, act); err != nil {
+			return nil, err
+		}
+	default:
+		// Foto de perfil: so o proprio usuario (sem revelar a existencia).
+		if m.UsuarioID != userID {
+			return nil, ErrNotFound
+		}
 	}
 	return &m, nil
 }

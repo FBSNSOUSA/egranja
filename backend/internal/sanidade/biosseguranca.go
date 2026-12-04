@@ -3,6 +3,8 @@ package sanidade
 import (
 	"fmt"
 	"math"
+
+	"github.com/google/uuid"
 )
 
 // ItemBiosseguranca e um item do checklist de biosseguridade da granja.
@@ -34,6 +36,9 @@ type RespostaBiosseguranca struct {
 	Codigo     string  `json:"codigo"`
 	Conforme   bool    `json:"conforme"`
 	Observacao *string `json:"observacao,omitempty"`
+	// MidiaIDs sao as fotos do item (midias contexto biosseguranca da granja,
+	// 000301). Guarda-se o id; GET /midias/:id da a URL.
+	MidiaIDs []uuid.UUID `json:"midia_ids,omitempty"`
 }
 
 // ErroBiosseguranca descreve resposta invalida.

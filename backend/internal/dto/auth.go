@@ -70,7 +70,6 @@ type UpdateProfileRequest struct {
 	Nome     string `json:"nome" validate:"omitempty,min=2,max=200"`
 	Email    string `json:"email" validate:"omitempty,email,max=200"`
 	Telefone string `json:"telefone" validate:"omitempty,min=8,max=20"`
-	FotoURL  string `json:"foto_url" validate:"omitempty,max=500"`
 }
 
 // ProfileResponse representa os dados do perfil do usuario.
@@ -79,7 +78,8 @@ type ProfileResponse struct {
 	Nome     string    `json:"nome"`
 	Email    string    `json:"email"`
 	Telefone string    `json:"telefone"`
-	FotoURL  string    `json:"foto_url"`
+	// FotoMidiaID e a foto de perfil (GET /midias/:id da a URL pre-assinada).
+	FotoMidiaID *uuid.UUID `json:"foto_midia_id,omitempty"`
 	Tipo     string    `json:"tipo"`
 	Login    string    `json:"login"`
 }

@@ -11,7 +11,8 @@ import (
 type Midia struct {
 	ID           uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
 	UsuarioID    uuid.UUID  `gorm:"type:uuid;not null" json:"usuario_id"`
-	LoteID       uuid.UUID  `gorm:"type:uuid;not null" json:"lote_id"`
+	LoteID       *uuid.UUID `gorm:"type:uuid" json:"lote_id,omitempty"`   // midia de lote (chat, mortalidade, checklist, ia_campo)
+	GranjaID     *uuid.UUID `gorm:"type:uuid" json:"granja_id,omitempty"` // midia de granja (foto, biosseguranca)
 	Contexto     string     `gorm:"type:varchar(20);not null" json:"contexto"`
 	ObjectKey    string     `gorm:"type:text;not null" json:"-"`
 	ContentType  string     `gorm:"type:varchar(100);not null" json:"content_type"`

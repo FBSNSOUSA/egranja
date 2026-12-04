@@ -10,6 +10,7 @@ import (
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
+	"github.com/FBSNSOUSA/egranja/backend/internal/service"
 	"github.com/FBSNSOUSA/egranja/backend/internal/sanidade"
 	"github.com/FBSNSOUSA/egranja/backend/internal/trilha"
 	"github.com/gin-gonic/gin"
@@ -28,6 +29,13 @@ type SanidadeHandler struct {
 	trilha          *trilha.Service
 	validate        *validator.Validate
 	logger          *slog.Logger
+	midias          *service.MidiaService // fotos do checklist de biosseguridade (000301)
+}
+
+// WithMidias liga a validacao das fotos do checklist de biosseguridade.
+func (h *SanidadeHandler) WithMidias(m *service.MidiaService) *SanidadeHandler {
+	h.midias = m
+	return h
 }
 
 // NewSanidadeHandler cria o handler de sanidade.
@@ -598,6 +606,22 @@ func (h *SanidadeHandler) CreateBiosseguranca(c *gin.Context) {
 	data, ok := parseData(c, req.Data, "Data")
 	if !ok {
 		return
+	}
+	var fotos []uuid.UUID
+	for _, r := range req.Itens {
+		fotos = append(fotos, r.MidiaIDs...)
+	}
+	if h.midias != nil && len(fotos) > 0 {
+		err := h.midias.Validar(c.Request.Context(), fotos, service.AlvoMidia{GranjaID: &granja.ID}, uid, service.ContextoBiosseguranca)
+		if errors.Is(err, service.ErrMidiaReferencia) {
+			dto.RespondError(c, http.StatusUnprocessableEntity, dto.CodeValidation, "Foto invalida: envie a foto com contexto biosseguranca nesta granja.",
+				dto.ErrorDetail{Field: "itens.midia_ids", Message: "midia invalida"})
+			return
+		}
+		if err != nil {
+			h.internalError(c, "Erro ao validar as fotos", err)
+			return
+		}
 	}
 	chk, err := h.san.RegistrarBiosseguranca(c.Request.Context(), granja.ID, uid, data, req.Itens, req.Observacao)
 	var eb *sanidade.ErroBiosseguranca

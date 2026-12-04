@@ -20,6 +20,8 @@ type Granja struct {
 	Longitude *float64  `gorm:"type:numeric(10,7)" json:"longitude,omitempty"`
 	// Timezone e o fuso IANA da granja (D27): idades e datas civis usam este fuso.
 	Timezone  string    `gorm:"type:varchar(64);not null;default:America/Sao_Paulo" json:"timezone"`
+	// FotoMidiaID e a foto da granja (midia contexto granja, PUT /granjas/:id/foto).
+	FotoMidiaID *uuid.UUID `gorm:"type:uuid" json:"foto_midia_id,omitempty"`
 	CreatedAt time.Time `gorm:"not null;default:now()" json:"created_at"`
 	UpdatedAt time.Time `gorm:"not null;default:now()" json:"updated_at"`
 

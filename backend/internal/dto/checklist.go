@@ -12,7 +12,9 @@ type ChecklistItemDTO struct {
 	Descricao  string  `json:"descricao" validate:"required"`
 	Completado bool    `json:"completado"`
 	Observacao *string `json:"observacao,omitempty"`
-	FotoURL    *string `json:"foto_url,omitempty"`
+	// MidiaID e a foto do item (midia contexto checklist do mesmo lote). Guarda-se
+	// o id, nao a URL pre-assinada, que expira; GET /midias/:id da a URL.
+	MidiaID *uuid.UUID `json:"midia_id,omitempty"`
 }
 
 // CreateChecklistRequest representa o payload de criacao/atualizacao de um checklist.

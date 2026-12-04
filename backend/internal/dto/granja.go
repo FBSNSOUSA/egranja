@@ -29,6 +29,7 @@ type GranjaResponse struct {
 	Latitude    *float64        `json:"latitude,omitempty"`
 	Longitude   *float64        `json:"longitude,omitempty"`
 	Timezone    string          `json:"timezone"` // D27
+	FotoMidiaID *uuid.UUID      `json:"foto_midia_id,omitempty"` // GET /midias/:id da a URL
 	TotalGalpaos int            `json:"total_galpaos"`
 	TotalLotesAtivos int        `json:"total_lotes_ativos"`
 	Permissao   string          `json:"permissao,omitempty"`

@@ -1,7 +1,9 @@
 package service
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"sort"
@@ -463,7 +465,8 @@ type checklistItemPayload struct {
 	Descricao  string  `json:"descricao" validate:"required,max=300"`
 	Completado bool    `json:"completado"`
 	Observacao *string `json:"observacao,omitempty" validate:"omitempty,max=2000"`
-	FotoURL    *string `json:"foto_url,omitempty" validate:"omitempty,max=1000"`
+	// MidiaID e a foto (midia contexto checklist do mesmo lote, 000301).
+	MidiaID *uuid.UUID `json:"midia_id,omitempty"`
 }
 
 type checklistPayload struct {
@@ -478,6 +481,19 @@ type checklistPayload struct {
 func upsertChecklist(a *ApplyCtx) error {
 	var p checklistPayload
 	if err := a.Decode(&p); err != nil {
+		return err
+	}
+	var fotos []uuid.UUID
+	for _, it := range p.Itens {
+		if it.MidiaID != nil {
+			fotos = append(fotos, *it.MidiaID)
+		}
+	}
+	if err := ValidarMidias(context.Background(), a.Tx, fotos, AlvoMidia{LoteID: &a.ParentID}, uuid.Nil, ContextoChecklist); err != nil {
+		if errors.Is(err, ErrMidiaReferencia) {
+			return &opRejected{code: syncCodeValidation, message: "Foto invalida: envie a foto com contexto checklist neste lote.",
+				details: map[string]interface{}{"itens.midia_id": "midia"}}
+		}
 		return err
 	}
 	data, err := parseSyncDate("data", p.Data)

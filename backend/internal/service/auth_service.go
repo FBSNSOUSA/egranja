@@ -328,9 +328,6 @@ func (s *AuthService) UpdateProfile(userID uuid.UUID, req dto.UpdateProfileReque
 	if req.Telefone != "" {
 		usuario.Telefone = req.Telefone
 	}
-	if req.FotoURL != "" {
-		usuario.FotoURL = req.FotoURL
-	}
 	if err := s.usuarioRepo.Update(usuario); err != nil {
 		if errors.Is(err, repository.ErrUsuarioLoginExists) {
 			return nil, ErrEmailAlreadyExists
@@ -343,7 +340,7 @@ func (s *AuthService) UpdateProfile(userID uuid.UUID, req dto.UpdateProfileReque
 func profileOf(u *model.Usuario) *dto.ProfileResponse {
 	return &dto.ProfileResponse{
 		ID: u.ID, Nome: u.Nome, Email: u.Email, Telefone: u.Telefone,
-		FotoURL: u.FotoURL, Tipo: u.Tipo, Login: u.Login,
+		FotoMidiaID: u.FotoMidiaID, Tipo: u.Tipo, Login: u.Login,
 	}
 }
 

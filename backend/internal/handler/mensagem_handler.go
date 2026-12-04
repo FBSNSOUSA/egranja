@@ -113,7 +113,7 @@ func (h *MensagemHandler) CriarMensagem(ctx context.Context, userID, loteID uuid
 			return nil, &errMensagem{http.StatusNotImplemented, "STORAGE_INDISPONIVEL", "Envio de midia indisponivel."}
 		}
 		m, err := h.midias.Buscar(ctx, *req.MidiaID)
-		if err != nil || m.LoteID != loteID || m.Status != "ativo" {
+		if err != nil || m.LoteID == nil || *m.LoteID != loteID || m.Status != "ativo" {
 			return nil, &errMensagem{http.StatusUnprocessableEntity, "MIDIA_INVALIDA", "Midia inexistente, pendente ou de outro lote."}
 		}
 		if (req.Tipo == "audio") != strings.HasPrefix(m.ContentType, "audio/") {

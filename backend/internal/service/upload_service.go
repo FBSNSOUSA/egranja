@@ -34,15 +34,40 @@ const (
 	ContextoMortalidade = "mortalidade"
 	ContextoChecklist   = "checklist"
 	ContextoIACampo     = "ia_campo"
+	// Midias fora de lote (000301): foto e biosseguridade da granja, foto de perfil.
+	ContextoGranja        = "granja"
+	ContextoBiosseguranca = "biosseguranca"
+	ContextoPerfil        = "perfil"
 )
 
 // ContextoValido informa se o contexto e conhecido.
 func ContextoValido(c string) bool {
 	switch c {
-	case ContextoChat, ContextoMortalidade, ContextoChecklist, ContextoIACampo:
+	case ContextoChat, ContextoMortalidade, ContextoChecklist, ContextoIACampo,
+		ContextoGranja, ContextoBiosseguranca, ContextoPerfil:
 		return true
 	}
 	return false
+}
+
+// ContextoDeGranja informa se a midia pertence a uma granja.
+func ContextoDeGranja(c string) bool { return c == ContextoGranja || c == ContextoBiosseguranca }
+
+// AlvoMidia e o dono da midia: um lote, uma granja ou (ambos nil) o proprio
+// usuario que envia (foto de perfil).
+type AlvoMidia struct {
+	LoteID   *uuid.UUID
+	GranjaID *uuid.UUID
+}
+
+func (a AlvoMidia) prefixo(usuarioID uuid.UUID) string {
+	switch {
+	case a.LoteID != nil:
+		return "lotes/" + a.LoteID.String()
+	case a.GranjaID != nil:
+		return "granjas/" + a.GranjaID.String()
+	}
+	return "usuarios/" + usuarioID.String()
 }
 
 // Erros de midia.
@@ -134,12 +159,12 @@ func NewMidiaService(db *gorm.DB, store storage.ObjectStorage, logger *slog.Logg
 // Habilitado informa se ha storage configurado.
 func (s *MidiaService) Habilitado() bool { return s != nil && s.store != nil }
 
-func objectKey(loteID uuid.UUID, contexto string, id uuid.UUID, ext string) string {
-	return fmt.Sprintf("lotes/%s/%s/%s%s", loteID, contexto, id, ext)
+func objectKey(prefixo, contexto string, id uuid.UUID, ext string) string {
+	return fmt.Sprintf("%s/%s/%s%s", prefixo, contexto, id, ext)
 }
 
 // Enviar grava o arquivo recebido pelo backend (multipart, inclusive bytes da web).
-func (s *MidiaService) Enviar(ctx context.Context, usuarioID, loteID uuid.UUID, contexto, declarado string, r io.Reader, size int64) (*model.Midia, error) {
+func (s *MidiaService) Enviar(ctx context.Context, usuarioID uuid.UUID, alvo AlvoMidia, contexto, declarado string, r io.Reader, size int64) (*model.Midia, error) {
 	if !s.Habilitado() {
 		return nil, ErrStorageOff
 	}
@@ -164,8 +189,8 @@ func (s *MidiaService) Enviar(ctx context.Context, usuarioID, loteID uuid.UUID, 
 	}
 	id := uuid.New()
 	m := &model.Midia{
-		ID: id, UsuarioID: usuarioID, LoteID: loteID, Contexto: contexto,
-		ObjectKey:   objectKey(loteID, contexto, id, tiposMidia[mime].ext),
+		ID: id, UsuarioID: usuarioID, LoteID: alvo.LoteID, GranjaID: alvo.GranjaID, Contexto: contexto,
+		ObjectKey:   objectKey(alvo.prefixo(usuarioID), contexto, id, tiposMidia[mime].ext),
 		ContentType: mime, Tamanho: size, Status: "ativo", CreatedAt: s.now().UTC(),
 	}
 	now := m.CreatedAt
@@ -190,7 +215,7 @@ type UploadPreparado struct {
 
 // PrepararUpload cria a midia pendente e a URL PUT pre-assinada. O app envia
 // direto ao storage e chama Confirmar, que valida tamanho e conteudo.
-func (s *MidiaService) PrepararUpload(ctx context.Context, usuarioID, loteID uuid.UUID, contexto, declarado string, tamanho int64) (*UploadPreparado, error) {
+func (s *MidiaService) PrepararUpload(ctx context.Context, usuarioID uuid.UUID, alvo AlvoMidia, contexto, declarado string, tamanho int64) (*UploadPreparado, error) {
 	if !s.Habilitado() {
 		return nil, ErrStorageOff
 	}
@@ -207,8 +232,8 @@ func (s *MidiaService) PrepararUpload(ctx context.Context, usuarioID, loteID uui
 	}
 	id := uuid.New()
 	m := &model.Midia{
-		ID: id, UsuarioID: usuarioID, LoteID: loteID, Contexto: contexto,
-		ObjectKey:   objectKey(loteID, contexto, id, info.ext),
+		ID: id, UsuarioID: usuarioID, LoteID: alvo.LoteID, GranjaID: alvo.GranjaID, Contexto: contexto,
+		ObjectKey:   objectKey(alvo.prefixo(usuarioID), contexto, id, info.ext),
 		ContentType: decl, Tamanho: tamanho, Status: "pendente", CreatedAt: s.now().UTC(),
 	}
 	u, err := s.store.PresignPut(ctx, m.ObjectKey, MidiaUploadTTL)
@@ -352,13 +377,19 @@ func (s *MidiaService) Remover(ctx context.Context, refs []string) error {
 	return errors.Join(errs...)
 }
 
-// ChaveDaReferencia extrai a chave "lotes/..." de uma chave ou URL ("" se externa).
+// ChaveDaReferencia extrai a chave ("lotes/...", "granjas/..." ou
+// "usuarios/...") de uma chave ou URL ("" se externa).
 func ChaveDaReferencia(ref string) string {
 	ref = strings.TrimSpace(ref)
 	if i := strings.IndexByte(ref, '?'); i >= 0 {
 		ref = ref[:i]
 	}
-	i := strings.Index(ref, "lotes/")
+	i := -1
+	for _, p := range []string{"lotes/", "granjas/", "usuarios/"} {
+		if j := strings.Index(ref, p); j >= 0 && (i < 0 || j < i) {
+			i = j
+		}
+	}
 	if i < 0 {
 		return ""
 	}
@@ -397,8 +428,8 @@ func (s *MidiaService) ExpurgarAntigas(ctx context.Context, contextos []string, 
 // as midias enviadas pelo titular e as do chat dos lotes dele.
 func (s *MidiaService) ExpurgarDoTitular(ctx context.Context, usuarioID uuid.UUID) (int64, error) {
 	var ms []model.Midia
-	if err := s.db.WithContext(ctx).Where(`usuario_id = ? OR (contexto = 'chat' AND lote_id IN (SELECT id FROM lotes WHERE usuario_id = ?))`,
-		usuarioID, usuarioID).Find(&ms).Error; err != nil {
+	if err := s.db.WithContext(ctx).Where(`usuario_id = ? OR (contexto = 'chat' AND lote_id IN (SELECT id FROM lotes WHERE usuario_id = ?))
+		OR granja_id IN (SELECT id FROM granjas WHERE usuario_id = ?)`, usuarioID, usuarioID, usuarioID).Find(&ms).Error; err != nil {
 		return 0, err
 	}
 	var n int64
@@ -414,4 +445,43 @@ func (s *MidiaService) ExpurgarDoTitular(ctx context.Context, usuarioID uuid.UUI
 		n++
 	}
 	return n, nil
+}
+
+// ErrMidiaReferencia: midia citada por um registro nao existe, nao esta
+// ativa ou pertence a outro dono/contexto.
+var ErrMidiaReferencia = errors.New("midia invalida para este registro")
+
+// ValidarMidias confere que cada id e uma midia ativa do contexto e do alvo
+// informados (lote ou granja; perfil = do proprio usuario). Quem guarda a foto
+// guarda o midia_id, nunca a URL pre-assinada (que expira).
+func ValidarMidias(ctx context.Context, db *gorm.DB, ids []uuid.UUID, alvo AlvoMidia, usuarioID uuid.UUID, contexto string) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	uniq := map[uuid.UUID]bool{}
+	for _, id := range ids {
+		uniq[id] = true
+	}
+	q := db.WithContext(ctx).Model(&model.Midia{}).Where("id IN ? AND contexto = ? AND status = 'ativo'", ids, contexto)
+	switch {
+	case alvo.LoteID != nil:
+		q = q.Where("lote_id = ?", *alvo.LoteID)
+	case alvo.GranjaID != nil:
+		q = q.Where("granja_id = ?", *alvo.GranjaID)
+	default:
+		q = q.Where("usuario_id = ? AND lote_id IS NULL AND granja_id IS NULL", usuarioID)
+	}
+	var n int64
+	if err := q.Count(&n).Error; err != nil {
+		return err
+	}
+	if int(n) != len(uniq) {
+		return ErrMidiaReferencia
+	}
+	return nil
+}
+
+// Validar e ValidarMidias com o banco do servico.
+func (s *MidiaService) Validar(ctx context.Context, ids []uuid.UUID, alvo AlvoMidia, usuarioID uuid.UUID, contexto string) error {
+	return ValidarMidias(ctx, s.db, ids, alvo, usuarioID, contexto)
 }

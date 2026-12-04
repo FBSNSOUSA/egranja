@@ -12,7 +12,9 @@ import (
 	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
+	"github.com/FBSNSOUSA/egranja/backend/internal/service"
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"github.com/go-playground/validator/v10"
 )
 
@@ -22,6 +24,38 @@ type ChecklistHandler struct {
 	loteRepo      *repository.LoteRepository
 	validate      *validator.Validate
 	logger        *slog.Logger
+	midias        *service.MidiaService // valida o midia_id das fotos (000301)
+}
+
+// WithMidias liga a validacao das fotos dos itens.
+func (h *ChecklistHandler) WithMidias(m *service.MidiaService) *ChecklistHandler {
+	h.midias = m
+	return h
+}
+
+// validarFotos confere que cada midia_id e uma foto ativa do checklist deste lote.
+func (h *ChecklistHandler) validarFotos(c *gin.Context, loteID uuid.UUID, itens []dto.ChecklistItemDTO) bool {
+	var ids []uuid.UUID
+	for _, it := range itens {
+		if it.MidiaID != nil {
+			ids = append(ids, *it.MidiaID)
+		}
+	}
+	if h.midias == nil || len(ids) == 0 {
+		return true
+	}
+	err := h.midias.Validar(c.Request.Context(), ids, service.AlvoMidia{LoteID: &loteID}, uuid.Nil, service.ContextoChecklist)
+	switch {
+	case errors.Is(err, service.ErrMidiaReferencia):
+		dto.RespondError(c, http.StatusUnprocessableEntity, dto.CodeValidation, "Foto invalida: envie a foto com contexto checklist neste lote.",
+			dto.ErrorDetail{Field: "itens.midia_id", Message: "midia invalida"})
+		return false
+	case err != nil:
+		h.logger.Error("erro ao validar fotos do checklist", slog.Any("error", err))
+		dto.RespondInternalError(c, "Erro ao salvar o checklist.")
+		return false
+	}
+	return true
 }
 
 // NewChecklistHandler cria uma nova instancia de ChecklistHandler.
@@ -134,6 +168,9 @@ func (h *ChecklistHandler) Create(c *gin.Context) {
 		return
 	}
 
+	if !h.validarFotos(c, lote.ID, req.Itens) {
+		return
+	}
 	// Converter itens para ChecklistItem
 	var items []model.ChecklistItem
 	for _, item := range req.Itens {
@@ -141,7 +178,7 @@ func (h *ChecklistHandler) Create(c *gin.Context) {
 			Descricao:  item.Descricao,
 			Completado: item.Completado,
 			Observacao: item.Observacao,
-			FotoURL:    item.FotoURL,
+			MidiaID:    item.MidiaID,
 		})
 	}
 
@@ -268,6 +305,9 @@ func (h *ChecklistHandler) UpdateByData(c *gin.Context) {
 		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Corpo da requisicao invalido.")
 		return
 	}
+	if !h.validarFotos(c, lote.ID, req.Itens) {
+		return
+	}
 
 	var items []model.ChecklistItem
 	allComplete := true
@@ -276,7 +316,7 @@ func (h *ChecklistHandler) UpdateByData(c *gin.Context) {
 			Descricao:  item.Descricao,
 			Completado: item.Completado,
 			Observacao: item.Observacao,
-			FotoURL:    item.FotoURL,
+			MidiaID:    item.MidiaID,
 		})
 		if !item.Completado {
 			allComplete = false

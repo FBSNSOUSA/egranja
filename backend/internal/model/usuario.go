@@ -17,6 +17,7 @@ type Usuario struct {
 	Email          string     `gorm:"type:varchar(200)" json:"email"`
 	Telefone       string     `gorm:"type:varchar(20)" json:"telefone"`
 	FotoURL        string     `gorm:"type:varchar(500)" json:"foto_url"`
+	FotoMidiaID    *uuid.UUID `gorm:"type:uuid" json:"foto_midia_id,omitempty"` // foto de perfil (midia contexto perfil)
 	Tipo           string     `gorm:"type:varchar(20);not null;default:'produtor'" json:"tipo" validate:"required,oneof=admin produtor tecnico"`
 	Ativo          bool       `gorm:"not null;default:true" json:"ativo"`
 	ResetTokenHash string     `gorm:"type:varchar(64);column:reset_token_hash" json:"-"`
