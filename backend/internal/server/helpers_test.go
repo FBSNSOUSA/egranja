@@ -63,6 +63,11 @@ func testConfig() *config.Config {
 }
 
 func newEnv(t *testing.T, mutate ...func(*config.Config)) *env {
+	return newEnvWith(t, nil, mutate...)
+}
+
+// newEnvWith aceita opcoes do servidor (storage e notificacoes falsos, P2-C).
+func newEnvWith(t *testing.T, opts []Option, mutate ...func(*config.Config)) *env {
 	t.Helper()
 	db, _ := testutil.NewDB(t)
 	res, err := seed.Run(context.Background(), db, seed.Options{BcryptCost: bcrypt.MinCost})
@@ -72,7 +77,7 @@ func newEnv(t *testing.T, mutate ...func(*config.Config)) *env {
 	for _, m := range mutate {
 		m(cfg)
 	}
-	srv, err := New(cfg, db, logging.Discard())
+	srv, err := New(cfg, db, logging.Discard(), opts...)
 	require.NoError(t, err)
 	t.Cleanup(srv.StopBackground)
 

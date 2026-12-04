@@ -96,8 +96,12 @@ type Config struct {
 	// Clima (Open-Meteo, D44; usado pelo P2-C/P3-A)
 	OpenMeteoBaseURL string
 
-	// Firebase (sera removido pelo P2-C, D42)
-	FirebaseCredentialsFile string
+	// URL publica do app (links de notificacao e de redefinicao de senha).
+	AppPublicURL string
+	// Retencao das leituras IoT brutas (D45/D63) e prazo dos uploads diretos pendentes.
+	IoTRetencao      time.Duration
+	MidiaPendenteTTL time.Duration
+
 
 	// Gemini (IA)
 	GeminiAPIKey             string
@@ -187,13 +191,15 @@ func Load() *Config {
 
 		OpenMeteoBaseURL: getEnv("OPEN_METEO_BASE_URL", "https://api.open-meteo.com"),
 
-		FirebaseCredentialsFile: getEnv("FIREBASE_CREDENTIALS_FILE", ""),
+		AppPublicURL:    os.Getenv("APP_PUBLIC_URL"),
+		IoTRetencao:     parseDuration("IOT_RETENCAO", 180*24*time.Hour),
+		MidiaPendenteTTL: parseDuration("MIDIA_PENDENTE_TTL", 24*time.Hour),
 
 		GeminiAPIKey:             getEnv("GEMINI_API_KEY", ""),
 		GeminiModel:              getEnv("GEMINI_MODEL", "gemini-2.0-flash"),
 		GeminiMaxCallsPerUserDay: getEnvInt("GEMINI_MAX_CALLS_PER_USER_DAY", 100),
 
-		MQTTBrokerURL:   getEnv("MQTT_BROKER_URL", "tcp://localhost:1883"),
+		MQTTBrokerURL:   os.Getenv("MQTT_BROKER_URL"),
 		MQTTUsername:    getEnv("MQTT_USERNAME", ""),
 		MQTTPassword:    getEnv("MQTT_PASSWORD", ""),
 		MQTTTopicPrefix: getEnv("MQTT_TOPIC_PREFIX", "egranja/"),
