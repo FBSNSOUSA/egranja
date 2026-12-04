@@ -7,16 +7,20 @@ import (
 	"gorm.io/gorm"
 )
 
-// WhatsappSendHistory representa o historico de envios de mensagens via WhatsApp.
+// WhatsappSendHistory registra um compartilhamento manual pelo deep link
+// (status 'compartilhado', WA-001). Envios da Cloud API ficam no outbox.
 type WhatsappSendHistory struct {
-	ID                   uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	WhatsappRecipientID  uuid.UUID  `gorm:"type:uuid;not null;index:idx_wsh_recipient" json:"whatsapp_recipient_id" validate:"required"`
-	PesagemID            *uuid.UUID `gorm:"type:uuid" json:"pesagem_id,omitempty"`
-	MortalidadeID        *uuid.UUID `gorm:"type:uuid" json:"mortalidade_id,omitempty"`
-	Mensagem             string     `gorm:"type:text;not null" json:"mensagem" validate:"required"`
-	Status               string     `gorm:"type:varchar(20);not null" json:"status" validate:"required,oneof=enviado falha"`
-	TipoEnvio            string     `gorm:"type:varchar(30);not null" json:"tipo_envio" validate:"required,oneof=pesagem mortalidade resumo_diario fechamento"`
-	CreatedAt            time.Time  `gorm:"not null;default:now()" json:"created_at"`
+	ID                  uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	WhatsappRecipientID uuid.UUID  `gorm:"type:uuid;not null;index:idx_wsh_recipient" json:"whatsapp_recipient_id"`
+	LoteID              *uuid.UUID `gorm:"type:uuid" json:"lote_id,omitempty"`
+	UsuarioID           *uuid.UUID `gorm:"type:uuid" json:"usuario_id,omitempty"`
+	Numero              *string    `gorm:"type:varchar(20)" json:"numero,omitempty"`
+	PesagemID           *uuid.UUID `gorm:"type:uuid" json:"pesagem_id,omitempty"`
+	MortalidadeID       *uuid.UUID `gorm:"type:uuid" json:"mortalidade_id,omitempty"`
+	Mensagem            string     `gorm:"type:text;not null" json:"mensagem"`
+	Status              string     `gorm:"type:varchar(20);not null" json:"status"`
+	TipoEnvio           string     `gorm:"type:varchar(30);not null" json:"tipo_envio"`
+	CreatedAt           time.Time  `gorm:"not null;default:now()" json:"created_at"`
 
 	// Relacionamentos
 	WhatsappRecipient WhatsappRecipient `gorm:"foreignKey:WhatsappRecipientID" json:"-"`

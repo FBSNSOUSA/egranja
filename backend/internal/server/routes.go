@@ -32,7 +32,8 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 		r.lote, r.mortalidade, r.pesagem, r.water, r.feed,
 		r.checklist, indicadoresService, r.usuario, log,
 	)
-	s.buildIA(indicadoresService) // P2-D: registro de provedores de IA (ia.go)
+	s.buildIA(indicadoresService)       // P2-D: registro de provedores de IA (ia.go)
+	s.buildWhatsapp(indicadoresService) // P2-D: WhatsApp (whatsapp.go)
 	s.clima = service.NewClimaService(r.clima, log)
 
 	az := authz.New(s.db)
@@ -54,7 +55,6 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	indH := handler.NewIndicadoresHandler(indicadoresService, r.lote, log)
 	checkH := handler.NewChecklistHandler(r.checklist, r.lote, log)
 	msgH := handler.NewMensagemHandler(r.mensagem, r.lote, log).WithAuthz(az)
-	waH := handler.NewWhatsappHandler(r.whatsapp, r.lote, log)
 	benchH := handler.NewBenchmarkHandler(log)
 	sanH := handler.NewSanidadeHandler(r.vacinacao, r.medicamento, r.visitante, r.granja, r.lote, r.colaborador, blockchainService, log)
 	finH := handler.NewFinanceiroHandler(r.custo, r.remuneracao, r.lote, log)
@@ -192,10 +192,7 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	l.POST("/mensagens", loteC, msgH.Create)
 	l.POST("/visitas", loteC, msgH.CriarVisita)
 	l.GET("/alertas", loteR, alertaH.ListByLote)
-	l.GET("/whatsapp_recipients", loteR, waH.ListRecipients)
-	l.POST("/whatsapp_recipients", loteW, waH.CreateRecipient)
-	l.DELETE("/whatsapp_recipients/:rid", loteW, waH.DeleteRecipient)
-	l.POST("/enviar_whatsapp", loteW, waH.EnviarWhatsapp)
+	s.whatsappRoutes(router, p, adm, l, loteR, loteW) // P2-D (whatsapp.go)
 	l.GET("/vacinacoes", loteR, sanH.ListVacinacoes)
 	l.POST("/vacinacoes", loteW, sanH.CreateVacinacao)
 	l.GET("/medicamentos", loteR, sanH.ListMedicamentos)

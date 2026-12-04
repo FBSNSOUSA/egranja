@@ -18,7 +18,7 @@ var todosModels = []interface{}{
 	&model.Galpao{}, &model.Lote{}, &model.Pesagem{}, &model.PesagemItem{}, &model.Mortalidade{},
 	&model.TipoRacao{}, &model.FeedReceipt{}, &model.FeedConsumption{}, &model.WaterConsumption{},
 	&model.RegistroAmbiental{}, &model.Checklist{}, &model.Mensagem{}, &model.WhatsappRecipient{},
-	&model.WhatsappSendHistory{}, &model.BenchmarkLinhagem{}, &model.Vacinacao{}, &model.Medicamento{},
+	&model.WhatsappSendHistory{}, &model.WhatsappOutbox{},&model.BenchmarkLinhagem{}, &model.Vacinacao{}, &model.Medicamento{},
 	&model.Visitante{}, &model.CustoLote{}, &model.Remuneracao{}, &model.IotReading{},
 	&model.RastreabilidadeChain{}, &model.IAInteracao{}, &model.PrevisaoTempo{}, &model.RefreshToken{},
 }

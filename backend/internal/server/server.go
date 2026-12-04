@@ -34,6 +34,7 @@ type Server struct {
 	ia        *service.IAService
 	aiRouter  *ai.Router
 	aiAdmin   *ai.Admin
+	wa        *service.WhatsappService
 	scheduler *service.SchedulerService
 	mqtt      *service.MQTTService
 }
@@ -118,6 +119,7 @@ func (s *Server) StartBackground() {
 	s.mqtt = service.NewMQTTService(s.cfg.MQTTBrokerURL, s.cfg.MQTTUsername, s.cfg.MQTTPassword, s.cfg.MQTTTopicPrefix, r.iot, s.logger)
 	s.scheduler = service.NewSchedulerService(s.clima, s.ia, r.galpao, r.lote, r.granja, s.logger)
 	s.scheduler.Start()
+	s.wa.Start() // P2-D: worker do outbox/webhook (so com a Cloud API ligada)
 }
 
 // StopBackground encerra, nesta ordem, o hub WS, o scheduler, o MQTT, a IA e
@@ -132,6 +134,9 @@ func (s *Server) StopBackground() {
 	}
 	if s.ia != nil {
 		s.ia.Close()
+	}
+	if s.wa != nil {
+		s.wa.Stop()
 	}
 	for _, l := range s.limiters {
 		l.Stop()
