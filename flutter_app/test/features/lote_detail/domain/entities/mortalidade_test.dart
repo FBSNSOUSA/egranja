@@ -42,7 +42,7 @@ void main() {
       expect(mortalidade.observacao, isNull);
     });
 
-    test('fromJson causa nula usa default indefinida (D25)', () {
+    test('fromJson causa nula usa default Indefinida (D25)', () {
       final json = {
         'id': 'mort-3',
         'lote_id': 'lote-1',
@@ -54,7 +54,7 @@ void main() {
 
       final mortalidade = Mortalidade.fromJson(json);
 
-      expect(mortalidade.causa, 'indefinida');
+      expect(mortalidade.causa, 'Indefinida');
     });
 
     test('toJson retorna mapa correto', () {

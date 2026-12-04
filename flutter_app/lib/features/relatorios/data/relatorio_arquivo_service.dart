@@ -74,6 +74,14 @@ class RelatorioArquivoService {
         'application/pdf',
       );
 
+  /// PDF da GTA emitida (endpoint do P2-E).
+  Future<ArquivoRelatorio> baixarGtaPdf(String loteId, String gtaId) => _baixar(
+        '/lotes/$loteId/gta/$gtaId/pdf',
+        null,
+        'gta_${gtaId.substring(0, gtaId.length < 8 ? gtaId.length : 8)}.pdf',
+        'application/pdf',
+      );
+
   /// CSV com os dados brutos do lote.
   Future<ArquivoRelatorio> baixarCsv(String loteId) => _baixar(
         '/lotes/$loteId/exportar/csv',

@@ -51,7 +51,7 @@ class FinalizarLotePayload {
       'peso_entregue_g': pesoEntregueG,
       if (sobraRacaoKg != null) 'sobra_racao_kg': sobraRacaoKg,
       if (transferirSobra) 'transferir_sobra': true,
-      if (carenciaJustificativa != null) 'carencia_justificativa': carenciaJustificativa,
+      if (carenciaJustificativa != null) 'justificativa_carencia': carenciaJustificativa,
     };
   }
 }

@@ -6,7 +6,6 @@ import 'package:egranja_flutter/core/router/route_names.dart';
 import 'package:egranja_flutter/core/widgets/empty_state.dart';
 import 'package:egranja_flutter/core/widgets/loading_skeleton.dart';
 import 'package:egranja_flutter/core/widgets/error_widget.dart';
-import 'package:egranja_flutter/features/lote_detail/domain/entities/causa_mortalidade.dart';
 import 'package:egranja_flutter/features/lote_detail/domain/entities/mortalidade.dart';
 import '../../providers/mortalidade_provider.dart';
 
@@ -172,7 +171,7 @@ class _MortalidadeCard extends StatelessWidget {
             // Causa
             Chip(
               label: Text(
-                nomeDaCausa(mortalidade.causa),
+                mortalidade.causa,
                 style: theme.textTheme.labelSmall,
               ),
               padding: EdgeInsets.zero,

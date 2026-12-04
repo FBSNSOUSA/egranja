@@ -272,8 +272,8 @@ List<String> medicamentosEmCarencia(Map<String, dynamic> details) {
   return [
     for (final m in meds)
       if (m is Map<String, dynamic>)
-        m['liberacao'] is String && (m['liberacao'] as String).length >= 10
-            ? '${m['medicamento']} (liberação ${_dataBr(m['liberacao'] as String)})'
+        m['liberacao_em'] is String && (m['liberacao_em'] as String).length >= 10
+            ? '${m['medicamento']} (liberação ${_dataBr(m['liberacao_em'] as String)})'
             : '${m['medicamento']} (em tratamento)',
   ];
 }
