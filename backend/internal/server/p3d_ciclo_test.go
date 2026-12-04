@@ -5,8 +5,33 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
+
+// I1 no sync: o lote criado offline segue a mesma regra do vazio sanitario.
+func TestCicloVazioNoSyncDeLote(t *testing.T) {
+	e := newEnv(t)
+	dia := func(d int) string { return time.Now().AddDate(0, 0, d).Format("2006-01-02") }
+	created(t, e.do("POST", "/api/v1/galpoes/"+s(e.seed.GalpaoA2)+"/ciclo/etapas", atorA,
+		map[string]interface{}{"etapa": "desinfeccao", "data": dia(-1)}))
+	payload := func(extra map[string]interface{}) map[string]interface{} {
+		m := map[string]interface{}{"galpao_id": s(e.seed.GalpaoA2), "data_alojamento": dia(0), "data_prevista_abate": dia(42),
+			"quantidade": 800, "tipo": "Misto"}
+		for k, v := range extra {
+			m[k] = v
+		}
+		return m
+	}
+	dev := uuid.New()
+	r := e.push(atorA, dev, op("lote", "upsert", uuid.New(), payload(nil)))
+	assert.Equal(t, "rejected", r[0].Status)
+	require.NotNil(t, r[0].Error)
+	assert.Equal(t, "VAZIO_SANITARIO_EM_ANDAMENTO", r[0].Error.Code)
+	r = e.push(atorA, dev, op("lote", "upsert", uuid.New(), payload(map[string]interface{}{"vazio_justificativa": "Laudo liberando o galpao."})))
+	assert.Equal(t, "applied", r[0].Status, "%v", r[0].Error)
+}
 
 // I1: ciclo do galpao e vazio sanitario (galpao A2 tem o lote final do seed).
 func TestCicloGalpaoVazioSanitario(t *testing.T) {
