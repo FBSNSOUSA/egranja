@@ -24,6 +24,7 @@ type PesagemHandler struct {
 	blockchain  *service.BlockchainService
 	validate    *validator.Validate
 	logger      *slog.Logger
+	dominio     *service.IndicadoresService
 }
 
 // NewPesagemHandler cria uma nova instancia de PesagemHandler.
@@ -71,7 +72,7 @@ func (h *PesagemHandler) List(c *gin.Context) {
 
 	var response []dto.PesagemResponse
 	for _, p := range pesagens {
-		response = append(response, buildPesagemResponse(&p))
+		response = append(response, buildPesagemResponse(lote, &p))
 	}
 
 	meta := dto.NewPaginationMeta(page, perPage, total)
@@ -131,28 +132,20 @@ func (h *PesagemHandler) Create(c *gin.Context) {
 		return
 	}
 
-	// Calcular totais a partir dos items
-	var quantidadeTotal int
-	var pesoTotal float64
-	var items []model.PesagemItem
-
-	for _, item := range req.Items {
-		quantidadeTotal += item.Quantidade
-		pesoTotal += item.Peso
-		items = append(items, model.PesagemItem{
-			Quantidade: item.Quantidade,
-			Peso:       item.Peso,
-		})
+	if !validarRegistro(c, h.dominio, lote, data, h.logger) {
+		return
 	}
 
-	pesagem := model.Pesagem{
-		LoteID:          lote.ID,
-		Data:            data,
-		QuantidadeTotal: quantidadeTotal,
-		PesoTotal:       pesoTotal,
-		Items:           items,
+	// D24: ave a ave (CV e uniformidade) ou em grupo; pesos em gramas.
+	montada, err := service.MontarPesagem(lote.ID, data, req)
+	if err != nil {
+		if !respondErroDominio(c, err) {
+			dto.RespondInternalError(c, "Erro ao montar a pesagem.")
+		}
+		return
 	}
-	pesagem.CalculaPesoMedio()
+	pesagem := *montada
+	quantidadeTotal, pesoTotal := pesagem.QuantidadeTotal, pesagem.PesoTotal
 
 	if err := h.pesagemRepo.Create(&pesagem); err != nil {
 		h.logger.Error("Erro ao criar pesagem", slog.Any("error", err))
@@ -163,14 +156,15 @@ func (h *PesagemHandler) Create(c *gin.Context) {
 	// Registrar na cadeia de rastreabilidade
 	if h.blockchain != nil {
 		_ = h.blockchain.RegistrarEvento(lote.ID, "pesagem", map[string]interface{}{
-			"data":       data.Format("2006-01-02"),
-			"quantidade": quantidadeTotal,
-			"peso_total": pesoTotal,
-			"peso_medio": pesagem.PesoMedio,
+			"data":         data.Format("2006-01-02"),
+			"quantidade":   quantidadeTotal,
+			"peso_total_g": pesoTotal,
+			"peso_medio_g": pesagem.PesoMedio,
+			"metodo":       pesagem.Metodo,
 		})
 	}
 
-	resp := buildPesagemResponse(&pesagem)
+	resp := buildPesagemResponse(lote, &pesagem)
 	dto.RespondSuccess(c, http.StatusCreated, resp)
 }
 
@@ -213,18 +207,25 @@ func (h *PesagemHandler) Get(c *gin.Context) {
 		return
 	}
 
-	resp := buildPesagemResponse(pesagem)
+	resp := buildPesagemResponse(lote, pesagem)
 	dto.RespondSuccess(c, http.StatusOK, resp)
 }
 
-func buildPesagemResponse(p *model.Pesagem) dto.PesagemResponse {
+func buildPesagemResponse(lote *model.Lote, p *model.Pesagem) dto.PesagemResponse {
+	idade, padrao, desvio := service.DesvioPesagem(lote, p.Data, p.PesoMedio)
 	resp := dto.PesagemResponse{
 		ID:              p.ID,
 		LoteID:          p.LoteID,
 		Data:            p.Data,
+		IdadeDias:       idade,
+		Metodo:          p.Metodo,
 		QuantidadeTotal: p.QuantidadeTotal,
-		PesoTotal:       p.PesoTotal,
-		PesoMedio:       p.PesoMedio,
+		PesoTotalG:      p.PesoTotal,
+		PesoMedioG:      p.PesoMedio,
+		CVPct:           p.CVPct,
+		UniformidadePct: p.UniformidadePct,
+		PesoPadraoG:     padrao,
+		DesvioPct:       desvio,
 		CreatedAt:       p.CreatedAt,
 	}
 
@@ -232,8 +233,8 @@ func buildPesagemResponse(p *model.Pesagem) dto.PesagemResponse {
 		resp.Items = append(resp.Items, dto.PesagemItemResponse{
 			ID:         item.ID,
 			Quantidade: item.Quantidade,
-			Peso:       item.Peso,
-			PesoMedio:  item.PesoMedio,
+			PesoG:      item.Peso,
+			PesoMedioG: item.PesoMedio,
 		})
 	}
 
