@@ -93,15 +93,35 @@ export class App {
     return roles.map((r) => this.page.getByRole(r, { name: nome })).reduce((a, b) => a.or(b)).first();
   }
 
-  /** Toca num botao, aba, opcao ou chave pelo nome acessivel. */
-  async tocar(nome: string | RegExp, opts: { esperar?: number } = {}) {
-    const el = this.alvo(nome);
-    await expect(el, `controle "${nome}"`).toBeAttached({ timeout: 20_000 });
+  /**
+   * Toca num botao, aba, opcao ou chave pelo nome acessivel.
+   * modo "centro" (padrao): clique de mouse no centro da caixa semantica;
+   * modo "esquerda": perto da borda esquerda (tile desenhado so numa parte da linha);
+   * modo "semantico": acao de toque da arvore de acessibilidade, sem depender da
+   * geometria (caixa mesclada maior que o botao desenhado).
+   */
+  async tocar(nome: string | RegExp, opts: { esperar?: number; modo?: 'centro' | 'esquerda' | 'semantico' } = {}) {
+    let el = this.alvo(nome);
     try {
-      await el.click({ timeout: 3_000 });
-    } catch {
-      // fora da area visivel (lista rolavel): o clique semantico dispara o toque do Flutter
+      await expect(el, `controle "${nome}"`).toBeAttached({ timeout: 12_000 });
+    } catch (e) {
+      // nem todo toque expoe papel de botao: ultimo recurso, o texto visivel
+      const porTexto = this.page.locator('flt-semantics-host').getByText(nome).first();
+      if (!(await porTexto.count())) throw e;
+      el = porTexto;
+    }
+    const modo = opts.modo ?? 'centro';
+    if (modo === 'semantico') {
       await el.dispatchEvent('click');
+    } else {
+      try {
+        const box = await el.boundingBox();
+        const pos = modo === 'esquerda' && box ? { x: Math.min(30, box.width / 2), y: box.height / 2 } : undefined;
+        await el.click({ timeout: 3_000, position: pos });
+      } catch {
+        // fora da area visivel (lista rolavel): o clique semantico dispara o toque do Flutter
+        await el.dispatchEvent('click');
+      }
     }
     await this.page.waitForTimeout(opts.esperar ?? 600);
   }

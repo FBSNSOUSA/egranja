@@ -67,9 +67,12 @@ test.describe('Clima e mapas', () => {
     await app.foto('mapa-tempo-camadas');
     await app.voltar().catch(() => {});
     await app.abrir('/clima/mapa', /OpenStreetMap/);
-    await app.tocar('Animar', { esperar: 1500 });
     await app.tocar('Centralizar na granja', { esperar: 1500 });
     await app.foto('mapa-tempo');
+    // a animacao da linha do tempo ocupa a thread: por ultimo, e para de novo em seguida
+    await app.tocar('Animar', { esperar: 2500 });
+    await app.foto('mapa-tempo-animando');
+    await app.tocar(/Pausar|Animar/, { esperar: 500, modo: 'semantico' }).catch(() => {});
   });
 
   test('mapa de galpões mostra os galpões da granja', async ({ entrar }) => {
@@ -113,6 +116,8 @@ test.describe('IoT', () => {
     expect([401, 403]).toContain(outro.status);
     page.on('response', async (r) => { if (r.url().includes('/iot/')) console.log('IOT', r.status(), r.url().replace(/^.*api.v1/, ''), (await r.text().catch(() => '')).slice(0, 200)); });
     await app.abrir('/iot');
+    await app.page.waitForTimeout(8000);
+    await app.foto('iot-sensores-depois-de-8s');
     await app.ver(/Temperatura|29/, 30_000);
     await app.foto('iot-sensores');
     await app.abrir('/iot/historico', /Temp/);

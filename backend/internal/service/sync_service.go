@@ -191,7 +191,7 @@ type ApplyCtx struct {
 	Galpao   *model.Galpao // pai autorizado, quando a entidade e filha de galpao
 	Lote     *model.Lote   // pai autorizado, quando a entidade e filha de lote
 	Payload  json.RawMessage
-	UserID   uuid.UUID // usuario que enviou a operacao
+	UserID   uuid.UUID      // usuario que enviou a operacao
 	Decision authz.Decision // papel do usuario na granja (preenchido pela autorizacao)
 
 	validate *validator.Validate

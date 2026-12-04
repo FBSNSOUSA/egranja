@@ -74,10 +74,22 @@ test.describe('Registro diário completo', () => {
 
     // pesagem ave a ave
     await app.abrir(`/lotes/${lote.id}/pesagem`, 'Pesagem ave a ave');
+    // pesagem rapida: digita e Enter; confere o contador e repete se a ave nao entrou
+    const campoAve = app.campo('Peso da ave');
+    let n = 0;
     for (const peso of ['450', '470', '455', '480', '460']) {
-      await app.digitar('Peso da ave', peso);
-      await app.page.keyboard.press('Enter'); // Enter no campo adiciona a ave (onSubmitted)
-      await app.page.waitForTimeout(500);
+      for (let tentativa = 0; tentativa < 4; tentativa++) {
+        await campoAve.focus();
+        await app.page.waitForTimeout(500);
+        await app.page.keyboard.press('Control+A');
+        await app.page.keyboard.type(peso, { delay: 25 });
+        await app.page.keyboard.press('Enter');
+        await app.page.waitForTimeout(1000);
+        const lido = (await app.todoTexto()).match(/(\d+) aves? pesadas?/);
+        if (lido && Number(lido[1]) === n + 1) break;
+      }
+      n += 1;
+      await app.ver(new RegExp(`${n} aves? pesadas?`));
     }
     await app.ver(/Peso Medio Total/i);
     await app.foto('pesagem-ave-a-ave');
@@ -99,6 +111,7 @@ test.describe('Registro diário completo', () => {
     await app.abrir(`/lotes/${lote.id}/recebimento`, 'Salvar Recebimento');
     await app.digitar('Quantidade', '12000');
     await app.escolher('Tipo de Racao', /Inicial/);
+    await app.escolher('Origem', /Compra/);
     await app.digitar('Fornecedor', 'Cooperativa E2E');
     await app.foto('recebimento-racao');
     await app.tocar('Salvar Recebimento', { esperar: 3000 });

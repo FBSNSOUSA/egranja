@@ -150,7 +150,7 @@ func TestAnomalias_MortalidadeCriticaAcimaDe05PorCento(t *testing.T) {
 }
 
 func TestAnomalias_MortalidadeAtencaoEMortalidadeNormal(t *testing.T) {
-	d := lote20() // semana 3: limite semanal aceitavel pequeno
+	d := lote20()                                      // semana 3: limite semanal aceitavel pequeno
 	d.Baixas = []BaixaDia{{Data: dia(20), Mortes: 60}} // 0,30%/dia, > 2x o normal da semana
 	got := DetectarAnomalias(d)
 	require.Len(t, got, 1)

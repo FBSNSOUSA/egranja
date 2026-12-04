@@ -35,7 +35,7 @@ test.describe('WhatsApp (deep link) e relatório PDF', () => {
     await app.foto('fechamento-gerado');
     await app.naoVer(/Erro ao gerar|Algo deu errado/);
     if (dl) expect((await dl.suggestedFilename()).toLowerCase()).toContain('pdf');
-    const r = await api.raw('GET', `/lotes/${seed.loteFinalA.id}/relatorio/fechamento`);
+    const r = await api.raw('GET', `/lotes/${seed.loteFinalA.id}/relatorio/fechamento?format=pdf`);
     expect(r.status).toBe(200);
     expect(Buffer.from(await r.arrayBuffer()).subarray(0, 4).toString()).toBe('%PDF');
   });
@@ -164,7 +164,7 @@ test.describe('Perfis na interface', () => {
     const { app } = await entrar('tecnico');
     await app.abrir('/', /Carlos/);
     await app.tocar('Abrir menu de navegação', { esperar: 1200 });
-    await app.ver(/Painel Tecnico/);
+    await app.ver(/painel tecnico/i);
     expect(await app.temControle('Novo Lote')).toBeFalsy();
     await app.foto('menu-tecnico');
   });

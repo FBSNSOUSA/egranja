@@ -11,10 +11,10 @@ test.describe('Modo terminal (tablet) com PIN', () => {
     await app.tocar('Cadastrar tablet', { esperar: 3000 });
     await app.foto('terminal-operadores');
     await app.ver(/Pedro Operador/);
-    await app.tocar(/Pedro Operador/, { esperar: 1200 });
-    for (const d of OPERADOR_PIN) await app.tocar(new RegExp(`^${d}$`), { esperar: 250 });
+    await app.tocar(/Pedro Operador/, { esperar: 1500, modo: 'esquerda' });
+    for (const d of OPERADOR_PIN) await app.tocar(new RegExp(`^${d}( ${d})?$`), { esperar: 250 });
     await app.foto('terminal-pin-digitado');
-    if (await app.temControle(/^(Entrar|Confirmar|OK)$/)) await app.tocar(/^(Entrar|Confirmar|OK)$/, { esperar: 3000 });
+    await app.tocar(/^Entrar$/, { esperar: 3500 });
     await app.ver(/Aviario 1/, 20_000);
     await app.foto('terminal-registro');
 
@@ -58,7 +58,9 @@ test.describe('Modo terminal (tablet) com PIN', () => {
     const { api } = await novoProdutor('tablet');
     const { galpao } = await montarLote(api, { dias: 6 });
     const app = await App.comSessao(page, info, api);
-    await app.abrir('/operacional/terminais', /Cadastrar tablet/);
+    await app.abrir('/operacional/terminais', /Cadastrar tablet|Selecione/);
+    await app.escolher('Galpão', /Aviario E2E/);
+    await app.ver(/Cadastrar tablet/);
     await app.digitar('Nome do tablet', 'Tablet E2E');
     await app.tocar('Cadastrar tablet', { esperar: 3000 });
     await app.foto('terminais-cadastrado');
@@ -97,11 +99,12 @@ test.describe('Privacidade (LGPD)', () => {
     expect(exp.status).toBe(200);
     expect(await exp.text()).toContain(email);
 
-    await app.tocar(/Excluir minha conta/, { esperar: 1500 });
+    await app.tocar(/^Excluir minha conta$/, { esperar: 1500 });
     await app.foto('excluir-confirmacao');
     // confirma (pede a senha, se o dialogo exigir)
-    if (await page.locator('input[aria-label*="senha" i]').count()) await app.digitar('senha', senha);
-    await app.tocar(/Excluir|Confirmar/, { esperar: 3500 });
+    await app.ver('Excluir conta?');
+    await app.digitar('Senha', senha);
+    await app.tocar('Excluir definitivamente', { esperar: 4000 });
     await app.foto('conta-excluida');
     await expect.poll(async () => Api.login(email, senha).then(() => 'ainda-entra').catch(() => 'bloqueado'), { timeout: 20_000 }).toBe('bloqueado');
   });

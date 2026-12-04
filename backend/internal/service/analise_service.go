@@ -45,12 +45,12 @@ type Explicacao struct {
 
 // PredicaoResposta e a resposta de GET /lotes/:id/predicao-peso.
 type PredicaoResposta struct {
-	LoteID    uuid.UUID     `json:"lote_id"`
-	Linhagem  string        `json:"linhagem"`
-	Predicao  *PredicaoPeso `json:"predicao,omitempty"`
-	Motivo    string        `json:"motivo,omitempty"` // preenchido quando nao ha predicao
-	Explicacao *Explicacao  `json:"explicacao,omitempty"`
-	GeradaEm  time.Time     `json:"gerada_em"`
+	LoteID     uuid.UUID     `json:"lote_id"`
+	Linhagem   string        `json:"linhagem"`
+	Predicao   *PredicaoPeso `json:"predicao,omitempty"`
+	Motivo     string        `json:"motivo,omitempty"` // preenchido quando nao ha predicao
+	Explicacao *Explicacao   `json:"explicacao,omitempty"`
+	GeradaEm   time.Time     `json:"gerada_em"`
 }
 
 // AnomaliasResposta e a resposta de GET /lotes/:id/anomalias.

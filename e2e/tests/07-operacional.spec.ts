@@ -26,7 +26,9 @@ test.describe('Operacional (produtor novo, lote próprio)', () => {
     const { api } = await novoProdutor('cloro');
     const { galpao } = await montarLote(api, { dias: 9 });
     const app = await App.comSessao(page, info, api);
-    await app.abrir('/operacional/agua', /Faixa-alvo/);
+    await app.abrir('/operacional/agua', /Selecione um galp|Faixa-alvo/);
+    await app.escolher('Galpão', /Aviario E2E/);
+    await app.ver(/Faixa-alvo/);
     await app.foto('agua-inicial');
     await app.tocar(/^Caixa$/);
     await app.digitar('Cloro medido', '2,0');
@@ -47,8 +49,10 @@ test.describe('Operacional (produtor novo, lote próprio)', () => {
     const { api } = await novoProdutor('pragas');
     const { galpao } = await montarLote(api, { dias: 9 });
     const app = await App.comSessao(page, info, api);
-    await app.abrir('/operacional/pragas', /Novo ponto/);
-    await app.tocar('Novo ponto', { esperar: 1200 });
+    await app.abrir('/operacional/pragas', /Selecione um galp|Novo ponto/);
+    await app.escolher('Galpão', /Aviario E2E/);
+    await app.ver(/Novo ponto/);
+    await app.tocar(/^Novo ponto$/, { esperar: 1200 });
     await app.foto('pragas-novo-ponto');
     await app.digitar('Nome', 'Isca 01 - porta norte');
     await app.tocar(/^(Salvar|Criar|Cadastrar)/, { esperar: 3000 });
@@ -112,7 +116,8 @@ test.describe('Operacional (produtor novo, lote próprio)', () => {
     const { granja } = await montarLote(api, { dias: 12 });
     const app = await App.comSessao(page, info, api);
     const chave = chaveNFe();
-    await app.abrir('/operacional/notas', /Importar arquivo XML/);
+    await app.abrir('/operacional/notas', /Importar arquivo XML|Selecione/);
+    await app.page.waitForTimeout(3000);
     const [chooser] = await Promise.all([
       page.waitForEvent('filechooser', { timeout: 15_000 }),
       app.tocar('Importar arquivo XML', { esperar: 300 }),
@@ -139,7 +144,7 @@ test.describe('Operacional (produtor novo, lote próprio)', () => {
 
   test('ciclo do galpão e vazio sanitário (galpão do lote finalizado do seed)', async ({ entrar }) => {
     const { app } = await entrar('produtorA');
-    await app.abrir('/operacional/ciclo', /Saída do lote/);
+    await app.abrir('/operacional/ciclo', /Selecione um galp|Saída do lote/);
     await app.escolher('Galpão', /Aviario 2/);
     await app.page.waitForTimeout(2000);
     await app.foto('ciclo-aviario-2');

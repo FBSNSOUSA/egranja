@@ -1,11 +1,12 @@
 package service
 
 import (
-	"github.com/FBSNSOUSA/egranja/backend/internal/authz"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/FBSNSOUSA/egranja/backend/internal/authz"
 	"math"
 	"sort"
 	"strings"
@@ -373,14 +374,15 @@ func upsertRecebimentoRacao(a *ApplyCtx) error {
 	}
 	tipo := p.TipoRacaoID
 	if tipo == nil && p.TipoRacaoNome != nil && strings.TrimSpace(*p.TipoRacaoNome) != "" {
+		// Row().Scan: o Scan do GORM trata uuid.UUID ([16]byte) como array de uint8 e falha.
 		var id uuid.UUID
-		res := a.Tx.Raw(`SELECT id FROM tipos_racao WHERE lower(nome) = lower(?)`, strings.TrimSpace(*p.TipoRacaoNome)).Scan(&id)
-		if res.Error != nil {
-			return res.Error
-		}
-		if res.RowsAffected == 0 {
+		err := a.Tx.Raw(`SELECT id FROM tipos_racao WHERE lower(nome) = lower(?)`, strings.TrimSpace(*p.TipoRacaoNome)).Row().Scan(&id)
+		if errors.Is(err, sql.ErrNoRows) {
 			return &opRejected{code: syncCodeValidation, message: "Tipo de racao desconhecido.",
 				details: map[string]interface{}{"tipo_racao_nome": "oneof"}}
+		}
+		if err != nil {
+			return err
 		}
 		tipo = &id
 	}
