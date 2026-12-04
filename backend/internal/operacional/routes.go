@@ -54,6 +54,13 @@ func (a *API) Rotas(p *gin.RouterGroup, log *slog.Logger) {
 	p.DELETE("/caixa/:id", caixaW, a.ExcluirCaixa)
 	p.POST("/caixa/:id/anexo", caixaW, a.AnexoCaixa)
 
+	// L6: NF-e (XML e chave de acesso)
+	notaW := az.ViaGranja(authz.Write, log, "SELECT granja_id FROM documentos_fiscais WHERE id = ? AND deleted_at IS NULL")
+	p.POST("/granjas/:id/notas/importar-xml", granjaW, a.ImportarXML)
+	p.POST("/granjas/:id/notas/por-chave", granjaW, a.PorChave)
+	p.GET("/granjas/:id/notas", granjaG, a.ListarNotas)
+	p.POST("/notas/:id/confirmar", notaW, a.ConfirmarNota)
+
 	// L4: pragas e roedores
 	pontoR := az.ViaGalpao(authz.Read, log, "SELECT galpao_id FROM pontos_controle_pragas WHERE id = ? AND deleted_at IS NULL")
 	pontoReg := az.ViaGalpao(authz.Registro, log, "SELECT galpao_id FROM pontos_controle_pragas WHERE id = ? AND deleted_at IS NULL")
