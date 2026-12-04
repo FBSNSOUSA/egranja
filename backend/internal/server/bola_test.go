@@ -71,6 +71,7 @@ var rotasLote = []rota{
 	{"POST", "/api/v1/lotes/%s/ia/consultar", "chat"},
 	{"POST", "/api/v1/lotes/%s/ia/analisar", "chat"},
 	{"GET", "/api/v1/lotes/%s/ia/historico", "read"},
+	{"GET", "/api/v1/lotes/%s/ia/status", "read"},
 	{"GET", "/api/v1/lotes/%s/rastreabilidade/completa", "read"},
 	{"GET", "/api/v1/lotes/%s/rastreabilidade/verificar", "read"},
 	{"GET", "/api/v1/lotes/%s/rastreabilidade/certificado", "read"},

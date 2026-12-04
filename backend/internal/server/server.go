@@ -6,6 +6,7 @@ package server
 import (
 	"log/slog"
 
+	"github.com/FBSNSOUSA/egranja/backend/internal/ai"
 	"github.com/FBSNSOUSA/egranja/backend/internal/auth"
 	"github.com/FBSNSOUSA/egranja/backend/internal/config"
 	"github.com/FBSNSOUSA/egranja/backend/internal/database"
@@ -31,6 +32,8 @@ type Server struct {
 	repos     repos
 	clima     *service.ClimaService
 	ia        *service.IAService
+	aiRouter  *ai.Router
+	aiAdmin   *ai.Admin
 	scheduler *service.SchedulerService
 	mqtt      *service.MQTTService
 }

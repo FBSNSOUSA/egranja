@@ -99,10 +99,25 @@ type Config struct {
 	// Firebase (sera removido pelo P2-C, D42)
 	FirebaseCredentialsFile string
 
-	// Gemini (IA)
-	GeminiAPIKey             string
-	GeminiModel              string
-	GeminiMaxCallsPerUserDay int
+	// Registro de Provedores de IA (D40, P2-D). Os provedores sao cadastrados
+	// pelo admin; GEMINI_API_KEY/GEMINI_MODEL so criam um provedor no 1o boot.
+	AIMaxCallsPerUserDay  int
+	AIAllowedPrivateHosts []string
+	GeminiAPIKey          string
+	GeminiModel           string
+
+	// WhatsApp Cloud API (D43): desligado por padrao.
+	WhatsAppEnabled       bool
+	WhatsAppGraphBaseURL  string
+	WhatsAppGraphVersion  string
+	WhatsAppPhoneNumberID string
+	WhatsAppWABAID        string
+	WhatsAppAccessToken   string
+	WhatsAppAppSecret     string
+	WhatsAppVerifyToken   string
+	WhatsAppDefaultLang   string
+	WhatsAppMaxMPS        int
+	WhatsAppAppDeepLink   string
 
 	// MQTT (IoT)
 	MQTTBrokerURL   string
@@ -189,9 +204,22 @@ func Load() *Config {
 
 		FirebaseCredentialsFile: getEnv("FIREBASE_CREDENTIALS_FILE", ""),
 
-		GeminiAPIKey:             getEnv("GEMINI_API_KEY", ""),
-		GeminiModel:              getEnv("GEMINI_MODEL", "gemini-2.0-flash"),
-		GeminiMaxCallsPerUserDay: getEnvInt("GEMINI_MAX_CALLS_PER_USER_DAY", 100),
+		AIMaxCallsPerUserDay:  getEnvInt("AI_MAX_CALLS_PER_USER_DAY", 100),
+		AIAllowedPrivateHosts: getEnvList("AI_ALLOWED_PRIVATE_HOSTS"),
+		GeminiAPIKey:          getEnv("GEMINI_API_KEY", ""),
+		GeminiModel:           getEnv("GEMINI_MODEL", "gemini-2.5-flash"),
+
+		WhatsAppEnabled:       getEnvBool("WHATSAPP_ENABLED", false),
+		WhatsAppGraphBaseURL:  getEnv("WHATSAPP_GRAPH_BASE_URL", "https://graph.facebook.com"),
+		WhatsAppGraphVersion:  getEnv("WHATSAPP_GRAPH_VERSION", "v23.0"),
+		WhatsAppPhoneNumberID: os.Getenv("WHATSAPP_PHONE_NUMBER_ID"),
+		WhatsAppWABAID:        os.Getenv("WHATSAPP_WABA_ID"),
+		WhatsAppAccessToken:   os.Getenv("WHATSAPP_ACCESS_TOKEN"),
+		WhatsAppAppSecret:     os.Getenv("WHATSAPP_APP_SECRET"),
+		WhatsAppVerifyToken:   os.Getenv("WHATSAPP_VERIFY_TOKEN"),
+		WhatsAppDefaultLang:   getEnv("WHATSAPP_DEFAULT_LANG", "pt_BR"),
+		WhatsAppMaxMPS:        getEnvInt("WHATSAPP_MAX_MPS", 20),
+		WhatsAppAppDeepLink:   os.Getenv("WHATSAPP_APP_DEEP_LINK"),
 
 		MQTTBrokerURL:   getEnv("MQTT_BROKER_URL", "tcp://localhost:1883"),
 		MQTTUsername:    getEnv("MQTT_USERNAME", ""),
@@ -213,6 +241,10 @@ func Load() *Config {
 		if len(cfg.CORSOrigins) == 0 {
 			// Flutter web servido em qualquer porta local durante o desenvolvimento.
 			cfg.CORSOrigins = []string{"http://localhost:*", "http://127.0.0.1:*"}
+		}
+		if len(cfg.AIAllowedPrivateHosts) == 0 {
+			// Provedores auto-hospedados da rede de desenvolvimento (Ollama etc.).
+			cfg.AIAllowedPrivateHosts = []string{"localhost", "127.0.0.1", "ollama", "host.docker.internal"}
 		}
 		if cfg.JWTSecret == "" {
 			// Segredo aleatorio por processo: nenhum valor fixo e conhecido (SEC-003).

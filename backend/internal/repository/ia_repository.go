@@ -1,12 +1,16 @@
 package repository
 
 import (
+	"errors"
+	"time"
+
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
 
-// IARepository gerencia operacoes de persistencia de interacoes com IA.
+// IARepository gerencia o historico de interacoes com a IA. A cota diaria e
+// o custo ficam no registro de provedores (internal/ai).
 type IARepository struct {
 	db *gorm.DB
 }
@@ -27,33 +31,52 @@ func (r *IARepository) FindByLoteID(loteID uuid.UUID, page, perPage int) ([]mode
 	var total int64
 
 	query := r.db.Model(&model.IAInteracao{}).Where("lote_id = ?", loteID)
-
 	if err := query.Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
-
 	offset := (page - 1) * perPage
-	result := query.
-		Order("created_at DESC").
-		Offset(offset).
-		Limit(perPage).
-		Find(&interacoes)
-
+	result := query.Order("created_at DESC").Offset(offset).Limit(perPage).Find(&interacoes)
 	if result.Error != nil {
 		return nil, 0, result.Error
 	}
-
 	return interacoes, total, nil
 }
 
-// CountByUsuarioHoje conta quantas interacoes um usuario fez hoje.
-func (r *IARepository) CountByUsuarioHoje(usuarioID uuid.UUID) (int64, error) {
-	var count int64
-	result := r.db.Model(&model.IAInteracao{}).
-		Where("usuario_id = ? AND created_at >= CURRENT_DATE", usuarioID).
-		Count(&count)
-	if result.Error != nil {
-		return 0, result.Error
+// UltimaDoTipo devolve a interacao mais recente do tipo no lote (nil se nao houver).
+func (r *IARepository) UltimaDoTipo(loteID uuid.UUID, tipo string) (*model.IAInteracao, error) {
+	var i model.IAInteracao
+	err := r.db.Where("lote_id = ? AND tipo = ?", loteID, tipo).Order("created_at DESC").First(&i).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
 	}
-	return count, nil
+	if err != nil {
+		return nil, err
+	}
+	return &i, nil
+}
+
+// UltimoRegistroEm devolve o momento do ultimo registro zootecnico do lote
+// (invalida o cache da analise proativa).
+func (r *IARepository) UltimoRegistroEm(loteID uuid.UUID) (time.Time, error) {
+	var ts []time.Time
+	err := r.db.Raw(`SELECT GREATEST(
+		COALESCE((SELECT MAX(updated_at) FROM pesagens WHERE lote_id = ?), 'epoch'),
+		COALESCE((SELECT MAX(updated_at) FROM mortalidades WHERE lote_id = ?), 'epoch'),
+		COALESCE((SELECT MAX(created_at) FROM feed_consumptions WHERE lote_id = ?), 'epoch'),
+		COALESCE((SELECT MAX(created_at) FROM water_consumptions WHERE lote_id = ?), 'epoch'))`,
+		loteID, loteID, loteID, loteID).Scan(&ts).Error
+	if err != nil || len(ts) == 0 {
+		return time.Time{}, err
+	}
+	return ts[0], nil
+}
+
+// GranjaIDDoLote devolve a granja do lote (escopo do roteador de IA).
+func (r *IARepository) GranjaIDDoLote(loteID uuid.UUID) (*uuid.UUID, error) {
+	var ids []uuid.UUID
+	err := r.db.Raw(`SELECT g.granja_id FROM lotes l JOIN galpaos g ON g.id = l.galpao_id WHERE l.id = ?`, loteID).Scan(&ids).Error
+	if err != nil || len(ids) == 0 {
+		return nil, err
+	}
+	return &ids[0], nil
 }

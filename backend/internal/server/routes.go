@@ -32,7 +32,7 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 		r.lote, r.mortalidade, r.pesagem, r.water, r.feed,
 		r.checklist, indicadoresService, r.usuario, log,
 	)
-	s.ia = service.NewIAService(cfg.GeminiAPIKey, cfg.GeminiModel, r.ia, r.lote, log)
+	s.buildIA(indicadoresService) // P2-D: registro de provedores de IA (ia.go)
 	s.clima = service.NewClimaService(r.clima, log)
 
 	az := authz.New(s.db)
@@ -65,7 +65,6 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	tipoRacaoH := handler.NewTipoRacaoHandler(r.tipoRacao, log)
 	wsH := handler.NewWSHandler(s.Hub, r.mensagem, az, tickets, cfg.CORSOrigins, log)
 	alertaH := handler.NewAlertaHandler(alertaService, r.lote, r.colaborador, log)
-	iaH := handler.NewIAHandler(s.ia, r.ia, r.lote, r.colaborador, cfg.GeminiMaxCallsPerUserDay, log)
 	iotH := handler.NewIoTHandler(r.iot, r.galpao, r.colaborador, log)
 	climaH := handler.NewClimaHandler(s.clima, r.galpao, r.colaborador, log)
 	bcH := handler.NewBlockchainHandler(blockchainService, r.lote, r.colaborador, log)
@@ -216,9 +215,7 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	l.GET("/relatorio/conversao", loteR, relH.ConversaoAlimentar)
 	l.GET("/relatorio/consumo", loteR, relH.Consumo)
 	l.GET("/exportar/csv", loteR, relH.ExportCSV)
-	l.POST("/ia/consultar", loteC, iaH.Consultar)
-	l.POST("/ia/analisar", loteC, iaH.Analisar)
-	l.GET("/ia/historico", loteR, iaH.Historico)
+	s.iaRoutes(l, adm, loteR, loteC) // P2-D (ia.go)
 	l.GET("/rastreabilidade/completa", loteR, bcH.GetRastreabilidade)
 	l.GET("/rastreabilidade/verificar", loteR, bcH.Verificar)
 	l.GET("/rastreabilidade/certificado", loteR, bcH.Certificado)
