@@ -1,0 +1,106 @@
+import 'package:go_router/go_router.dart';
+
+import 'package:egranja_flutter/core/router/page_transitions.dart';
+import 'package:egranja_flutter/core/router/route_names.dart';
+
+import 'presentation/screens/agua_screen.dart';
+import 'presentation/screens/caixa_screen.dart';
+import 'presentation/screens/equipe_screen.dart';
+import 'presentation/screens/linha_do_tempo_screen.dart';
+import 'presentation/screens/nfe_screen.dart';
+import 'presentation/screens/pragas_screen.dart';
+import 'presentation/screens/romaneio_screen.dart';
+import 'presentation/screens/simulador_screen.dart';
+import 'presentation/screens/tarefas_screen.dart';
+
+/// Rotas do operacional (P3-D), dentro do shell autenticado.
+List<RouteBase> operacionalRoutes() => [
+      GoRoute(
+        path: '/operacional/agua',
+        name: RouteNames.agua,
+        pageBuilder: (context, state) => buildFadeSlideTransition(
+          state: state,
+          child: AguaScreen(galpaoId: state.uri.queryParameters['galpaoId']),
+        ),
+      ),
+      GoRoute(
+        path: '/operacional/pragas',
+        name: RouteNames.pragas,
+        pageBuilder: (context, state) => buildFadeSlideTransition(
+          state: state,
+          child: PragasScreen(galpaoId: state.uri.queryParameters['galpaoId']),
+        ),
+      ),
+      GoRoute(
+        path: '/operacional/tarefas',
+        name: RouteNames.tarefas,
+        pageBuilder: (context, state) => buildFadeSlideTransition(
+          state: state,
+          child: TarefasScreen(granjaId: state.uri.queryParameters['granjaId']),
+        ),
+      ),
+      GoRoute(
+        path: '/operacional/simulador',
+        name: RouteNames.simulador,
+        pageBuilder: (context, state) => buildFadeSlideTransition(
+          state: state,
+          child: SimuladorScreen(loteId: state.uri.queryParameters['loteId']),
+        ),
+      ),
+      GoRoute(
+        path: '/operacional/linha-do-tempo',
+        name: RouteNames.linhaDoTempo,
+        pageBuilder: (context, state) => buildFadeSlideTransition(
+          state: state,
+          child: LinhaDoTempoScreen(loteId: state.uri.queryParameters['loteId']),
+        ),
+      ),
+      GoRoute(
+        path: '/operacional/caixa',
+        name: RouteNames.caixa,
+        pageBuilder: (context, state) => buildFadeSlideTransition(
+          state: state,
+          child: CaixaScreen(granjaId: state.uri.queryParameters['granjaId']),
+        ),
+      ),
+      GoRoute(
+        path: '/operacional/notas',
+        name: RouteNames.notasFiscais,
+        pageBuilder: (context, state) => buildFadeSlideTransition(
+          state: state,
+          child: NfeScreen(granjaId: state.uri.queryParameters['granjaId']),
+        ),
+      ),
+      GoRoute(
+        path: '/operacional/romaneio',
+        name: RouteNames.romaneio,
+        pageBuilder: (context, state) => buildFadeSlideTransition(
+          state: state,
+          child: RomaneioScreen(loteId: state.uri.queryParameters['loteId']),
+        ),
+      ),
+      GoRoute(
+        path: '/operacional/equipe',
+        name: RouteNames.equipe,
+        pageBuilder: (context, state) => buildFadeSlideTransition(
+          state: state,
+          child: EquipeScreen(granjaId: state.uri.queryParameters['granjaId']),
+        ),
+      ),
+    ];
+
+/// Títulos da AppBar das rotas do operacional.
+String? tituloOperacional(String routeName) => switch (routeName) {
+      RouteNames.agua => "Cloro e Caixa d'Água",
+      RouteNames.pragas => 'Pragas e Roedores',
+      RouteNames.tarefas => 'Tarefas',
+      RouteNames.simulador => 'Simulador do Lote',
+      RouteNames.linhaDoTempo => 'Linha do Tempo',
+      RouteNames.caixa => 'Caixa da Propriedade',
+      RouteNames.notasFiscais => 'Notas Fiscais',
+      RouteNames.romaneio => 'Romaneio de Entrega',
+      RouteNames.equipe => 'Equipe',
+      RouteNames.cicloGalpao => 'Ciclo do Galpão',
+      RouteNames.registroVoz => 'Registro por Voz',
+      _ => null,
+    };

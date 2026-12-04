@@ -105,4 +105,19 @@ class RouteNames {
 
   // ── Produtores (visao tecnico) ──────────────────────────────────────
   static const String produtores = 'produtores';
+
+  // ── Operacional (P3-D) ────────────────────────────────────────────────
+  static const String agua = 'agua';
+  static const String pragas = 'pragas';
+  static const String tarefas = 'tarefas';
+  static const String simulador = 'simulador';
+  static const String linhaDoTempo = 'linha-do-tempo';
+  static const String caixa = 'caixa';
+  static const String notasFiscais = 'notas-fiscais';
+  static const String romaneio = 'romaneio';
+  static const String equipe = 'equipe';
+  static const String cicloGalpao = 'ciclo-galpao';
+  static const String terminal = 'terminal';
+  static const String registroVoz = 'registro-voz';
+  static const String auditoriaSanitaria = 'auditoria-sanitaria';
 }

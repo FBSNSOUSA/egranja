@@ -71,6 +71,7 @@ import '../../features/sanidade/presentation/screens/biosseguranca_screen.dart';
 import '../../features/rastreabilidade/presentation/screens/trilha_auditoria_screen.dart';
 import '../../features/privacidade/presentation/screens/privacidade_screen.dart';
 import '../../features/privacidade/presentation/screens/meus_dados_screen.dart';
+import '../../features/operacional/operacional_routes.dart';
 import '../widgets/app_shell.dart';
 import '../widgets/splash_screen.dart';
 import 'route_names.dart';
@@ -699,6 +700,9 @@ final goRouterProvider = Provider<GoRouter>((ref) {
               ),
             ),
           ),
+
+          // ── Operacional (P3-D) ────────────────────────────────────────
+          ...operacionalRoutes(),
 
           // ── Produtores (visao tecnico) ────────────────────────────────
           GoRoute(

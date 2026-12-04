@@ -276,6 +276,10 @@ class _GranjaDetailContent extends StatelessWidget {
         return 'Editor';
       case 'visualizador':
         return 'Visualizador';
+      case 'operador':
+        return 'Operador';
+      case 'tecnico':
+        return 'Tecnico';
       default:
         return permissao ?? '-';
     }
