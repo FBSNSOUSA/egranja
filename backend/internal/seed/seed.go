@@ -17,6 +17,7 @@ import (
 	"math/rand"
 	"time"
 
+	"github.com/FBSNSOUSA/egranja/backend/internal/auth"
 	"github.com/FBSNSOUSA/egranja/backend/internal/benchmark"
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
@@ -25,6 +26,7 @@ import (
 	"github.com/FBSNSOUSA/egranja/backend/internal/service"
 	"github.com/FBSNSOUSA/egranja/backend/internal/trilha"
 	"github.com/google/uuid"
+	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 )
 
@@ -44,10 +46,21 @@ var (
 	Produtor2     = Conta{"produtor (B)", "Maria Produtora", "maria.produtora@egranja.dev", "Produtor2@Dev2026", model.TipoProdutor}
 	Tecnico       = Conta{"tecnico vinculado ao produtor A", "Carlos Tecnico", "carlos.tecnico@egranja.dev", "Tecnico@Dev2026", model.TipoTecnico}
 	Visualizadora = Conta{"colaboradora visualizadora da granja do produtor A", "Ana Visualizadora", "ana.visualizadora@egranja.dev", "Visual@Dev2026", model.TipoProdutor}
+	Operador      = Conta{"operador da Granja Boa Vista (terminal com PIN)", "Pedro Operador", "pedro.operador@egranja.dev", "Operador@Dev2026", model.TipoProdutor}
+	Veterinaria   = Conta{"tecnica vinculada ao produtor A, com habilitacao de veterinario", "Dra. Vera Veterinaria", "vera.veterinaria@egranja.dev", "Vet@Dev2026", model.TipoTecnico}
+)
+
+// Terminal de desenvolvimento (tablet do Aviario 1). So para dev/E2E.
+const (
+	TerminalNome  = "Tablet Aviario 1"
+	TerminalChave = "dev-terminal-key-aviario1-0001"
+	OperadorPIN   = "2468"
 )
 
 // Todas lista as contas na ordem do documento de credenciais.
-func Todas() []Conta { return []Conta{Admin, Produtor1, Produtor2, Tecnico, Visualizadora} }
+func Todas() []Conta {
+	return []Conta{Admin, Produtor1, Produtor2, Tecnico, Visualizadora, Operador, Veterinaria}
+}
 
 // ErrJaAplicado indica que o seed ja existe no banco.
 var ErrJaAplicado = errors.New("seed de desenvolvimento ja aplicado")
@@ -128,6 +141,7 @@ func (s *seeder) run(cost int) error {
 	tel := map[string]string{
 		Produtor1.Email: "(49) 99900-0001", Produtor2.Email: "(49) 99900-0002",
 		Tecnico.Email: "(49) 99900-0003", Visualizadora.Email: "(49) 99900-0004",
+		Operador.Email: "(49) 99900-0005", Veterinaria.Email: "(49) 99900-0006",
 	}
 	for _, c := range Todas() {
 		aceite, versao := time.Now().UTC(), privacidade.VersaoAviso
@@ -145,6 +159,13 @@ func (s *seeder) run(cost int) error {
 
 	if err := s.create(&model.TecnicoProdutor{TecnicoID: tec, ProdutorID: pA}); err != nil {
 		return err
+	}
+	vet, op := s.res.Usuarios[Veterinaria.Email], s.res.Usuarios[Operador.Email]
+	if err := s.create(&model.TecnicoProdutor{TecnicoID: vet, ProdutorID: pA}); err != nil {
+		return err
+	}
+	if err := s.tx.Exec(`UPDATE usuarios SET habilitacao = 'veterinario' WHERE id = ?`, vet).Error; err != nil {
+		return fmt.Errorf("habilitacao: %w", err)
 	}
 
 	// ── Granjas e galpoes (com GPS) ─────────────────────────────────────
@@ -186,6 +207,22 @@ func (s *seeder) run(cost int) error {
 		return err
 	}
 	s.res.GalpaoA1, s.res.GalpaoA2, s.res.GalpaoB1 = a1.ID, a2.ID, b1.ID
+
+	if err := s.create(&model.GranjaColaborador{GranjaID: gA.ID, UsuarioID: op, Permissao: "operador", ConvidadoPor: pA}); err != nil {
+		return err
+	}
+	// Terminal (L7): tablet do Aviario 1 com chave fixa de dev e PIN do operador.
+	pinHash, err := bcrypt.GenerateFromPassword([]byte(OperadorPIN), cost)
+	if err != nil {
+		return err
+	}
+	if err := s.tx.Exec(`INSERT INTO terminal_dispositivos (id, granja_id, galpao_id, nome, chave_hash, criado_por) VALUES (?, ?, ?, ?, ?, ?)`,
+		uuid.New(), gA.ID, a1.ID, TerminalNome, auth.HashToken(TerminalChave), pA).Error; err != nil {
+		return fmt.Errorf("terminal: %w", err)
+	}
+	if err := s.tx.Exec(`INSERT INTO terminal_pins (granja_id, usuario_id, pin_hash) VALUES (?, ?, ?)`, gA.ID, op, string(pinHash)).Error; err != nil {
+		return fmt.Errorf("pin: %w", err)
+	}
 
 	// ── Lotes ────────────────────────────────────────────────────────────
 	const diasAtivo = 24

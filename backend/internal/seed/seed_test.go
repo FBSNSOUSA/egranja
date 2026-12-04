@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/FBSNSOUSA/egranja/backend/internal/auth"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
 	"github.com/FBSNSOUSA/egranja/backend/internal/seed"
 	"github.com/FBSNSOUSA/egranja/backend/internal/testutil"
@@ -32,6 +33,17 @@ func TestSeedCriaContasEDadosRealistas(t *testing.T) {
 		res.Usuarios[seed.Visualizadora.Email]).Count(&colabs)
 	assert.Equal(t, int64(1), vinculos, "tecnico vinculado ao produtor A")
 	assert.Equal(t, int64(1), colabs, "visualizadora na granja de A")
+
+	// Operador com PIN + tablet, e veterinaria habilitada (E2E do P4).
+	var pins, tablets int64
+	var hab *string
+	db.Table("terminal_pins").Where("usuario_id = ?", res.Usuarios[seed.Operador.Email]).Count(&pins)
+	db.Table("terminal_dispositivos").Where("chave_hash = ? AND revogado_em IS NULL", auth.HashToken(seed.TerminalChave)).Count(&tablets)
+	db.Raw("SELECT habilitacao FROM usuarios WHERE id = ?", res.Usuarios[seed.Veterinaria.Email]).Scan(&hab)
+	assert.Equal(t, int64(1), pins, "operador com PIN")
+	assert.Equal(t, int64(1), tablets, "tablet cadastrado")
+	require.NotNil(t, hab)
+	assert.Equal(t, "veterinario", *hab)
 
 	var granjas, galpoesSemGPS int64
 	db.Model(&model.Granja{}).Count(&granjas)
