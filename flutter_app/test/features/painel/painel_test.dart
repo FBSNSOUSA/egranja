@@ -32,7 +32,7 @@ Map<String, dynamic> _lote(String id, {double iep = 380, int rank = 1, String st
 Map<String, dynamic> _granja() => {
       'id': 'g1',
       'nome': 'Granja Sol',
-      'total_galpoes': 2,
+      'total_galpaos': 2,
       'total_lotes': 2,
       'total_lotes_ativos': 2,
       'total_aves': 40000,
@@ -60,7 +60,7 @@ void main() {
   test('PainelDashboard.fromJson le totais e lotes', () {
     final d = PainelDashboard.fromJson({
       'total_granjas': 1,
-      'total_galpoes': 2,
+      'total_galpaos': 2,
       'total_lotes_ativos': 2,
       'total_aves': 40000,
       'total_aves_vivas': 39400,
@@ -77,7 +77,7 @@ void main() {
   testWidgets('resumo mostra totais pt-BR com vírgula e a granja', (t) async {
     final dash = PainelDashboard.fromJson({
       'total_granjas': 1,
-      'total_galpoes': 2,
+      'total_galpaos': 2,
       'total_lotes_ativos': 2,
       'total_aves': 40000,
       'total_aves_vivas': 39400,

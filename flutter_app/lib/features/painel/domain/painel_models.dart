@@ -118,7 +118,7 @@ class PainelGranja {
         nome: j['nome'] as String? ?? '',
         latitude: _d(j['latitude']),
         longitude: _d(j['longitude']),
-        totalGalpoes: _i(j['total_galpoes']),
+        totalGalpoes: _i(j['total_galpaos'] ?? j['total_galpoes']),
         totalLotes: _i(j['total_lotes']),
         totalLotesAtivos: _i(j['total_lotes_ativos']),
         totalAves: _i(j['total_aves']),
@@ -163,7 +163,7 @@ class PainelDashboard {
 
   factory PainelDashboard.fromJson(Map<String, dynamic> j) => PainelDashboard(
         totalGranjas: _i(j['total_granjas']),
-        totalGalpoes: _i(j['total_galpoes']),
+        totalGalpoes: _i(j['total_galpaos'] ?? j['total_galpoes']),
         totalLotesAtivos: _i(j['total_lotes_ativos']),
         totalAves: _i(j['total_aves']),
         totalAvesVivas: _i(j['total_aves_vivas']),
