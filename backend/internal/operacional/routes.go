@@ -44,6 +44,16 @@ func (a *API) Rotas(p *gin.RouterGroup, log *slog.Logger) {
 	p.POST("/tarefas/:id/concluir", tarefaGranja(authz.Registro), a.ConcluirTarefaHTTP)
 	p.GET("/lotes/:id/linha-do-tempo", loteR, a.LinhaDoTempo)
 
+	// L1: caixa geral (financeiro: leitura so de gestao, escrita so de quem escreve)
+	granjaG := az.GranjaParam(authz.ReadGestao, log)
+	caixaW := az.ViaGranja(authz.Write, log, "SELECT granja_id FROM caixa_lancamentos WHERE id = ? AND deleted_at IS NULL")
+	p.GET("/granjas/:id/caixa", granjaG, a.ListarCaixa)
+	p.POST("/granjas/:id/caixa", granjaW, a.CriarCaixa)
+	p.GET("/granjas/:id/caixa/resumo", granjaG, a.ResumoCaixa)
+	p.PATCH("/caixa/:id", caixaW, a.AtualizarCaixa)
+	p.DELETE("/caixa/:id", caixaW, a.ExcluirCaixa)
+	p.POST("/caixa/:id/anexo", caixaW, a.AnexoCaixa)
+
 	// L4: pragas e roedores
 	pontoR := az.ViaGalpao(authz.Read, log, "SELECT galpao_id FROM pontos_controle_pragas WHERE id = ? AND deleted_at IS NULL")
 	pontoReg := az.ViaGalpao(authz.Registro, log, "SELECT galpao_id FROM pontos_controle_pragas WHERE id = ? AND deleted_at IS NULL")
