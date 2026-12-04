@@ -11,6 +11,7 @@ import (
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/logging"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
+	"github.com/FBSNSOUSA/egranja/backend/internal/privacidade"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
 	"github.com/FBSNSOUSA/egranja/backend/internal/seed"
 	"github.com/FBSNSOUSA/egranja/backend/internal/service"
@@ -93,14 +94,14 @@ func TestCadastroPublicoSoCriaProdutor(t *testing.T) {
 	e := newEnv(t)
 	res := e.do("POST", "/api/v1/auth/register", "", map[string]string{
 		"nome": "Falso Tecnico", "email": "Falso@X.com", "telefone": "49999990000",
-		"senha": "senha-forte-123", "tipo": "tecnico",
+		"senha": "senha-forte-123", "tipo": "tecnico", "aceite_privacidade_versao": privacidade.VersaoAviso,
 	})
 	require.Equal(t, http.StatusCreated, res.Code, string(res.Body))
 	usuario := res.data(t)["usuario"].(map[string]interface{})
 	assert.Equal(t, "produtor", usuario["tipo"])
 
 	res = e.do("POST", "/api/v1/auth/register", "", map[string]string{
-		"nome": "Outro", "email": "falso@x.com", "telefone": "49999990000", "senha": "senha-forte-123",
+		"nome": "Outro", "email": "falso@x.com", "telefone": "49999990000", "senha": "senha-forte-123", "aceite_privacidade_versao": privacidade.VersaoAviso,
 	})
 	assert.Equal(t, http.StatusConflict, res.Code, "e-mail unico sem diferenciar caixa")
 
