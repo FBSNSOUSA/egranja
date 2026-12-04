@@ -315,11 +315,12 @@ func (h *FinanceiroHandler) ResumoFinanceiro(c *gin.Context) {
 		resp.CustoPorAve = &custoPorAve
 	}
 
-	if lote.PesoTotalEntregue != nil && *lote.PesoTotalEntregue > 0 {
-		custoPorKg := custoTotal / *lote.PesoTotalEntregue
+	if lote.PesoEntregueG != nil && *lote.PesoEntregueG > 0 {
+		pesoKg := float64(*lote.PesoEntregueG) / 1000
+		custoPorKg := custoTotal / pesoKg
 		resp.CustoPorKg = &custoPorKg
 
-		margemPorKg := (receitaTotal - custoTotal) / *lote.PesoTotalEntregue
+		margemPorKg := (receitaTotal - custoTotal) / pesoKg
 		resp.MargemPorKg = &margemPorKg
 	}
 

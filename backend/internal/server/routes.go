@@ -31,6 +31,8 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	privacidadeService := privacidade.NewService(s.db, consentimentoService, log).ComMidia(s.Midias)
 	sanidadeService := sanidade.New(s.db, blockchainService, notificadorSanidade{s.Notificacoes}, log) // P2-C: central + ntfy + e-mail
 	s.sanidade, s.consentimento = sanidadeService, consentimentoService
+	// P2-A: carencia do P2-E (D26, falha fechado) e trilha na transacao do fechamento.
+	indicadoresService.WithCarencia(sanidadeService).WithTrilha(blockchainService)
 	s.retencao = privacidade.NewRetencao(s.db, politicaRetencao(cfg), log).ComMidia(s.Midias)
 	s.retencao.Registrar(expurgadorMidias(s.Midias))
 	s.retencao.Registrar(expurgadorMidiasIA(s.Midias))
@@ -57,10 +59,11 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	galpaoH := handler.NewGalpaoHandler(r.galpao, r.granja, r.colaborador, log).WithAuthz(az)
 	loteH := handler.NewLoteHandler(r.lote, r.galpao, r.granja, r.colaborador, indicadoresService, blockchainService, log).WithAuthz(az)
 	colabH := handler.NewColaboradorHandler(r.colaborador, r.granja, r.usuario, log)
-	pesagemH := handler.NewPesagemHandler(r.pesagem, r.lote, blockchainService, log)
-	mortH := handler.NewMortalidadeHandler(r.mortalidade, r.lote, blockchainService, log)
-	racaoH := handler.NewRacaoHandler(r.feed, r.lote, log)
-	aguaH := handler.NewAguaHandler(r.water, r.lote, log)
+	// P2-A: regras de dominio (DOM-016) injetadas nos handlers de registro.
+	pesagemH := handler.NewPesagemHandler(r.pesagem, r.lote, blockchainService, log).WithDominio(indicadoresService)
+	mortH := handler.NewMortalidadeHandler(r.mortalidade, r.lote, blockchainService, log).WithDominio(indicadoresService)
+	racaoH := handler.NewRacaoHandler(r.feed, r.lote, log).WithDominio(indicadoresService)
+	aguaH := handler.NewAguaHandler(r.water, r.lote, log).WithDominio(indicadoresService)
 	ambH := handler.NewAmbienciaHandler(r.ambiencia, r.lote, log)
 	indH := handler.NewIndicadoresHandler(indicadoresService, r.lote, log)
 	checkH := handler.NewChecklistHandler(r.checklist, r.lote, log)
@@ -236,6 +239,7 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	l.POST("/mensagens", loteC, msgH.Create)
 	l.POST("/visitas", loteC, msgH.CriarVisita)
 	l.GET("/alertas", loteR, alertaH.ListByLote)
+	l.GET("/alertas/historico", loteR, alertaH.Historico)
 	s.whatsappRoutes(router, p, adm, l, loteR, loteW) // P2-D (whatsapp.go)
 	l.GET("/vacinacoes", loteR, sanH.ListVacinacoes)
 	l.POST("/vacinacoes", loteW, sanH.CreateVacinacao)

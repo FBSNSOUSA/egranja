@@ -21,9 +21,13 @@ type Lote struct {
 	Status             string     `gorm:"type:varchar(20);not null;default:'ativo';index:idx_lotes_status" json:"status" validate:"oneof=ativo finalizado"`
 	DataFinalizacao    *time.Time `gorm:"type:date" json:"data_finalizacao,omitempty"`
 	AvesEntregues      *int       `gorm:"type:integer" json:"aves_entregues,omitempty"`
-	PesoTotalEntregue  *float64   `gorm:"type:numeric(12,3)" json:"peso_total_entregue,omitempty"`
+	PesoEntregueG      *int64     `gorm:"column:peso_entregue_g;type:bigint" json:"peso_entregue_g,omitempty"`
 	CreatedAt          time.Time  `gorm:"not null;default:now()" json:"created_at"`
 	UpdatedAt          time.Time  `gorm:"not null;default:now()" json:"updated_at"`
+
+	// D22 (P2-A): a sobra de racao do fechamento vai para o proximo lote do galpao.
+	SobraTransferir        bool       `gorm:"not null;default:false" json:"sobra_transferir"`
+	SobraTransferidaLoteID *uuid.UUID `gorm:"type:uuid" json:"sobra_transferida_lote_id,omitempty"`
 
 	// Relacionamentos
 	Usuario           Usuario            `gorm:"foreignKey:UsuarioID" json:"-"`
@@ -58,13 +62,21 @@ func (l *Lote) BeforeCreate(tx *gorm.DB) error {
 	return nil
 }
 
-// DiasDeVida calcula a idade do lote em dias a partir da data de alojamento.
+// DiasDeVida calcula a idade do lote no fuso padrao (D27). Quem conhece a
+// granja deve usar DiasDeVidaEm com o fuso dela (service.IndicadoresService
+// faz isso).
 func (l *Lote) DiasDeVida() int {
-	ref := time.Now()
+	return l.DiasDeVidaEm(time.Now(), LocationOrDefault(""))
+}
+
+// DiasDeVidaEm calcula a idade em dias civis no fuso loc, com o alojamento
+// como dia 0 (DOM-015). Depois de finalizado, a referencia e a finalizacao.
+func (l *Lote) DiasDeVidaEm(agora time.Time, loc *time.Location) int {
+	ref := DataCivil(agora, loc)
 	if l.DataFinalizacao != nil {
 		ref = *l.DataFinalizacao
 	}
-	return int(ref.Sub(l.DataAlojamento).Hours() / 24)
+	return DiasEntre(l.DataAlojamento, ref)
 }
 
 // IsAtivo retorna true se o lote esta ativo.

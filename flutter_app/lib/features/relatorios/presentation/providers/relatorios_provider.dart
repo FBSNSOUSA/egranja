@@ -6,6 +6,7 @@ import 'package:egranja_flutter/core/network/api_client.dart';
 import 'package:egranja_flutter/core/error/exceptions.dart';
 import 'package:egranja_flutter/core/di/providers.dart';
 import 'package:egranja_flutter/features/lote_detail/domain/entities/lote.dart';
+import 'package:egranja_flutter/features/relatorios/data/relatorio_arquivo_service.dart';
 import 'package:egranja_flutter/features/relatorios/domain/entities/lote_comparativo.dart';
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -78,9 +79,11 @@ class RelatoriosState {
 
 class RelatoriosNotifier extends StateNotifier<RelatoriosState> {
   final ApiClient _api;
+  final RelatorioArquivoService _arquivos;
 
-  RelatoriosNotifier({required ApiClient api})
+  RelatoriosNotifier({required ApiClient api, RelatorioArquivoService? arquivos})
       : _api = api,
+        _arquivos = arquivos ?? RelatorioArquivoService(api),
         super(const RelatoriosState());
 
   /// Busca todos os lotes (incluindo finalizados).
@@ -162,9 +165,16 @@ class RelatoriosNotifier extends StateNotifier<RelatoriosState> {
           path = '/lotes/$loteId/relatorio/$tipo';
       }
 
-      if (tipo == 'csv') {
-        // CSV retorna texto puro, nao JSON. Usar dio diretamente.
-        await _api.dio.get<String>(path);
+      if (tipo == 'fechamento' || tipo == 'csv') {
+        // REQ-004: PDF real (e CSV) baixado em bytes e compartilhado
+        // (WhatsApp, e-mail, salvar) com share_plus.
+        final arquivo = tipo == 'fechamento'
+            ? await _arquivos.baixarFechamentoPdf(loteId)
+            : await _arquivos.baixarCsv(loteId);
+        await _arquivos.compartilhar(arquivo,
+            texto: tipo == 'fechamento'
+                ? 'Relatório de fechamento do lote'
+                : 'Dados do lote (CSV)');
       } else {
         await _api.apiGet<Map<String, dynamic>>(
           path,
@@ -176,7 +186,9 @@ class RelatoriosNotifier extends StateNotifier<RelatoriosState> {
       state = state.copyWith(
         clearLoadingReport: true,
         successMessage:
-            'Relatorio de $tipo gerado com sucesso!',
+            tipo == 'fechamento' || tipo == 'csv'
+                ? 'Arquivo pronto para compartilhar.'
+                : 'Relatorio de $tipo gerado com sucesso!',
       );
     } on NetworkException {
       if (!mounted) return;
@@ -267,6 +279,6 @@ final relatoriosProvider =
   (ref) {
     ref.cacheForScreen();
     final api = ref.watch(apiClientProvider);
-    return RelatoriosNotifier(api: api);
+    return RelatoriosNotifier(api: api, arquivos: ref.watch(relatorioArquivoServiceProvider));
   },
 );

@@ -1,21 +1,39 @@
 /// Registro de pesagem de um lote.
 ///
-/// Cada pesagem contem um ou mais [PesagemItem], representando
-/// amostras individuais de peso coletadas no campo.
+/// Cada pesagem contem um ou mais [PesagemItem]: uma ave (quantidade 1, na
+/// pesagem ave a ave, que permite CV e uniformidade) ou um grupo de aves
+/// pesadas juntas (D24). Todos os pesos estao em **gramas** (DOM-018).
 ///
-/// Campos mapeados a partir do endpoint GET /lotes/{id}/pesagens
-/// e do DTO PesagemResponse do backend Go.
+/// Campos mapeados do DTO PesagemResponse do backend Go.
 class Pesagem {
   final String id;
   final String loteId;
   final String data;
   final int quantidadeTotal;
 
-  /// Peso total em gramas.
+  /// Peso total em gramas (campo `peso_total_g`).
   final double pesoTotal;
 
-  /// Peso medio em gramas.
+  /// Peso medio em gramas (campo `peso_medio_g`).
   final double pesoMedio;
+
+  /// Idade do lote na data da pesagem.
+  final int? idadeDias;
+
+  /// `ave_a_ave` ou `grupo`.
+  final String metodo;
+
+  /// Coeficiente de variacao (%), so na pesagem ave a ave.
+  final double? cvPct;
+
+  /// Uniformidade (% em +-10% da media), so na pesagem ave a ave.
+  final double? uniformidadePct;
+
+  /// Peso padrao da linhagem na idade da pesagem (g).
+  final double? pesoPadraoG;
+
+  /// Desvio em relacao ao padrao (%).
+  final double? desvioPct;
 
   /// Itens individuais da pesagem (campo `items` do backend).
   final List<PesagemItem> items;
@@ -29,6 +47,12 @@ class Pesagem {
     required this.quantidadeTotal,
     required this.pesoTotal,
     required this.pesoMedio,
+    this.idadeDias,
+    this.metodo = 'grupo',
+    this.cvPct,
+    this.uniformidadePct,
+    this.pesoPadraoG,
+    this.desvioPct,
     required this.items,
     required this.createdAt,
   });
@@ -39,8 +63,14 @@ class Pesagem {
       loteId: json['lote_id'] as String,
       data: json['data'] as String,
       quantidadeTotal: (json['quantidade_total'] as num).toInt(),
-      pesoTotal: (json['peso_total'] as num).toDouble(),
-      pesoMedio: (json['peso_medio'] as num).toDouble(),
+      pesoTotal: (json['peso_total_g'] as num).toDouble(),
+      pesoMedio: (json['peso_medio_g'] as num).toDouble(),
+      idadeDias: (json['idade_dias'] as num?)?.toInt(),
+      metodo: json['metodo'] as String? ?? 'grupo',
+      cvPct: (json['cv_pct'] as num?)?.toDouble(),
+      uniformidadePct: (json['uniformidade_pct'] as num?)?.toDouble(),
+      pesoPadraoG: (json['peso_padrao_g'] as num?)?.toDouble(),
+      desvioPct: (json['desvio_pct'] as num?)?.toDouble(),
       items: (json['items'] as List<dynamic>?)
               ?.map(
                 (e) => PesagemItem.fromJson(e as Map<String, dynamic>),
@@ -57,28 +87,31 @@ class Pesagem {
       'lote_id': loteId,
       'data': data,
       'quantidade_total': quantidadeTotal,
-      'peso_total': pesoTotal,
-      'peso_medio': pesoMedio,
+      'peso_total_g': pesoTotal,
+      'peso_medio_g': pesoMedio,
+      if (idadeDias != null) 'idade_dias': idadeDias,
+      'metodo': metodo,
+      if (cvPct != null) 'cv_pct': cvPct,
+      if (uniformidadePct != null) 'uniformidade_pct': uniformidadePct,
+      if (pesoPadraoG != null) 'peso_padrao_g': pesoPadraoG,
+      if (desvioPct != null) 'desvio_pct': desvioPct,
       'items': items.map((e) => e.toJson()).toList(),
       'created_at': createdAt,
     };
   }
 }
 
-/// Item individual de uma pesagem.
-///
-/// Representa uma amostra: quantidade de aves pesadas e o peso
-/// registrado em gramas.
+/// Item de uma pesagem: quantidade de aves e peso total em gramas.
 class PesagemItem {
   final String id;
 
-  /// Quantidade de aves nesta amostra.
+  /// Quantidade de aves nesta amostra (1 na pesagem ave a ave).
   final int quantidade;
 
-  /// Peso total desta amostra em gramas.
+  /// Peso total desta amostra em gramas (campo `peso_g`).
   final double peso;
 
-  /// Peso medio desta amostra em gramas.
+  /// Peso medio desta amostra em gramas (campo `peso_medio_g`).
   final double pesoMedio;
 
   const PesagemItem({
@@ -92,8 +125,8 @@ class PesagemItem {
     return PesagemItem(
       id: json['id'] as String,
       quantidade: (json['quantidade'] as num).toInt(),
-      peso: (json['peso'] as num).toDouble(),
-      pesoMedio: (json['peso_medio'] as num).toDouble(),
+      peso: (json['peso_g'] as num).toDouble(),
+      pesoMedio: (json['peso_medio_g'] as num).toDouble(),
     );
   }
 
@@ -101,8 +134,8 @@ class PesagemItem {
     return {
       'id': id,
       'quantidade': quantidade,
-      'peso': peso,
-      'peso_medio': pesoMedio,
+      'peso_g': peso,
+      'peso_medio_g': pesoMedio,
     };
   }
 }

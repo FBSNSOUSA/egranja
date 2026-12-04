@@ -8,8 +8,6 @@ import 'package:egranja_flutter/core/error/exceptions.dart';
 import 'package:egranja_flutter/features/lote_detail/domain/entities/indicadores.dart';
 import 'package:egranja_flutter/features/lote_detail/domain/entities/lote.dart';
 import 'package:egranja_flutter/features/lote_detail/domain/entities/grafico_data.dart';
-import 'package:egranja_flutter/features/lote_detail/domain/entities/mortalidade.dart';
-import 'package:egranja_flutter/features/lote_detail/domain/entities/pesagem.dart';
 import 'package:egranja_flutter/features/lote_detail/domain/entities/finalizar_lote_payload.dart';
 
 // ── Estado ──────────────────────────────────────────────────────────────
@@ -122,128 +120,91 @@ class LoteDetailNotifier extends StateNotifier<LoteDetailState> {
     }
   }
 
-  /// Busca dados para o grafico de evolucao de peso.
+  /// Busca dados para o grafico de evolucao de peso (DOM-025).
   ///
-  /// O backend nao possui endpoint dedicado para dados de grafico.
-  /// Busca a lista de pesagens e constroi os dados do grafico client-side.
+  /// Usa /relatorio/pesagens, que vem em ordem crescente de data e traz o
+  /// peso padrao da linhagem na idade de cada pesagem (curva geometrica,
+  /// D23): as duas series ficam alinhadas por pesagem.
   Future<void> fetchDadosGraficoPeso() async {
     if (state.dadosGraficoPeso != null) return;
 
     try {
-      final response = await _api.apiGet<List<Pesagem>>(
-        '/lotes/$_loteId/pesagens',
-        queryParams: {'page_size': 100},
+      final response = await _api.apiGet<List<Map<String, dynamic>>>(
+        '/lotes/$_loteId/relatorio/pesagens',
         fromJson: (json) => (json as List<dynamic>?)
-                ?.map((e) => Pesagem.fromJson(e as Map<String, dynamic>))
+                ?.map((e) => e as Map<String, dynamic>)
                 .toList() ??
             [],
       );
-
       if (!mounted) return;
-      final pesagens = response.data;
-      final pesoReal = pesagens.map((p) {
-        final date = DateTime.tryParse(p.data);
-        final label = date != null
-            ? '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}'
-            : p.data;
-        return PontoGrafico(label: label, valor: p.pesoMedio);
-      }).toList();
-
-      state = state.copyWith(
-        dadosGraficoPeso: DadosGraficoPeso(
-          pesoReal: pesoReal,
-          pesoBenchmark: const [],
-        ),
-      );
+      state = state.copyWith(dadosGraficoPeso: montarGraficoPeso(response.data));
     } catch (e) {
       debugPrint('[LoteDetailNotifier] Erro ao buscar grafico peso: $e');
     }
   }
 
-  /// Busca dados para o grafico de mortalidade.
-  ///
-  /// O backend nao possui endpoint dedicado para dados de grafico.
-  /// Busca a lista de mortalidades e constroi os dados do grafico client-side.
+  /// Busca dados para o grafico de mortalidade (DOM-024): baixas agregadas
+  /// por dia, em ordem crescente, com o acumulado calculado no backend.
   Future<void> fetchDadosGraficoMortalidade() async {
     if (state.dadosGraficoMortalidade != null) return;
 
     try {
-      final response = await _api.apiGet<List<Mortalidade>>(
-        '/lotes/$_loteId/mortalidades',
-        queryParams: {'page_size': 100},
+      final response = await _api.apiGet<List<Map<String, dynamic>>>(
+        '/lotes/$_loteId/relatorio/mortalidade',
         fromJson: (json) => (json as List<dynamic>?)
-                ?.map(
-                    (e) => Mortalidade.fromJson(e as Map<String, dynamic>))
+                ?.map((e) => e as Map<String, dynamic>)
                 .toList() ??
             [],
       );
-
-      final mortalidades = response.data;
-
-      // Ordenar por data
-      final sorted = List<Mortalidade>.from(mortalidades)
-        ..sort((a, b) => a.data.compareTo(b.data));
-
-      final diaria = <PontoGrafico>[];
-      final acumulada = <PontoGrafico>[];
-      int acum = 0;
-
-      for (final m in sorted) {
-        final date = DateTime.tryParse(m.data);
-        final label = date != null
-            ? '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}'
-            : m.data;
-        diaria
-            .add(PontoGrafico(label: label, valor: m.quantidade.toDouble()));
-        acum += m.quantidade;
-        acumulada.add(PontoGrafico(label: label, valor: acum.toDouble()));
-      }
-
       if (!mounted) return;
       state = state.copyWith(
-        dadosGraficoMortalidade: DadosGraficoMortalidade(
-          mortalidadeDiaria: diaria,
-          mortalidadeAcumulada: acumulada,
-        ),
-      );
+          dadosGraficoMortalidade: montarGraficoMortalidade(response.data));
     } catch (e) {
       debugPrint(
           '[LoteDetailNotifier] Erro ao buscar grafico mortalidade: $e');
     }
   }
 
-  /// Finaliza o lote.
-  Future<bool> finalizarLote(FinalizarLotePayload payload) async {
+  /// Finaliza o lote (D22). Em 409 LOTE_EM_CARENCIA devolve
+  /// [FinalizacaoEmCarencia] para a tela pedir a justificativa (D26).
+  Future<ResultadoFinalizacao> finalizarLote(FinalizarLotePayload payload) async {
     state = state.copyWith(isFinalizando: true, errorMessage: null);
 
     try {
-      await _api.apiPatch<Map<String, dynamic>>(
+      final resp = await _api.apiPatch<Map<String, dynamic>>(
         '/lotes/$_loteId/finalizar',
         data: payload.toJson(),
         fromJson: (json) => json as Map<String, dynamic>,
       );
 
-      if (!mounted) return false;
+      if (!mounted) return const FinalizacaoErro('Tela fechada.');
+      _lastFetchIndicadores = null;
       state = state.copyWith(
         isFinalizando: false,
         successMessage: 'Lote finalizado com sucesso!',
       );
-      return true;
+      return FinalizacaoOk(resp.data['fechamento'] as Map<String, dynamic>?);
     } on NetworkException {
-      if (!mounted) return false;
+      if (!mounted) return const FinalizacaoErro(kMsgNaoSalvoSemConexao);
       state = state.copyWith(
         isFinalizando: false,
         errorMessage: kMsgNaoSalvoSemConexao,
       );
-      return false;
+      return const FinalizacaoErro(kMsgNaoSalvoSemConexao);
+    } on ServerException catch (e) {
+      if (!mounted) return FinalizacaoErro(e.message);
+      if (e.code == 'LOTE_EM_CARENCIA') {
+        state = state.copyWith(isFinalizando: false);
+        return FinalizacaoEmCarencia(medicamentosEmCarencia(e.details));
+      }
+      state = state.copyWith(isFinalizando: false, errorMessage: e.message);
+      return FinalizacaoErro(e.message);
     } catch (e) {
       debugPrint('[LoteDetailNotifier] Erro ao finalizar lote: $e');
-      if (!mounted) return false;
-      state = state.copyWith(
-        isFinalizando: false,
-        errorMessage: 'Erro ao finalizar lote. Tente novamente.',
-      );
-      return false;
+      const msg = 'Erro ao finalizar lote. Tente novamente.';
+      if (!mounted) return const FinalizacaoErro(msg);
+      state = state.copyWith(isFinalizando: false, errorMessage: msg);
+      return const FinalizacaoErro(msg);
     }
   }
 
@@ -257,6 +218,70 @@ class LoteDetailNotifier extends StateNotifier<LoteDetailState> {
     _lastFetchIndicadores = null;
     state = LoteDetailState(lote: state.lote);
   }
+}
+
+// ── Montagem dos graficos (funcoes puras, testaveis) ────────────────────
+
+String _rotuloDia(Map<String, dynamic> p) {
+  final dias = (p['dias_vida'] as num?)?.toInt();
+  if (dias != null) return 'D$dias';
+  return p['data'] as String? ?? '';
+}
+
+/// Peso real x padrao da linhagem por pesagem, em ordem de idade (DOM-025).
+DadosGraficoPeso montarGraficoPeso(List<Map<String, dynamic>> pontos) {
+  final ordenados = List<Map<String, dynamic>>.from(pontos)
+    ..sort((a, b) => ((a['dias_vida'] as num?) ?? 0)
+        .compareTo((b['dias_vida'] as num?) ?? 0));
+  final real = <PontoGrafico>[];
+  final padrao = <PontoGrafico>[];
+  for (final p in ordenados) {
+    final rotulo = _rotuloDia(p);
+    real.add(PontoGrafico(
+        label: rotulo, valor: (p['peso_medio'] as num?)?.toDouble() ?? 0));
+    final pad = (p['peso_padrao_g'] as num?)?.toDouble();
+    if (pad != null) padrao.add(PontoGrafico(label: rotulo, valor: pad));
+  }
+  // So exibe a curva padrao se houver para todas as pesagens (indices alinhados).
+  return DadosGraficoPeso(
+    pesoReal: real,
+    pesoBenchmark: padrao.length == real.length ? padrao : const [],
+  );
+}
+
+/// Baixas diarias e acumuladas, em ordem de data (DOM-024).
+DadosGraficoMortalidade montarGraficoMortalidade(List<Map<String, dynamic>> pontos) {
+  final ordenados = List<Map<String, dynamic>>.from(pontos)
+    ..sort((a, b) => (a['data'] as String? ?? '').compareTo(b['data'] as String? ?? ''));
+  return DadosGraficoMortalidade(
+    mortalidadeDiaria: [
+      for (final p in ordenados)
+        PontoGrafico(label: _rotuloDia(p), valor: (p['quantidade'] as num?)?.toDouble() ?? 0),
+    ],
+    mortalidadeAcumulada: [
+      for (final p in ordenados)
+        PontoGrafico(label: _rotuloDia(p), valor: (p['acumulado'] as num?)?.toDouble() ?? 0),
+    ],
+  );
+}
+
+/// Lista legivel dos medicamentos em carencia (details do 409 LOTE_EM_CARENCIA).
+List<String> medicamentosEmCarencia(Map<String, dynamic> details) {
+  final meds = details['medicamentos'];
+  if (meds is! List) return const [];
+  return [
+    for (final m in meds)
+      if (m is Map<String, dynamic>)
+        m['liberacao_em'] is String && (m['liberacao_em'] as String).length >= 10
+            ? '${m['medicamento']} (liberação ${_dataBr(m['liberacao_em'] as String)})'
+            : '${m['medicamento']} (em tratamento)',
+  ];
+}
+
+String _dataBr(String iso) {
+  final d = DateTime.tryParse(iso);
+  if (d == null) return iso;
+  return '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
 }
 
 // ── Provider ────────────────────────────────────────────────────────────

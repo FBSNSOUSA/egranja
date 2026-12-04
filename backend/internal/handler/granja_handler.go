@@ -3,6 +3,7 @@ package handler
 import (
 	"errors"
 	"net/http"
+	"time"
 
 	"log/slog"
 
@@ -73,6 +74,7 @@ func (h *GranjaHandler) List(c *gin.Context) {
 			Estado:       g.Estado,
 			Latitude:     g.Latitude,
 			Longitude:    g.Longitude,
+			Timezone:     g.Timezone,
 			TotalGalpaos: len(g.Galpaos),
 			Permissao:    g.Permissao,
 			CreatedAt:    g.CreatedAt,
@@ -144,6 +146,16 @@ func (h *GranjaHandler) Create(c *gin.Context) {
 	if req.Estado != nil {
 		granja.Estado = *req.Estado
 	}
+	// D27: fuso por granja (padrao America/Sao_Paulo).
+	granja.Timezone = model.FusoPadrao
+	if req.Timezone != nil && *req.Timezone != "" {
+		if _, err := time.LoadLocation(*req.Timezone); err != nil {
+			dto.RespondError(c, http.StatusUnprocessableEntity, dto.CodeValidation, "Fuso horario invalido (use um nome IANA, ex.: America/Cuiaba).",
+				dto.ErrorDetail{Field: "timezone", Message: "fuso invalido"})
+			return
+		}
+		granja.Timezone = *req.Timezone
+	}
 
 	if err := h.granjaRepo.Create(&granja); err != nil {
 		h.logger.Error("Erro ao criar granja", slog.Any("error", err))
@@ -160,6 +172,7 @@ func (h *GranjaHandler) Create(c *gin.Context) {
 		Estado:    granja.Estado,
 		Latitude:  granja.Latitude,
 		Longitude: granja.Longitude,
+		Timezone:  granja.Timezone,
 		Permissao: "proprietario",
 		CreatedAt: granja.CreatedAt,
 		UpdatedAt: granja.UpdatedAt,
@@ -196,6 +209,7 @@ func (h *GranjaHandler) Get(c *gin.Context) {
 		Estado:           granja.Estado,
 		Latitude:         granja.Latitude,
 		Longitude:        granja.Longitude,
+		Timezone:         granja.Timezone,
 		TotalGalpaos:     len(granja.Galpaos),
 		TotalLotesAtivos: int(lotesAtivos),
 		Permissao:        permissao,

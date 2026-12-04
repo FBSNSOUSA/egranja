@@ -3,9 +3,13 @@ package handler
 import (
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"log/slog"
+
+	"github.com/jackc/pgx/v5/pgconn"
+	"gorm.io/gorm"
 
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
@@ -23,6 +27,7 @@ type MortalidadeHandler struct {
 	blockchain      *service.BlockchainService
 	validate        *validator.Validate
 	logger          *slog.Logger
+	dominio         *service.IndicadoresService
 }
 
 // NewMortalidadeHandler cria uma nova instancia de MortalidadeHandler.
@@ -154,42 +159,80 @@ func (h *MortalidadeHandler) Create(c *gin.Context) {
 		return
 	}
 
+	// D25 / DOM-006: a causa e o codigo de causas_mortalidade (P2-E); a FK
+	// fk_mortalidades_causa recusa as demais (23503 -> 422 abaixo).
+	causa := strings.TrimSpace(req.Causa)
+	if causa == "" {
+		causa = model.CausaIndefinida
+	}
+
+	if h.dominio != nil {
+		if err := h.dominio.ValidarMortalidade(lote, data, req.Quantidade); err != nil {
+			if !respondErroDominio(c, err) {
+				h.logger.Error("Erro ao validar mortalidade", slog.Any("error", err))
+				dto.RespondInternalError(c, "Erro ao validar o registro.")
+			}
+			return
+		}
+	}
+
 	mortalidade := model.Mortalidade{
 		LoteID:     lote.ID,
 		Data:       data,
 		Quantidade: req.Quantidade,
-		Causa:      req.Causa,
+		Causa:      causa,
 		Observacao: req.Observacao,
 		FotoURL:    req.FotoURL,
 	}
-	if mortalidade.Causa == "" {
-		mortalidade.Causa = "Indefinida"
-	}
 
-	if err := h.mortalidadeRepo.Create(&mortalidade); err != nil {
+	// Registro e evento da trilha de auditoria na mesma transacao (D17).
+	err = h.loteRepo.DB().Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(&mortalidade).Error; err != nil {
+			return err
+		}
+		if h.blockchain == nil {
+			return nil
+		}
+		return h.blockchain.RegistrarEventoTx(tx, lote.ID, "mortalidade", map[string]interface{}{
+			"data":       data.Format("2006-01-02"),
+			"quantidade": req.Quantidade,
+			"causa":      mortalidade.Causa,
+		})
+	})
+	if err != nil {
+		var pgErr *pgconn.PgError
+		// TranslateError do gorm converte o 23503 em ErrForeignKeyViolated; a unica FK
+		// possivel aqui alem do lote (ja autorizado) e fk_mortalidades_causa.
+		if errors.Is(err, gorm.ErrForeignKeyViolated) || (errors.As(err, &pgErr) && pgErr.Code == "23503") {
+			dto.RespondError(c, http.StatusUnprocessableEntity, service.CodeCausaInvalida,
+				"Causa de mortalidade invalida. Consulte GET /causas-mortalidade.",
+				dto.ErrorDetail{Field: "causa", Message: "causa fora da lista"})
+			return
+		}
 		h.logger.Error("Erro ao registrar mortalidade", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao registrar mortalidade.")
 		return
 	}
 
-	// Registrar na cadeia de rastreabilidade
-	if h.blockchain != nil {
-		_ = h.blockchain.RegistrarEvento(lote.ID, "mortalidade", map[string]interface{}{
-			"data":       data.Format("2006-01-02"),
-			"quantidade": req.Quantidade,
-			"causa":      mortalidade.Causa,
-		})
-	}
+	var categoria string
+	_ = h.loteRepo.DB().Raw(`SELECT categoria FROM causas_mortalidade WHERE codigo = ?`, causa).Scan(&categoria).Error
 
 	resp := dto.MortalidadeResponse{
 		ID:         mortalidade.ID,
 		LoteID:     mortalidade.LoteID,
 		Data:       mortalidade.Data,
 		Quantidade: mortalidade.Quantidade,
+		Categoria:  categoria,
 		Causa:      mortalidade.Causa,
 		Observacao: mortalidade.Observacao,
 		FotoURL:    mortalidade.FotoURL,
 		CreatedAt:  mortalidade.CreatedAt,
+	}
+	if h.dominio != nil {
+		if pct, err := h.dominio.PercentualBaixasDia(lote, data); err == nil && pct != nil {
+			resp.PercentualDia = pct
+			resp.AlertaDia = *pct > service.LimiteMortalidadeDiaPct
+		}
 	}
 
 	dto.RespondSuccess(c, http.StatusCreated, resp)

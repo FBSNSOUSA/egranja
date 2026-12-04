@@ -178,7 +178,7 @@ func (r *LoteRepository) GetUltimoPesoMedio(loteID uuid.UUID) (*float64, error) 
 	var pesagem model.Pesagem
 	result := r.db.
 		Where("lote_id = ?", loteID).
-		Order("data DESC").
+		Order("data DESC, created_at DESC").
 		First(&pesagem)
 	if result.Error != nil {
 		if errors.Is(result.Error, gorm.ErrRecordNotFound) {

@@ -74,7 +74,7 @@ func (r *PesagemRepository) FindByLote(loteID uuid.UUID, page, perPage int) ([]m
 	offset := (page - 1) * perPage
 	result := query.
 		Preload("Items").
-		Order("data DESC").
+		Order("data DESC, created_at DESC").
 		Offset(offset).
 		Limit(perPage).
 		Find(&pesagens)

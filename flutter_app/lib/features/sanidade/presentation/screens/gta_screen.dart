@@ -6,6 +6,8 @@ import 'package:egranja_flutter/core/error/exceptions.dart';
 import 'package:egranja_flutter/core/theme/app_colors.dart';
 import 'package:egranja_flutter/core/widgets/error_widget.dart';
 
+import 'package:egranja_flutter/features/relatorios/data/relatorio_arquivo_service.dart';
+
 import '../../data/sanidade_p2e_api.dart';
 import '../../domain/entities/sanidade_models.dart';
 import '../providers/sanidade_p2e_provider.dart';
@@ -88,7 +90,7 @@ class GtaConteudo extends ConsumerWidget {
               const Text('Nenhuma GTA emitida para este lote.',
                   key: Key('gta_vazia'))
             else
-              for (final g in r.gtas) _GtaTile(gta: g),
+              for (final g in r.gtas) _GtaTile(gta: g, loteId: loteId),
           ],
         ),
       ),
@@ -161,13 +163,26 @@ class _CarenciaCard extends StatelessWidget {
   }
 }
 
-class _GtaTile extends StatelessWidget {
-  const _GtaTile({required this.gta});
+class _GtaTile extends ConsumerWidget {
+  const _GtaTile({required this.gta, required this.loteId});
 
   final Gta gta;
+  final String loteId;
+
+  /// Baixa o PDF da GTA e abre o compartilhamento (share_plus, P2-A).
+  Future<void> _compartilhar(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final service = ref.read(relatorioArquivoServiceProvider);
+      final pdf = await service.baixarGtaPdf(loteId, gta.id);
+      await service.compartilhar(pdf, texto: 'GTA - ${gta.destino}');
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(_erro(e))));
+    }
+  }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Card(
       child: ListTile(
         leading: const Icon(Icons.description_outlined),
@@ -175,15 +190,25 @@ class _GtaTile extends StatelessWidget {
         subtitle: Text(
             '${gta.finalidade} | emitida em ${_fmt(gta.dataEmissao)} | abate ${_fmt(gta.dataAbate)}'
             '${gta.numero != null ? ' | n. ${gta.numero}' : ''}'),
-        trailing: gta.emitidaEmCarencia
-            ? Tooltip(
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (gta.emitidaEmCarencia)
+              Tooltip(
                 message: gta.justificativaCarencia!,
                 child: Chip(
                   label: const Text('Em carencia'),
                   backgroundColor: AppColors.warningLight,
                 ),
-              )
-            : null,
+              ),
+            IconButton(
+              key: Key('gta_compartilhar_${gta.id}'),
+              tooltip: 'Compartilhar PDF da GTA',
+              icon: const Icon(Icons.share),
+              onPressed: () => _compartilhar(context, ref),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -4,11 +4,14 @@ import (
 	"bytes"
 	"encoding/csv"
 	"fmt"
+	"sort"
 	"strconv"
 	"time"
 
 	"log/slog"
 
+	"github.com/FBSNSOUSA/egranja/backend/internal/benchmark"
+	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
 )
@@ -51,399 +54,439 @@ func NewRelatorioService(
 	}
 }
 
-// FechamentoData contem os dados do relatorio de fechamento.
+// FechamentoData contem os dados do relatorio de fechamento. Em lote
+// finalizado, Oficial traz os indicadores do abate (D22); os indicadores
+// zootecnicos (Indicadores) sao os da ultima pesagem.
 type FechamentoData struct {
-	Lote         *model.Lote
-	DiasDeVida   int
-	AvesVivas    int
-	Mortalidade  int
-	MortPct      float64
-	PesoMedio    *float64
-	ConsumoRacao float64
-	ConsumoAgua  float64
-	ICA          *float64
-	IEP          *float64
-	GPD          *float64
-	CustoTotal   float64
-	Receita      float64
-	Resultado    float64
+	LoteID          string                       `json:"lote_id"`
+	Granja          string                       `json:"granja,omitempty"`
+	Galpao          string                       `json:"galpao"`
+	Linhagem        string                       `json:"linhagem,omitempty"`
+	Sexo            string                       `json:"sexo"`
+	Status          string                       `json:"status"`
+	DataAlojamento  time.Time                    `json:"data_alojamento"`
+	DataFinalizacao *time.Time                   `json:"data_finalizacao,omitempty"`
+	AvesAlojadas    int                          `json:"aves_alojadas"`
+	Indicadores     *dto.LoteIndicadoresResponse `json:"indicadores"`
+	Oficial         *model.LoteFechamento        `json:"oficial,omitempty"`
+	ConsumoAguaL    float64                      `json:"consumo_agua_l"`
+	CustoTotal      float64                      `json:"custo_total"`
+	Receita         float64                      `json:"receita"`
+	Resultado       float64                      `json:"resultado"`
+	Provisorio      bool                         `json:"provisorio"` // true: lote ainda ativo
+	GeradoEm        time.Time                    `json:"gerado_em"`
 }
 
 // GerarFechamento gera os dados do relatorio de fechamento de lote.
 func (s *RelatorioService) GerarFechamento(lote *model.Lote) (*FechamentoData, error) {
-	data := &FechamentoData{
-		Lote:       lote,
-		DiasDeVida: lote.DiasDeVida(),
-	}
-
-	// Indicadores
-	indicadores, err := s.indicadores.Calcular(lote)
+	ind, err := s.indicadores.Calcular(lote)
 	if err != nil {
 		s.logger.Error("Erro ao calcular indicadores para fechamento", slog.Any("error", err))
 		return nil, err
 	}
-
-	data.AvesVivas = indicadores.AvesVivas
-	data.Mortalidade = indicadores.MortalidadeTotal
-	data.MortPct = indicadores.MortalidadePct
-	data.PesoMedio = indicadores.UltimoPesoMedio
-	data.ICA = indicadores.ICA
-	data.IEP = indicadores.IEP
-	data.GPD = indicadores.GPD
-
-	if indicadores.ConsumoTotalRacaoKg != nil {
-		data.ConsumoRacao = *indicadores.ConsumoTotalRacaoKg
+	data := &FechamentoData{
+		LoteID: lote.ID.String(), Galpao: lote.Galpao.Nome, Sexo: lote.Tipo, Status: lote.Status,
+		DataAlojamento: lote.DataAlojamento, DataFinalizacao: lote.DataFinalizacao,
+		AvesAlojadas: lote.Quantidade, Indicadores: ind, Provisorio: lote.IsAtivo(),
+		GeradoEm: s.indicadores.Agora(),
 	}
-
-	// Agua
-	consumoAgua, err := s.waterRepo.ConsumoTotal(lote.ID)
-	if err == nil {
-		data.ConsumoAgua = consumoAgua
+	if lote.Linhagem != nil {
+		data.Linhagem = *lote.Linhagem
 	}
-
-	// Financeiro
-	custoTotal, err := s.custoRepo.TotalByLote(lote.ID)
-	if err == nil {
-		data.CustoTotal = custoTotal
+	_ = s.loteRepo.DB().Raw(`SELECT g.nome FROM granjas g JOIN galpaos gp ON gp.granja_id = g.id WHERE gp.id = ?`, lote.GalpaoID).Scan(&data.Granja).Error
+	if f, err := s.indicadores.Fechamento(lote.ID); err == nil && f != nil {
+		data.Oficial = f
 	}
-
-	receita, err := s.remuneracaoRepo.TotalByLote(lote.ID)
-	if err == nil {
-		data.Receita = receita
+	if v, err := s.waterRepo.ConsumoTotal(lote.ID); err == nil {
+		data.ConsumoAguaL = v
 	}
-
+	if v, err := s.custoRepo.TotalByLote(lote.ID); err == nil {
+		data.CustoTotal = v
+	}
+	if v, err := s.remuneracaoRepo.TotalByLote(lote.ID); err == nil {
+		data.Receita = v
+	}
 	data.Resultado = data.Receita - data.CustoTotal
-
 	return data, nil
 }
 
-// GerarRelatorioPDF gera o relatorio de fechamento em formato PDF.
-// Retorna os bytes do PDF gerado.
+// GerarRelatorioPDF gera o relatorio de fechamento em PDF de verdade (REQ-004).
 func (s *RelatorioService) GerarRelatorioPDF(lote *model.Lote) ([]byte, error) {
 	data, err := s.GerarFechamento(lote)
 	if err != nil {
 		return nil, err
 	}
-
-	// Gerar PDF simples em texto (a integracao completa com gofpdf seria feita em producao)
-	var buf bytes.Buffer
-
-	buf.WriteString("RELATORIO DE FECHAMENTO DE LOTE - eGranja\n")
-	buf.WriteString("==========================================\n\n")
-	buf.WriteString(fmt.Sprintf("Galpao: %s\n", lote.Galpao.Nome))
-	buf.WriteString(fmt.Sprintf("Data Alojamento: %s\n", lote.DataAlojamento.Format("02/01/2006")))
-	if lote.DataFinalizacao != nil {
-		buf.WriteString(fmt.Sprintf("Data Finalizacao: %s\n", lote.DataFinalizacao.Format("02/01/2006")))
-	}
-	buf.WriteString(fmt.Sprintf("Dias de Vida: %d\n", data.DiasDeVida))
-	buf.WriteString(fmt.Sprintf("Aves Alojadas: %d\n", lote.Quantidade))
-	buf.WriteString(fmt.Sprintf("Aves Vivas: %d\n", data.AvesVivas))
-	buf.WriteString(fmt.Sprintf("Mortalidade: %d (%.2f%%)\n", data.Mortalidade, data.MortPct))
-
-	if data.PesoMedio != nil {
-		buf.WriteString(fmt.Sprintf("Peso Medio: %.0f g\n", *data.PesoMedio))
-	}
-	if data.GPD != nil {
-		buf.WriteString(fmt.Sprintf("GPD: %.1f g/dia\n", *data.GPD))
-	}
-	if data.ICA != nil {
-		buf.WriteString(fmt.Sprintf("ICA: %.3f\n", *data.ICA))
-	}
-	if data.IEP != nil {
-		buf.WriteString(fmt.Sprintf("IEP: %.1f\n", *data.IEP))
-	}
-
-	buf.WriteString(fmt.Sprintf("\nConsumo Racao: %.1f kg\n", data.ConsumoRacao))
-	buf.WriteString(fmt.Sprintf("Consumo Agua: %.1f L\n", data.ConsumoAgua))
-
-	buf.WriteString(fmt.Sprintf("\nCusto Total: R$ %.2f\n", data.CustoTotal))
-	buf.WriteString(fmt.Sprintf("Receita: R$ %.2f\n", data.Receita))
-	buf.WriteString(fmt.Sprintf("Resultado: R$ %.2f\n", data.Resultado))
-
-	return buf.Bytes(), nil
+	return RenderizarFechamentoPDF(data)
 }
 
-// ExportarCSV exporta os dados brutos do lote em formato CSV.
+// ExportarCSV exporta os dados brutos do lote em formato CSV (pesos em gramas).
 func (s *RelatorioService) ExportarCSV(lote *model.Lote) ([]byte, error) {
 	var buf bytes.Buffer
 	w := csv.NewWriter(&buf)
+	db := s.loteRepo.DB()
 
-	// Cabecalho geral
 	_ = w.Write([]string{"# LOTE", lote.ID.String()})
 	_ = w.Write([]string{"# GALPAO", lote.Galpao.Nome})
 	_ = w.Write([]string{"# DATA ALOJAMENTO", lote.DataAlojamento.Format("2006-01-02")})
 	_ = w.Write([]string{"# QUANTIDADE", strconv.Itoa(lote.Quantidade)})
 	_ = w.Write([]string{})
 
-	// Pesagens
 	_ = w.Write([]string{"PESAGENS"})
-	_ = w.Write([]string{"Data", "Quantidade", "Peso Total (g)", "Peso Medio (g)"})
-	pesagens, _, err := s.pesagemRepo.FindByLote(lote.ID, 1, 1000)
-	if err == nil {
-		for _, p := range pesagens {
+	_ = w.Write([]string{"Data", "Idade (dias)", "Metodo", "Quantidade", "Peso Total (g)", "Peso Medio (g)", "CV (%)", "Uniformidade (%)"})
+	var pes []model.Pesagem
+	if err := db.Where("lote_id = ?", lote.ID).Order("data, created_at").Find(&pes).Error; err == nil {
+		for _, p := range pes {
 			_ = w.Write([]string{
-				p.Data.Format("2006-01-02"),
-				strconv.Itoa(p.QuantidadeTotal),
-				fmt.Sprintf("%.3f", p.PesoTotal),
-				fmt.Sprintf("%.3f", p.PesoMedio),
+				p.Data.Format("2006-01-02"), strconv.Itoa(model.DiasEntre(lote.DataAlojamento, p.Data)), p.Metodo,
+				strconv.Itoa(p.QuantidadeTotal), fmt.Sprintf("%.0f", p.PesoTotal), fmt.Sprintf("%.2f", p.PesoMedio),
+				fmtOpt(p.CVPct, 2), fmtOpt(p.UniformidadePct, 1),
 			})
 		}
 	}
 	_ = w.Write([]string{})
 
-	// Mortalidade
 	_ = w.Write([]string{"MORTALIDADE"})
-	_ = w.Write([]string{"Data", "Quantidade", "Causa", "Observacao"})
-	mortalidades, _, err := s.mortalidadeRepo.FindByLote(lote.ID, nil, nil, 1, 10000)
-	if err == nil {
-		for _, m := range mortalidades {
-			obs := ""
-			if m.Observacao != nil {
-				obs = *m.Observacao
+	_ = w.Write([]string{"Data", "Quantidade", "Categoria", "Causa", "Observacao"})
+	if morts, err := s.registrosBaixa(lote.ID); err == nil {
+		for _, m := range morts {
+			cat := "mortalidade"
+			if m.Eliminacao {
+				cat = model.CategoriaEliminacao
 			}
-			_ = w.Write([]string{
-				m.Data.Format("2006-01-02"),
-				strconv.Itoa(m.Quantidade),
-				m.Causa,
-				obs,
-			})
+			_ = w.Write([]string{m.Data.Format("2006-01-02"), strconv.Itoa(m.Quantidade), cat, m.Causa, m.Observacao})
 		}
 	}
 	_ = w.Write([]string{})
 
-	// Racao - Recebimentos
 	_ = w.Write([]string{"RECEBIMENTOS DE RACAO"})
 	_ = w.Write([]string{"Data", "Quantidade (kg)", "Fornecedor", "Origem"})
-	receipts, _, err := s.feedRepo.FindReceiptsByLote(lote.ID, 1, 10000)
-	if err == nil {
-		for _, r := range receipts {
+	var recs []model.FeedReceipt
+	if err := db.Where("lote_id = ?", lote.ID).Order("data_recebimento, created_at").Find(&recs).Error; err == nil {
+		for _, r := range recs {
 			forn := ""
 			if r.Fornecedor != nil {
 				forn = *r.Fornecedor
 			}
-			_ = w.Write([]string{
-				r.DataRecebimento.Format("2006-01-02"),
-				fmt.Sprintf("%.3f", r.QuantidadeKg),
-				forn,
-				r.Origem,
-			})
+			_ = w.Write([]string{r.DataRecebimento.Format("2006-01-02"), fmt.Sprintf("%.3f", r.QuantidadeKg), forn, r.Origem})
 		}
 	}
 	_ = w.Write([]string{})
 
-	// Racao - Consumos
 	_ = w.Write([]string{"CONSUMO DE RACAO"})
 	_ = w.Write([]string{"Data", "Quantidade (kg)"})
-	consumptions, _, err := s.feedRepo.FindConsumptionsByLote(lote.ID, 1, 10000)
-	if err == nil {
-		for _, c := range consumptions {
-			_ = w.Write([]string{
-				c.Data.Format("2006-01-02"),
-				fmt.Sprintf("%.3f", c.QuantidadeKg),
-			})
+	var cons []model.FeedConsumption
+	if err := db.Where("lote_id = ?", lote.ID).Order("data, created_at").Find(&cons).Error; err == nil {
+		for _, c := range cons {
+			_ = w.Write([]string{c.Data.Format("2006-01-02"), fmt.Sprintf("%.3f", c.QuantidadeKg)})
 		}
 	}
 	_ = w.Write([]string{})
 
-	// Agua
 	_ = w.Write([]string{"CONSUMO DE AGUA"})
 	_ = w.Write([]string{"Data", "Quantidade (L)"})
-	waters, _, err := s.waterRepo.FindByLote(lote.ID, 1, 10000)
-	if err == nil {
-		for _, wc := range waters {
-			_ = w.Write([]string{
-				wc.Data.Format("2006-01-02"),
-				fmt.Sprintf("%.3f", wc.QuantidadeLitros),
-			})
+	var aguas []model.WaterConsumption
+	if err := db.Where("lote_id = ?", lote.ID).Order("data, created_at").Find(&aguas).Error; err == nil {
+		for _, a := range aguas {
+			_ = w.Write([]string{a.Data.Format("2006-01-02"), fmt.Sprintf("%.3f", a.QuantidadeLitros)})
 		}
 	}
-
 	w.Flush()
-
 	if err := w.Error(); err != nil {
 		return nil, fmt.Errorf("erro ao gerar CSV: %w", err)
 	}
-
 	return buf.Bytes(), nil
 }
 
-// GerarComparativo gera dados comparativos entre lotes do mesmo galpao.
+func fmtOpt(v *float64, casas int) string {
+	if v == nil {
+		return ""
+	}
+	return strconv.FormatFloat(*v, 'f', casas, 64)
+}
+
+// ComparativoLote compara lotes do mesmo galpao. Em lote finalizado os
+// indicadores sao os oficiais do fechamento (D22).
 type ComparativoLote struct {
 	LoteID         string    `json:"lote_id"`
+	Status         string    `json:"status"`
 	DataAlojamento time.Time `json:"data_alojamento"`
 	DiasDeVida     int       `json:"dias_de_vida"`
 	Quantidade     int       `json:"quantidade"`
 	Mortalidade    int       `json:"mortalidade"`
 	MortPct        float64   `json:"mortalidade_pct"`
+	Viabilidade    float64   `json:"viabilidade"`
 	PesoMedio      *float64  `json:"peso_medio,omitempty"`
 	ICA            *float64  `json:"ica,omitempty"`
 	IEP            *float64  `json:"iep,omitempty"`
 	GPD            *float64  `json:"gpd,omitempty"`
+	Oficial        bool      `json:"oficial"`
 }
 
+// GerarComparativo gera dados comparativos entre lotes do mesmo galpao.
 func (s *RelatorioService) GerarComparativo(lote *model.Lote) ([]ComparativoLote, error) {
-	// Buscar lotes do mesmo galpao
 	var lotes []model.Lote
-	result := s.loteRepo.DB().
-		Where("galpao_id = ?", lote.GalpaoID).
-		Order("data_alojamento DESC").
-		Limit(10).
-		Find(&lotes)
-	if result.Error != nil {
-		return nil, result.Error
+	if err := s.loteRepo.DB().Preload("Galpao").Where("galpao_id = ?", lote.GalpaoID).
+		Order("data_alojamento DESC").Limit(10).Find(&lotes).Error; err != nil {
+		return nil, err
 	}
-
-	var comparativos []ComparativoLote
-	for _, l := range lotes {
+	out := []ComparativoLote{}
+	for i := range lotes {
+		l := &lotes[i]
+		ind, err := s.indicadores.Calcular(l)
+		if err != nil {
+			return nil, err
+		}
 		comp := ComparativoLote{
-			LoteID:         l.ID.String(),
-			DataAlojamento: l.DataAlojamento,
-			DiasDeVida:     l.DiasDeVida(),
-			Quantidade:     l.Quantidade,
+			LoteID: l.ID.String(), Status: l.Status, DataAlojamento: l.DataAlojamento, DiasDeVida: ind.DiasDeVida,
+			Quantidade: l.Quantidade, Mortalidade: ind.MortalidadeTotal, MortPct: ind.MortalidadePct,
+			Viabilidade: ind.Viabilidade, PesoMedio: ind.UltimoPesoMedio, ICA: ind.ICA, IEP: ind.IEP, GPD: ind.GPD,
 		}
-
-		indicadores, err := s.indicadores.Calcular(&l)
-		if err == nil {
-			comp.Mortalidade = indicadores.MortalidadeTotal
-			comp.MortPct = indicadores.MortalidadePct
-			comp.PesoMedio = indicadores.UltimoPesoMedio
-			comp.ICA = indicadores.ICA
-			comp.IEP = indicadores.IEP
-			comp.GPD = indicadores.GPD
+		if f, ok := ind.Fechamento.(*model.LoteFechamento); ok && f != nil {
+			comp.Oficial = true
+			comp.DiasDeVida = f.IdadeDias
+			comp.Viabilidade = f.ViabilidadePct
+			comp.PesoMedio = ptr(f.PesoMedioEntregueG)
+			comp.ICA, comp.IEP, comp.GPD = f.CA, f.IEP, f.GPDG
 		}
-
-		comparativos = append(comparativos, comp)
+		out = append(out, comp)
 	}
-
-	return comparativos, nil
+	return out, nil
 }
 
 // ═══════════════════════════════════════════════════════════════════════
-// RELATORIO DE PESAGENS
+// RELATORIO DE PESAGENS (grafico peso x curva, DOM-025, REQ-012)
 // ═══════════════════════════════════════════════════════════════════════
 
-// PesagemPonto representa um ponto de dados de pesagem para grafico.
+// PesagemPonto representa uma pesagem para grafico e lista, em ordem de idade.
 type PesagemPonto struct {
-	Data      string  `json:"data"`
-	DiasVida  int     `json:"dias_vida"`
-	PesoMedio float64 `json:"peso_medio"`
-	Qtd       int     `json:"quantidade"`
-	PesoTotal float64 `json:"peso_total"`
+	ID              string   `json:"id"`
+	Data            string   `json:"data"`
+	DiasVida        int      `json:"dias_vida"`
+	PesoMedio       float64  `json:"peso_medio"` // g
+	Qtd             int      `json:"quantidade"`
+	PesoTotal       float64  `json:"peso_total"` // g
+	Metodo          string   `json:"metodo"`
+	PesoPadraoG     *float64 `json:"peso_padrao_g,omitempty"`
+	DesvioPct       *float64 `json:"desvio_pct,omitempty"`
+	CVPct           *float64 `json:"cv_pct,omitempty"`
+	UniformidadePct *float64 `json:"uniformidade_pct,omitempty"`
 }
 
-// RelatorioPesagens retorna o historico de pesagens de um lote.
+// RelatorioPesagens retorna as pesagens em ordem crescente de data, com o
+// padrao da linhagem na idade de cada uma.
 func (s *RelatorioService) RelatorioPesagens(lote *model.Lote) ([]PesagemPonto, error) {
-	pesagens, _, err := s.pesagemRepo.FindByLote(lote.ID, 1, 10000)
-	if err != nil {
+	var pes []model.Pesagem
+	if err := s.loteRepo.DB().Where("lote_id = ?", lote.ID).Order("data ASC, created_at ASC").Find(&pes).Error; err != nil {
 		return nil, err
 	}
-
-	var pontos []PesagemPonto
-	for _, p := range pesagens {
-		diasVida := int(p.Data.Sub(lote.DataAlojamento).Hours() / 24)
-		if diasVida < 0 {
-			diasVida = 0
-		}
-		pontos = append(pontos, PesagemPonto{
-			Data:      p.Data.Format("2006-01-02"),
-			DiasVida:  diasVida,
-			PesoMedio: p.PesoMedio,
-			Qtd:       p.QuantidadeTotal,
-			PesoTotal: p.PesoTotal,
-		})
+	linhagem := ""
+	if lote.Linhagem != nil {
+		linhagem = *lote.Linhagem
 	}
-
+	pontos := []PesagemPonto{}
+	for _, p := range pes {
+		idade := model.DiasEntre(lote.DataAlojamento, p.Data)
+		pt := PesagemPonto{
+			ID: p.ID.String(), Data: p.Data.Format("2006-01-02"), DiasVida: idade, PesoMedio: roundTo(p.PesoMedio, 1),
+			Qtd: p.QuantidadeTotal, PesoTotal: p.PesoTotal, Metodo: p.Metodo, CVPct: p.CVPct, UniformidadePct: p.UniformidadePct,
+		}
+		if padrao := benchmark.GetPesoPadrao(linhagem, idade); padrao != nil && *padrao > 0 {
+			pt.PesoPadraoG = ptr(roundTo(*padrao, 1))
+			pt.DesvioPct = ptr(roundTo((p.PesoMedio-*padrao) / *padrao * 100, 1))
+		}
+		pontos = append(pontos, pt)
+	}
 	return pontos, nil
 }
 
 // ═══════════════════════════════════════════════════════════════════════
-// RELATORIO DE MORTALIDADE
+// RELATORIO DE MORTALIDADE (DOM-024)
 // ═══════════════════════════════════════════════════════════════════════
 
-// MortalidadePonto representa um ponto de dados de mortalidade para grafico.
+// MortalidadePonto e o total de baixas de um dia, com o acumulado.
 type MortalidadePonto struct {
-	Data       string  `json:"data"`
-	DiasVida   int     `json:"dias_vida"`
-	Quantidade int     `json:"quantidade"`
-	Acumulado  int     `json:"acumulado"`
-	Causa      string  `json:"causa"`
-	Pct        float64 `json:"percentual"`
+	Data        string  `json:"data"`
+	DiasVida    int     `json:"dias_vida"`
+	Quantidade  int     `json:"quantidade"`
+	Mortes      int     `json:"mortes"`
+	Eliminacoes int     `json:"eliminacoes"`
+	Acumulado   int     `json:"acumulado"`
+	Causa       string  `json:"causa"` // causa principal do dia
+	PctDia      float64 `json:"percentual_dia"`
+	Pct         float64 `json:"percentual"` // acumulado sobre as alojadas
 }
 
-// RelatorioMortalidade retorna o historico de mortalidade de um lote.
+// RelatorioMortalidade agrega as baixas por dia, em ordem crescente, e soma o
+// acumulado nessa ordem (DOM-024).
 func (s *RelatorioService) RelatorioMortalidade(lote *model.Lote) ([]MortalidadePonto, error) {
-	mortalidades, _, err := s.mortalidadeRepo.FindByLote(lote.ID, nil, nil, 1, 10000)
+	regs, err := s.registrosBaixa(lote.ID)
 	if err != nil {
 		return nil, err
 	}
+	return AgregarMortalidade(lote.DataAlojamento, lote.Quantidade, regs), nil
+}
 
-	var pontos []MortalidadePonto
-	acumulado := 0
-	for _, m := range mortalidades {
-		acumulado += m.Quantidade
-		diasVida := int(m.Data.Sub(lote.DataAlojamento).Hours() / 24)
-		if diasVida < 0 {
-			diasVida = 0
-		}
-		pct := 0.0
-		if lote.Quantidade > 0 {
-			pct = float64(acumulado) / float64(lote.Quantidade) * 100
-		}
-		pontos = append(pontos, MortalidadePonto{
-			Data:       m.Data.Format("2006-01-02"),
-			DiasVida:   diasVida,
-			Quantidade: m.Quantidade,
-			Acumulado:  acumulado,
-			Causa:      m.Causa,
-			Pct:        pct,
-		})
+// RegistroBaixa e um registro de mortalidade com a categoria da causa (D25).
+type RegistroBaixa struct {
+	Data       time.Time
+	Quantidade int
+	Causa      string
+	Eliminacao bool
+	Observacao string
+}
+
+// registrosBaixa le as baixas do lote em ordem, com a categoria de
+// causas_mortalidade (P2-E).
+func (s *RelatorioService) registrosBaixa(loteID interface{}) ([]RegistroBaixa, error) {
+	var regs []RegistroBaixa
+	err := s.loteRepo.DB().Raw(`SELECT m.data, m.quantidade, m.causa,
+			COALESCE(c.categoria = 'eliminacao', false) AS eliminacao, COALESCE(m.observacao, '') AS observacao
+		FROM mortalidades m LEFT JOIN causas_mortalidade c ON c.codigo = m.causa
+		WHERE m.lote_id = ? ORDER BY m.data, m.created_at`, loteID).Scan(&regs).Error
+	return regs, err
+}
+
+// AgregarMortalidade agrupa os registros por dia (funcao pura, testavel).
+func AgregarMortalidade(alojamento time.Time, alojadas int, regs []RegistroBaixa) []MortalidadePonto {
+	type dia struct {
+		data         time.Time
+		mortes, elim int
+		porCausa     map[string]int
 	}
+	m := map[string]*dia{}
+	for _, r := range regs {
+		k := diaChave(r.Data)
+		d, ok := m[k]
+		if !ok {
+			d = &dia{data: r.Data, porCausa: map[string]int{}}
+			m[k] = d
+		}
+		if r.Eliminacao {
+			d.elim += r.Quantidade
+		} else {
+			d.mortes += r.Quantidade
+		}
+		d.porCausa[r.Causa] += r.Quantidade
+	}
+	dias := make([]*dia, 0, len(m))
+	for _, d := range m {
+		dias = append(dias, d)
+	}
+	sort.Slice(dias, func(i, j int) bool { return dias[i].data.Before(dias[j].data) })
 
-	return pontos, nil
+	out := []MortalidadePonto{}
+	acum := 0
+	for _, d := range dias {
+		total := d.mortes + d.elim
+		vivasInicio := alojadas - acum
+		acum += total
+		causa, max := "", -1
+		for c, q := range d.porCausa {
+			if q > max || (q == max && c < causa) {
+				causa, max = c, q
+			}
+		}
+		p := MortalidadePonto{
+			Data: diaChave(d.data), DiasVida: model.DiasEntre(alojamento, d.data), Quantidade: total,
+			Mortes: d.mortes, Eliminacoes: d.elim, Acumulado: acum, Causa: causa,
+		}
+		if vivasInicio > 0 {
+			p.PctDia = roundTo(float64(total)/float64(vivasInicio)*100, 3)
+		}
+		if alojadas > 0 {
+			p.Pct = roundTo(float64(acum)/float64(alojadas)*100, 3)
+		}
+		out = append(out, p)
+	}
+	return out
 }
 
 // ═══════════════════════════════════════════════════════════════════════
-// RELATORIO DE CONVERSAO ALIMENTAR
+// RELATORIO DE CONVERSAO ALIMENTAR (CA por pesagem / semana, §4.5)
 // ═══════════════════════════════════════════════════════════════════════
+
+// CAPonto e a CA acumulada na data de uma pesagem, com a CA padrao.
+type CAPonto struct {
+	Data      string   `json:"data"`
+	DiasVida  int      `json:"dias_vida"`
+	Semana    int      `json:"semana"`
+	PesoMedio float64  `json:"peso_medio"`
+	ConsumoKg float64  `json:"consumo_kg"`
+	CA        *float64 `json:"ca,omitempty"`
+	CAPadrao  *float64 `json:"ca_padrao,omitempty"`
+}
 
 // ConversaoAlimentarData contem os dados de conversao alimentar.
 type ConversaoAlimentarData struct {
-	ConsumoTotalKg float64  `json:"consumo_total_kg"`
-	PesoMedio      *float64 `json:"peso_medio"`
-	PesoInicialG   float64  `json:"peso_inicial_g"`
-	GanhoPesoG     *float64 `json:"ganho_peso_g"`
-	ICA            *float64 `json:"ica"`
-	GPD            *float64 `json:"gpd"`
-	DiasDeVida     int      `json:"dias_de_vida"`
-	AvesVivas      int      `json:"aves_vivas"`
+	ConsumoTotalKg float64   `json:"consumo_total_kg"`
+	PesoMedio      *float64  `json:"peso_medio"`
+	PesoInicialG   float64   `json:"peso_inicial_g"`
+	GanhoPesoG     *float64  `json:"ganho_peso_g"`
+	ICA            *float64  `json:"ica"`
+	IEA            *float64  `json:"iea"`
+	GPD            *float64  `json:"gpd"`
+	DiasDeVida     int       `json:"dias_de_vida"`
+	IdadePesagem   *int      `json:"idade_pesagem,omitempty"`
+	AvesVivas      int       `json:"aves_vivas"`
+	Pontos         []CAPonto `json:"pontos"`
 }
 
-// RelatorioConversaoAlimentar retorna os dados de conversao alimentar.
+// RelatorioConversaoAlimentar retorna a CA atual (D21) e a evolucao da CA em
+// cada pesagem (consumo acumulado ate a data / peso vivo daquela data).
 func (s *RelatorioService) RelatorioConversaoAlimentar(lote *model.Lote) (*ConversaoAlimentarData, error) {
-	indicadores, err := s.indicadores.Calcular(lote)
+	d, _, err := s.indicadores.CarregarDados(lote)
 	if err != nil {
 		return nil, err
 	}
-
+	ind := CalcularIndices(d)
 	data := &ConversaoAlimentarData{
-		PesoInicialG: lote.PesoInicialG,
-		DiasDeVida:   lote.DiasDeVida(),
-		AvesVivas:    indicadores.AvesVivas,
-		PesoMedio:    indicadores.UltimoPesoMedio,
-		ICA:          indicadores.ICA,
-		GPD:          indicadores.GPD,
+		PesoInicialG: lote.PesoInicialG, DiasDeVida: ind.DiasDeVida, AvesVivas: ind.AvesVivas,
+		PesoMedio: ind.UltimoPesoMedio, ICA: ind.ICA, IEA: ind.IEA, GPD: ind.GPD, IdadePesagem: ind.IdadePesagem,
+		Pontos: EvolucaoCA(d),
 	}
-
-	if indicadores.ConsumoTotalRacaoKg != nil {
-		data.ConsumoTotalKg = *indicadores.ConsumoTotalRacaoKg
+	if ind.ConsumoTotalRacaoKg != nil {
+		data.ConsumoTotalKg = *ind.ConsumoTotalRacaoKg
 	}
-
-	if indicadores.UltimoPesoMedio != nil {
-		ganho := *indicadores.UltimoPesoMedio - lote.PesoInicialG
-		data.GanhoPesoG = &ganho
+	if ind.UltimoPesoMedio != nil {
+		data.GanhoPesoG = ptr(roundTo(*ind.UltimoPesoMedio-lote.PesoInicialG, 1))
 	}
-
 	return data, nil
+}
+
+// EvolucaoCA calcula a CA em cada pesagem (a mais recente de cada dia).
+func EvolucaoCA(d DadosLote) []CAPonto {
+	racao := agregarDias(d.ConsumoRacao)
+	porDia := map[string]PesagemDado{}
+	for _, p := range d.Pesagens {
+		k := diaChave(p.Data)
+		if atual, ok := porDia[k]; !ok || p.CriadaEm.After(atual.CriadaEm) {
+			porDia[k] = p
+		}
+	}
+	pes := make([]PesagemDado, 0, len(porDia))
+	for _, p := range porDia {
+		pes = append(pes, p)
+	}
+	sort.Slice(pes, func(i, j int) bool { return pes[i].Data.Before(pes[j].Data) })
+	curva := benchmark.GetCurva(d.Linhagem, d.Sexo)
+	out := []CAPonto{}
+	for _, p := range pes {
+		idade := model.DiasEntre(d.DataAlojamento, p.Data)
+		consumo := somaAte(racao, p.Data)
+		vivas := d.Quantidade - baixasAte(d.Baixas, p.Data)
+		pt := CAPonto{Data: diaChave(p.Data), DiasVida: idade, Semana: benchmark.SemanaDeVida(idade),
+			PesoMedio: roundTo(p.PesoMedioG, 1), ConsumoKg: roundTo(consumo, 3)}
+		if ca := CalcularCA(consumo, p.PesoMedioG, vivas); ca != nil {
+			pt.CA = ptr(roundTo(*ca, 3))
+		}
+		if curva != nil {
+			if v := benchmark.GetCAPadrao(curva.Linhagem, idade); v != nil {
+				pt.CAPadrao = ptr(roundTo(*v, 3))
+			}
+		}
+		out = append(out, pt)
+	}
+	return out
 }
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -452,10 +495,12 @@ func (s *RelatorioService) RelatorioConversaoAlimentar(lote *model.Lote) (*Conve
 
 // ConsumoPonto representa um ponto de dados de consumo diario.
 type ConsumoPonto struct {
-	Data     string  `json:"data"`
-	DiasVida int     `json:"dias_vida"`
-	RacaoKg  float64 `json:"racao_kg"`
-	AguaL    float64 `json:"agua_l"`
+	Data      string   `json:"data"`
+	DiasVida  int      `json:"dias_vida"`
+	RacaoKg   float64  `json:"racao_kg"`
+	AguaL     float64  `json:"agua_l"`
+	RelacaoAR *float64 `json:"relacao_agua_racao,omitempty"`
+	AguaMlAve *float64 `json:"agua_ml_ave,omitempty"`
 }
 
 // ConsumoResumo contem o resumo de consumo.
@@ -465,73 +510,38 @@ type ConsumoResumo struct {
 	Pontos       []ConsumoPonto `json:"pontos"`
 }
 
-// RelatorioConsumo retorna o historico de consumo de racao e agua.
+// RelatorioConsumo retorna o consumo diario de racao e agua, com a relacao
+// agua/racao e o mL/ave de cada dia.
 func (s *RelatorioService) RelatorioConsumo(lote *model.Lote) (*ConsumoResumo, error) {
-	// Buscar consumos de racao
-	consumosRacao, _, err := s.feedRepo.FindConsumptionsByLote(lote.ID, 1, 10000)
+	d, _, err := s.indicadores.CarregarDados(lote)
 	if err != nil {
 		return nil, err
 	}
-
-	// Buscar consumos de agua
-	consumosAgua, _, err := s.waterRepo.FindByLote(lote.ID, 1, 10000)
-	if err != nil {
-		return nil, err
+	racao, agua := agregarDias(d.ConsumoRacao), agregarDias(d.Agua)
+	datas := map[string]time.Time{}
+	for _, x := range racao {
+		datas[diaChave(x.Data)] = x.Data
 	}
-
-	// Indexar por data
-	racaoPorData := make(map[string]float64)
-	aguaPorData := make(map[string]float64)
-	datasSet := make(map[string]bool)
-
-	var totalRacao, totalAgua float64
-
-	for _, c := range consumosRacao {
-		d := c.Data.Format("2006-01-02")
-		racaoPorData[d] += c.QuantidadeKg
-		totalRacao += c.QuantidadeKg
-		datasSet[d] = true
+	for _, x := range agua {
+		datas[diaChave(x.Data)] = x.Data
 	}
-
-	for _, w := range consumosAgua {
-		d := w.Data.Format("2006-01-02")
-		aguaPorData[d] += w.QuantidadeLitros
-		totalAgua += w.QuantidadeLitros
-		datasSet[d] = true
+	ord := make([]time.Time, 0, len(datas))
+	for _, t := range datas {
+		ord = append(ord, t)
 	}
+	sort.Slice(ord, func(i, j int) bool { return ord[i].Before(ord[j]) })
 
-	// Ordenar datas
-	var datas []string
-	for d := range datasSet {
-		datas = append(datas, d)
-	}
-	// Sort datas
-	for i := 0; i < len(datas); i++ {
-		for j := i + 1; j < len(datas); j++ {
-			if datas[i] > datas[j] {
-				datas[i], datas[j] = datas[j], datas[i]
-			}
+	res := &ConsumoResumo{TotalRacaoKg: roundTo(soma(racao), 3), TotalAguaL: roundTo(soma(agua), 3), Pontos: []ConsumoPonto{}}
+	for _, t := range ord {
+		r, a := valorNoDia(racao, t), valorNoDia(agua, t)
+		p := ConsumoPonto{Data: diaChave(t), DiasVida: model.DiasEntre(lote.DataAlojamento, t), RacaoKg: roundTo(r, 3), AguaL: roundTo(a, 3)}
+		if r > 0 && a > 0 {
+			p.RelacaoAR = ptr(roundTo(a/r, 2))
 		}
-	}
-
-	var pontos []ConsumoPonto
-	for _, d := range datas {
-		dt, _ := time.Parse("2006-01-02", d)
-		diasVida := int(dt.Sub(lote.DataAlojamento).Hours() / 24)
-		if diasVida < 0 {
-			diasVida = 0
+		if vivas := d.Quantidade - baixasAte(d.Baixas, t); vivas > 0 && a > 0 {
+			p.AguaMlAve = ptr(roundTo(a*1000/float64(vivas), 1))
 		}
-		pontos = append(pontos, ConsumoPonto{
-			Data:     d,
-			DiasVida: diasVida,
-			RacaoKg:  racaoPorData[d],
-			AguaL:    aguaPorData[d],
-		})
+		res.Pontos = append(res.Pontos, p)
 	}
-
-	return &ConsumoResumo{
-		TotalRacaoKg: totalRacao,
-		TotalAguaL:   totalAgua,
-		Pontos:       pontos,
-	}, nil
+	return res, nil
 }

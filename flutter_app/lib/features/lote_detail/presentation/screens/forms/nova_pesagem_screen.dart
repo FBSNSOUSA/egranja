@@ -235,7 +235,7 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
       return {
         'quantidade':
             NumberUtils.parseInt(a.quantidadeController.text) ?? 0,
-        'peso': NumberUtils.parseDecimal(a.pesoController.text) ?? 0,
+        'peso_g': (NumberUtils.parseDecimal(a.pesoController.text) ?? 0).round(),
       };
     }).toList();
 

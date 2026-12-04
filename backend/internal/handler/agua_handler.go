@@ -11,6 +11,7 @@ import (
 	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
+	"github.com/FBSNSOUSA/egranja/backend/internal/service"
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
 )
@@ -21,6 +22,7 @@ type AguaHandler struct {
 	loteRepo  *repository.LoteRepository
 	validate  *validator.Validate
 	logger    *slog.Logger
+	dominio   *service.IndicadoresService
 }
 
 // NewAguaHandler cria uma nova instancia de AguaHandler.
@@ -127,6 +129,9 @@ func (h *AguaHandler) Create(c *gin.Context) {
 	data, err := time.Parse("2006-01-02", req.Data)
 	if err != nil {
 		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Data invalida. Use formato YYYY-MM-DD.")
+		return
+	}
+	if !validarRegistro(c, h.dominio, lote, data, h.logger) {
 		return
 	}
 

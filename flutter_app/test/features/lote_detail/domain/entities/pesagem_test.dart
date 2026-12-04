@@ -8,8 +8,8 @@ void main() {
       final json = {
         'id': 'item-1',
         'quantidade': 10,
-        'peso': 25000.0,
-        'peso_medio': 2500.0,
+        'peso_g': 25000.0,
+        'peso_medio_g': 2500.0,
       };
 
       final item = PesagemItem.fromJson(json);
@@ -32,16 +32,16 @@ void main() {
 
       expect(json['id'], 'item-1');
       expect(json['quantidade'], 10);
-      expect(json['peso'], 25000.0);
-      expect(json['peso_medio'], 2500.0);
+      expect(json['peso_g'], 25000.0);
+      expect(json['peso_medio_g'], 2500.0);
     });
 
     test('fromJson/toJson round-trip preserva dados', () {
       final original = {
         'id': 'item-2',
         'quantidade': 5,
-        'peso': 12500.0,
-        'peso_medio': 2500.0,
+        'peso_g': 12500.0,
+        'peso_medio_g': 2500.0,
       };
 
       final item = PesagemItem.fromJson(original);
@@ -58,14 +58,14 @@ void main() {
         'lote_id': 'lote-1',
         'data': '2025-06-15',
         'quantidade_total': 20,
-        'peso_total': 50000.0,
-        'peso_medio': 2500.0,
+        'peso_total_g': 50000.0,
+        'peso_medio_g': 2500.0,
         'items': [
           {
             'id': 'item-1',
             'quantidade': 10,
-            'peso': 25000.0,
-            'peso_medio': 2500.0,
+            'peso_g': 25000.0,
+            'peso_medio_g': 2500.0,
           },
         ],
         'created_at': '2025-06-15T10:00:00Z',
@@ -90,8 +90,8 @@ void main() {
         'lote_id': 'lote-1',
         'data': '2025-06-15',
         'quantidade_total': 10,
-        'peso_total': 25000.0,
-        'peso_medio': 2500.0,
+        'peso_total_g': 25000.0,
+        'peso_medio_g': 2500.0,
         'items': null,
         'created_at': '2025-06-15T10:00:00Z',
       };
@@ -118,8 +118,8 @@ void main() {
       expect(json['id'], 'pes-1');
       expect(json['lote_id'], 'lote-1');
       expect(json['quantidade_total'], 20);
-      expect(json['peso_total'], 50000.0);
-      expect(json['peso_medio'], 2500.0);
+      expect(json['peso_total_g'], 50000.0);
+      expect(json['peso_medio_g'], 2500.0);
       expect(json['items'], isEmpty);
     });
 
@@ -129,8 +129,8 @@ void main() {
         'lote_id': 'lote-2',
         'data': '2025-07-01',
         'quantidade_total': 15,
-        'peso_total': 37500.0,
-        'peso_medio': 2500.0,
+        'peso_total_g': 37500.0,
+        'peso_medio_g': 2500.0,
         'items': <dynamic>[],
         'created_at': '2025-07-01T10:00:00Z',
       };
@@ -141,8 +141,8 @@ void main() {
       expect(result['id'], original['id']);
       expect(result['lote_id'], original['lote_id']);
       expect(result['quantidade_total'], original['quantidade_total']);
-      expect(result['peso_total'], original['peso_total']);
-      expect(result['peso_medio'], original['peso_medio']);
+      expect(result['peso_total_g'], original['peso_total_g']);
+      expect(result['peso_medio_g'], original['peso_medio_g']);
     });
   });
 }

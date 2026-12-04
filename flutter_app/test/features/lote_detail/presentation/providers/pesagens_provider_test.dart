@@ -20,8 +20,8 @@ void main() {
     'lote_id': loteId,
     'data': '2025-06-15',
     'quantidade_total': 10,
-    'peso_total': 25000.0,
-    'peso_medio': 2500.0,
+    'peso_total_g': 25000.0,
+    'peso_medio_g': 2500.0,
     'items': <dynamic>[],
     'created_at': '2025-06-15T10:00:00Z',
   });
@@ -111,8 +111,8 @@ void main() {
           'lote_id': loteId,
           'data': '2025-06-16',
           'quantidade_total': 15,
-          'peso_total': 38000.0,
-          'peso_medio': 2533.0,
+          'peso_total_g': 38000.0,
+          'peso_medio_g': 2533.0,
           'items': <dynamic>[],
           'created_at': '2025-06-16T10:00:00Z',
         });
@@ -185,7 +185,7 @@ void main() {
         final result = await notifier.criar(
           data: '2024-01-15',
           items: [
-            {'quantidade': 10, 'peso': 25000.0},
+            {'quantidade': 10, 'peso_g': 25000.0},
           ],
         );
 
@@ -205,7 +205,7 @@ void main() {
         final result = await notifier.criar(
           data: '2024-01-15',
           items: [
-            {'quantidade': 10, 'peso': 25000.0},
+            {'quantidade': 10, 'peso_g': 25000.0},
           ],
         );
 
@@ -225,7 +225,7 @@ void main() {
         final result = await notifier.criar(
           data: '2024-01-15',
           items: [
-            {'quantidade': 10, 'peso': 25000.0},
+            {'quantidade': 10, 'peso_g': 25000.0},
           ],
         );
 

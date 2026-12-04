@@ -2,6 +2,8 @@ package handler
 
 import (
 	"net/http"
+	"strconv"
+	"strings"
 
 	"log/slog"
 
@@ -31,49 +33,51 @@ type BenchmarkEntryResponse struct {
 	CA           float64 `json:"ca"`
 }
 
+// BenchmarkResponse e a curva de referencia com a origem dos dados (D23).
+type BenchmarkResponse struct {
+	Linhagem string                   `json:"linhagem"`
+	Sexo     string                   `json:"sexo"`
+	Rotulo   string                   `json:"rotulo"`
+	Fonte    string                   `json:"fonte"`
+	Status   string                   `json:"status"`
+	Pontos   []BenchmarkEntryResponse `json:"pontos"`
+	Diario   []benchmark.PontoDiario  `json:"diario"`
+}
+
 // Get godoc
-// @Summary      Dados de benchmark da linhagem
-// @Description  Retorna a tabela de referencia de uma linhagem
+// @Summary      Curva de referencia da linhagem
+// @Description  Pontos semanais da tabela e curva diaria interpolada (geometrica, D23) ate ?ate_dia= (padrao 49, maximo 56).
 // @Tags         benchmarks
 // @Produce      json
 // @Security     BearerAuth
 // @Param        linhagem path string true "Nome da linhagem (ex: Cobb 500, Ross 308)"
-// @Success      200 {object} dto.SuccessResponse{data=[]BenchmarkEntryResponse}
+// @Param        ate_dia query int false "Ultimo dia da curva diaria" default(49)
+// @Success      200 {object} dto.SuccessResponse{data=BenchmarkResponse}
 // @Failure      404 {object} dto.ErrorResponse
 // @Router       /benchmarks/{linhagem} [get]
 func (h *BenchmarkHandler) Get(c *gin.Context) {
-	linhagem := c.Param("linhagem")
-
-	data := benchmark.GetBenchmarkData(linhagem)
-	if data == nil {
-		// Tentar com espaco (URL pode vir codificado)
-		linhagens := benchmark.ListLinhagens()
-		dto.RespondError(c, http.StatusNotFound, "NOT_FOUND",
-			"Linhagem nao encontrada. Linhagens disponiveis: "+joinStrings(linhagens))
+	curva := benchmark.GetCurva(c.Param("linhagem"), c.Query("sexo"))
+	if curva == nil {
+		dto.RespondErrorDetails(c, http.StatusNotFound, dto.CodeNotFound,
+			"Linhagem sem curva de referencia. Disponiveis: "+strings.Join(benchmark.ListLinhagens(), ", "),
+			map[string]interface{}{"linhagens": benchmark.ListLinhagens()})
 		return
 	}
 
-	var response []BenchmarkEntryResponse
-	for _, entry := range data {
-		response = append(response, BenchmarkEntryResponse{
-			Dia:          entry.Dia,
-			PesoG:        entry.PesoG,
-			GPDG:         entry.GPDG,
-			ConsumoAcumG: entry.ConsumoAcumG,
-			CA:           entry.CA,
+	ateDia := 49
+	if v, err := strconv.Atoi(c.Query("ate_dia")); err == nil && v >= 0 {
+		ateDia = v
+	}
+
+	resp := BenchmarkResponse{
+		Linhagem: curva.Linhagem, Sexo: curva.Sexo, Rotulo: curva.Rotulo,
+		Fonte: curva.Fonte, Status: curva.Status,
+		Diario: benchmark.CurvaDiaria(curva.Linhagem, ateDia),
+	}
+	for _, e := range curva.Pontos {
+		resp.Pontos = append(resp.Pontos, BenchmarkEntryResponse{
+			Dia: e.Dia, PesoG: e.PesoG, GPDG: e.GPDG, ConsumoAcumG: e.ConsumoAcumG, CA: e.CA,
 		})
 	}
-
-	dto.RespondSuccess(c, http.StatusOK, response)
-}
-
-func joinStrings(ss []string) string {
-	result := ""
-	for i, s := range ss {
-		if i > 0 {
-			result += ", "
-		}
-		result += s
-	}
-	return result
+	dto.RespondSuccess(c, http.StatusOK, resp)
 }

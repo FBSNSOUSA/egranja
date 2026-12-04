@@ -7,150 +7,127 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestCobb500Data_Day0(t *testing.T) {
-	peso := GetPesoPadrao("Cobb 500", 0)
-	require.NotNil(t, peso)
-	assert.Equal(t, 42.0, *peso)
-}
+// Os valores esperados foram calculados a mao (calculadora/python) a partir
+// das tabelas 5.2 e 5.3 da especificacao, nunca com o codigo de producao.
 
-func TestCobb500Data_Day1(t *testing.T) {
-	peso := GetPesoPadrao("Cobb 500", 1)
-	require.NotNil(t, peso)
-	fator := float64(1-0) / float64(7-0)
-	expected := 42.0 + fator*(202.0-42.0)
-	expectedRounded := float64(int(expected*100+0.5)) / 100
-	assert.InDelta(t, expectedRounded, *peso, 0.01)
-}
-
-func TestCobb500Data_Day7(t *testing.T) {
-	peso := GetPesoPadrao("Cobb 500", 7)
-	require.NotNil(t, peso)
-	assert.Equal(t, 202.0, *peso)
-}
-
-func TestCobb500Data_Day14(t *testing.T) {
-	peso := GetPesoPadrao("Cobb 500", 14)
-	require.NotNil(t, peso)
-	assert.Equal(t, 570.0, *peso)
-}
-
-func TestCobb500Data_Day21(t *testing.T) {
-	peso := GetPesoPadrao("Cobb 500", 21)
-	require.NotNil(t, peso)
-	assert.Equal(t, 1116.0, *peso)
-}
-
-func TestCobb500Data_Day28(t *testing.T) {
-	peso := GetPesoPadrao("Cobb 500", 28)
-	require.NotNil(t, peso)
-	assert.Equal(t, 1656.0, *peso)
-}
-
-func TestCobb500Data_Day35(t *testing.T) {
-	peso := GetPesoPadrao("Cobb 500", 35)
-	require.NotNil(t, peso)
-	assert.Equal(t, 2348.0, *peso)
-}
-
-func TestCobb500Data_Day42(t *testing.T) {
-	peso := GetPesoPadrao("Cobb 500", 42)
-	require.NotNil(t, peso)
-	assert.Equal(t, 2857.0, *peso)
-}
-
-func TestRoss308Data_Day0(t *testing.T) {
-	peso := GetPesoPadrao("Ross 308", 0)
-	require.NotNil(t, peso)
-	assert.Equal(t, 42.0, *peso)
-}
-
-func TestRoss308Data_Day7(t *testing.T) {
-	peso := GetPesoPadrao("Ross 308", 7)
-	require.NotNil(t, peso)
-	assert.Equal(t, 197.0, *peso)
-}
-
-func TestRoss308Data_Day42(t *testing.T) {
-	peso := GetPesoPadrao("Ross 308", 42)
-	require.NotNil(t, peso)
-	assert.Equal(t, 3203.0, *peso)
-}
-
-func TestInterpolacao_DiaIntermediario(t *testing.T) {
-	peso := GetPesoPadrao("Cobb 500", 10)
-	require.NotNil(t, peso)
-	fator := float64(10-7) / float64(14-7)
-	expected := 202.0 + fator*(570.0-202.0)
-	expectedRounded := float64(int(expected*100+0.5)) / 100
-	assert.InDelta(t, expectedRounded, *peso, 0.01)
-}
-
-func TestInterpolacao_DiaExato(t *testing.T) {
-	testCases := []struct {
-		name     string
+func TestPesoPadrao_DiasDaTabela(t *testing.T) {
+	casos := []struct {
 		linhagem string
 		dia      int
-		expected float64
+		esperado float64
 	}{
-		{"Cobb500 dia 0", "Cobb 500", 0, 42},
-		{"Cobb500 dia 7", "Cobb 500", 7, 202},
-		{"Cobb500 dia 49", "Cobb 500", 49, 3414},
-		{"Ross308 dia 14", "Ross 308", 14, 545},
-		{"Ross308 dia 49", "Ross 308", 49, 3900},
+		{"Cobb 500", 0, 42}, {"Cobb 500", 7, 202}, {"Cobb 500", 14, 570}, {"Cobb 500", 21, 1116},
+		{"Cobb 500", 28, 1656}, {"Cobb 500", 35, 2348}, {"Cobb 500", 42, 2857}, {"Cobb 500", 49, 3414},
+		{"Ross 308", 0, 42}, {"Ross 308", 7, 197}, {"Ross 308", 42, 3203}, {"Ross 308", 49, 3900},
 	}
-
-	for _, tc := range testCases {
-		t.Run(tc.name, func(t *testing.T) {
-			peso := GetPesoPadrao(tc.linhagem, tc.dia)
-			require.NotNil(t, peso)
-			assert.Equal(t, tc.expected, *peso)
-		})
+	for _, c := range casos {
+		p := GetPesoPadrao(c.linhagem, c.dia)
+		require.NotNil(t, p, "%s d%d", c.linhagem, c.dia)
+		assert.Equal(t, c.esperado, *p, "%s d%d", c.linhagem, c.dia)
 	}
 }
 
-func TestInterpolacao_DiaForaDoRange(t *testing.T) {
-	peso := GetPesoPadrao("Cobb 500", 55)
-	require.NotNil(t, peso)
-	assert.True(t, *peso > 3414.0, "Peso extrapolado deve ser maior que o ultimo ponto da tabela")
+// Caso D do diagnostico: dia 3 da Cobb. A interpolacao linear dava 110,6 g;
+// a geometrica (D23) da 42 x (202/42)^(3/7) = 82,33 g, perto da tabela diaria.
+func TestPesoPadrao_CasoD_InterpolacaoGeometrica(t *testing.T) {
+	p := GetPesoPadrao("Cobb 500", 3)
+	require.NotNil(t, p)
+	assert.InDelta(t, 82.334, *p, 0.001)
+	assert.Less(t, *p, 110.6, "nao pode voltar a interpolacao linear")
+
+	p = GetPesoPadrao("Ross 308", 3)
+	require.NotNil(t, p)
+	assert.InDelta(t, 81.454, *p, 0.001)
 }
 
-func TestGetBenchmarkData_LinhagemInexistente(t *testing.T) {
-	data := GetBenchmarkData("Inexistente")
-	assert.Nil(t, data)
-
-	peso := GetPesoPadrao("Inexistente", 10)
-	assert.Nil(t, peso)
+func TestPesoPadrao_OutrosDiasIntermediarios(t *testing.T) {
+	casos := map[int]float64{
+		10: 315.089,  // 202 x (570/202)^(3/7)
+		38: 2553.981, // 2348 x (2857/2348)^(3/7)
+		41: 2778.031, // 2348 x (2857/2348)^(6/7)
+	}
+	for dia, esp := range casos {
+		p := GetPesoPadrao("Cobb 500", dia)
+		require.NotNil(t, p)
+		assert.InDelta(t, esp, *p, 0.001, "dia %d", dia)
+	}
 }
 
-func TestGetConsumoAcumPadrao(t *testing.T) {
-	consumo := GetConsumoAcumPadrao("Cobb 500", 7)
-	require.NotNil(t, consumo)
-	assert.Equal(t, 180.0, *consumo)
+func TestPesoPadrao_ExtrapolacaoCurtaELimites(t *testing.T) {
+	p := GetPesoPadrao("Cobb 500", 55) // 3414 + (3414-2857)/7 x 6
+	require.NotNil(t, p)
+	assert.InDelta(t, 3891.429, *p, 0.001)
 
-	consumo = GetConsumoAcumPadrao("Cobb 500", 10)
-	require.NotNil(t, consumo)
-	assert.True(t, *consumo > 180.0 && *consumo < 588.0)
-
-	consumo = GetConsumoAcumPadrao("Inexistente", 7)
-	assert.Nil(t, consumo)
+	assert.Nil(t, GetPesoPadrao("Cobb 500", DiaMaximo+1))
+	assert.Nil(t, GetPesoPadrao("Cobb 500", -1))
+	assert.Nil(t, GetPesoPadrao("Hubbard", 10), "linhagem sem curva nao tem padrao")
 }
 
-func TestGetCAPadrao(t *testing.T) {
-	ca := GetCAPadrao("Cobb 500", 7)
+func TestGetCurva_GrafiasEMisto(t *testing.T) {
+	c := GetCurva("cobb500", "Femea")
+	require.NotNil(t, c)
+	assert.Equal(t, "Cobb 500", c.Linhagem)
+	assert.Equal(t, "misto", c.Sexo, "D23: curva mista para todos os sexos")
+	assert.Equal(t, StatusAValidar, c.Status)
+	assert.Contains(t, c.Rotulo, "curva mista")
+	assert.Nil(t, GetCurva("Inexistente", ""))
+}
+
+func TestConsumoECA(t *testing.T) {
+	c := GetConsumoAcumPadrao("Cobb 500", 41) // 3448 x (4430/3448)^(6/7)
+	require.NotNil(t, c)
+	assert.InDelta(t, 4274.208, *c, 0.001)
+
+	c = GetConsumoAcumPadrao("Cobb 500", 3) // 1a semana: linear a partir de zero
+	require.NotNil(t, c)
+	assert.InDelta(t, 77.143, *c, 0.001)
+
+	ca := GetCAPadrao("Cobb 500", 10) // 0,891 + 3/7 x (1,029 - 0,891)
 	require.NotNil(t, ca)
-	assert.Equal(t, 0.891, *ca)
+	assert.InDelta(t, 0.9501, *ca, 0.0001)
+	assert.Nil(t, GetCAPadrao("Cobb 500", 3), "sem CA na primeira semana")
+}
 
-	ca = GetCAPadrao("Cobb 500", 10)
-	require.NotNil(t, ca)
-	assert.True(t, *ca > 0.891 && *ca < 1.029)
-
-	ca = GetCAPadrao("Inexistente", 7)
-	assert.Nil(t, ca)
+func TestCurvaDiaria(t *testing.T) {
+	pts := CurvaDiaria("Cobb 500", 60)
+	require.Len(t, pts, DiaMaximo+1)
+	assert.Equal(t, 0, pts[0].Dia)
+	assert.Equal(t, 42.0, pts[0].PesoG)
+	assert.Equal(t, 82.3, pts[3].PesoG)
+	assert.Equal(t, 2857.0, pts[42].PesoG)
+	for i := 1; i < len(pts); i++ {
+		assert.Greater(t, pts[i].PesoG, pts[i-1].PesoG, "curva crescente no dia %d", i)
+	}
+	assert.Nil(t, CurvaDiaria("Hubbard", 42))
 }
 
 func TestListLinhagens(t *testing.T) {
-	linhagens := ListLinhagens()
-	assert.Len(t, linhagens, 2)
-	assert.Contains(t, linhagens, "Cobb 500")
-	assert.Contains(t, linhagens, "Ross 308")
+	assert.Equal(t, []string{"Cobb 500", "Ross 308"}, ListLinhagens())
+}
+
+func TestFaixaAmbientePorIdade(t *testing.T) {
+	assert.Equal(t, 32.0, FaixaAmbientePorIdade(0).TempMinC)
+	assert.Equal(t, 33.0, FaixaAmbientePorIdade(2).TempMaxC)
+	assert.Equal(t, 30.0, FaixaAmbientePorIdade(7).TempMinC)
+	assert.Equal(t, 25.0, FaixaAmbientePorIdade(15).TempMinC)
+	assert.Equal(t, 21.0, FaixaAmbientePorIdade(40).TempMaxC)
+	assert.Equal(t, 18.0, FaixaAmbientePorIdade(50).TempMinC)
+}
+
+func TestMortalidadeAceitavel(t *testing.T) {
+	assert.Equal(t, 1, SemanaDeVida(0))
+	assert.Equal(t, 1, SemanaDeVida(7))
+	assert.Equal(t, 2, SemanaDeVida(8))
+	assert.Equal(t, 6, SemanaDeVida(42))
+
+	s, a := MortalidadeAceitavel(1)
+	assert.Equal(t, 0.8, s)
+	assert.Equal(t, 0.8, a)
+	s, a = MortalidadeAceitavel(3)
+	assert.Equal(t, 0.5, s)
+	assert.Equal(t, 1.8, a)
+	_, a = MortalidadeAceitavel(6)
+	assert.Equal(t, 3.3, a)
+	_, a = MortalidadeAceitavel(7)
+	assert.Equal(t, 3.8, a)
 }

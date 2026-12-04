@@ -23,6 +23,7 @@ var todosModels = []interface{}{
 	&model.RastreabilidadeChain{}, &model.IAInteracao{}, &model.PrevisaoTempo{}, &model.RefreshToken{},
 	&model.Midia{}, &model.Notificacao{}, &model.NotificacaoPreferencia{}, &model.NtfyAssinatura{},
 	&model.IoTGateway{}, &model.IoTSensor{}, &model.IoTAlerta{}, &model.ClimaAlerta{},
+	&model.LoteFechamento{}, &model.AlertaRegistro{}, // P2-A
 }
 
 func TestExpectedVersion(t *testing.T) {
@@ -31,7 +32,6 @@ func TestExpectedVersion(t *testing.T) {
 	assert.GreaterOrEqual(t, v, uint(2))
 	assert.Less(t, v, uint(1000), "migrations usam as faixas 000001-000999 dos pacotes")
 	assert.GreaterOrEqual(t, v, uint(503))
-	assert.Less(t, v, uint(1000), "faixas dos pacotes: 000001-000999")
 }
 
 // DB-001 / DB-002: todo campo de todo model existe no banco criado pelas

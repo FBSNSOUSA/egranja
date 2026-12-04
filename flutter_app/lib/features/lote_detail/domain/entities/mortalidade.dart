@@ -13,6 +13,9 @@ class Mortalidade {
   /// Causa da mortalidade.
   final String causa;
 
+  /// Categoria da causa: `mortalidade` ou `eliminacao` (D25).
+  final String? categoria;
+
   /// Observacao adicional (opcional).
   final String? observacao;
 
@@ -24,6 +27,7 @@ class Mortalidade {
     required this.data,
     required this.quantidade,
     required this.causa,
+    this.categoria,
     this.observacao,
     required this.createdAt,
   });
@@ -35,6 +39,7 @@ class Mortalidade {
       data: json['data'] as String,
       quantidade: (json['quantidade'] as num).toInt(),
       causa: json['causa'] as String? ?? 'Indefinida',
+      categoria: json['categoria'] as String?,
       observacao: json['observacao'] as String?,
       createdAt: json['created_at'] as String,
     );
@@ -47,6 +52,7 @@ class Mortalidade {
       'data': data,
       'quantidade': quantidade,
       'causa': causa,
+      if (categoria != null) 'categoria': categoria,
       if (observacao != null) 'observacao': observacao,
       'created_at': createdAt,
     };

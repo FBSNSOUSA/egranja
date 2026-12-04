@@ -1,221 +1,195 @@
 package service
 
 import (
-	"fmt"
-	"math"
+	"errors"
 	"time"
 
 	"log/slog"
 
-	"github.com/FBSNSOUSA/egranja/backend/internal/benchmark"
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
+	"github.com/FBSNSOUSA/egranja/backend/internal/sanidade"
+	"github.com/FBSNSOUSA/egranja/backend/internal/trilha"
+	"github.com/google/uuid"
+	"gorm.io/gorm"
 )
 
-// IndicadoresService calcula os indices zootecnicos de um lote.
+// IndicadoresService carrega os dados do lote e calcula os indices
+// zootecnicos com as funcoes puras de indicadores_calc.go.
 type IndicadoresService struct {
 	loteRepo *repository.LoteRepository
+	db       *gorm.DB
 	logger   *slog.Logger
+	agora    func() time.Time
+	carencia sanidade.CarenciaChecker // P2-E (D26); nil = regra pura sobre o banco
+	trilha   *trilha.Service          // trilha de auditoria (D17); nil = sem evento
 }
 
 // NewIndicadoresService cria uma nova instancia de IndicadoresService.
 func NewIndicadoresService(loteRepo *repository.LoteRepository, logger *slog.Logger) *IndicadoresService {
 	return &IndicadoresService{
 		loteRepo: loteRepo,
+		db:       loteRepo.DB(),
 		logger:   logger,
+		agora:    time.Now,
 	}
+}
+
+// WithClock troca o relogio (testes).
+func (s *IndicadoresService) WithClock(f func() time.Time) *IndicadoresService {
+	s.agora = f
+	return s
+}
+
+// Agora devolve o instante atual do relogio do servico.
+func (s *IndicadoresService) Agora() time.Time { return s.agora() }
+
+type contextoGalpao struct {
+	Timezone     string
+	ComprimentoM *float64
+	LarguraM     *float64
+}
+
+func (s *IndicadoresService) contexto(db *gorm.DB, lote *model.Lote) (contextoGalpao, error) {
+	var c contextoGalpao
+	err := db.Raw(`SELECT g.timezone, gp.comprimento_m, gp.largura_m
+		FROM galpaos gp JOIN granjas g ON g.id = gp.granja_id WHERE gp.id = ?`, lote.GalpaoID).Scan(&c).Error
+	return c, err
+}
+
+// Fuso devolve o fuso da granja do lote (D27).
+func (s *IndicadoresService) Fuso(lote *model.Lote) *time.Location {
+	c, err := s.contexto(s.db, lote)
+	if err != nil {
+		s.logger.Warn("fuso da granja indisponivel; usando o padrao", slog.Any("error", err))
+	}
+	return model.LocationOrDefault(c.Timezone)
+}
+
+// HojeDoLote devolve o dia civil de hoje no fuso da granja do lote.
+func (s *IndicadoresService) HojeDoLote(lote *model.Lote) (time.Time, *time.Location) {
+	loc := s.Fuso(lote)
+	return model.DataCivil(s.agora(), loc), loc
+}
+
+// CarregarDados le do banco tudo o que as formulas usam.
+func (s *IndicadoresService) CarregarDados(lote *model.Lote) (DadosLote, *time.Location, error) {
+	return s.carregarDados(s.db, lote)
+}
+
+func (s *IndicadoresService) carregarDados(db *gorm.DB, lote *model.Lote) (DadosLote, *time.Location, error) {
+	ctxg, err := s.contexto(db, lote)
+	if err != nil {
+		return DadosLote{}, nil, err
+	}
+	loc := model.LocationOrDefault(ctxg.Timezone)
+	d := DadosLote{
+		Hoje:              model.DataCivil(s.agora(), loc),
+		DataAlojamento:    lote.DataAlojamento,
+		DataPrevistaAbate: lote.DataPrevistaAbate,
+		DataFinalizacao:   lote.DataFinalizacao,
+		Quantidade:        lote.Quantidade,
+		PesoInicialG:      lote.PesoInicialG,
+		Sexo:              lote.Tipo,
+	}
+	if lote.Linhagem != nil {
+		d.Linhagem = *lote.Linhagem
+	}
+	if ctxg.ComprimentoM != nil && ctxg.LarguraM != nil {
+		d.AreaM2 = ptr(*ctxg.ComprimentoM * *ctxg.LarguraM)
+	}
+
+	var baixas []struct {
+		Data        time.Time
+		Mortes      int
+		Eliminacoes int
+	}
+	// D25: a categoria vem de causas_mortalidade (P2-E); eliminacao entra no total.
+	if err := db.Raw(`SELECT m.data,
+			COALESCE(SUM(m.quantidade) FILTER (WHERE c.categoria IS DISTINCT FROM 'eliminacao'), 0) AS mortes,
+			COALESCE(SUM(m.quantidade) FILTER (WHERE c.categoria = 'eliminacao'), 0) AS eliminacoes
+		FROM mortalidades m LEFT JOIN causas_mortalidade c ON c.codigo = m.causa
+		WHERE m.lote_id = ? GROUP BY m.data ORDER BY m.data`, lote.ID).Scan(&baixas).Error; err != nil {
+		return d, loc, err
+	}
+	for _, b := range baixas {
+		d.Baixas = append(d.Baixas, BaixaDia{Data: b.Data, Mortes: b.Mortes, Eliminacoes: b.Eliminacoes})
+	}
+
+	diario := func(sql string) ([]DiaValor, error) {
+		var rows []struct {
+			Data  time.Time
+			Valor float64
+		}
+		if err := db.Raw(sql, lote.ID).Scan(&rows).Error; err != nil {
+			return nil, err
+		}
+		out := make([]DiaValor, 0, len(rows))
+		for _, r := range rows {
+			out = append(out, DiaValor{Data: r.Data, Valor: r.Valor})
+		}
+		return out, nil
+	}
+	if d.ConsumoRacao, err = diario(`SELECT data, SUM(quantidade_kg) AS valor FROM feed_consumptions WHERE lote_id = ? GROUP BY data ORDER BY data`); err != nil {
+		return d, loc, err
+	}
+	if d.Agua, err = diario(`SELECT data, SUM(quantidade_litros) AS valor FROM water_consumptions WHERE lote_id = ? GROUP BY data ORDER BY data`); err != nil {
+		return d, loc, err
+	}
+
+	var rec struct {
+		Recebido float64
+		Sobra    float64
+	}
+	if err := db.Raw(`SELECT
+			COALESCE(SUM(quantidade_kg) FILTER (WHERE origem <> 'sobra_final'), 0) AS recebido,
+			COALESCE(SUM(quantidade_kg) FILTER (WHERE origem = 'sobra_final'), 0) AS sobra
+		FROM feed_receipts WHERE lote_id = ?`, lote.ID).Scan(&rec).Error; err != nil {
+		return d, loc, err
+	}
+	d.RecebidoRacaoKg, d.SobraRacaoKg = rec.Recebido, rec.Sobra
+
+	var pes []model.Pesagem
+	if err := db.Where("lote_id = ?", lote.ID).Order("data DESC, created_at DESC").Find(&pes).Error; err != nil {
+		return d, loc, err
+	}
+	for _, p := range pes {
+		d.Pesagens = append(d.Pesagens, PesagemDado{
+			Data: p.Data, CriadaEm: p.CreatedAt, PesoMedioG: p.PesoMedio, Quantidade: p.QuantidadeTotal,
+			Metodo: p.Metodo, CVPct: p.CVPct, UniformidadePct: p.UniformidadePct,
+		})
+	}
+	return d, loc, nil
 }
 
 // Calcular retorna todos os indicadores zootecnicos de um lote.
 func (s *IndicadoresService) Calcular(lote *model.Lote) (*dto.LoteIndicadoresResponse, error) {
-	resp := &dto.LoteIndicadoresResponse{
-		LoteID:       lote.ID,
-		AvesAlojadas: lote.Quantidade,
-	}
-
-	// Dias de vida
-	resp.DiasDeVida = lote.DiasDeVida()
-
-	// Mortalidade total
-	mortalidadeTotal, err := s.loteRepo.GetMortalidadeTotal(lote.ID)
+	d, loc, err := s.CarregarDados(lote)
 	if err != nil {
-		s.logger.Error("Erro ao calcular mortalidade total", slog.Any("error", err))
+		s.logger.Error("Erro ao carregar dados do lote", slog.Any("error", err))
 		return nil, err
 	}
-	resp.MortalidadeTotal = mortalidadeTotal
-
-	// Aves vivas
-	resp.AvesVivas = lote.Quantidade - mortalidadeTotal
-
-	// Mortalidade percentual
-	if lote.Quantidade > 0 {
-		resp.MortalidadePct = roundTo(float64(mortalidadeTotal)/float64(lote.Quantidade)*100, 2)
-	}
-
-	// Viabilidade
-	resp.Viabilidade = roundTo(100.0-resp.MortalidadePct, 2)
-
-	// Ultimo peso medio
-	ultimoPesoMedio, err := s.loteRepo.GetUltimoPesoMedio(lote.ID)
-	if err != nil {
-		s.logger.Error("Erro ao buscar ultimo peso medio", slog.Any("error", err))
-		return nil, err
-	}
-	resp.UltimoPesoMedio = ultimoPesoMedio
-
-	// Peso padrao da linhagem e desvio
-	if lote.Linhagem != nil && ultimoPesoMedio != nil {
-		pesoPadrao := benchmark.GetPesoPadrao(*lote.Linhagem, resp.DiasDeVida)
-		if pesoPadrao != nil {
-			resp.PesoPadraoG = pesoPadrao
-			if *pesoPadrao > 0 {
-				desvio := roundTo((*ultimoPesoMedio-*pesoPadrao) / *pesoPadrao * 100, 1)
-				resp.DesvioPesoPct = &desvio
-			}
+	resp := CalcularIndices(d)
+	resp.LoteID = lote.ID
+	resp.Timezone = loc.String()
+	if !lote.IsAtivo() {
+		if f, err := s.Fechamento(lote.ID); err == nil && f != nil {
+			resp.Fechamento = f
 		}
 	}
-
-	// GPD (Ganho de Peso Diario)
-	if ultimoPesoMedio != nil && resp.DiasDeVida > 0 {
-		gpd := roundTo((*ultimoPesoMedio-lote.PesoInicialG)/float64(resp.DiasDeVida), 1)
-		resp.GPD = &gpd
-	}
-
-	// Consumo total de racao
-	consumoTotalRacao, err := s.loteRepo.GetConsumoTotalRacao(lote.ID)
-	if err != nil {
-		s.logger.Error("Erro ao calcular consumo total de racao", slog.Any("error", err))
-		return nil, err
-	}
-	if consumoTotalRacao > 0 {
-		resp.ConsumoTotalRacaoKg = &consumoTotalRacao
-	}
-
-	// Recebido total de racao
-	recebidoTotalRacao, err := s.loteRepo.GetRecebidoTotalRacao(lote.ID)
-	if err != nil {
-		s.logger.Error("Erro ao calcular recebido total de racao", slog.Any("error", err))
-		return nil, err
-	}
-	if recebidoTotalRacao > 0 {
-		resp.RecebidoTotalRacaoKg = &recebidoTotalRacao
-	}
-
-	// Saldo de racao
-	saldoRacao := recebidoTotalRacao - consumoTotalRacao
-	resp.SaldoRacaoKg = &saldoRacao
-
-	// Dias de estoque de racao (baseado no consumo medio diario)
-	if resp.DiasDeVida > 0 && consumoTotalRacao > 0 {
-		consumoMedioDiario := consumoTotalRacao / float64(resp.DiasDeVida)
-		if consumoMedioDiario > 0 {
-			diasEstoque := roundTo(saldoRacao/consumoMedioDiario, 1)
-			resp.DiasEstoqueRacao = &diasEstoque
-		}
-	}
-
-	// Consumo por ave (kg)
-	if resp.AvesVivas > 0 && consumoTotalRacao > 0 {
-		consumoPorAve := roundTo(consumoTotalRacao/float64(resp.AvesVivas), 3)
-		resp.ConsumoRacaoPorAve = &consumoPorAve
-	}
-
-	// ICA (Indice de Conversao Alimentar)
-	// ICA = Consumo Total Racao (kg) / Peso Total Produzido (kg)
-	if ultimoPesoMedio != nil && *ultimoPesoMedio > 0 && consumoTotalRacao > 0 && resp.AvesVivas > 0 {
-		pesoTotalProduzido := (*ultimoPesoMedio - lote.PesoInicialG) * float64(resp.AvesVivas) / 1000 // gramas para kg
-		if pesoTotalProduzido > 0 {
-			ica := roundTo(consumoTotalRacao/pesoTotalProduzido, 3)
-			resp.ICA = &ica
-
-			// IEA (Indice de Eficiencia Alimentar) = 1 / ICA
-			if ica > 0 {
-				iea := roundTo(1.0/ica, 3)
-				resp.IEA = &iea
-			}
-		}
-	}
-
-	// IEP (Indice de Eficiencia Produtiva)
-	// IEP = (GPD(g) x Viabilidade%) / (CA x 10)
-	if resp.GPD != nil && resp.ICA != nil && *resp.ICA > 0 {
-		iep := roundTo((*resp.GPD*resp.Viabilidade)/(*resp.ICA*10), 1)
-		resp.IEP = &iep
-
-		// Classificacao do IEP
-		classificacao := classificarIEP(iep)
-		resp.ClassificacaoIEP = &classificacao
-	}
-
-	// Agua - consumo do dia
-	consumoAguaDia, err := s.loteRepo.GetConsumoAguaDia(lote.ID)
-	if err != nil {
-		s.logger.Error("Erro ao buscar consumo de agua do dia", slog.Any("error", err))
-		return nil, err
-	}
-	resp.ConsumoAguaDiaL = consumoAguaDia
-
-	// Relacao agua/racao
-	consumoTotalAgua, err := s.loteRepo.GetConsumoTotalAgua(lote.ID)
-	if err != nil {
-		s.logger.Error("Erro ao calcular consumo total de agua", slog.Any("error", err))
-		return nil, err
-	}
-	if consumoTotalAgua > 0 && consumoTotalRacao > 0 {
-		relacao := roundTo(consumoTotalAgua/consumoTotalRacao, 2)
-		resp.RelacaoAguaRacao = &relacao
-	}
-
-	// Projecao de peso
-	if resp.GPD != nil && *resp.GPD > 0 && ultimoPesoMedio != nil {
-		projecao := s.calcularProjecao(lote, *ultimoPesoMedio, *resp.GPD)
-		resp.ProjecaoPeso = projecao
-	}
-
 	return resp, nil
 }
 
-// calcularProjecao calcula a projecao de peso para a data prevista de abate.
-func (s *IndicadoresService) calcularProjecao(lote *model.Lote, pesoAtual, gpdG float64) *dto.ProjecaoPesoDTO {
-	now := time.Now()
-	diasRestantes := int(lote.DataPrevistaAbate.Sub(now).Hours() / 24)
-	if diasRestantes <= 0 {
-		return nil
+// Fechamento devolve o snapshot oficial do lote finalizado (nil se nao houver).
+func (s *IndicadoresService) Fechamento(loteID uuid.UUID) (*model.LoteFechamento, error) {
+	var f model.LoteFechamento
+	err := s.db.Where("lote_id = ?", loteID).First(&f).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
 	}
-
-	pesoEstimado := pesoAtual + (gpdG * float64(diasRestantes))
-
-	return &dto.ProjecaoPesoDTO{
-		PesoEstimadoG: roundTo(pesoEstimado, 0),
-		DataEstimada:  lote.DataPrevistaAbate,
-		GPDG:          gpdG,
-		Mensagem: fmt.Sprintf(
-			"Ao ritmo atual (GPD %.1fg), o lote atingira %.0f g em %d dias (%s)",
-			gpdG,
-			pesoEstimado,
-			diasRestantes,
-			lote.DataPrevistaAbate.Format("02/01/2006"),
-		),
+	if err != nil {
+		return nil, err
 	}
-}
-
-// classificarIEP retorna a classificacao textual do IEP.
-func classificarIEP(iep float64) string {
-	switch {
-	case iep > 400:
-		return "Excelente"
-	case iep >= 350:
-		return "Bom"
-	case iep >= 260:
-		return "Regular"
-	default:
-		return "Ruim"
-	}
-}
-
-// roundTo arredonda um float para n casas decimais.
-func roundTo(val float64, places int) float64 {
-	p := math.Pow(10, float64(places))
-	return math.Round(val*p) / p
+	return &f, nil
 }

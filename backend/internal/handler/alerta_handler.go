@@ -10,6 +10,7 @@ import (
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
 	"github.com/FBSNSOUSA/egranja/backend/internal/service"
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 )
 
 // AlertaHandler gerencia os endpoints de alertas automaticos.
@@ -64,6 +65,32 @@ func (h *AlertaHandler) ListByLote(c *gin.Context) {
 	}
 
 	dto.RespondSuccess(c, http.StatusOK, alertas)
+}
+
+// Historico godoc
+// @Summary      Historico de alertas do lote
+// @Description  Alertas gravados (ativos e resolvidos), do mais recente ao mais antigo (§4.10)
+// @Tags         alertas
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id path string true "ID do lote"
+// @Param        page query int false "Pagina" default(1)
+// @Param        page_size query int false "Itens por pagina" default(20)
+// @Success      200 {object} dto.SuccessResponse{data=[]model.AlertaRegistro}
+// @Router       /lotes/{id}/alertas/historico [get]
+func (h *AlertaHandler) Historico(c *gin.Context) {
+	lote, err := loteAutorizado(c, uuid.Nil)
+	if err != nil {
+		return
+	}
+	page, pageSize := dto.ParsePagination(c)
+	regs, total, err := h.alertaService.Historico(lote.ID, page, pageSize)
+	if err != nil {
+		h.logger.Error("Erro ao listar historico de alertas", slog.Any("error", err))
+		dto.RespondInternalError(c, "Erro ao listar o historico de alertas.")
+		return
+	}
+	dto.RespondSuccessWithPagination(c, regs, dto.NewPaginationMeta(page, pageSize, total))
 }
 
 // ListAll godoc

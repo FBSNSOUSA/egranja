@@ -17,8 +17,12 @@ import (
 	"math/rand"
 	"time"
 
+	"github.com/FBSNSOUSA/egranja/backend/internal/benchmark"
+	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
 	"github.com/FBSNSOUSA/egranja/backend/internal/privacidade"
+	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
+	"github.com/FBSNSOUSA/egranja/backend/internal/service"
 	"github.com/FBSNSOUSA/egranja/backend/internal/trilha"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -202,7 +206,7 @@ func (s *seeder) run(cost int) error {
 	if _, err := s.registrosDiarios(loteFinalA, 42, false); err != nil {
 		return err
 	}
-	if err := s.finalizar(loteFinalA, 42); err != nil {
+	if err := s.finalizar(loteFinalA, 42, pA); err != nil {
 		return err
 	}
 
@@ -227,14 +231,26 @@ func (s *seeder) lote(dono, galpao uuid.UUID, aloj time.Time, qtd int, linhagem,
 	return l, s.create(l)
 }
 
-// pesoAlvo aproxima a curva de crescimento de frango de corte (gramas).
-func pesoAlvo(dia int) float64 {
-	// Gompertz ajustada para ~2,9 kg aos 42 dias.
+// desempenho do lote em relacao a curva da linhagem (peso e consumo). Fica
+// perto do padrao para que os indicadores e alertas do seed sejam realistas.
+const fatorPesoSeed, fatorConsumoSeed = 0.98, 1.02
+
+// pesoAlvo e o peso medio esperado do lote na idade (gramas): a curva da
+// linhagem (interpolacao geometrica, D23) x fatorPesoSeed.
+func pesoAlvo(linhagem string, dia int) float64 {
+	if p := benchmark.GetPesoPadrao(linhagem, dia); p != nil {
+		return *p * fatorPesoSeed
+	}
 	return 42 + 4200*math.Exp(-math.Exp(-0.048*(float64(dia)-31.5)))
 }
 
-// consumoDiaG e o consumo de racao por ave no dia (gramas).
-func consumoDiaG(dia int) float64 {
+// consumoDiaG e o consumo de racao por ave no dia (gramas), derivado do
+// consumo acumulado da curva da linhagem.
+func consumoDiaG(linhagem string, dia int) float64 {
+	a, b := benchmark.GetConsumoAcumPadrao(linhagem, dia), benchmark.GetConsumoAcumPadrao(linhagem, dia-1)
+	if a != nil && b != nil && *a > *b {
+		return (*a - *b) * fatorConsumoSeed
+	}
 	return math.Min(15+5.3*float64(dia), 230)
 }
 
@@ -244,7 +260,12 @@ func consumoDiaG(dia int) float64 {
 func (s *seeder) registrosDiarios(l *model.Lote, dias int, checklist bool) (uuid.UUID, error) {
 	vivas := l.Quantidade
 	var ultimaPesagem uuid.UUID
-	causas := []string{"Indefinida", "Refugo", "Morte Subita", "Problemas Locomotores", "Ascite", "Onfalite"}
+	// Codigos de causas_mortalidade (P2-E, D25); Refugo e Descarte sao eliminacao.
+	causas := []string{"Indefinida", "Refugo", "Morte Subita", "Problemas Locomotores", "Ascite", "Onfalite", "Esmagamento", "Natural"}
+	linhagem := ""
+	if l.Linhagem != nil {
+		linhagem = *l.Linhagem
+	}
 
 	// Entregas de racao: inicial, crescimento e (se o lote passar de 21 dias) finalizacao.
 	entregas := []struct {
@@ -293,7 +314,7 @@ func (s *seeder) registrosDiarios(l *model.Lote, dias int, checklist bool) (uuid
 			vivas -= mortos
 		}
 
-		consumoKg := math.Round(consumoDiaG(d)*float64(vivas)/1000*100) / 100
+		consumoKg := math.Round(consumoDiaG(linhagem, d)*float64(vivas)/1000*100) / 100
 		if err := s.create(&model.FeedConsumption{LoteID: l.ID, Data: data, QuantidadeKg: consumoKg}); err != nil {
 			return uuid.Nil, err
 		}
@@ -322,7 +343,7 @@ func (s *seeder) registrosDiarios(l *model.Lote, dias int, checklist bool) (uuid
 		}
 
 		if d%7 == 0 || d == dias {
-			id, err := s.pesagemAveAAve(l.ID, data, d)
+			id, err := s.pesagemAveAAve(l.ID, linhagem, data, d)
 			if err != nil {
 				return uuid.Nil, err
 			}
@@ -332,36 +353,81 @@ func (s *seeder) registrosDiarios(l *model.Lote, dias int, checklist bool) (uuid
 	return ultimaPesagem, nil
 }
 
-// pesagemAveAAve cria 50 itens individuais (quantidade 1, peso em gramas) com
-// dispersao de ~8% em torno da curva, o que permite CV e uniformidade (D24).
-func (s *seeder) pesagemAveAAve(loteID uuid.UUID, data time.Time, dia int) (uuid.UUID, error) {
-	alvo := pesoAlvo(dia)
-	p := model.Pesagem{LoteID: loteID, Data: data}
+// pesagemAveAAve cria 50 pesos individuais (gramas) com dispersao de ~8% em
+// torno da curva e monta a pesagem pelo mesmo caminho da API, o que grava
+// metodo ave_a_ave, CV e uniformidade (D24).
+func (s *seeder) pesagemAveAAve(loteID uuid.UUID, linhagem string, data time.Time, dia int) (uuid.UUID, error) {
+	alvo := pesoAlvo(linhagem, dia)
+	req := dto.CreatePesagemRequest{Data: data.Format("2006-01-02")}
 	for k := 0; k < 50; k++ {
-		peso := math.Round(alvo * (1 + 0.08*s.rnd.NormFloat64()))
-		if peso < 30 {
-			peso = 30
+		peso := int(math.Round(alvo * (1 + 0.08*s.rnd.NormFloat64())))
+		if peso < service.PesoAveMinG {
+			peso = service.PesoAveMinG
 		}
-		p.Items = append(p.Items, model.PesagemItem{Quantidade: 1, Peso: peso, PesoMedio: peso})
-		p.QuantidadeTotal++
-		p.PesoTotal += peso
+		req.PesosG = append(req.PesosG, peso)
 	}
-	p.CalculaPesoMedio()
-	return p.ID, s.create(&p)
+	p, err := service.MontarPesagem(loteID, data, req)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	return p.ID, s.create(p)
 }
 
-func (s *seeder) finalizar(l *model.Lote, idade int) error {
-	var mortos int64
-	if err := s.tx.Model(&model.Mortalidade{}).Where("lote_id = ?", l.ID).Select("COALESCE(SUM(quantidade),0)").Scan(&mortos).Error; err != nil {
+// sobraSeed e a sobra de racao no fechamento do lote finalizado (kg).
+const sobraSeed = 1250.0
+
+// finalizar fecha o lote pelo mesmo servico da API (D22): sobra de racao
+// gravada como sobra_final, aves e peso entregues e snapshot oficial.
+func (s *seeder) finalizar(l *model.Lote, idade int, dono uuid.UUID) error {
+	var tot struct {
+		Mortos   int64
+		Consumo  float64
+		Recebido float64
+	}
+	if err := s.tx.Raw(`SELECT
+			(SELECT COALESCE(SUM(quantidade),0) FROM mortalidades WHERE lote_id = @id) AS mortos,
+			(SELECT COALESCE(SUM(quantidade_kg),0) FROM feed_consumptions WHERE lote_id = @id) AS consumo,
+			(SELECT COALESCE(SUM(quantidade_kg),0) FROM feed_receipts WHERE lote_id = @id) AS recebido`,
+		map[string]interface{}{"id": l.ID}).Scan(&tot).Error; err != nil {
 		return err
 	}
-	entregues := l.Quantidade - int(mortos) - 35 // refugos no carregamento
+	// Ajusta a ultima entrega (ou complementa) para fechar com uma sobra realista.
+	if excesso := tot.Recebido - tot.Consumo - sobraSeed; excesso > 0 {
+		var ult model.FeedReceipt
+		if err := s.tx.Where("lote_id = ? AND origem = 'compra'", l.ID).Order("data_recebimento DESC").First(&ult).Error; err != nil {
+			return err
+		}
+		if antigo := ult.QuantidadeKg; antigo > excesso {
+			novo := math.Round((antigo-excesso)*1000) / 1000
+			if err := s.tx.Model(&model.FeedReceipt{}).Where("id = ?", ult.ID).Update("quantidade_kg", novo).Error; err != nil {
+				return err
+			}
+			tot.Recebido -= antigo - novo
+		}
+	}
+	if falta := tot.Consumo + sobraSeed - tot.Recebido; falta > 0.0005 {
+		forn := "Cooperativa Alfa Racoes"
+		fr := model.FeedReceipt{LoteID: l.ID, QuantidadeKg: math.Round(falta*1000) / 1000, DataRecebimento: l.DataAlojamento.AddDate(0, 0, 36), Fornecedor: &forn, Origem: "compra"}
+		if err := s.create(&fr); err != nil {
+			return err
+		}
+		tot.Recebido += fr.QuantidadeKg
+	}
+	sobra := math.Round((tot.Recebido-tot.Consumo)*1000) / 1000
+
+	entregues := l.Quantidade - int(tot.Mortos) - 35 // refugos no carregamento
+	pesoG := int64(math.Round(float64(entregues) * pesoAlvo(*l.Linhagem, idade)))
 	data := l.DataAlojamento.AddDate(0, 0, idade)
-	pesoTotal := math.Round(float64(entregues)*pesoAlvo(idade)/1000*1000) / 1000 // kg
-	return s.tx.Model(l).Updates(map[string]interface{}{
-		"status": "finalizado", "data_finalizacao": data,
-		"aves_entregues": entregues, "peso_total_entregue": pesoTotal,
-	}).Error
+
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	ind := service.NewIndicadoresService(repository.NewLoteRepository(s.tx), logger).
+		WithClock(func() time.Time { return s.hoje.Add(12 * time.Hour) }).
+		WithTrilha(trilha.New(s.tx, logger))
+	_, err := ind.FinalizarLote(context.Background(), l, dto.FinalizarLoteRequest{
+		DataFinalizacao: data.Format("2006-01-02"), AvesEntregues: entregues, PesoEntregueG: pesoG,
+		SobraRacaoKg: &sobra,
+	}, dono)
+	return err
 }
 
 func (s *seeder) apoio(la, lb *model.Lote, gA, gB, pA, tec uuid.UUID) error {

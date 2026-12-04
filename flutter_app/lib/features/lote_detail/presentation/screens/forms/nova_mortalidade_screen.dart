@@ -11,6 +11,8 @@ import 'package:egranja_flutter/core/widgets/form_field_widget.dart';
 import 'package:egranja_flutter/core/widgets/date_picker_field.dart';
 import 'package:egranja_flutter/core/widgets/dropdown_field.dart';
 import 'package:egranja_flutter/features/config/presentation/providers/whatsapp_config_provider.dart';
+import 'package:egranja_flutter/features/sanidade/domain/entities/sanidade_models.dart';
+import 'package:egranja_flutter/features/sanidade/presentation/providers/sanidade_p2e_provider.dart';
 import '../../providers/mortalidade_provider.dart';
 import '../../providers/lote_detail_provider.dart';
 
@@ -33,19 +35,24 @@ class _NovaMortalidadeScreenState
   DateTime _data = DateTime.now();
   String? _causa;
 
-  /// Causas de mortalidade comuns na avicultura de corte,
-  /// ordenadas por frequencia tipica no campo.
-  static const _causas = [
-    DropdownOption(value: 'Natural', label: 'Natural'),
-    DropdownOption(value: 'Descarte', label: 'Descarte'),
-    DropdownOption(value: 'Morte Subita', label: 'Morte subita'),
-    DropdownOption(value: 'Ascite', label: 'Ascite'),
-    DropdownOption(value: 'Problemas locomotores', label: 'Problemas locomotores'),
-    DropdownOption(value: 'Desidratacao', label: 'Desidratacao'),
-    DropdownOption(value: 'Esmagamento', label: 'Esmagamento'),
-    DropdownOption(value: 'Onfalite', label: 'Onfalite'),
-    DropdownOption(value: 'Outros', label: 'Outros'),
-  ];
+  /// Lista unica de causas (D25 / DOM-006) vinda do backend
+  /// (GET /causas-mortalidade, P2-E). Eliminacao (refugo/descarte) aparece
+  /// marcada e entra na mortalidade total.
+  List<DropdownOption> _opcoesCausas(List<CausaMortalidade> causas) => [
+        for (final c in causas)
+          DropdownOption(
+            value: c.codigo,
+            label: c.eliminacao ? '${c.nome} (eliminação)' : c.nome,
+          ),
+      ];
+
+  String _nomeCausa(String codigo) {
+    final causas = ref.read(causasMortalidadeProvider).valueOrNull ?? const [];
+    for (final c in causas) {
+      if (c.codigo == codigo) return c.nome;
+    }
+    return codigo;
+  }
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
@@ -131,7 +138,7 @@ class _NovaMortalidadeScreenState
             galpaoNome: galpaoNome,
             data: dataDisplay,
             quantidade: quantidade,
-            causa: _causa!,
+            causa: _nomeCausa(_causa!),
             observacao: _observacaoController.text.isNotEmpty
                 ? _observacaoController.text
                 : null,
@@ -217,15 +224,24 @@ class _NovaMortalidadeScreenState
           ),
           const SizedBox(height: 16),
 
-          DropdownField(
-            label: 'Causa',
-            value: _causa,
-            options: _causas,
-            required: true,
-            placeholder: 'Selecione a causa',
-            onSelect: (option) =>
-                setState(() => _causa = option.value),
-          ),
+          ref.watch(causasMortalidadeProvider).when(
+                data: (causas) => DropdownField(
+                  label: 'Causa',
+                  value: _causa,
+                  options: _opcoesCausas(causas),
+                  required: true,
+                  placeholder: 'Selecione a causa',
+                  onSelect: (option) =>
+                      setState(() => _causa = option.value),
+                ),
+                loading: () => const LinearProgressIndicator(),
+                error: (_, _) => TextButton.icon(
+                  key: const Key('recarregar_causas'),
+                  onPressed: () => ref.invalidate(causasMortalidadeProvider),
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Não foi possível carregar as causas. Tentar de novo'),
+                ),
+              ),
           const SizedBox(height: 16),
 
           FormFieldWidget(

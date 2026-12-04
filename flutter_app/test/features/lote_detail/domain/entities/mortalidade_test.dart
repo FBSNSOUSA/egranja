@@ -42,7 +42,7 @@ void main() {
       expect(mortalidade.observacao, isNull);
     });
 
-    test('fromJson causa nula usa default Indefinida', () {
+    test('fromJson causa nula usa default Indefinida (D25)', () {
       final json = {
         'id': 'mort-3',
         'lote_id': 'lote-1',
