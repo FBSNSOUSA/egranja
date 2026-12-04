@@ -15,6 +15,7 @@ import 'package:egranja_flutter/core/widgets/form_field_widget.dart';
 import 'package:egranja_flutter/core/widgets/date_picker_field.dart';
 import 'package:egranja_flutter/core/database/app_database.dart';
 import 'package:egranja_flutter/features/config/presentation/providers/whatsapp_config_provider.dart';
+import '../../widgets/ave_rapida_tile.dart';
 import '../../providers/pesagens_provider.dart';
 import '../../providers/lote_detail_provider.dart';
 
@@ -36,6 +37,9 @@ class NovaPesagemScreen extends ConsumerStatefulWidget {
 class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
   final _formKey = GlobalKey<FormState>();
   final List<_AmostraData> _amostras = [_AmostraData()];
+  final _aveController = TextEditingController();
+  final _aveFocus = FocusNode();
+  String? _aveErro;
   DateTime _data = DateTime.now();
 
   // ── Draft / auto-save state ─────────────────────────────────────────
@@ -79,6 +83,8 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
   @override
   void dispose() {
     _saveTimer?.cancel();
+    _aveController.dispose();
+    _aveFocus.dispose();
     for (final amostra in _amostras) {
       amostra.dispose();
     }
@@ -111,7 +117,7 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
         _amostras.add(_AmostraData());
       } else {
         for (final item in items) {
-          final amostra = _AmostraData();
+          final amostra = _AmostraData(rapida: item.quantidade == 1);
           if (item.quantidade > 0) {
             amostra.quantidadeController.text = item.quantidade.toString();
           }
@@ -217,13 +223,47 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
   }
 
   void _removeAmostra(int index) {
-    if (_amostras.length <= 1) return;
+    if (_amostras.length <= 1 && !_amostras[index].rapida) return;
     setState(() {
       _amostras[index].dispose();
       _amostras.removeAt(index);
+      if (_amostras.isEmpty) _amostras.add(_AmostraData());
     });
     _scheduleSave();
   }
+
+  /// Entrada rápida ave a ave (D24): digita o peso em gramas e toca em
+  /// "Adicionar ave" (ou no Enter do teclado); o foco volta ao campo.
+  void _addAveRapida() {
+    final peso = NumberUtils.parseDecimal(_aveController.text);
+    if (peso == null || peso <= 0) {
+      setState(() => _aveErro = 'Informe o peso da ave em gramas, ex.: 2350 ou 2350,5');
+      _aveFocus.requestFocus();
+      return;
+    }
+    if (peso < 20 || peso > 8000) {
+      setState(() => _aveErro = 'Peso fora do esperado. Digite em gramas (ex.: 2350), não em kg.');
+      _aveFocus.requestFocus();
+      return;
+    }
+    setState(() {
+      _aveErro = null;
+      // Troca a amostra vazia inicial pela primeira ave.
+      if (_amostras.length == 1 && !_amostras.first.rapida && !_hasData) {
+        _amostras.first.dispose();
+        _amostras.clear();
+      }
+      final a = _AmostraData(rapida: true);
+      a.quantidadeController.text = '1';
+      a.pesoController.text = NumberUtils.formatInput(peso, maxDecimals: 1);
+      _amostras.add(a);
+      _aveController.clear();
+    });
+    _aveFocus.requestFocus();
+    _scheduleSave();
+  }
+
+  List<_AmostraData> get _aves => _amostras.where((a) => a.rapida).toList();
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
@@ -367,6 +407,75 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
     }
   }
 
+  Widget _buildEntradaRapida(ThemeData theme) {
+    final aves = _aves;
+    var soma = 0.0;
+    for (final a in aves) {
+      soma += NumberUtils.parseDecimal(a.pesoController.text) ?? 0;
+    }
+    final media = aves.isEmpty ? 0.0 : soma / aves.length;
+    return Card(
+      key: const Key('pesagem_entrada_rapida'),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Pesagem ave a ave', style: theme.textTheme.titleSmall),
+            const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: TextField(
+                    key: const Key('pesagem_ave_peso'),
+                    controller: _aveController,
+                    focusNode: _aveFocus,
+                    keyboardType: NumericInput.decimalKeyboard,
+                    inputFormatters: NumericInput.decimal(decimalDigits: 1),
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => _addAveRapida(),
+                    decoration: InputDecoration(
+                      labelText: 'Peso da ave (g)',
+                      hintText: 'Ex.: 2350',
+                      suffixText: 'g',
+                      errorText: _aveErro,
+                      errorMaxLines: 3,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Semantics(
+                  button: true,
+                  label: 'Adicionar ave',
+                  child: SizedBox(
+                    height: 56,
+                    child: FilledButton.icon(
+                      key: const Key('pesagem_ave_adicionar'),
+                      onPressed: _addAveRapida,
+                      icon: const Icon(Icons.add),
+                      label: const Text('Adicionar'),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                aves.isEmpty
+                    ? 'Nenhuma ave pesada ainda.'
+                    : '${NumberUtils.formatInt(aves.length)} ${aves.length == 1 ? 'ave pesada' : 'aves pesadas'} · média ${NumberUtils.formatDecimal(media, 0)} g',
+                key: const Key('pesagem_ave_resumo'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   // ── Build ───────────────────────────────────────────────────────────
 
   @override
@@ -421,6 +530,7 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
 
           // Data
           DatePickerField(
+            key: const Key('pesagem_data'),
             label: 'Data',
             value: _data,
             required: true,
@@ -459,9 +569,21 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
             ),
           if (_isDraft) const SizedBox(height: 16),
 
+          // Entrada rapida ave a ave
+          _buildEntradaRapida(theme),
+          const SizedBox(height: 16),
+
           // Amostras
           for (int index = 0; index < _amostras.length; index++)
-            _AmostraWidget(
+            if (_amostras[index].rapida)
+              AveRapidaTile(
+                key: ValueKey('ave_${_amostras[index].hashCode}'),
+                posicao: _aves.indexOf(_amostras[index]) + 1,
+                pesoG: NumberUtils.parseDecimal(_amostras[index].pesoController.text) ?? 0,
+                onRemove: () => _removeAmostra(index),
+              )
+            else
+              _AmostraWidget(
               key: ValueKey('amostra_${_amostras[index].hashCode}'),
               index: index,
               amostra: _amostras[index],
@@ -477,6 +599,8 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
 
           // Adicionar amostra
           OutlinedButton.icon(
+            key: const Key('pesagem_adicionar_amostra'),
+            style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
             onPressed: _addAmostra,
             icon: const Icon(Icons.add),
             label: const Text('Adicionar Amostra'),
@@ -513,6 +637,7 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
             width: double.infinity,
             height: 52,
             child: FilledButton.icon(
+              key: const Key('pesagem_salvar'),
               onPressed: state.isSaving ? null : _submit,
               icon: state.isSaving
                   ? const SizedBox(
@@ -539,6 +664,10 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
 }
 
 class _AmostraData {
+  _AmostraData({this.rapida = false});
+
+  /// Ave pesada pela entrada rápida (quantidade 1, só o peso na lista).
+  final bool rapida;
   final TextEditingController quantidadeController =
       TextEditingController();
   final TextEditingController pesoController = TextEditingController();
@@ -594,7 +723,7 @@ class _AmostraWidget extends StatelessWidget {
                 ),
                 if (canRemove)
                   SizedBox(
-                    height: 36,
+                    height: 48,
                     child: TextButton.icon(
                       onPressed: onRemove,
                       icon: const Icon(Icons.delete_outline, size: 18),
@@ -615,6 +744,7 @@ class _AmostraWidget extends StatelessWidget {
               children: [
                 Expanded(
                   child: FormFieldWidget(
+                    key: Key('pesagem_amostra_${index}_quantidade'),
                     label: 'Quantidade',
                     placeholder: 'Aves',
                     keyboardType: NumericInput.integerKeyboard,
@@ -628,6 +758,7 @@ class _AmostraWidget extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: FormFieldWidget(
+                    key: Key('pesagem_amostra_${index}_peso'),
                     label: 'Peso Total',
                     placeholder: 'Gramas',
                     keyboardType: NumericInput.decimalKeyboard,

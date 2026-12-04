@@ -101,6 +101,7 @@ class _NovoConsumoAguaScreenState
         padding: const EdgeInsets.all(16),
         children: [
           DatePickerField(
+            key: const Key('agua_data'),
             label: 'Data',
             value: _data,
             required: true,
@@ -110,6 +111,7 @@ class _NovoConsumoAguaScreenState
           const SizedBox(height: 16),
 
           FormFieldWidget(
+            key: const Key('agua_quantidade'),
             label: 'Quantidade',
             placeholder: 'Quantidade em litros',
             keyboardType: NumericInput.decimalKeyboard,
@@ -125,6 +127,7 @@ class _NovoConsumoAguaScreenState
             width: double.infinity,
             height: 52,
             child: FilledButton.icon(
+              key: const Key('agua_salvar'),
               onPressed: state.isSaving ? null : _submit,
               icon: state.isSaving
                   ? const SizedBox(
