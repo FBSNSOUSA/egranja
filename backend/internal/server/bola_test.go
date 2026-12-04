@@ -22,6 +22,8 @@ type rota struct {
 
 // rotasLote: todas as rotas /lotes/:id registradas em routes.go.
 var rotasLote = []rota{
+	{"GET", "/api/v1/lotes/%s/predicao-peso", "read"},
+	{"GET", "/api/v1/lotes/%s/anomalias", "read"},
 	{"GET", "/api/v1/lotes/%s", "read"},
 	{"PATCH", "/api/v1/lotes/%s/finalizar", "write"},
 	{"GET", "/api/v1/lotes/%s/indicadores", "read"},
