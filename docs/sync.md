@@ -112,6 +112,14 @@ Uma operação recusada **não** fica registrada em `sync_ops`. Corrigida no apa
 | `consumo_agua` | water_consumptions | lote | sim | sim |
 | `ambiencia` | registros_ambientais | lote | sim | sim |
 | `checklist` | checklists | lote | sim (um por dia) | não |
+| `medicao_cloro` | medicoes_cloro | galpão | sim (avalia o alerta de cloro) | sim |
+| `higienizacao_caixa` | higienizacoes_caixa | galpão | sim | sim |
+| `ponto_praga` | pontos_controle_pragas | galpão | sim | sim |
+| `inspecao_praga` | inspecoes_pragas | galpão (`ponto_id` no payload) | sim | sim |
+| `tarefa` | tarefas | granja | sim (operador só conclui) | sim |
+| `romaneio` | romaneios | lote | sim | sim |
+
+As entidades do P3-D (`internal/operacional/sync.go`) se registram com `SyncService.Register` e usam `Registro: true`, de modo que o papel `operador` também grava. Financeiro (caixa, NF-e, simulações) não entra no sync.
 
 ## 5. O app (Flutter)
 
