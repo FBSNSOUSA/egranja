@@ -14,11 +14,11 @@ import (
 // DOM-024: o relatorio de mortalidade agrega por dia em ordem crescente e soma
 // o acumulado nessa ordem, mesmo que os registros cheguem fora de ordem.
 func TestAgregarMortalidade_OrdemEAcumulado(t *testing.T) {
-	regs := []model.Mortalidade{
-		{Data: dia(3), Quantidade: 30, Tipo: model.BaixaMorte, Causa: model.CausaIndefinida},
-		{Data: dia(1), Quantidade: 20, Tipo: model.BaixaMorte, Causa: model.CausaOnfalite},
-		{Data: dia(3), Quantidade: 10, Tipo: model.BaixaEliminacao, Causa: model.CausaRefugo},
-		{Data: dia(2), Quantidade: 40, Tipo: model.BaixaMorte, Causa: model.CausaMorteSubita},
+	regs := []RegistroBaixa{
+		{Data: dia(3), Quantidade: 30, Causa: "Indefinida"},
+		{Data: dia(1), Quantidade: 20, Causa: "Onfalite"},
+		{Data: dia(3), Quantidade: 10, Eliminacao: true, Causa: "Refugo"},
+		{Data: dia(2), Quantidade: 40, Causa: "Morte Subita"},
 	}
 	p := AgregarMortalidade(aloj, 10000, regs)
 	require.Len(t, p, 3)
@@ -27,7 +27,7 @@ func TestAgregarMortalidade_OrdemEAcumulado(t *testing.T) {
 	assert.Equal(t, 40, p[2].Quantidade)
 	assert.Equal(t, 30, p[2].Mortes)
 	assert.Equal(t, 10, p[2].Eliminacoes)
-	assert.Equal(t, model.CausaIndefinida, p[2].Causa, "causa com mais aves no dia")
+	assert.Equal(t, "Indefinida", p[2].Causa, "causa com mais aves no dia")
 	assert.Equal(t, 1.0, p[2].Pct)      // 100 / 10.000
 	assert.Equal(t, 0.401, p[1].PctDia) // 40 / (10.000 - 20) = 0,4008
 }

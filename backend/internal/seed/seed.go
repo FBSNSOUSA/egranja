@@ -21,6 +21,8 @@ import (
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
 	"github.com/FBSNSOUSA/egranja/backend/internal/privacidade"
+	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
+	"github.com/FBSNSOUSA/egranja/backend/internal/service"
 	"github.com/FBSNSOUSA/egranja/backend/internal/trilha"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -258,7 +260,8 @@ func consumoDiaG(linhagem string, dia int) float64 {
 func (s *seeder) registrosDiarios(l *model.Lote, dias int, checklist bool) (uuid.UUID, error) {
 	vivas := l.Quantidade
 	var ultimaPesagem uuid.UUID
-	causas := []string{model.CausaIndefinida, model.CausaRefugo, model.CausaMorteSubita, model.CausaProblemasLocomotores, model.CausaAscite, model.CausaOnfalite, model.CausaEsmagamento}
+	// Codigos de causas_mortalidade (P2-E, D25); Refugo e Descarte sao eliminacao.
+	causas := []string{"Indefinida", "Refugo", "Morte Subita", "Problemas Locomotores", "Ascite", "Onfalite", "Esmagamento", "Natural"}
 	linhagem := ""
 	if l.Linhagem != nil {
 		linhagem = *l.Linhagem
@@ -418,8 +421,9 @@ func (s *seeder) finalizar(l *model.Lote, idade int, dono uuid.UUID) error {
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	ind := service.NewIndicadoresService(repository.NewLoteRepository(s.tx), logger).
-		WithClock(func() time.Time { return s.hoje.Add(12 * time.Hour) })
-	_, err := ind.FinalizarLote(l, dto.FinalizarLoteRequest{
+		WithClock(func() time.Time { return s.hoje.Add(12 * time.Hour) }).
+		WithTrilha(trilha.New(s.tx, logger))
+	_, err := ind.FinalizarLote(context.Background(), l, dto.FinalizarLoteRequest{
 		DataFinalizacao: data.Format("2006-01-02"), AvesEntregues: entregues, PesoEntregueG: pesoG,
 		SobraRacaoKg: &sobra,
 	}, dono)

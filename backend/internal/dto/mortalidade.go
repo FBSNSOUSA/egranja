@@ -7,14 +7,13 @@ import (
 )
 
 // CreateMortalidadeRequest representa o payload de criacao de um registro de mortalidade.
-// causa: codigo da lista unica (model.CausasMortalidade, D25); rotulos antigos
-// ("Morte Subita", "Natural", "Descarte") sao aceitos e normalizados.
-// tipo: "morte" (padrao) ou "eliminacao"; causa "refugo" e sempre eliminacao.
+// causa: codigo da tabela causas_mortalidade (GET /causas-mortalidade, D25).
+// Causa fora da lista: 422 CAUSA_MORTALIDADE_INVALIDA (FK fk_mortalidades_causa).
+// Categoria "eliminacao" (Refugo, Descarte) entra na mortalidade total.
 type CreateMortalidadeRequest struct {
 	Data       string  `json:"data" validate:"required"` // formato: YYYY-MM-DD
 	Quantidade int     `json:"quantidade" validate:"required,gt=0"`
 	Causa      string  `json:"causa,omitempty" validate:"omitempty,max=60"`
-	Tipo       string  `json:"tipo,omitempty" validate:"omitempty,oneof=morte eliminacao"`
 	Observacao *string `json:"observacao,omitempty"`
 	FotoURL    *string `json:"foto_url,omitempty"`
 }
@@ -25,7 +24,7 @@ type MortalidadeResponse struct {
 	LoteID     uuid.UUID `json:"lote_id"`
 	Data       time.Time `json:"data"`
 	Quantidade int       `json:"quantidade"`
-	Tipo       string    `json:"tipo"`
+	Categoria  string    `json:"categoria,omitempty"` // mortalidade | eliminacao (D25)
 	Causa      string    `json:"causa"`
 	Observacao *string   `json:"observacao,omitempty"`
 	FotoURL    *string   `json:"foto_url,omitempty"`

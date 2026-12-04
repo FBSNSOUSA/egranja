@@ -130,5 +130,5 @@ type FinalizarLoteRequest struct {
 	PesoEntregueG         int64    `json:"peso_entregue_g" validate:"required,gt=0"`
 	SobraRacaoKg          *float64 `json:"sobra_racao_kg,omitempty" validate:"omitempty,gte=0"`
 	TransferirSobra       bool     `json:"transferir_sobra,omitempty"`
-	CarenciaJustificativa *string  `json:"carencia_justificativa,omitempty" validate:"omitempty,min=10,max=2000"`
+	CarenciaJustificativa *string  `json:"justificativa_carencia,omitempty" validate:"omitempty,min=10,max=2000"`
 }

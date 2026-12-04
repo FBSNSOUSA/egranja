@@ -4,8 +4,6 @@
 --   D27     fuso por granja (granjas.timezone)
 --   D24     pesagem ave a ave ou em grupo, em gramas, com CV e uniformidade
 --   DOM-018 unidades explicitas: colunas *_g em gramas
---   D25     causas de mortalidade com codigo estavel + tipo morte/eliminacao
---           (CHECK provisorio: o P2-E troca por FK para a tabela de causas)
 --   D22     fechamento: peso entregue em gramas, sobra transferivel e snapshot
 --           dos indicadores oficiais (lote_fechamentos)
 --   D26     justificativa de carencia no fechamento
@@ -17,36 +15,6 @@
 -- ----------------------------------------------------------------------------
 ALTER TABLE granjas
     ADD COLUMN timezone VARCHAR(64) NOT NULL DEFAULT 'America/Sao_Paulo';
-
--- ----------------------------------------------------------------------------
--- D25: causas de mortalidade (codigos estaveis) e tipo morte/eliminacao
--- A lista e a uniao da especificacao (§4.8, EMBRAPA/UFFS) com as opcoes do
--- app: Natural -> indefinida, Descarte -> refugo, Outros -> outra.
--- ----------------------------------------------------------------------------
-ALTER TABLE mortalidades DROP CONSTRAINT IF EXISTS mortalidades_causa_check;
-ALTER TABLE mortalidades ALTER COLUMN causa DROP DEFAULT;
-ALTER TABLE mortalidades ADD COLUMN tipo VARCHAR(12) NOT NULL DEFAULT 'morte'
-    CONSTRAINT ck_mortalidades_tipo CHECK (tipo IN ('morte', 'eliminacao'));
-UPDATE mortalidades SET causa = CASE causa
-        WHEN 'Indefinida' THEN 'indefinida'
-        WHEN 'Ascite' THEN 'ascite'
-        WHEN 'Morte Subita' THEN 'morte_subita'
-        WHEN 'Problemas Locomotores' THEN 'problemas_locomotores'
-        WHEN 'Refugo' THEN 'refugo'
-        WHEN 'Onfalite' THEN 'onfalite'
-        WHEN 'Infecciosa' THEN 'infecciosa'
-        ELSE 'outra' END;
-UPDATE mortalidades SET causa = 'indefinida' WHERE causa IS NULL;
-UPDATE mortalidades SET tipo = 'eliminacao' WHERE causa = 'refugo';
-ALTER TABLE mortalidades ALTER COLUMN causa TYPE VARCHAR(40);
-ALTER TABLE mortalidades ALTER COLUMN causa SET DEFAULT 'indefinida';
-ALTER TABLE mortalidades ALTER COLUMN causa SET NOT NULL;
--- Provisorio (D25): o P2-E substitui este CHECK por FK para causas_mortalidade(codigo).
-ALTER TABLE mortalidades ADD CONSTRAINT ck_mortalidades_causa CHECK (causa IN (
-    'indefinida', 'ascite', 'morte_subita', 'problemas_locomotores', 'onfalite',
-    'infecciosa', 'desidratacao', 'esmagamento', 'refugo', 'outra'));
-ALTER TABLE mortalidades ADD CONSTRAINT ck_mortalidades_refugo_eliminacao
-    CHECK (causa <> 'refugo' OR tipo = 'eliminacao');
 
 -- ----------------------------------------------------------------------------
 -- D24 / DOM-018: pesagens em gramas, metodo, CV e uniformidade

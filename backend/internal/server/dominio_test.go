@@ -33,13 +33,17 @@ func TestDominio_RegistroDeMortalidade(t *testing.T) {
 
 	res := e.do("POST", url, atorA, map[string]interface{}{"data": data, "quantidade": 3, "causa": "Natural"})
 	require.Equal(t, http.StatusCreated, res.Code, string(res.Body))
-	assert.Equal(t, model.CausaIndefinida, res.data(t)["causa"])
-	assert.Equal(t, model.BaixaMorte, res.data(t)["tipo"])
+	assert.Equal(t, "Natural", res.data(t)["causa"])
+	assert.Equal(t, "mortalidade", res.data(t)["categoria"])
 
 	res = e.do("POST", url, atorA, map[string]interface{}{"data": data, "quantidade": 2, "causa": "Descarte"})
 	require.Equal(t, http.StatusCreated, res.Code, string(res.Body))
-	assert.Equal(t, model.CausaRefugo, res.data(t)["causa"])
-	assert.Equal(t, model.BaixaEliminacao, res.data(t)["tipo"], "refugo e eliminacao (D25)")
+	assert.Equal(t, "Descarte", res.data(t)["causa"])
+	assert.Equal(t, model.CategoriaEliminacao, res.data(t)["categoria"], "descarte e eliminacao (D25)")
+
+	// Eliminacao entra na mortalidade total e na viabilidade (D25).
+	ind := e.do("GET", "/api/v1/lotes/"+s(l.ID)+"/indicadores", atorA, nil).data(t)
+	assert.GreaterOrEqual(t, ind["eliminacoes"].(float64), 2.0)
 
 	res = e.do("POST", url, atorA, map[string]interface{}{"data": data, "quantidade": 1, "causa": "Gripe inventada"})
 	assert.Equal(t, http.StatusUnprocessableEntity, res.Code)
@@ -125,7 +129,7 @@ func TestDominio_FinalizarLote(t *testing.T) {
 	assert.Equal(t, "ativo", e.lote(l.ID).Status, "nada gravado sem justificativa")
 
 	body["aves_entregues"] = vivas + 1
-	body["carencia_justificativa"] = "Laudo do veterinario autorizando o abate."
+	body["justificativa_carencia"] = "Laudo do veterinario autorizando o abate."
 	res = e.do("PATCH", url, atorA, body)
 	assert.Equal(t, "AVES_ENTREGUES_EXCEDE_VIVAS", res.errCode(t))
 
@@ -142,6 +146,9 @@ func TestDominio_FinalizarLote(t *testing.T) {
 	assert.NotNil(t, f["ca"])
 	assert.NotNil(t, f["iep"])
 	assert.Equal(t, "Laudo do veterinario autorizando o abate.", f["carencia_justificativa"])
+	var eventos int64
+	e.db.Table("rastreabilidade_chain").Where("lote_id = ? AND evento = ?", l.ID, "finalizacao").Count(&eventos)
+	assert.Equal(t, int64(1), eventos, "evento da trilha gravado na transacao do fechamento")
 	assert.Nil(t, res.data(t)["sobra_transferida_para"], "sem outro lote ativo no galpao: transferencia pendente")
 
 	fin := e.lote(l.ID)
@@ -188,7 +195,7 @@ func TestDominio_AlertasGravados(t *testing.T) {
 	l := e.lote(e.seed.LoteAtivoA)
 	// 2% das aves hoje: mortalidade diaria critica.
 	hoje := model.DataCivil(time.Now(), model.LocationOrDefault(""))
-	require.NoError(t, e.db.Create(&model.Mortalidade{LoteID: l.ID, Data: hoje, Quantidade: 500, Causa: model.CausaInfecciosa}).Error)
+	require.NoError(t, e.db.Create(&model.Mortalidade{LoteID: l.ID, Data: hoje, Quantidade: 500, Causa: "Infecciosa"}).Error)
 
 	res := e.do("GET", "/api/v1/lotes/"+s(l.ID)+"/alertas", atorA, nil)
 	require.Equal(t, http.StatusOK, res.Code)

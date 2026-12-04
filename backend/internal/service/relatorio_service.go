@@ -146,15 +146,14 @@ func (s *RelatorioService) ExportarCSV(lote *model.Lote) ([]byte, error) {
 	_ = w.Write([]string{})
 
 	_ = w.Write([]string{"MORTALIDADE"})
-	_ = w.Write([]string{"Data", "Quantidade", "Tipo", "Causa", "Observacao"})
-	var morts []model.Mortalidade
-	if err := db.Where("lote_id = ?", lote.ID).Order("data, created_at").Find(&morts).Error; err == nil {
+	_ = w.Write([]string{"Data", "Quantidade", "Categoria", "Causa", "Observacao"})
+	if morts, err := s.registrosBaixa(lote.ID); err == nil {
 		for _, m := range morts {
-			obs := ""
-			if m.Observacao != nil {
-				obs = *m.Observacao
+			cat := "mortalidade"
+			if m.Eliminacao {
+				cat = model.CategoriaEliminacao
 			}
-			_ = w.Write([]string{m.Data.Format("2006-01-02"), strconv.Itoa(m.Quantidade), m.Tipo, m.Causa, obs})
+			_ = w.Write([]string{m.Data.Format("2006-01-02"), strconv.Itoa(m.Quantidade), cat, m.Causa, m.Observacao})
 		}
 	}
 	_ = w.Write([]string{})
@@ -320,15 +319,35 @@ type MortalidadePonto struct {
 // RelatorioMortalidade agrega as baixas por dia, em ordem crescente, e soma o
 // acumulado nessa ordem (DOM-024).
 func (s *RelatorioService) RelatorioMortalidade(lote *model.Lote) ([]MortalidadePonto, error) {
-	var regs []model.Mortalidade
-	if err := s.loteRepo.DB().Where("lote_id = ?", lote.ID).Order("data ASC, created_at ASC").Find(&regs).Error; err != nil {
+	regs, err := s.registrosBaixa(lote.ID)
+	if err != nil {
 		return nil, err
 	}
 	return AgregarMortalidade(lote.DataAlojamento, lote.Quantidade, regs), nil
 }
 
+// RegistroBaixa e um registro de mortalidade com a categoria da causa (D25).
+type RegistroBaixa struct {
+	Data       time.Time
+	Quantidade int
+	Causa      string
+	Eliminacao bool
+	Observacao string
+}
+
+// registrosBaixa le as baixas do lote em ordem, com a categoria de
+// causas_mortalidade (P2-E).
+func (s *RelatorioService) registrosBaixa(loteID interface{}) ([]RegistroBaixa, error) {
+	var regs []RegistroBaixa
+	err := s.loteRepo.DB().Raw(`SELECT m.data, m.quantidade, m.causa,
+			COALESCE(c.categoria = 'eliminacao', false) AS eliminacao, COALESCE(m.observacao, '') AS observacao
+		FROM mortalidades m LEFT JOIN causas_mortalidade c ON c.codigo = m.causa
+		WHERE m.lote_id = ? ORDER BY m.data, m.created_at`, loteID).Scan(&regs).Error
+	return regs, err
+}
+
 // AgregarMortalidade agrupa os registros por dia (funcao pura, testavel).
-func AgregarMortalidade(alojamento time.Time, alojadas int, regs []model.Mortalidade) []MortalidadePonto {
+func AgregarMortalidade(alojamento time.Time, alojadas int, regs []RegistroBaixa) []MortalidadePonto {
 	type dia struct {
 		data         time.Time
 		mortes, elim int
@@ -342,7 +361,7 @@ func AgregarMortalidade(alojamento time.Time, alojadas int, regs []model.Mortali
 			d = &dia{data: r.Data, porCausa: map[string]int{}}
 			m[k] = d
 		}
-		if r.Tipo == model.BaixaEliminacao {
+		if r.Eliminacao {
 			d.elim += r.Quantidade
 		} else {
 			d.mortes += r.Quantidade

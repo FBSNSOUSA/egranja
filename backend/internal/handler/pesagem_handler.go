@@ -14,6 +14,7 @@ import (
 	"github.com/FBSNSOUSA/egranja/backend/internal/service"
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
+	"gorm.io/gorm"
 	"github.com/google/uuid"
 )
 
@@ -147,21 +148,26 @@ func (h *PesagemHandler) Create(c *gin.Context) {
 	pesagem := *montada
 	quantidadeTotal, pesoTotal := pesagem.QuantidadeTotal, pesagem.PesoTotal
 
-	if err := h.pesagemRepo.Create(&pesagem); err != nil {
-		h.logger.Error("Erro ao criar pesagem", slog.Any("error", err))
-		dto.RespondInternalError(c, "Erro ao criar pesagem.")
-		return
-	}
-
-	// Registrar na cadeia de rastreabilidade
-	if h.blockchain != nil {
-		_ = h.blockchain.RegistrarEvento(lote.ID, "pesagem", map[string]interface{}{
+	// Pesagem e evento da trilha de auditoria na mesma transacao (D17).
+	err = h.loteRepo.DB().WithContext(c.Request.Context()).Transaction(func(tx *gorm.DB) error {
+		if err := repository.NewPesagemRepository(tx).Create(&pesagem); err != nil {
+			return err
+		}
+		if h.blockchain == nil {
+			return nil
+		}
+		return h.blockchain.RegistrarEventoTx(tx, lote.ID, "pesagem", map[string]interface{}{
 			"data":         data.Format("2006-01-02"),
 			"quantidade":   quantidadeTotal,
 			"peso_total_g": pesoTotal,
 			"peso_medio_g": pesagem.PesoMedio,
 			"metodo":       pesagem.Metodo,
 		})
+	})
+	if err != nil {
+		h.logger.Error("Erro ao criar pesagem", slog.Any("error", err))
+		dto.RespondInternalError(c, "Erro ao criar pesagem.")
+		return
 	}
 
 	resp := buildPesagemResponse(lote, &pesagem)

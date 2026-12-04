@@ -85,7 +85,7 @@ func TestSeedCriaContasEDadosRealistas(t *testing.T) {
 	db.Model(&model.Pesagem{}).Where("lote_id = ? AND metodo = 'ave_a_ave' AND cv_pct IS NOT NULL AND uniformidade_pct IS NOT NULL", res.LoteAtivoA).Count(&comCV)
 	assert.Equal(t, pesagens, comCV, "todas as pesagens do lote ativo com CV e uniformidade")
 	var elim int64
-	db.Model(&model.Mortalidade{}).Where("tipo = 'eliminacao' AND causa = 'refugo'").Count(&elim)
+	db.Model(&model.Mortalidade{}).Joins("JOIN causas_mortalidade c ON c.codigo = mortalidades.causa").Where("c.categoria = 'eliminacao'").Count(&elim)
 	assert.Greater(t, elim, int64(0), "eliminacoes (refugo) registradas separadamente")
 
 	_, err = seed.Run(context.Background(), db, seed.Options{BcryptCost: bcrypt.MinCost})

@@ -31,6 +31,8 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	privacidadeService := privacidade.NewService(s.db, consentimentoService, log)
 	sanidadeService := sanidade.New(s.db, blockchainService, sanidade.NotificadorLog{Logger: log}, log) // TODO(P2-C): trocar pelo service de notificacao
 	s.sanidade, s.consentimento = sanidadeService, consentimentoService
+	// P2-A: carencia do P2-E (D26, falha fechado) e trilha na transacao do fechamento.
+	indicadoresService.WithCarencia(sanidadeService).WithTrilha(blockchainService)
 	s.retencao = privacidade.NewRetencao(s.db, politicaRetencao(cfg), log)
 	uploadService := service.NewUploadService(log)
 	relatorioService := service.NewRelatorioService(

@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
-	"gorm.io/gorm"
 )
 
 // ErroDominio e uma violacao de regra de negocio, ja com o status HTTP e o
@@ -91,64 +90,4 @@ func (s *IndicadoresService) PercentualBaixasDia(lote *model.Lote, dia time.Time
 		return nil, nil
 	}
 	return ptr(roundTo(float64(r.NoDia)/float64(vivas)*100, 3)), nil
-}
-
-// ── Carencia de medicamentos (D26, DOM-013) ────────────────────────────
-
-// MedicamentoCarencia e um tratamento com periodo de carencia.
-type MedicamentoCarencia struct {
-	Medicamento  string     `json:"medicamento"`
-	DataInicio   time.Time  `json:"data_inicio"`
-	DataFim      *time.Time `json:"data_fim,omitempty"`
-	CarenciaDias int        `json:"periodo_carencia_dias"`
-	// Liberacao = data_fim + carencia. Nil enquanto o tratamento nao terminou.
-	Liberacao *time.Time `json:"liberacao,omitempty"`
-}
-
-// EmCarenciaEm diz se o tratamento ainda impede o abate na data: em
-// tratamento (sem data de fim) com carencia, ou liberacao depois da data.
-func (m MedicamentoCarencia) EmCarenciaEm(data time.Time) bool {
-	if m.DataFim == nil {
-		return m.CarenciaDias > 0
-	}
-	return m.Liberacao != nil && m.Liberacao.After(data)
-}
-
-// MedicamentosEmCarencia filtra os tratamentos em carencia na data.
-func MedicamentosEmCarencia(meds []MedicamentoCarencia, data time.Time) []MedicamentoCarencia {
-	var out []MedicamentoCarencia
-	for _, m := range meds {
-		if m.EmCarenciaEm(data) {
-			out = append(out, m)
-		}
-	}
-	return out
-}
-
-// medicamentos le os tratamentos do lote (somente leitura; a tabela e do
-// modulo de sanidade).
-func medicamentosDoLote(db *gorm.DB, loteID interface{}) ([]MedicamentoCarencia, error) {
-	var rows []struct {
-		Medicamento         string
-		DataInicio          time.Time
-		DataFim             *time.Time
-		PeriodoCarenciaDias *int
-	}
-	if err := db.Raw(`SELECT medicamento, data_inicio, data_fim, periodo_carencia_dias
-		FROM medicamentos WHERE lote_id = ? ORDER BY data_inicio`, loteID).Scan(&rows).Error; err != nil {
-		return nil, err
-	}
-	out := make([]MedicamentoCarencia, 0, len(rows))
-	for _, r := range rows {
-		m := MedicamentoCarencia{Medicamento: r.Medicamento, DataInicio: r.DataInicio, DataFim: r.DataFim}
-		if r.PeriodoCarenciaDias != nil {
-			m.CarenciaDias = *r.PeriodoCarenciaDias
-		}
-		if r.DataFim != nil {
-			lib := r.DataFim.AddDate(0, 0, m.CarenciaDias)
-			m.Liberacao = &lib
-		}
-		out = append(out, m)
-	}
-	return out, nil
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/FBSNSOUSA/egranja/backend/internal/service"
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
+	"gorm.io/gorm"
 )
 
 // LoteHandler gerencia os endpoints de lotes.
@@ -168,28 +169,30 @@ func (h *LoteHandler) Create(c *gin.Context) {
 		lote.PesoInicialG = *req.PesoInicialG
 	}
 
-	if err := h.loteRepo.Create(&lote); err != nil {
+	// Lote, evento de alojamento da trilha (D17) e sobra pendente do lote
+	// anterior do galpao (D22) numa unica transacao.
+	err = h.loteRepo.DB().WithContext(c.Request.Context()).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(&lote).Error; err != nil {
+			return err
+		}
+		if h.blockchain != nil {
+			if err := h.blockchain.RegistrarEventoTx(tx, lote.ID, "alojamento", map[string]interface{}{
+				"quantidade":      lote.Quantidade,
+				"tipo":            lote.Tipo,
+				"linhagem":        lote.Linhagem,
+				"data_alojamento": lote.DataAlojamento.Format("2006-01-02"),
+				"peso_inicial_g":  lote.PesoInicialG,
+			}); err != nil {
+				return err
+			}
+		}
+		_, err := service.TransferirSobraPendenteTx(tx, &lote)
+		return err
+	})
+	if err != nil {
 		h.logger.Error("Erro ao criar lote", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao criar lote.")
 		return
-	}
-
-	// Registrar na cadeia de rastreabilidade
-	if h.blockchain != nil {
-		_ = h.blockchain.RegistrarEvento(lote.ID, "alojamento", map[string]interface{}{
-			"quantidade":      lote.Quantidade,
-			"tipo":            lote.Tipo,
-			"linhagem":        lote.Linhagem,
-			"data_alojamento": lote.DataAlojamento.Format("2006-01-02"),
-			"peso_inicial_g":  lote.PesoInicialG,
-		})
-	}
-
-	// D22: sobra do lote anterior do galpao marcada para transferencia.
-	if h.indicadores != nil {
-		if _, err := h.indicadores.TransferirSobraPendente(&lote); err != nil {
-			h.logger.Error("Erro ao transferir sobra do lote anterior", slog.Any("error", err))
-		}
 	}
 
 	// Recarregar com galpao
@@ -276,7 +279,9 @@ func (h *LoteHandler) Finalizar(c *gin.Context) {
 
 	// D22/D26/GO-005: tudo numa transacao no service (sobra, snapshot,
 	// carencia, alertas e transferencia da sobra).
-	res, err := h.indicadores.FinalizarLote(lote, req, userID)
+	// O evento "finalizacao" da trilha (com CA, IEP e mortalidade, REQ-018) e
+	// gravado pelo service dentro da mesma transacao.
+	res, err := h.indicadores.FinalizarLote(c.Request.Context(), lote, req, userID)
 	if err != nil {
 		if !respondErroDominio(c, err) {
 			h.logger.Error("Erro ao finalizar lote", slog.Any("error", err))
@@ -285,21 +290,6 @@ func (h *LoteHandler) Finalizar(c *gin.Context) {
 		return
 	}
 	f := res.Fechamento
-
-	// Trilha de auditoria: evento de finalizacao com os indicadores oficiais (REQ-018).
-	if h.blockchain != nil {
-		_ = h.blockchain.RegistrarEvento(lote.ID, "finalizacao", map[string]interface{}{
-			"data_finalizacao":  f.DataFechamento.Format("2006-01-02"),
-			"aves_entregues":    f.AvesEntregues,
-			"peso_entregue_g":   f.PesoEntregueG,
-			"mortalidade":       f.MortalidadeRegistrada,
-			"viabilidade_pct":   f.ViabilidadePct,
-			"ca":                f.CA,
-			"iep":               f.IEP,
-			"sobra_racao_kg":    f.SobraRacaoKg,
-			"abate_em_carencia": f.CarenciaJustificativa != nil,
-		})
-	}
 
 	res.Lote.Galpao = lote.Galpao
 	dto.RespondSuccess(c, http.StatusOK, gin.H{

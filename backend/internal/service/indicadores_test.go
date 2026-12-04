@@ -178,23 +178,9 @@ func TestCasoE_EstoqueUltimos3Dias(t *testing.T) {
 	assert.Equal(t, PrioridadeAlta, a.Prioridade)
 }
 
-// Caso F: causa "Natural" (opcao do app) e aceita e vira "indefinida" (D25).
-func TestCasoF_CausasDoAppSaoNormalizadas(t *testing.T) {
-	casos := map[string]string{
-		"Natural": model.CausaIndefinida, "Descarte": model.CausaRefugo, "Morte Subita": model.CausaMorteSubita,
-		"Morte Súbita": model.CausaMorteSubita, "Problemas locomotores": model.CausaProblemasLocomotores,
-		"Desidratacao": model.CausaDesidratacao, "Esmagamento": model.CausaEsmagamento, "Onfalite": model.CausaOnfalite,
-		"Outros": model.CausaOutra, "Ascite": model.CausaAscite, "Infecciosa": model.CausaInfecciosa,
-		"": model.CausaIndefinida, "refugo": model.CausaRefugo,
-	}
-	for entrada, esperado := range casos {
-		got, ok := model.NormalizarCausa(entrada)
-		assert.True(t, ok, entrada)
-		assert.Equal(t, esperado, got, entrada)
-	}
-	_, ok := model.NormalizarCausa("Gripe aviaria inventada")
-	assert.False(t, ok)
-}
+// Caso F (causa "Natural" do app recebia 422) e coberto em integracao:
+// server/dominio_test.go TestDominio_RegistroDeMortalidade, com a tabela
+// causas_mortalidade do P2-E (D25).
 
 // Caso G: limites. IEP 400,0 e "Bom" (a faixa 350-400 inclui 400); lote sem
 // pesagem ou sem aves nao tem GPD, CA nem IEP.

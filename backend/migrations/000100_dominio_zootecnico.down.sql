@@ -23,23 +23,4 @@ ALTER TABLE pesagens RENAME COLUMN peso_medio_g TO peso_medio;
 ALTER TABLE pesagens ALTER COLUMN peso_total_g TYPE NUMERIC(12,3);
 ALTER TABLE pesagens RENAME COLUMN peso_total_g TO peso_total;
 
-ALTER TABLE mortalidades DROP CONSTRAINT IF EXISTS ck_mortalidades_refugo_eliminacao;
-ALTER TABLE mortalidades DROP CONSTRAINT IF EXISTS ck_mortalidades_causa;
-ALTER TABLE mortalidades ALTER COLUMN causa DROP NOT NULL;
-ALTER TABLE mortalidades ALTER COLUMN causa DROP DEFAULT;
-UPDATE mortalidades SET causa = CASE causa
-        WHEN 'indefinida' THEN 'Indefinida'
-        WHEN 'ascite' THEN 'Ascite'
-        WHEN 'morte_subita' THEN 'Morte Subita'
-        WHEN 'problemas_locomotores' THEN 'Problemas Locomotores'
-        WHEN 'refugo' THEN 'Refugo'
-        WHEN 'onfalite' THEN 'Onfalite'
-        WHEN 'infecciosa' THEN 'Infecciosa'
-        ELSE 'Outra' END;
-ALTER TABLE mortalidades ALTER COLUMN causa TYPE VARCHAR(50);
-ALTER TABLE mortalidades ALTER COLUMN causa SET DEFAULT 'Indefinida';
-ALTER TABLE mortalidades ADD CONSTRAINT mortalidades_causa_check CHECK (causa IN
-    ('Indefinida','Ascite','Morte Subita','Problemas Locomotores','Refugo','Onfalite','Infecciosa','Outra'));
-ALTER TABLE mortalidades DROP COLUMN IF EXISTS tipo;
-
 ALTER TABLE granjas DROP COLUMN IF EXISTS timezone;

@@ -9,6 +9,8 @@ import (
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
+	"github.com/FBSNSOUSA/egranja/backend/internal/sanidade"
+	"github.com/FBSNSOUSA/egranja/backend/internal/trilha"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
@@ -20,6 +22,8 @@ type IndicadoresService struct {
 	db       *gorm.DB
 	logger   *slog.Logger
 	agora    func() time.Time
+	carencia sanidade.CarenciaChecker // P2-E (D26); nil = regra pura sobre o banco
+	trilha   *trilha.Service          // trilha de auditoria (D17); nil = sem evento
 }
 
 // NewIndicadoresService cria uma nova instancia de IndicadoresService.
@@ -101,10 +105,12 @@ func (s *IndicadoresService) carregarDados(db *gorm.DB, lote *model.Lote) (Dados
 		Mortes      int
 		Eliminacoes int
 	}
-	if err := db.Raw(`SELECT data,
-			COALESCE(SUM(quantidade) FILTER (WHERE tipo = 'morte'), 0) AS mortes,
-			COALESCE(SUM(quantidade) FILTER (WHERE tipo = 'eliminacao'), 0) AS eliminacoes
-		FROM mortalidades WHERE lote_id = ? GROUP BY data ORDER BY data`, lote.ID).Scan(&baixas).Error; err != nil {
+	// D25: a categoria vem de causas_mortalidade (P2-E); eliminacao entra no total.
+	if err := db.Raw(`SELECT m.data,
+			COALESCE(SUM(m.quantidade) FILTER (WHERE c.categoria IS DISTINCT FROM 'eliminacao'), 0) AS mortes,
+			COALESCE(SUM(m.quantidade) FILTER (WHERE c.categoria = 'eliminacao'), 0) AS eliminacoes
+		FROM mortalidades m LEFT JOIN causas_mortalidade c ON c.codigo = m.causa
+		WHERE m.lote_id = ? GROUP BY m.data ORDER BY m.data`, lote.ID).Scan(&baixas).Error; err != nil {
 		return d, loc, err
 	}
 	for _, b := range baixas {

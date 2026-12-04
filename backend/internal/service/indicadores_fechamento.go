@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"strings"
@@ -8,6 +9,7 @@ import (
 
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
+	"github.com/FBSNSOUSA/egranja/backend/internal/sanidade"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -19,7 +21,7 @@ type ResultadoFinalizacao struct {
 	Fechamento model.LoteFechamento
 	// SobraTransferidaPara e o lote que recebeu a sobra (nil se pendente/sem sobra).
 	SobraTransferidaPara *uuid.UUID
-	EmCarencia           []MedicamentoCarencia
+	EmCarencia           []sanidade.Medicamento
 }
 
 // FinalizarLote fecha o lote numa unica transacao (D22, GO-005):
@@ -30,7 +32,7 @@ type ResultadoFinalizacao struct {
 //  5. atualiza o lote e resolve os alertas ativos;
 //  6. com transferir_sobra, lanca a sobra como 'remanescente_anterior' no lote
 //     ativo do mesmo galpao, ou deixa pendente para o proximo lote criado.
-func (s *IndicadoresService) FinalizarLote(lote *model.Lote, req dto.FinalizarLoteRequest, usuarioID uuid.UUID) (*ResultadoFinalizacao, error) {
+func (s *IndicadoresService) FinalizarLote(ctx context.Context, lote *model.Lote, req dto.FinalizarLoteRequest, usuarioID uuid.UUID) (*ResultadoFinalizacao, error) {
 	data, err := time.Parse("2006-01-02", req.DataFinalizacao)
 	if err != nil {
 		return nil, erroDominio(http.StatusBadRequest, CodeDataFormatoInvalid, "Data de finalizacao invalida. Use AAAA-MM-DD.", nil)
@@ -45,7 +47,7 @@ func (s *IndicadoresService) FinalizarLote(lote *model.Lote, req dto.FinalizarLo
 	}
 
 	res := &ResultadoFinalizacao{}
-	err = s.db.Transaction(func(tx *gorm.DB) error {
+	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var l model.Lote
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", lote.ID).First(&l).Error; err != nil {
 			return err
@@ -72,12 +74,12 @@ func (s *IndicadoresService) FinalizarLote(lote *model.Lote, req dto.FinalizarLo
 				map[string]interface{}{"aves_vivas": vivas})
 		}
 
-		meds, err := medicamentosDoLote(tx, l.ID)
-		if err != nil {
-			return err
+		// D26: verificador do P2-E, falha fechado (erro de banco nao libera o abate).
+		var emCarencia bool
+		if emCarencia, res.EmCarencia, err = s.loteEmCarencia(ctx, tx, l.ID, data); err != nil {
+			return fmt.Errorf("verificar carencia: %w", err)
 		}
-		res.EmCarencia = MedicamentosEmCarencia(meds, data)
-		if len(res.EmCarencia) > 0 && len([]rune(justificativa)) < 10 {
+		if emCarencia && len([]rune(justificativa)) < 10 {
 			return erroDominio(http.StatusConflict, CodeLoteEmCarencia,
 				"Lote com medicamento em periodo de carencia na data do abate. Informe a justificativa (minimo 10 caracteres) para finalizar.",
 				map[string]interface{}{"medicamentos": res.EmCarencia})
@@ -133,6 +135,22 @@ func (s *IndicadoresService) FinalizarLote(lote *model.Lote, req dto.FinalizarLo
 				l.SobraTransferidaLoteID = &destino.ID
 			}
 		}
+		// Trilha de auditoria na mesma transacao: sem evento, sem fechamento (D17, REQ-018).
+		if s.trilha != nil {
+			if err := s.trilha.RegistrarEventoTx(tx, l.ID, "finalizacao", map[string]interface{}{
+				"data_finalizacao":  fe.DataFechamento.Format("2006-01-02"),
+				"aves_entregues":    fe.AvesEntregues,
+				"peso_entregue_g":   fe.PesoEntregueG,
+				"mortalidade":       fe.MortalidadeRegistrada,
+				"viabilidade_pct":   fe.ViabilidadePct,
+				"ca":                fe.CA,
+				"iep":               fe.IEP,
+				"sobra_racao_kg":    fe.SobraRacaoKg,
+				"abate_em_carencia": fe.CarenciaJustificativa != nil,
+			}); err != nil {
+				return fmt.Errorf("trilha de auditoria: %w", err)
+			}
+		}
 		res.Lote = &l
 		return nil
 	})
@@ -160,8 +178,20 @@ func transferirSobra(tx *gorm.DB, origem, destino *model.Lote, kg float64) error
 // TransferirSobraPendente lanca no lote recem-criado a sobra que o lote
 // anterior do mesmo galpao marcou para transferir (D22). Idempotente.
 func (s *IndicadoresService) TransferirSobraPendente(novo *model.Lote) (bool, error) {
-	transferiu := false
+	var transferiu bool
 	err := s.db.Transaction(func(tx *gorm.DB) error {
+		var err error
+		transferiu, err = TransferirSobraPendenteTx(tx, novo)
+		return err
+	})
+	return transferiu, err
+}
+
+// TransferirSobraPendenteTx faz o mesmo dentro da transacao do chamador (a
+// criacao do lote, junto com o evento de alojamento da trilha).
+func TransferirSobraPendenteTx(tx *gorm.DB, novo *model.Lote) (bool, error) {
+	transferiu := false
+	err := func() error {
 		var origem model.Lote
 		q := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
 			Where("galpao_id = ? AND status = 'finalizado' AND sobra_transferir AND sobra_transferida_lote_id IS NULL AND id <> ?", novo.GalpaoID, novo.ID).
@@ -178,6 +208,6 @@ func (s *IndicadoresService) TransferirSobraPendente(novo *model.Lote) (bool, er
 		}
 		transferiu = true
 		return transferirSobra(tx, &origem, novo, sobra)
-	})
+	}()
 	return transferiu, err
 }

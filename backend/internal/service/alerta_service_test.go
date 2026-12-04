@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/FBSNSOUSA/egranja/backend/internal/model"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -11,7 +12,7 @@ import (
 // Regras de alerta da §4.10 (e extras DOM-013/DOM-022) chamando AvaliarAlertas,
 // o codigo de producao, com limiares e valores calculados a mao.
 
-func avaliar(d DadosLote, agoraLocal time.Time, ck EstadoChecklist, meds ...MedicamentoCarencia) []Alerta {
+func avaliar(d DadosLote, agoraLocal time.Time, ck EstadoChecklist, meds ...model.Medicamento) []Alerta {
 	return AvaliarAlertas(EntradaAlertas{Dados: d, Indicadores: CalcularIndices(d), AgoraLocal: agoraLocal, Checklist: ck, Medicamentos: meds})
 }
 
@@ -164,21 +165,21 @@ func TestAlerta_ProximoAbate(t *testing.T) {
 // Fim do tratamento no dia 38 + 7 dias = liberacao no dia 45 > abate (42).
 func TestAlerta_CarenciaAntesDoAbate(t *testing.T) {
 	d := lote10mil(39)
-	fim := dia(38)
-	lib := dia(45)
-	m := MedicamentoCarencia{Medicamento: "Enrofloxacina", DataInicio: dia(34), DataFim: &fim, CarenciaDias: 7, Liberacao: &lib}
+	fim, sete := dia(38), 7
+	m := model.Medicamento{Medicamento: "Enrofloxacina", DataInicio: dia(34), DataFim: &fim, PeriodoCarenciaDias: &sete}
 	a := acharAlerta(avaliar(d, dia(39).Add(9*time.Hour), ckOK, m), AlertaCarenciaAbate)
 	require.NotNil(t, a)
 	assert.Equal(t, PrioridadeAlta, a.Prioridade)
 	assert.Contains(t, a.Mensagem, "Enrofloxacina (liberacao 15/02/2026)")
 
-	lib2 := dia(40)
-	m.Liberacao = &lib2
+	fim2 := dia(33) // liberacao no dia 40 < abate (42)
+	m.DataFim = &fim2
 	assert.Nil(t, acharAlerta(avaliar(d, dia(39).Add(9*time.Hour), ckOK, m), AlertaCarenciaAbate))
 
-	em := MedicamentoCarencia{Medicamento: "Amoxicilina", DataInicio: dia(37), CarenciaDias: 3} // em tratamento
+	tres := 3
+	em := model.Medicamento{Medicamento: "Amoxicilina", DataInicio: dia(37), PeriodoCarenciaDias: &tres} // em tratamento
 	assert.NotNil(t, acharAlerta(avaliar(d, dia(39).Add(9*time.Hour), ckOK, em), AlertaCarenciaAbate))
-	vit := MedicamentoCarencia{Medicamento: "Vitamina", DataInicio: dia(37)} // sem carencia
+	vit := model.Medicamento{Medicamento: "Vitamina", DataInicio: dia(37)} // sem carencia
 	assert.Nil(t, acharAlerta(avaliar(d, dia(39).Add(9*time.Hour), ckOK, vit), AlertaCarenciaAbate))
 }
 

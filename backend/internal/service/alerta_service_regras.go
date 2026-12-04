@@ -8,6 +8,7 @@ import (
 	"github.com/FBSNSOUSA/egranja/backend/internal/benchmark"
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
+	"github.com/FBSNSOUSA/egranja/backend/internal/sanidade"
 )
 
 // Limiares dos alertas da especificacao §4.10.
@@ -56,7 +57,7 @@ type EntradaAlertas struct {
 	Indicadores  *dto.LoteIndicadoresResponse
 	AgoraLocal   time.Time // instante atual no fuso da granja (D27)
 	Checklist    EstadoChecklist
-	Medicamentos []MedicamentoCarencia
+	Medicamentos []model.Medicamento // tratamentos do lote; regra de carencia do P2-E
 	GalpaoNome   string
 }
 
@@ -211,13 +212,13 @@ func AvaliarAlertas(e EntradaAlertas) []Alerta {
 	}
 
 	// DOM-013 / D26: medicamento cuja carencia passa da data prevista de abate.
-	if em := MedicamentosEmCarencia(e.Medicamentos, d.DataPrevistaAbate); len(em) > 0 {
+	if _, em := sanidade.CalcularCarencia(e.Medicamentos, d.DataPrevistaAbate); len(em) > 0 {
 		nomes := make([]string, 0, len(em))
 		for _, m := range em {
-			if m.Liberacao != nil {
-				nomes = append(nomes, fmt.Sprintf("%s (liberacao %s)", m.Medicamento, m.Liberacao.Format("02/01/2006")))
+			if m.LiberacaoEm != nil {
+				nomes = append(nomes, fmt.Sprintf("%s (liberacao %s)", m.Nome, m.LiberacaoEm.Format("02/01/2006")))
 			} else {
-				nomes = append(nomes, m.Medicamento+" (em tratamento)")
+				nomes = append(nomes, m.Nome+" (em tratamento)")
 			}
 		}
 		add(AlertaCarenciaAbate, PrioridadeAlta, "Carencia de medicamento ultrapassa a data prevista de abate",
