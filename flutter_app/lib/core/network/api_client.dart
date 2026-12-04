@@ -93,11 +93,23 @@ class ApiClient {
     return _send(() => _dio.patch<dynamic>(path, data: data), fromJson);
   }
 
-  Future<SuccessResponse<T>> apiDelete<T>(
+  Future<SuccessResponse<T>> apiPut<T>(
     String path, {
+    dynamic data,
     required T Function(dynamic json) fromJson,
   }) {
-    return _send(() => _dio.delete<dynamic>(path), fromJson);
+    return _send(() => _dio.put<dynamic>(path, data: data), fromJson);
+  }
+
+  Future<SuccessResponse<T>> apiDelete<T>(
+    String path, {
+    Map<String, dynamic>? queryParams,
+    required T Function(dynamic json) fromJson,
+  }) {
+    return _send(
+      () => _dio.delete<dynamic>(path, queryParameters: queryParams),
+      fromJson,
+    );
   }
 
   /// Upload multipart de um arquivo local (foto/áudio).
