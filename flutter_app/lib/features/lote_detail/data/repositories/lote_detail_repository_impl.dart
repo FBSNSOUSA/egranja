@@ -46,7 +46,9 @@ class LoteDetailRepositoryImpl implements LoteDetailRepository {
     final response = await _apiClient.apiPatch<Lote>(
       '/lotes/$loteId/finalizar',
       data: payload.toJson(),
-      fromJson: (json) => Lote.fromJson(json as Map<String, dynamic>),
+      // A resposta e {lote, fechamento, sobra_transferida_para} (D22).
+      fromJson: (json) => Lote.fromJson(
+          (json as Map<String, dynamic>)['lote'] as Map<String, dynamic>),
     );
     return response.data;
   }

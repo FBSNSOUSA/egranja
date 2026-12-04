@@ -11,6 +11,7 @@ import 'package:egranja_flutter/core/widgets/form_field_widget.dart';
 import 'package:egranja_flutter/core/widgets/date_picker_field.dart';
 import 'package:egranja_flutter/core/widgets/dropdown_field.dart';
 import 'package:egranja_flutter/features/config/presentation/providers/whatsapp_config_provider.dart';
+import 'package:egranja_flutter/features/lote_detail/domain/entities/causa_mortalidade.dart';
 import '../../providers/mortalidade_provider.dart';
 import '../../providers/lote_detail_provider.dart';
 
@@ -33,18 +34,11 @@ class _NovaMortalidadeScreenState
   DateTime _data = DateTime.now();
   String? _causa;
 
-  /// Causas de mortalidade comuns na avicultura de corte,
-  /// ordenadas por frequencia tipica no campo.
-  static const _causas = [
-    DropdownOption(value: 'Natural', label: 'Natural'),
-    DropdownOption(value: 'Descarte', label: 'Descarte'),
-    DropdownOption(value: 'Morte Subita', label: 'Morte subita'),
-    DropdownOption(value: 'Ascite', label: 'Ascite'),
-    DropdownOption(value: 'Problemas locomotores', label: 'Problemas locomotores'),
-    DropdownOption(value: 'Desidratacao', label: 'Desidratacao'),
-    DropdownOption(value: 'Esmagamento', label: 'Esmagamento'),
-    DropdownOption(value: 'Onfalite', label: 'Onfalite'),
-    DropdownOption(value: 'Outros', label: 'Outros'),
+  /// Lista unica de causas (D25 / DOM-006): os codigos sao os aceitos pelo
+  /// backend; refugo/descarte e gravado como eliminacao.
+  static final _causas = [
+    for (final c in kCausasMortalidade)
+      DropdownOption(value: c.codigo, label: c.nome),
   ];
 
   Future<void> _submit() async {
@@ -131,7 +125,7 @@ class _NovaMortalidadeScreenState
             galpaoNome: galpaoNome,
             data: dataDisplay,
             quantidade: quantidade,
-            causa: _causa!,
+            causa: nomeDaCausa(_causa!),
             observacao: _observacaoController.text.isNotEmpty
                 ? _observacaoController.text
                 : null,

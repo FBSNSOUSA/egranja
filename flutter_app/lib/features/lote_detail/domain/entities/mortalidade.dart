@@ -13,6 +13,9 @@ class Mortalidade {
   /// Causa da mortalidade.
   final String causa;
 
+  /// `morte` ou `eliminacao` (D25); nulo em respostas antigas.
+  final String? tipo;
+
   /// Observacao adicional (opcional).
   final String? observacao;
 
@@ -24,6 +27,7 @@ class Mortalidade {
     required this.data,
     required this.quantidade,
     required this.causa,
+    this.tipo,
     this.observacao,
     required this.createdAt,
   });
@@ -34,7 +38,8 @@ class Mortalidade {
       loteId: json['lote_id'] as String,
       data: json['data'] as String,
       quantidade: (json['quantidade'] as num).toInt(),
-      causa: json['causa'] as String? ?? 'Indefinida',
+      causa: json['causa'] as String? ?? 'indefinida',
+      tipo: json['tipo'] as String?,
       observacao: json['observacao'] as String?,
       createdAt: json['created_at'] as String,
     );
@@ -47,6 +52,7 @@ class Mortalidade {
       'data': data,
       'quantidade': quantidade,
       'causa': causa,
+      if (tipo != null) 'tipo': tipo,
       if (observacao != null) 'observacao': observacao,
       'created_at': createdAt,
     };

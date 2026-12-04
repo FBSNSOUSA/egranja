@@ -12,6 +12,9 @@ import 'package:egranja_flutter/core/widgets/error_widget.dart';
 import 'package:egranja_flutter/core/router/route_names.dart';
 import 'package:egranja_flutter/features/auth/presentation/providers/auth_provider.dart';
 import 'package:egranja_flutter/features/lote_detail/domain/entities/indicadores.dart';
+import 'package:egranja_flutter/core/utils/number_utils.dart';
+import 'package:egranja_flutter/features/lote_detail/presentation/utils/cores_indicadores.dart';
+import 'package:egranja_flutter/features/lote_detail/presentation/widgets/resumo_widgets.dart';
 import '../../providers/lote_detail_provider.dart';
 
 /// Aba de resumo/dashboard do lote.
@@ -95,9 +98,33 @@ class _LoteResumoTabState extends ConsumerState<LoteResumoTab>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // ── Fechamento oficial (lote finalizado, D22) ────────────
+            if (indicadores.fechamento != null) ...[
+              FechamentoOficialCard(fechamento: indicadores.fechamento!),
+              const SizedBox(height: 16),
+            ],
+
+            // ── Referencia da pesagem (D21) ──────────────────────────
+            if (indicadores.idadePesagem != null) ...[
+              Text(
+                legendaPesagem(indicadores),
+                key: const Key('legenda_pesagem'),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+
             // ── Grid de indicadores ──────────────────────────────────
             _buildIndicadoresGrid(indicadores, theme),
             const SizedBox(height: 16),
+
+            // ── Projecao de peso (REQ-003) ───────────────────────────
+            if (indicadores.projecaoPeso != null && isAtivo) ...[
+              ProjecaoPesoCard(projecao: indicadores.projecaoPeso!),
+              const SizedBox(height: 16),
+            ],
 
             // ── Grafico de peso ──────────────────────────────────────
             _buildGraficoPeso(state),
@@ -143,6 +170,12 @@ class _LoteResumoTabState extends ConsumerState<LoteResumoTab>
       viabilidadeCor = AppColors.warning;
     }
 
+    final pctDia = indicadores.avesVivas + indicadores.mortesHoje > 0
+        ? indicadores.mortesHoje /
+            (indicadores.avesVivas + indicadores.mortesHoje) *
+            100
+        : 0.0;
+
     return GridView.count(
       crossAxisCount: 2,
       shrinkWrap: true,
@@ -155,123 +188,180 @@ class _LoteResumoTabState extends ConsumerState<LoteResumoTab>
         IndicatorCard(
           label: 'Dias de Vida',
           valor: '${indicadores.diasDeVida}',
+          subtitulo: indicadores.semanaDeVida > 0
+              ? '${indicadores.semanaDeVida}ª semana'
+              : null,
           icone: Icons.calendar_today,
           compacto: true,
         ),
         IndicatorCard(
           label: 'Aves Vivas',
-          valor: '${indicadores.avesVivas}',
-          subtitulo: 'de ${indicadores.avesAlojadas} alojadas',
+          valor: NumberUtils.formatInt(indicadores.avesVivas),
+          subtitulo:
+              'de ${NumberUtils.formatInt(indicadores.avesAlojadas)} alojadas',
           icone: Icons.pets,
           compacto: true,
         ),
+        // DOM-017: acumulada colorida pela tabela 5.6 da semana.
         IndicatorCard(
+          key: const Key('card_mortalidade'),
           label: 'Mortalidade',
-          valor: '${indicadores.mortalidadePct.toStringAsFixed(2)}%',
-          subtitulo: '${indicadores.mortalidadeTotal} mortes',
-          cor: IndicatorColors.getMortalityColor(
-              indicadores.mortalidadePct),
+          valor: NumberUtils.formatPercentage(indicadores.mortalidadePct,
+              decimals: 2),
+          subtitulo: indicadores.mortalidadeAceitavelPct != null
+              ? '${NumberUtils.formatInt(indicadores.mortalidadeTotal)} aves · ref. ${NumberUtils.formatPercentage(indicadores.mortalidadeAceitavelPct!)}'
+              : '${NumberUtils.formatInt(indicadores.mortalidadeTotal)} aves',
+          cor: CoresIndicadores.mortalidadeAcumulada(
+              indicadores.mortalidadePct, indicadores.mortalidadeAceitavelPct),
           icone: Icons.warning_amber,
           compacto: true,
         ),
         IndicatorCard(
+          label: 'Mortes Hoje',
+          valor: NumberUtils.formatInt(indicadores.mortesHoje),
+          subtitulo: NumberUtils.formatPercentage(pctDia, decimals: 2),
+          cor: CoresIndicadores.mortalidadeDia(pctDia),
+          icone: Icons.today,
+          compacto: true,
+        ),
+        IndicatorCard(
           label: 'Viabilidade',
-          valor: '${indicadores.viabilidade.toStringAsFixed(1)}%',
+          valor: NumberUtils.formatPercentage(indicadores.viabilidade),
           icone: Icons.check_circle_outline,
           cor: viabilidadeCor,
           compacto: true,
         ),
 
-        // -- Indicadores de peso --
+        // -- Peso (na data da pesagem, D21) --
         if (indicadores.ultimoPesoMedio != null)
           IndicatorCard(
-            label: 'Peso Medio',
-            valor: '${indicadores.ultimoPesoMedio!.toStringAsFixed(0)} g',
+            key: const Key('card_peso'),
+            label: 'Peso Médio',
+            valor: NumberUtils.formatWeight(indicadores.ultimoPesoMedio!),
             subtitulo: indicadores.pesoPadraoG != null
-                ? 'Padrao: ${indicadores.pesoPadraoG!.toStringAsFixed(0)} g'
+                ? 'Padrão ${NumberUtils.formatWeight(indicadores.pesoPadraoG!)}'
+                    '${indicadores.desvioPesoPct != null ? ' (${_sinal(indicadores.desvioPesoPct!)}%)' : ''}'
                 : null,
-            cor: indicadores.pesoPadraoG != null
-                ? IndicatorColors.getWeightColor(
-                    indicadores.ultimoPesoMedio!, indicadores.pesoPadraoG!)
-                : null,
+            cor: CoresIndicadores.desvioPeso(indicadores.desvioPesoPct),
             icone: Icons.monitor_weight,
+            compacto: true,
+          ),
+        if (indicadores.cvPct != null)
+          IndicatorCard(
+            key: const Key('card_uniformidade'),
+            label: 'Uniformidade',
+            valor: indicadores.uniformidadePct != null
+                ? NumberUtils.formatPercentage(indicadores.uniformidadePct!)
+                : '-',
+            subtitulo:
+                'CV ${NumberUtils.formatPercentage(indicadores.cvPct!)}',
+            cor: CoresIndicadores.cv(indicadores.cvPct),
+            icone: Icons.equalizer,
             compacto: true,
           ),
         if (indicadores.gpd != null)
           IndicatorCard(
             label: 'GPD',
-            valor: '${indicadores.gpd!.toStringAsFixed(1)} g/dia',
-            subtitulo: 'Ganho de peso diario',
+            valor: '${NumberUtils.formatDecimal(indicadores.gpd!, 1)} g/dia',
+            subtitulo: 'Ganho de peso diário',
             icone: Icons.trending_up,
             compacto: true,
           ),
 
-        // -- Indices zootecnicos (ICA e IEP sao os mais importantes) --
+        // -- Indices zootecnicos (classificacao e cor do backend, DOM-020) --
         if (indicadores.ica != null)
           IndicatorCard(
-            label: 'ICA',
-            valor: indicadores.ica!.toStringAsFixed(3),
-            subtitulo: 'Conversao alimentar',
+            key: const Key('card_ca'),
+            label: 'CA',
+            valor: NumberUtils.formatDecimal(indicadores.ica!, 3),
+            subtitulo: 'Conversão alimentar',
             cor: IndicatorColors.getICAColor(indicadores.ica!),
             icone: Icons.swap_horiz,
             compacto: true,
           ),
+        if (indicadores.iea != null)
+          IndicatorCard(
+            key: const Key('card_iea'),
+            label: 'IEA',
+            valor: NumberUtils.formatDecimal(indicadores.iea!, 3),
+            subtitulo: 'Eficiência alimentar',
+            icone: Icons.eco,
+            compacto: true,
+          ),
         if (indicadores.iep != null)
           IndicatorCard(
+            key: const Key('card_iep'),
             label: 'IEP',
-            valor: indicadores.iep!.toStringAsFixed(0),
+            valor: NumberUtils.formatDecimal(indicadores.iep!, 0),
             subtitulo: indicadores.classificacaoIep,
-            cor: IndicatorColors.getIEPColor(indicadores.iep!),
+            cor: CoresIndicadores.iep(indicadores.classificacaoIep),
             icone: Icons.speed,
             compacto: true,
           ),
 
-        // -- Consumo de racao --
+        // -- Racao --
         if (indicadores.consumoRacaoPorAve != null)
           IndicatorCard(
-            label: 'Racao/Ave',
-            valor: '${indicadores.consumoRacaoPorAve!.toStringAsFixed(2)} kg',
+            label: 'Ração/Ave',
+            valor:
+                '${NumberUtils.formatDecimal(indicadores.consumoRacaoPorAve!, 2)} kg',
             subtitulo: 'Consumo acumulado',
             icone: Icons.restaurant,
             compacto: true,
           ),
         if (indicadores.saldoRacaoKg != null)
           IndicatorCard(
-            label: 'Saldo Racao',
-            valor: '${indicadores.saldoRacaoKg!.toStringAsFixed(0)} kg',
+            label: 'Saldo Ração',
+            valor:
+                '${NumberUtils.formatDecimal(indicadores.saldoRacaoKg!, 0)} kg',
             subtitulo: indicadores.diasEstoqueRacao != null
-                ? '~${indicadores.diasEstoqueRacao!.toStringAsFixed(0)} dias estoque'
+                ? '~${NumberUtils.formatDecimal(indicadores.diasEstoqueRacao!, 1)} dias (consumo recente)'
                 : null,
-            cor: indicadores.diasEstoqueRacao != null && indicadores.diasEstoqueRacao! < 2
-                ? AppColors.danger
-                : indicadores.diasEstoqueRacao != null && indicadores.diasEstoqueRacao! < 4
-                    ? AppColors.warning
-                    : null,
+            cor: CoresIndicadores.estoqueRacao(indicadores.diasEstoqueRacao),
             icone: Icons.inventory_2,
             compacto: true,
           ),
 
-        // -- Consumo de agua e relacao agua/racao --
+        // -- Agua do ultimo dia (DOM-010) --
         if (indicadores.consumoAguaDiaL != null)
           IndicatorCard(
-            label: 'Agua Hoje',
-            valor: '${indicadores.consumoAguaDiaL!.toStringAsFixed(0)} L',
-            subtitulo: 'Consumo do dia',
+            label: 'Água do Dia',
+            valor:
+                '${NumberUtils.formatDecimal(indicadores.consumoAguaDiaL!, 0)} L',
+            subtitulo: indicadores.consumoAguaMlAve != null
+                ? '${NumberUtils.formatDecimal(indicadores.consumoAguaMlAve!, 0)} mL/ave'
+                : 'Último registro',
             icone: Icons.water_drop,
             compacto: true,
           ),
         if (indicadores.relacaoAguaRacao != null)
           IndicatorCard(
-            label: 'Agua/Racao',
-            valor: indicadores.relacaoAguaRacao!.toStringAsFixed(2),
-            subtitulo: 'Ideal: 1.6 - 2.0',
-            cor: IndicatorColors.getWaterFeedRatioColor(
+            label: 'Água/Ração',
+            valor: NumberUtils.formatDecimal(indicadores.relacaoAguaRacao!, 2),
+            subtitulo: 'Ideal: 1,6 a 2,0',
+            cor: CoresIndicadores.relacaoAguaRacao(
                 indicadores.relacaoAguaRacao!),
             icone: Icons.compare_arrows,
             compacto: true,
           ),
+        if (indicadores.densidadeAvesM2 != null)
+          IndicatorCard(
+            label: 'Densidade',
+            valor:
+                '${NumberUtils.formatDecimal(indicadores.densidadeAvesM2!, 1)} aves/m²',
+            subtitulo: indicadores.densidadeKgM2 != null
+                ? '${NumberUtils.formatDecimal(indicadores.densidadeKgM2!, 1)} kg/m²'
+                : null,
+            icone: Icons.grid_on,
+            compacto: true,
+          ),
       ],
     );
+  }
+
+  static String _sinal(double v) {
+    final s = NumberUtils.formatDecimal(v.abs(), 1);
+    return v >= 0 ? '+$s' : '-$s';
   }
 
   Widget _buildGraficoPeso(LoteDetailState state) {
