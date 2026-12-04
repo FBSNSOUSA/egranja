@@ -47,8 +47,8 @@ class ClimaState {
 /// Gerenciador de estado da tela de Clima.
 ///
 /// Carrega previsao do tempo e alertas climaticos para o galpao selecionado.
-/// Se o backend falhar, usa dados de fallback para que a tela continue
-/// funcional e demonstre a estrutura.
+/// Se o backend falhar, nunca inventa previsao (MET-001): mostra o ultimo
+/// dado real marcado como antigo, ou o erro.
 class ClimaNotifier extends StateNotifier<ClimaState> {
   final ApiClient _api;
   final String _galpaoId;
@@ -60,7 +60,7 @@ class ClimaNotifier extends StateNotifier<ClimaState> {
         _galpaoId = galpaoId,
         super(const ClimaState());
 
-  /// Busca previsao e alertas. Se a previsao falhar, usa fallback.
+  /// Busca previsao e alertas. Se a previsao falhar, nao ha dado simulado.
   /// Alertas sao buscados separadamente e nao bloqueiam a previsao.
   Future<void> fetch() async {
     if (_galpaoId.isEmpty) return;
@@ -70,20 +70,25 @@ class ClimaNotifier extends StateNotifier<ClimaState> {
     PrevisaoResponse? previsao;
     List<AlertaClimatico> alertas = [];
 
-    // Buscar previsao
+    // Buscar previsao. MET-001: nunca inventar dado. Em falha, mantém a
+    // última previsão REAL desta sessão marcada como antiga ("dados de HH:MM")
+    // ou mostra o erro.
     try {
       previsao = await _fetchPrevisao();
-    } on NetworkException {
-      if (!mounted) return;
-      state = state.copyWith(
-        isLoading: false,
-        errorMessage: 'Sem conexao. Tente novamente.',
-      );
-      return;
     } catch (e) {
       debugPrint('[ClimaNotifier] Erro ao buscar previsao: $e');
-      // Usar dados de fallback
-      previsao = _buildFallbackPrevisao();
+      if (!mounted) return;
+      final anterior = state.previsao;
+      final msg = e is NetworkException
+          ? 'Sem conexão. Tente novamente.'
+          : 'Previsão do tempo indisponível no momento.';
+      state = ClimaState(
+        previsao: anterior?.comoAntiga(),
+        alertas: state.alertas,
+        isLoading: false,
+        errorMessage: msg,
+      );
+      return;
     }
 
     // Buscar alertas (nao bloqueia se falhar)
@@ -131,85 +136,6 @@ class ClimaNotifier extends StateNotifier<ClimaState> {
       },
     );
     return response.data;
-  }
-
-  /// Gera dados de previsao de fallback para demonstrar a estrutura da tela
-  /// quando o backend nao esta disponivel ou o galpao nao tem coordenadas.
-  PrevisaoResponse _buildFallbackPrevisao() {
-    final now = DateTime.now();
-
-    // Gerar previsao horaria (proximas 24 horas)
-    final previsaoHoraria = List.generate(24, (i) {
-      final hora = now.add(Duration(hours: i));
-      // Simular variacao de temperatura ao longo do dia
-      final baseTemp = 25.0;
-      final hourOfDay = (hora.hour + i) % 24;
-      final variation = hourOfDay >= 6 && hourOfDay <= 18
-          ? (hourOfDay - 6) * 0.5 - 3
-          : -3.0;
-      final temp = baseTemp + variation;
-
-      return PrevisaoHora(
-        hora: '${hora.hour.toString().padLeft(2, '0')}:00',
-        temperatura: temp,
-        umidade: 65.0 - (variation * 2),
-        precipitacao: hourOfDay >= 14 && hourOfDay <= 16 ? 2.5 : 0,
-      );
-    });
-
-    // Gerar previsao diaria (7 dias)
-    final previsao7dias = List.generate(7, (i) {
-      final dia = now.add(Duration(days: i));
-      final baseMax = 30.0 + (i % 3 - 1) * 2;
-      final baseMin = 18.0 + (i % 3 - 1);
-
-      return PrevisaoDia(
-        data:
-            '${dia.year}-${dia.month.toString().padLeft(2, '0')}-${dia.day.toString().padLeft(2, '0')}',
-        diaSemana: _diaDaSemana(dia.weekday),
-        tempMax: baseMax,
-        tempMin: baseMin,
-        umidade: 60 + (i * 3.0) % 20,
-        probabilidadeChuva: i == 2 || i == 5 ? 70 : 10 + i * 5,
-        icone: i == 2
-            ? 'chuva'
-            : i == 5
-                ? 'nublado'
-                : i.isEven
-                    ? 'sol'
-                    : 'parcial',
-        descricao: i == 2
-            ? 'Chuva'
-            : i == 5
-                ? 'Nublado'
-                : 'Tempo bom',
-      );
-    });
-
-    // Condicao atual derivada da primeira hora
-    final atualHora = previsaoHoraria.first;
-    final atual = CondicaoAtual(
-      temperatura: atualHora.temperatura,
-      sensacaoTermica: atualHora.temperatura + 1,
-      umidade: atualHora.umidade,
-      ventoVelocidade: 12,
-      ventoDirecao: 180,
-      ventoDirecaoTexto: 'S',
-      precipitacao: atualHora.precipitacao,
-      descricao: 'Tempo bom',
-      icone: 'parcial',
-    );
-
-    return PrevisaoResponse(
-      atual: atual,
-      previsao7dias: previsao7dias,
-      previsaoHoraria: previsaoHoraria,
-    );
-  }
-
-  static String _diaDaSemana(int weekday) {
-    const nomes = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sab', 'Dom'];
-    return nomes[weekday - 1];
   }
 
   /// Limpa mensagens de erro.

@@ -1,781 +1,270 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import 'package:egranja_flutter/core/theme/app_colors.dart';
-import 'package:egranja_flutter/core/widgets/empty_state.dart';
-import 'package:egranja_flutter/core/widgets/error_widget.dart';
-import 'package:egranja_flutter/core/widgets/loading_skeleton.dart';
 import 'package:egranja_flutter/features/home/presentation/providers/home_provider.dart';
-import 'package:egranja_flutter/features/iot/domain/entities/iot_device.dart';
+import 'package:egranja_flutter/features/iot/domain/entities/iot_gateway.dart';
 import 'package:egranja_flutter/features/iot/presentation/providers/iot_config_provider.dart';
 
-/// Tipos de sensor disponiveis para configuracao.
-const _sensorTypes = <String, String>{
-  'temperatura': 'Temperatura',
-  'umidade': 'Umidade',
-  'amonia': 'Amonia (NH\u2083)',
-  'co2': 'CO\u2082',
-  'luminosidade': 'Luminosidade',
-  'pressao': 'Pressao',
-};
-
-/// Icones por tipo de sensor.
-const _sensorIcons = <String, IconData>{
-  'temperatura': Icons.device_thermostat,
-  'umidade': Icons.water_drop,
-  'amonia': Icons.science,
-  'co2': Icons.co2,
-  'luminosidade': Icons.light_mode,
-  'pressao': Icons.speed,
-};
-
-/// Tela de configuracao de dispositivos/sensores IoT.
+/// Gateways e sensores de um galpão (D45, IOT-010, IOT-011).
 ///
-/// Permite listar, adicionar, editar, excluir e ativar/desativar sensores.
-/// Exibe status de conexao e ultima leitura de cada sensor.
+/// O produtor cadastra o gateway e recebe, uma única vez, a API key (HTTP)
+/// e o usuário/senha MQTT criados no broker (dynamic-security). O status dos
+/// sensores vem do backend: nada é simulado.
 class IoTConfigScreen extends ConsumerStatefulWidget {
-  const IoTConfigScreen({super.key});
+  const IoTConfigScreen({super.key, this.galpaoId});
+  final String? galpaoId;
 
   @override
   ConsumerState<IoTConfigScreen> createState() => _IoTConfigScreenState();
 }
 
 class _IoTConfigScreenState extends ConsumerState<IoTConfigScreen> {
+  String? _galpaoId;
+
   @override
   void initState() {
     super.initState();
-    Future.microtask(() {
-      ref.read(iotConfigProvider.notifier).fetch();
-    });
+    _galpaoId = widget.galpaoId;
   }
 
-  Future<void> _onRefresh() async {
-    await ref.read(iotConfigProvider.notifier).fetch();
-  }
-
-  void _showAddDeviceDialog() {
-    _showDeviceDialog(context, ref);
+  void _selecionar(String id) {
+    setState(() => _galpaoId = id);
+    ref.read(iotConfigProvider(id).notifier).fetch();
   }
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(iotConfigProvider);
-    final theme = Theme.of(context);
-
-    // Escutar mensagens de sucesso
-    ref.listen<IoTConfigState>(iotConfigProvider, (prev, next) {
-      if (next.successMessage != null &&
-          next.successMessage != prev?.successMessage) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(next.successMessage!),
-            backgroundColor: AppColors.success,
-          ),
+    final galpoes = ref.watch(galpaosProvider);
+    return galpoes.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (_, _) => const Center(child: Text('Não foi possível carregar os galpões.')),
+      data: (lista) {
+        if (lista.isEmpty) return const Center(child: Text('Cadastre um galpão para configurar sensores.'));
+        if (_galpaoId == null || !lista.any((g) => g.id == _galpaoId)) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _selecionar(lista.first.id);
+          });
+          return const Center(child: CircularProgressIndicator());
+        }
+        return Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: DropdownButtonFormField<String>(
+                key: const Key('iot_config_galpao'),
+                initialValue: _galpaoId,
+                decoration: const InputDecoration(labelText: 'Galpão'),
+                items: [for (final g in lista) DropdownMenuItem(value: g.id, child: Text(g.nome))],
+                onChanged: (v) => v == null ? null : _selecionar(v),
+              ),
+            ),
+            Expanded(child: _GalpaoIoT(galpaoId: _galpaoId!)),
+          ],
         );
-        ref.read(iotConfigProvider.notifier).clearMessages();
-      }
-      if (next.errorMessage != null &&
-          next.errorMessage != prev?.errorMessage &&
-          next.devices.isNotEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(next.errorMessage!),
-            backgroundColor: AppColors.danger,
-          ),
-        );
-        ref.read(iotConfigProvider.notifier).clearMessages();
-      }
-    });
-
-    return Stack(
-      children: [
-        _buildBody(state, theme),
-        Positioned(
-          right: 16,
-          bottom: 16,
-          child: FloatingActionButton.extended(
-            onPressed: _showAddDeviceDialog,
-            icon: const Icon(Icons.add),
-            label: const Text('Novo Sensor'),
-          ),
-        ),
-      ],
+      },
     );
   }
+}
 
-  Widget _buildBody(IoTConfigState state, ThemeData theme) {
-    if (state.isLoading && state.devices.isEmpty) {
-      return const SingleChildScrollView(
-        padding: EdgeInsets.all(16),
-        child: SkeletonList(itemCount: 4),
-      );
-    }
+class _GalpaoIoT extends ConsumerWidget {
+  const _GalpaoIoT({required this.galpaoId});
+  final String galpaoId;
 
-    if (state.errorMessage != null && state.devices.isEmpty) {
-      return AppErrorWidget(
-        message: state.errorMessage!,
-        onRetry: _onRefresh,
-      );
-    }
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final st = ref.watch(iotConfigProvider(galpaoId));
+    final notifier = ref.read(iotConfigProvider(galpaoId).notifier);
+    final fmt = DateFormat('dd/MM HH:mm');
 
-    if (state.devices.isEmpty) {
-      return const EmptyState(
-        icon: Icons.sensors_off,
-        titulo: 'Nenhum sensor configurado',
-        descricao:
-            'Adicione sensores IoT para monitorar temperatura, '
-            'umidade e outros parametros dos galpoes.',
-      );
-    }
-
-    // Agrupar por status
-    final ativos = state.devices.where((d) => d.ativo).toList();
-    final inativos = state.devices.where((d) => !d.ativo).toList();
-    final online = ativos.where((d) => !d.isOffline).length;
+    ref.listen(iotConfigProvider(galpaoId).select((s) => s.errorMessage), (_, msg) {
+      if (msg != null) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg), backgroundColor: AppColors.danger));
+      }
+    });
 
     return RefreshIndicator(
-      onRefresh: _onRefresh,
+      onRefresh: notifier.fetch,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
+        padding: const EdgeInsets.all(16),
         children: [
-          // Resumo
-          _buildSummaryCard(
-            theme,
-            total: state.devices.length,
-            ativos: ativos.length,
-            online: online,
+          Row(
+            children: [
+              Expanded(child: Text('Gateways', style: Theme.of(context).textTheme.titleMedium)),
+              FilledButton.icon(
+                key: const Key('iot_novo_gateway'),
+                onPressed: st.isSaving ? null : () => _novoGateway(context, notifier),
+                icon: const Icon(Icons.add),
+                label: const Text('Novo gateway'),
+              ),
+            ],
           ),
-          const SizedBox(height: 16),
-
-          // Sensores ativos
-          if (ativos.isNotEmpty) ...[
-            _buildSectionHeader('Sensores Ativos', ativos.length, theme),
-            const SizedBox(height: 8),
-            ...ativos.map((d) => _DeviceCard(
-                  device: d,
-                  onEdit: () => _showDeviceDialog(context, ref, device: d),
-                  onDelete: () => _confirmDelete(d),
-                  onToggle: () =>
-                      ref.read(iotConfigProvider.notifier).toggleDevice(d.id),
-                )),
-          ],
-
-          // Sensores inativos
-          if (inativos.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            _buildSectionHeader('Sensores Inativos', inativos.length, theme),
-            const SizedBox(height: 8),
-            ...inativos.map((d) => _DeviceCard(
-                  device: d,
-                  onEdit: () => _showDeviceDialog(context, ref, device: d),
-                  onDelete: () => _confirmDelete(d),
-                  onToggle: () =>
-                      ref.read(iotConfigProvider.notifier).toggleDevice(d.id),
-                )),
-          ],
+          if (st.isLoading && st.gateways.isEmpty) const LinearProgressIndicator(),
+          if (!st.isLoading && st.gateways.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Text('Nenhum gateway cadastrado neste galpão.'),
+            ),
+          for (final g in st.gateways)
+            Card(
+              child: ListTile(
+                key: Key('gateway_${g.id}'),
+                leading: Icon(Icons.router, color: g.ativo ? AppColors.primary : AppColors.gray400),
+                title: Text(g.nome),
+                subtitle: Text([
+                  g.ativo ? 'Ativo' : 'Revogado',
+                  'chave ${g.apiKeyPrefixo}…',
+                  if (g.ultimoContatoEm != null) 'último contato ${fmt.format(g.ultimoContatoEm!)}',
+                ].join(' · ')),
+                trailing: g.ativo
+                    ? PopupMenuButton<String>(
+                        tooltip: 'Ações do gateway',
+                        onSelected: (op) async {
+                          if (op == 'rotacionar') {
+                            final k = await notifier.rotacionarChave(g.id);
+                            if (k != null && context.mounted) {
+                              _mostrarSegredos(context, 'Nova API key', {'API key': k});
+                            }
+                          } else if (op == 'revogar') {
+                            final ok = await showDialog<bool>(
+                              context: context,
+                              builder: (c) => AlertDialog(
+                                title: const Text('Revogar gateway?'),
+                                content: const Text('A API key e a senha MQTT deixam de funcionar na hora.'),
+                                actions: [
+                                  TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancelar')),
+                                  FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Revogar')),
+                                ],
+                              ),
+                            );
+                            if (ok == true) await notifier.revogar(g.id);
+                          }
+                        },
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(value: 'rotacionar', child: Text('Gerar nova API key')),
+                          PopupMenuItem(value: 'revogar', child: Text('Revogar')),
+                        ],
+                      )
+                    : null,
+              ),
+            ),
+          const SizedBox(height: 24),
+          Text('Sensores', style: Theme.of(context).textTheme.titleMedium),
+          if (st.sensores.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Text('Os sensores aparecem aqui depois da primeira leitura enviada pelo gateway.'),
+            ),
+          for (final s in st.sensores)
+            ListTile(
+              key: Key('sensor_${s.tipo}'),
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.circle,
+                  size: 14,
+                  color: switch (s.status) {
+                    'online' => AppColors.primary,
+                    'offline' => AppColors.danger,
+                    _ => AppColors.gray400,
+                  }),
+              title: Text('${s.tipo} · ${s.status}'),
+              subtitle: Text([
+                if (s.ultimoValor != null) 'último valor ${s.ultimoValor}',
+                if (s.ultimaLeituraEm != null) 'em ${fmt.format(s.ultimaLeituraEm!)}',
+                if (s.bateriaPct != null) 'bateria ${s.bateriaPct}%',
+                'esperado a cada ${s.intervaloEsperadoS ~/ 60} min',
+              ].join(' · ')),
+              trailing: IconButton(
+                tooltip: 'Intervalo esperado',
+                icon: const Icon(Icons.timer_outlined),
+                onPressed: () => _intervalo(context, notifier, s),
+              ),
+            ),
         ],
       ),
     );
   }
 
-  Widget _buildSummaryCard(
-    ThemeData theme, {
-    required int total,
-    required int ativos,
-    required int online,
-  }) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            _SummaryItem(
-              icon: Icons.sensors,
-              label: 'Total',
-              value: total.toString(),
-              color: AppColors.tertiary,
-            ),
-            _SummaryItem(
-              icon: Icons.check_circle_outline,
-              label: 'Ativos',
-              value: ativos.toString(),
-              color: AppColors.success,
-            ),
-            _SummaryItem(
-              icon: Icons.wifi,
-              label: 'Online',
-              value: online.toString(),
-              color: AppColors.primary,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSectionHeader(String title, int count, ThemeData theme) {
-    return Row(
-      children: [
-        Text(
-          title,
-          style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(width: 8),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-          decoration: BoxDecoration(
-            color: AppColors.gray200,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Text(
-            count.toString(),
-            style: theme.textTheme.labelSmall?.copyWith(
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  void _confirmDelete(IoTDevice device) {
-    showDialog<bool>(
+  Future<void> _novoGateway(BuildContext context, IoTConfigNotifier notifier) async {
+    final ctrl = TextEditingController();
+    final nome = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Remover sensor'),
-        content: Text(
-          'Deseja remover o sensor "${device.nome}"? '
-          'Esta acao nao pode ser desfeita.',
+      builder: (c) => AlertDialog(
+        title: const Text('Novo gateway'),
+        content: TextField(
+          key: const Key('iot_gateway_nome'),
+          controller: ctrl,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: 'Nome (ex.: Gateway galpão 1)'),
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () {
-              Navigator.of(dialogContext).pop(true);
-              ref.read(iotConfigProvider.notifier).deleteDevice(device.id);
-            },
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.danger,
-            ),
-            child: const Text('Remover'),
-          ),
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(c, ctrl.text), child: const Text('Cadastrar')),
         ],
       ),
     );
-  }
-}
-
-// ── Dialog de Adicionar/Editar ──────────────────────────────────────────
-
-void _showDeviceDialog(
-  BuildContext context,
-  WidgetRef ref, {
-  IoTDevice? device,
-}) {
-  showDialog(
-    context: context,
-    builder: (dialogContext) => _DeviceFormDialog(
-      ref: ref,
-      device: device,
-    ),
-  );
-}
-
-class _DeviceFormDialog extends StatefulWidget {
-  const _DeviceFormDialog({
-    required this.ref,
-    this.device,
-  });
-
-  final WidgetRef ref;
-  final IoTDevice? device;
-
-  @override
-  State<_DeviceFormDialog> createState() => _DeviceFormDialogState();
-}
-
-class _DeviceFormDialogState extends State<_DeviceFormDialog> {
-  final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _nomeController;
-  late final TextEditingController _mqttTopicController;
-  String _selectedTipo = 'temperatura';
-  String? _selectedGalpaoId;
-  bool _isEditing = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _isEditing = widget.device != null;
-    _nomeController = TextEditingController(text: widget.device?.nome ?? '');
-    _mqttTopicController =
-        TextEditingController(text: widget.device?.mqttTopic ?? '');
-    _selectedTipo = widget.device?.tipo ?? 'temperatura';
-    _selectedGalpaoId = widget.device?.galpaoId;
-    if (_selectedGalpaoId != null && _selectedGalpaoId!.isEmpty) {
-      _selectedGalpaoId = null;
-    }
+    if (nome == null || nome.trim().isEmpty) return;
+    final cred = await notifier.criarGateway(nome);
+    if (cred == null || !context.mounted) return;
+    _mostrarSegredos(context, 'Credenciais do gateway', {
+      'API key (HTTP X-API-Key)': cred.apiKey,
+      'Endpoint HTTP': cred.httpEndpoint,
+      if (cred.mqttUsuario != null) 'Usuário MQTT': cred.mqttUsuario!,
+      if (cred.mqttSenha != null) 'Senha MQTT': cred.mqttSenha!,
+      'Tópico MQTT': cred.mqttTopico,
+    });
   }
 
-  @override
-  void dispose() {
-    _nomeController.dispose();
-    _mqttTopicController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _onSave() async {
-    if (!_formKey.currentState!.validate()) return;
-
-    final notifier = widget.ref.read(iotConfigProvider.notifier);
-    bool success;
-
-    if (_isEditing) {
-      success = await notifier.updateDevice(
-        deviceId: widget.device!.id,
-        nome: _nomeController.text.trim(),
-        tipo: _selectedTipo,
-        galpaoId: _selectedGalpaoId ?? '',
-        mqttTopic: _mqttTopicController.text.trim(),
-        ativo: widget.device!.ativo,
-      );
-    } else {
-      success = await notifier.addDevice(
-        nome: _nomeController.text.trim(),
-        tipo: _selectedTipo,
-        galpaoId: _selectedGalpaoId ?? '',
-        mqttTopic: _mqttTopicController.text.trim(),
-      );
-    }
-
-    if (success && mounted) {
-      Navigator.of(context).pop();
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final galpaosAsync = widget.ref.watch(galpaosProvider);
-    final configState = widget.ref.watch(iotConfigProvider);
-    final theme = Theme.of(context);
-
-    return AlertDialog(
-      title: Text(_isEditing ? 'Editar Sensor' : 'Novo Sensor'),
-      content: SizedBox(
-        width: MediaQuery.of(context).size.width * 0.9,
-        child: Form(
-          key: _formKey,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Nome
-                TextFormField(
-                  controller: _nomeController,
-                  decoration: const InputDecoration(
-                    labelText: 'Nome do sensor',
-                    hintText: 'Ex: Sensor Temp Galpao 1',
-                    prefixIcon: Icon(Icons.label_outline),
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Informe o nome do sensor';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 16),
-
-                // Tipo de sensor
-                DropdownButtonFormField<String>(
-                  initialValue: _selectedTipo,
-                  decoration: const InputDecoration(
-                    labelText: 'Tipo',
-                    prefixIcon: Icon(Icons.category_outlined),
-                    border: OutlineInputBorder(),
-                  ),
-                  items: _sensorTypes.entries
-                      .map((e) => DropdownMenuItem(
-                            value: e.key,
-                            child: Row(
-                              children: [
-                                Icon(
-                                  _sensorIcons[e.key] ?? Icons.sensors,
-                                  size: 18,
-                                  color: AppColors.gray600,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(e.value),
-                              ],
-                            ),
-                          ))
-                      .toList(),
-                  onChanged: (value) {
-                    if (value != null) {
-                      setState(() {
-                        _selectedTipo = value;
-                      });
-                    }
-                  },
-                ),
-                const SizedBox(height: 16),
-
-                // Galpao
-                galpaosAsync.when(
-                  data: (galpoes) {
-                    return DropdownButtonFormField<String>(
-                      initialValue: galpoes.any((g) => g.id == _selectedGalpaoId)
-                          ? _selectedGalpaoId
-                          : null,
-                      decoration: const InputDecoration(
-                        labelText: 'Galpao',
-                        prefixIcon: Icon(Icons.warehouse_outlined),
-                        border: OutlineInputBorder(),
-                      ),
-                      items: galpoes
-                          .map((g) => DropdownMenuItem(
-                                value: g.id,
-                                child: Text(g.nome),
-                              ))
-                          .toList(),
-                      onChanged: (value) {
-                        setState(() {
-                          _selectedGalpaoId = value;
-                        });
-                      },
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Selecione um galpao';
-                        }
-                        return null;
-                      },
-                    );
-                  },
-                  loading: () => const LinearProgressIndicator(),
-                  error: (_, _) => Text(
-                    'Erro ao carregar galpoes',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: AppColors.danger,
-                    ),
+  void _mostrarSegredos(BuildContext context, String titulo, Map<String, String> itens) {
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (c) => AlertDialog(
+        title: Text(titulo),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Copie agora: estes dados não serão mostrados de novo.',
+                  style: TextStyle(fontWeight: FontWeight.w600)),
+              for (final e in itens.entries)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(e.key),
+                  subtitle: SelectableText(e.value),
+                  trailing: IconButton(
+                    tooltip: 'Copiar ${e.key}',
+                    icon: const Icon(Icons.copy),
+                    onPressed: () => Clipboard.setData(ClipboardData(text: e.value)),
                   ),
                 ),
-                const SizedBox(height: 16),
-
-                // MQTT Topic
-                TextFormField(
-                  controller: _mqttTopicController,
-                  decoration: const InputDecoration(
-                    labelText: 'Topico MQTT',
-                    hintText: 'egranja/{galpaoId}/sensors',
-                    prefixIcon: Icon(Icons.router_outlined),
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Informe o topico MQTT';
-                    }
-                    return null;
-                  },
-                ),
-              ],
-            ),
+            ],
           ),
         ),
+        actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Já copiei'))],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancelar'),
-        ),
-        FilledButton(
-          onPressed: configState.isSaving ? null : _onSave,
-          child: configState.isSaving
-              ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : Text(_isEditing ? 'Salvar' : 'Adicionar'),
-        ),
-      ],
     );
   }
-}
 
-// ── Card de Dispositivo ─────────────────────────────────────────────────
-
-class _DeviceCard extends StatelessWidget {
-  const _DeviceCard({
-    required this.device,
-    required this.onEdit,
-    required this.onDelete,
-    required this.onToggle,
-  });
-
-  final IoTDevice device;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
-  final VoidCallback onToggle;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isOnline = !device.isOffline && device.ativo;
-    final statusColor = isOnline ? AppColors.success : AppColors.gray400;
-    final statusLabel = device.ativo
-        ? (isOnline ? 'Online' : 'Offline')
-        : 'Inativo';
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          // Barra de status no topo
-          Container(
-            height: 3,
-            color: device.ativo ? statusColor : AppColors.gray300,
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-            child: Row(
-              children: [
-                // Icone do tipo
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: device.ativo
-                        ? statusColor.withAlpha(20)
-                        : AppColors.gray100,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(
-                    _sensorIcons[device.tipo] ?? Icons.sensors,
-                    color: device.ativo ? statusColor : AppColors.gray400,
-                    size: 22,
-                  ),
-                ),
-                const SizedBox(width: 12),
-
-                // Info
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Nome + badge
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              device.nome,
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                fontWeight: FontWeight.w600,
-                                color: device.ativo
-                                    ? null
-                                    : AppColors.textSecondary,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: statusColor.withAlpha(20),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Container(
-                                  width: 6,
-                                  height: 6,
-                                  decoration: BoxDecoration(
-                                    color: statusColor,
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  statusLabel,
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: statusColor,
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 10,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-
-                      // Tipo + galpao
-                      Text(
-                        '${_sensorTypes[device.tipo] ?? device.tipo}'
-                        '${device.galpaoNome.isNotEmpty ? ' - ${device.galpaoNome}' : ''}',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-
-                      // Ultima leitura
-                      if (device.ultimaLeitura != null) ...[
-                        const SizedBox(height: 2),
-                        Row(
-                          children: [
-                            Text(
-                              'Ultima: ${device.ultimaLeitura!.toStringAsFixed(1)} ${device.unidade}',
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                            if (device.ultimaLeituraTimestamp != null) ...[
-                              const SizedBox(width: 8),
-                              Text(
-                                _formatTimestamp(device.ultimaLeituraTimestamp!),
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: AppColors.gray500,
-                                  fontSize: 10,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ],
-
-                      // MQTT topic
-                      if (device.mqttTopic.isNotEmpty) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          'MQTT: ${device.mqttTopic}',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: AppColors.gray500,
-                            fontSize: 10,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-
-                // Menu de acoes
-                PopupMenuButton<String>(
-                  onSelected: (value) {
-                    switch (value) {
-                      case 'edit':
-                        onEdit();
-                        break;
-                      case 'toggle':
-                        onToggle();
-                        break;
-                      case 'delete':
-                        onDelete();
-                        break;
-                    }
-                  },
-                  itemBuilder: (context) => [
-                    const PopupMenuItem(
-                      value: 'edit',
-                      child: ListTile(
-                        leading: Icon(Icons.edit_outlined),
-                        title: Text('Editar'),
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                    ),
-                    PopupMenuItem(
-                      value: 'toggle',
-                      child: ListTile(
-                        leading: Icon(
-                          device.ativo
-                              ? Icons.pause_circle_outline
-                              : Icons.play_circle_outline,
-                        ),
-                        title: Text(device.ativo ? 'Desativar' : 'Ativar'),
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                    ),
-                    const PopupMenuItem(
-                      value: 'delete',
-                      child: ListTile(
-                        leading: Icon(Icons.delete_outline, color: AppColors.danger),
-                        title: Text(
-                          'Remover',
-                          style: TextStyle(color: AppColors.danger),
-                        ),
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
+  Future<void> _intervalo(BuildContext context, IoTConfigNotifier notifier, IoTSensorStatus s) async {
+    final ctrl = TextEditingController(text: '${s.intervaloEsperadoS ~/ 60}');
+    final v = await showDialog<int>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text('Intervalo esperado: ${s.tipo}'),
+        content: TextField(
+          controller: ctrl,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(labelText: 'Minutos entre leituras', helperText: 'Offline após 3x sem leitura'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(c, int.tryParse(ctrl.text)), child: const Text('Salvar')),
         ],
       ),
     );
-  }
-
-  String _formatTimestamp(DateTime ts) {
-    final diff = DateTime.now().difference(ts);
-    if (diff.inMinutes < 1) return 'agora';
-    if (diff.inMinutes < 60) return 'ha ${diff.inMinutes} min';
-    if (diff.inHours < 24) return 'ha ${diff.inHours}h';
-    return 'ha ${diff.inDays}d';
-  }
-}
-
-// ── Widget auxiliar ─────────────────────────────────────────────────────
-
-class _SummaryItem extends StatelessWidget {
-  const _SummaryItem({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.color,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Column(
-      children: [
-        Icon(icon, size: 24, color: color),
-        const SizedBox(height: 4),
-        Text(
-          value,
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.bold,
-            color: color,
-          ),
-        ),
-        Text(
-          label,
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: AppColors.textSecondary,
-          ),
-        ),
-      ],
-    );
+    if (v != null && v > 0) await notifier.configurarIntervalo(s.tipo, v * 60);
   }
 }

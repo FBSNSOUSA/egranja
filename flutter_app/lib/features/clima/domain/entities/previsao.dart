@@ -338,10 +338,18 @@ class PrevisaoResponse {
   final List<PrevisaoDia> previsao7dias;
   final List<PrevisaoHora> previsaoHoraria;
 
+  /// Quando o dado real foi obtido da Open-Meteo (MET-001).
+  final DateTime? atualizadoEm;
+
+  /// A Open-Meteo falhou e este e o ultimo dado real guardado no servidor.
+  final bool stale;
+
   const PrevisaoResponse({
     required this.atual,
     required this.previsao7dias,
     required this.previsaoHoraria,
+    this.atualizadoEm,
+    this.stale = false,
   });
 
   /// Cria a partir do JSON do backend (PrevisaoTempoResponse).
@@ -387,12 +395,24 @@ class PrevisaoResponse {
       );
     }
 
+    final upd = json['updated_at'] as String?;
     return PrevisaoResponse(
       atual: atual,
       previsao7dias: previsao7dias,
       previsaoHoraria: previsaoHoraria,
+      atualizadoEm: upd != null ? DateTime.tryParse(upd)?.toLocal() : null,
+      stale: json['stale'] as bool? ?? false,
     );
   }
+
+  /// Mesma previsao, marcada como antiga (exibida do cache local).
+  PrevisaoResponse comoAntiga() => PrevisaoResponse(
+        atual: atual,
+        previsao7dias: previsao7dias,
+        previsaoHoraria: previsaoHoraria,
+        atualizadoEm: atualizadoEm,
+        stale: true,
+      );
 
   @override
   bool operator ==(Object other) =>

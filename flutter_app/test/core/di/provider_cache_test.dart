@@ -77,10 +77,15 @@ void main() {
     });
   });
 
-  testWidgets('polling do IoT para quando a tela sai [FLT-006]',
+  // P2-C: o dashboard usa WebSocket; sem ele (aqui o ticket falha), consulta a
+  // API a cada 60 s. Ao sair da tela, tudo para.
+  testWidgets('fallback do IoT sem WebSocket para quando a tela sai [FLT-006]',
       (tester) async {
     final api = MockApiClient();
     when(() => api.apiGet<IoTLatestResponse>(any(),
+            fromJson: any(named: 'fromJson')))
+        .thenThrow(const NetworkException());
+    when(() => api.apiPost<Map<String, dynamic>>(any(),
             fromJson: any(named: 'fromJson')))
         .thenThrow(const NetworkException());
 
@@ -95,7 +100,7 @@ void main() {
     final notifier = container.read(iotDashboardProvider('g1').notifier);
     notifier.startAutoRefresh();
 
-    await tester.pump(const Duration(seconds: 31));
+    await tester.pump(const Duration(seconds: 61));
     verify(() => api.apiGet<IoTLatestResponse>(any(),
         fromJson: any(named: 'fromJson'))).called(1);
 
