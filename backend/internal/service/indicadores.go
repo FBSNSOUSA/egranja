@@ -110,7 +110,7 @@ func (s *IndicadoresService) carregarDados(db *gorm.DB, lote *model.Lote) (Dados
 			COALESCE(SUM(m.quantidade) FILTER (WHERE c.categoria IS DISTINCT FROM 'eliminacao'), 0) AS mortes,
 			COALESCE(SUM(m.quantidade) FILTER (WHERE c.categoria = 'eliminacao'), 0) AS eliminacoes
 		FROM mortalidades m LEFT JOIN causas_mortalidade c ON c.codigo = m.causa
-		WHERE m.lote_id = ? GROUP BY m.data ORDER BY m.data`, lote.ID).Scan(&baixas).Error; err != nil {
+		WHERE m.lote_id = ? AND m.deleted_at IS NULL GROUP BY m.data ORDER BY m.data`, lote.ID).Scan(&baixas).Error; err != nil {
 		return d, loc, err
 	}
 	for _, b := range baixas {
@@ -131,10 +131,10 @@ func (s *IndicadoresService) carregarDados(db *gorm.DB, lote *model.Lote) (Dados
 		}
 		return out, nil
 	}
-	if d.ConsumoRacao, err = diario(`SELECT data, SUM(quantidade_kg) AS valor FROM feed_consumptions WHERE lote_id = ? GROUP BY data ORDER BY data`); err != nil {
+	if d.ConsumoRacao, err = diario(`SELECT data, SUM(quantidade_kg) AS valor FROM feed_consumptions WHERE lote_id = ? AND deleted_at IS NULL GROUP BY data ORDER BY data`); err != nil {
 		return d, loc, err
 	}
-	if d.Agua, err = diario(`SELECT data, SUM(quantidade_litros) AS valor FROM water_consumptions WHERE lote_id = ? GROUP BY data ORDER BY data`); err != nil {
+	if d.Agua, err = diario(`SELECT data, SUM(quantidade_litros) AS valor FROM water_consumptions WHERE lote_id = ? AND deleted_at IS NULL GROUP BY data ORDER BY data`); err != nil {
 		return d, loc, err
 	}
 
@@ -145,7 +145,7 @@ func (s *IndicadoresService) carregarDados(db *gorm.DB, lote *model.Lote) (Dados
 	if err := db.Raw(`SELECT
 			COALESCE(SUM(quantidade_kg) FILTER (WHERE origem <> 'sobra_final'), 0) AS recebido,
 			COALESCE(SUM(quantidade_kg) FILTER (WHERE origem = 'sobra_final'), 0) AS sobra
-		FROM feed_receipts WHERE lote_id = ?`, lote.ID).Scan(&rec).Error; err != nil {
+		FROM feed_receipts WHERE lote_id = ? AND deleted_at IS NULL`, lote.ID).Scan(&rec).Error; err != nil {
 		return d, loc, err
 	}
 	d.RecebidoRacaoKg, d.SobraRacaoKg = rec.Recebido, rec.Sobra

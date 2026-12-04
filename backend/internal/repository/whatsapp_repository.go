@@ -279,13 +279,13 @@ func (r *WhatsappRepository) Resumo(loteID uuid.UUID, dia time.Time) (ResumoDia,
 	d := dia.Format("2006-01-02")
 	var s ResumoDia
 	err := r.db.Raw(`SELECT
-		COALESCE((SELECT SUM(quantidade) FROM mortalidades WHERE lote_id = @l AND data = @d), 0) AS mortos_dia,
-		COALESCE((SELECT SUM(quantidade) FROM mortalidades WHERE lote_id = @l AND data <= @d), 0) AS mortos_ate_o_dia,
-		COALESCE((SELECT causa FROM mortalidades WHERE lote_id = @l AND data = @d GROUP BY causa ORDER BY SUM(quantidade) DESC LIMIT 1), '') AS causa_principal,
-		COALESCE((SELECT SUM(quantidade_kg) FROM feed_consumptions WHERE lote_id = @l AND data = @d), 0) AS racao_kg,
-		COALESCE((SELECT SUM(quantidade_litros) FROM water_consumptions WHERE lote_id = @l AND data = @d), 0) AS agua_l,
-		(SELECT MIN(temperatura_min) FROM registros_ambientais WHERE lote_id = @l AND data = @d) AS temp_min,
-		(SELECT MAX(temperatura_max) FROM registros_ambientais WHERE lote_id = @l AND data = @d) AS temp_max,
+		COALESCE((SELECT SUM(quantidade) FROM mortalidades WHERE lote_id = @l AND data = @d AND deleted_at IS NULL), 0) AS mortos_dia,
+		COALESCE((SELECT SUM(quantidade) FROM mortalidades WHERE lote_id = @l AND data <= @d AND deleted_at IS NULL), 0) AS mortos_ate_o_dia,
+		COALESCE((SELECT causa FROM mortalidades WHERE lote_id = @l AND data = @d AND deleted_at IS NULL GROUP BY causa ORDER BY SUM(quantidade) DESC LIMIT 1), '') AS causa_principal,
+		COALESCE((SELECT SUM(quantidade_kg) FROM feed_consumptions WHERE lote_id = @l AND data = @d AND deleted_at IS NULL), 0) AS racao_kg,
+		COALESCE((SELECT SUM(quantidade_litros) FROM water_consumptions WHERE lote_id = @l AND data = @d AND deleted_at IS NULL), 0) AS agua_l,
+		(SELECT MIN(temperatura_min) FROM registros_ambientais WHERE lote_id = @l AND data = @d AND deleted_at IS NULL) AS temp_min,
+		(SELECT MAX(temperatura_max) FROM registros_ambientais WHERE lote_id = @l AND data = @d AND deleted_at IS NULL) AS temp_max,
 		COALESCE((SELECT jsonb_array_length(itens) FROM checklists WHERE lote_id = @l AND data = @d AND jsonb_typeof(itens) = 'array'), 0) AS checklist_total,
 		COALESCE((SELECT CASE WHEN c.completado THEN jsonb_array_length(c.itens) ELSE
 		    (SELECT count(*) FROM jsonb_array_elements(c.itens) e

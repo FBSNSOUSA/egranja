@@ -556,3 +556,23 @@ func TestSyncRegrasDeDominio(t *testing.T) {
 	ed := e.push(atorA, dev, op("mortalidade", "upsert", id, mortPayload(lote, dia, int(vivas))))[0]
 	assert.Equal(t, "applied", ed.Status, ed.Error)
 }
+
+// Tombstone do sync (D30) sai dos indicadores calculados por SQL cru (P2-A).
+func TestSyncExclusaoSaiDosIndicadores(t *testing.T) {
+	e := newEnv(t)
+	dev := uuid.New()
+	lote := e.seed.LoteAtivoA
+	total := func() float64 {
+		r := e.do("GET", "/api/v1/lotes/"+s(lote)+"/indicadores", atorA, nil)
+		require.Equal(t, http.StatusOK, r.Code, string(r.Body))
+		return r.data(t)["mortalidade_total"].(float64)
+	}
+	antes := total()
+	var alojamento time.Time
+	require.NoError(t, e.db.Raw(`SELECT data_alojamento FROM lotes WHERE id = ?`, lote).Scan(&alojamento).Error)
+	id := uuid.New()
+	require.Equal(t, "applied", e.push(atorA, dev, op("mortalidade", "upsert", id, mortPayload(lote, alojamento.AddDate(0, 0, 2).Format("2006-01-02"), 7)))[0].Status)
+	assert.Equal(t, antes+7, total())
+	require.Equal(t, "applied", e.push(atorA, dev, op("mortalidade", "delete", id, nil))[0].Status)
+	assert.Equal(t, antes, total())
+}

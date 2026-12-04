@@ -342,7 +342,7 @@ func (s *RelatorioService) registrosBaixa(loteID interface{}) ([]RegistroBaixa, 
 	err := s.loteRepo.DB().Raw(`SELECT m.data, m.quantidade, m.causa,
 			COALESCE(c.categoria = 'eliminacao', false) AS eliminacao, COALESCE(m.observacao, '') AS observacao
 		FROM mortalidades m LEFT JOIN causas_mortalidade c ON c.codigo = m.causa
-		WHERE m.lote_id = ? ORDER BY m.data, m.created_at`, loteID).Scan(&regs).Error
+		WHERE m.lote_id = ? AND m.deleted_at IS NULL ORDER BY m.data, m.created_at`, loteID).Scan(&regs).Error
 	return regs, err
 }
 

@@ -143,7 +143,7 @@ func (e *CarenciaError) Error() string {
 // AvesVivas devolve alojadas menos mortalidade/eliminacao registradas.
 func (s *Service) AvesVivas(ctx context.Context, lote *model.Lote) (int, error) {
 	var mortas int
-	err := s.db.WithContext(ctx).Raw(`SELECT COALESCE(SUM(quantidade), 0) FROM mortalidades WHERE lote_id = ?`, lote.ID).Scan(&mortas).Error
+	err := s.db.WithContext(ctx).Raw(`SELECT COALESCE(SUM(quantidade), 0) FROM mortalidades WHERE lote_id = ? AND deleted_at IS NULL`, lote.ID).Scan(&mortas).Error
 	return lote.Quantidade - mortas, err
 }
 

@@ -200,7 +200,7 @@ func TransferirSobraPendenteTx(tx *gorm.DB, novo *model.Lote) (bool, error) {
 			return q.Error
 		}
 		var sobra float64
-		if err := tx.Raw(`SELECT COALESCE(SUM(quantidade_kg), 0) FROM feed_receipts WHERE lote_id = ? AND origem = 'sobra_final'`, origem.ID).Scan(&sobra).Error; err != nil {
+		if err := tx.Raw(`SELECT COALESCE(SUM(quantidade_kg), 0) FROM feed_receipts WHERE lote_id = ? AND origem = 'sobra_final' AND deleted_at IS NULL`, origem.ID).Scan(&sobra).Error; err != nil {
 			return err
 		}
 		if sobra <= 0 {
