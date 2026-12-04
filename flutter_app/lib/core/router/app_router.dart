@@ -50,7 +50,8 @@ import '../../features/mapa_tempo/presentation/screens/mapa_tempo_screen.dart';
 import '../../features/iot/presentation/screens/iot_dashboard_screen.dart';
 import '../../features/iot/presentation/screens/iot_historico_screen.dart';
 import '../../features/iot/presentation/screens/iot_config_screen.dart';
-import '../../features/galpao/presentation/screens/mapa_galpoes_screen.dart';
+import '../../features/mapa_granjas/presentation/mapa_granjas_screen.dart';
+import '../../features/painel/presentation/painel_screen.dart';
 import '../../features/galpao/presentation/screens/galpao_detalhe_screen.dart';
 import '../../features/granja/presentation/screens/granja_list_screen.dart';
 import '../../features/granja/presentation/screens/granja_detail_screen.dart';
@@ -581,13 +582,23 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             ),
           ),
 
+          // ── Painel (REQ-005) ─────────────────────────────────────────
+          GoRoute(
+            path: '/painel',
+            name: RouteNames.painel,
+            pageBuilder: (context, state) => buildFadeSlideTransition(
+              state: state,
+              child: const PainelScreen(),
+            ),
+          ),
+
           // ── Galpao ───────────────────────────────────────────────────
           GoRoute(
             path: '/galpoes',
             name: RouteNames.mapaGalpoes,
             pageBuilder: (context, state) => buildFadeSlideTransition(
               state: state,
-              child: const MapaGalpoesScreen(),
+              child: const MapaGranjasScreen(),
             ),
           ),
           GoRoute(

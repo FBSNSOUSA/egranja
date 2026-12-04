@@ -100,6 +100,7 @@ class _NovoConsumoScreenState extends ConsumerState<NovoConsumoScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           DatePickerField(
+            key: const Key('racao_data'),
             label: 'Data',
             value: _data,
             required: true,
@@ -109,6 +110,7 @@ class _NovoConsumoScreenState extends ConsumerState<NovoConsumoScreen> {
           const SizedBox(height: 16),
 
           FormFieldWidget(
+            key: const Key('racao_quantidade'),
             label: 'Quantidade',
             placeholder: 'Quantidade consumida em kg',
             keyboardType: NumericInput.decimalKeyboard,
@@ -124,6 +126,7 @@ class _NovoConsumoScreenState extends ConsumerState<NovoConsumoScreen> {
             width: double.infinity,
             height: 52,
             child: FilledButton.icon(
+              key: const Key('racao_salvar'),
               onPressed: state.isSaving ? null : _submit,
               icon: state.isSaving
                   ? const SizedBox(

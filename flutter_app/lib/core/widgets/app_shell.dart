@@ -80,7 +80,9 @@ class AppShell extends ConsumerWidget {
       case RouteNames.clima:
         return 'Previsao do Tempo';
       case RouteNames.mapaGalpoes:
-        return 'Mapa de Galpoes';
+        return 'Mapa de Galpões';
+      case RouteNames.painel:
+        return 'Painel e Comparativo';
       case RouteNames.granjaList:
         return 'Granjas';
       case RouteNames.configuracoes:
@@ -425,6 +427,11 @@ class _AppDrawer extends ConsumerWidget {
 
           // ── Analise & Relatorios ────────────────────────────────────
           _DrawerSectionHeader(label: 'Analise'),
+          _DrawerItem(
+            icon: Icons.dashboard_outlined,
+            label: 'Painel e Comparativo',
+            onTap: () => _navigate(context, RouteNames.painel),
+          ),
           _DrawerItem(
             icon: Icons.bar_chart_outlined,
             label: 'Relatorios',

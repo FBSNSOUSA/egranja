@@ -231,11 +231,16 @@ class SkeletonList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: List.generate(
-        itemCount,
-        (_) => const SkeletonCard(),
-      ),
+    final cards = List.generate(itemCount, (_) => const SkeletonCard());
+    // Em telas baixas (ou com fonte grande) o esqueleto não pode estourar.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (!constraints.hasBoundedHeight) return Column(children: cards);
+        return ListView(
+          physics: const NeverScrollableScrollPhysics(),
+          children: cards,
+        );
+      },
     );
   }
 }

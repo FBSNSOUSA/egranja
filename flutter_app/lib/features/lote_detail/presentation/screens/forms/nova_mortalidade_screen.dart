@@ -205,6 +205,7 @@ class _NovaMortalidadeScreenState
         padding: const EdgeInsets.all(16),
         children: [
           DatePickerField(
+            key: const Key('mortalidade_data'),
             label: 'Data',
             value: _data,
             required: true,
@@ -214,6 +215,7 @@ class _NovaMortalidadeScreenState
           const SizedBox(height: 16),
 
           FormFieldWidget(
+            key: const Key('mortalidade_quantidade'),
             label: 'Quantidade',
             placeholder: 'Numero de aves mortas',
             keyboardType: NumericInput.integerKeyboard,
@@ -226,6 +228,7 @@ class _NovaMortalidadeScreenState
 
           ref.watch(causasMortalidadeProvider).when(
                 data: (causas) => DropdownField(
+                  key: const Key('mortalidade_causa'),
                   label: 'Causa',
                   value: _causa,
                   options: _opcoesCausas(causas),
@@ -245,6 +248,7 @@ class _NovaMortalidadeScreenState
           const SizedBox(height: 16),
 
           FormFieldWidget(
+            key: const Key('mortalidade_observacao'),
             label: 'Observacao',
             placeholder: 'Observacoes adicionais (opcional)',
             controller: _observacaoController,
@@ -257,6 +261,7 @@ class _NovaMortalidadeScreenState
             width: double.infinity,
             height: 52,
             child: FilledButton.icon(
+              key: const Key('mortalidade_salvar'),
               onPressed: state.isSaving ? null : _submit,
               icon: state.isSaving
                   ? const SizedBox(

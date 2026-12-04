@@ -144,6 +144,7 @@ class _NovoRecebimentoScreenState
         padding: const EdgeInsets.all(16),
         children: [
           DatePickerField(
+            key: const Key('recebimento_data'),
             label: 'Data do Recebimento',
             value: _dataRecebimento,
             required: true,
@@ -154,6 +155,7 @@ class _NovoRecebimentoScreenState
           const SizedBox(height: 16),
 
           FormFieldWidget(
+            key: const Key('recebimento_quantidade'),
             label: 'Quantidade',
             placeholder: 'Quantidade em kg',
             keyboardType: NumericInput.decimalKeyboard,
@@ -166,6 +168,7 @@ class _NovoRecebimentoScreenState
           const SizedBox(height: 16),
 
           DropdownField(
+            key: const Key('recebimento_tipo_racao'),
             label: 'Tipo de Racao',
             value: _tipoRacao,
             options: _tiposRacao,
@@ -177,6 +180,7 @@ class _NovoRecebimentoScreenState
           const SizedBox(height: 16),
 
           FormFieldWidget(
+            key: const Key('recebimento_fornecedor'),
             label: 'Fornecedor',
             placeholder: 'Nome do fornecedor (opcional)',
             controller: _fornecedorController,
@@ -184,6 +188,7 @@ class _NovoRecebimentoScreenState
           const SizedBox(height: 16),
 
           FormFieldWidget(
+            key: const Key('recebimento_lote_racao'),
             label: 'Lote da Racao',
             placeholder: 'Numero do lote (opcional)',
             controller: _loteRacaoController,
@@ -191,6 +196,7 @@ class _NovoRecebimentoScreenState
           const SizedBox(height: 16),
 
           DropdownField(
+            key: const Key('recebimento_origem'),
             label: 'Origem',
             value: _origem,
             options: _origens,
@@ -205,6 +211,7 @@ class _NovoRecebimentoScreenState
             width: double.infinity,
             height: 52,
             child: FilledButton.icon(
+              key: const Key('recebimento_salvar'),
               onPressed: state.isSaving ? null : _submit,
               icon: state.isSaving
                   ? const SizedBox(

@@ -182,8 +182,6 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	// Listagens: o escopo vem dos repositorios (proprio + colaborado + vinculado).
 	p.GET("/granjas", granjaH.List)
 	p.POST("/granjas", granjaH.Create)
-	p.GET("/granjas/dashboard", granjaH.Dashboard)
-	p.GET("/granjas/comparativo", granjaH.Comparativo)
 	p.GET("/galpaos", galpaoH.List)
 	p.POST("/galpaos", galpaoH.Create) // authz no corpo (granja_id, Write)
 	p.GET("/lotes", loteH.List)
@@ -275,6 +273,7 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	l.GET("/relatorio/consumo", loteR, relH.Consumo)
 	l.GET("/exportar/csv", loteR, relH.ExportCSV)
 	s.iaRoutes(l, adm, loteR, loteC) // P2-D (ia.go)
+	s.painelRoutes(p, l, indicadoresService, loteR) // P3-C (p3c.go)
 	l.GET("/rastreabilidade/completa", loteR, bcH.GetRastreabilidade)
 	l.GET("/rastreabilidade/verificar", loteR, bcH.Verificar)
 	l.GET("/rastreabilidade/certificado", loteR, bcH.Certificado)
