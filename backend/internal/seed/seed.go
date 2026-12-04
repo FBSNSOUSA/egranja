@@ -89,7 +89,9 @@ func Run(ctx context.Context, db *gorm.DB, opt Options) (*Resultado, error) {
 		opt.BcryptCost = 10
 	}
 	if opt.Hoje.IsZero() {
-		opt.Hoje = time.Now().UTC()
+		// Dia civil no fuso padrao das granjas (D27): em UTC, depois das 21h de
+		// Brasilia o seed gravava registros com a data de amanha.
+		opt.Hoje = time.Now().In(model.LocationOrDefault(""))
 	}
 	hoje := time.Date(opt.Hoje.Year(), opt.Hoje.Month(), opt.Hoje.Day(), 0, 0, 0, 0, time.UTC)
 
