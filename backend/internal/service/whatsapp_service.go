@@ -311,7 +311,7 @@ func (s *WhatsappService) Previa(lote *model.Lote, p PedidoMensagem) (Mensagem, 
 	var ind *indicadoresLite
 	if s.indicadores != nil {
 		if r, err := s.indicadores.Calcular(lote); err == nil && r != nil {
-			ind = &indicadoresLite{AvesVivas: r.AvesVivas, PesoPadrao: r.PesoPadraoG, GPD: r.GPD, CA: r.ICA, IEP: r.IEP, Viab: r.Viabilidade, Peso: r.UltimoPesoMedio}
+			ind = &indicadoresLite{AvesVivas: r.AvesVivas, GPD: r.GPD, CA: r.ICA, IEP: r.IEP, Viab: r.Viabilidade, Peso: r.UltimoPesoMedio}
 		}
 	}
 	params := map[string]string{"aviario": c.Galpao, "lote": waData(lote.DataAlojamento)}
@@ -334,13 +334,17 @@ func (s *WhatsappService) Previa(lote *model.Lote, p PedidoMensagem) (Mensagem, 
 		if lote.Linhagem != nil && *lote.Linhagem != "" {
 			params["linhagem"] = *lote.Linhagem
 		}
-		params["uniformidade"] = waUniformidade(pes)
+		// D24: uniformidade oficial gravada na pesagem ave a ave (vazia em grupo).
+		if pes.UniformidadePct != nil {
+			params["uniformidade"] = waNum(*pes.UniformidadePct, 1) + " %"
+		}
+		// Padrao da linhagem na idade DESTA pesagem e desvio, pelo P2-A.
+		if _, padrao, desvio := DesvioPesagem(lote, pes.Data, pes.PesoMedio); padrao != nil && desvio != nil {
+			params["peso_padrao"] = waNum(*padrao, 0)
+			params["diferenca"] = waPctSinal(*desvio)
+		}
 		if ind != nil {
 			params["aves_vivas"] = waNum(float64(ind.AvesVivas), 0)
-			if ind.PesoPadrao != nil && *ind.PesoPadrao > 0 {
-				params["peso_padrao"] = waNum(*ind.PesoPadrao, 0)
-				params["diferenca"] = waPctSinal((pes.PesoMedio / *ind.PesoPadrao - 1) * 100)
-			}
 			if ind.GPD != nil {
 				params["gpd"] = waNum(*ind.GPD, 1)
 			}
@@ -416,11 +420,10 @@ func (s *WhatsappService) Previa(lote *model.Lote, p PedidoMensagem) (Mensagem, 
 }
 
 type indicadoresLite struct {
-	AvesVivas  int
-	PesoPadrao *float64
-	GPD, CA    *float64
-	IEP, Peso  *float64
-	Viab       float64
+	AvesVivas int
+	GPD, CA   *float64
+	IEP, Peso *float64
+	Viab      float64
 }
 
 func (s *WhatsappService) paramsMortalidade(params map[string]string, lote *model.Lote, dia time.Time, r repository.ResumoDia) {
@@ -440,29 +443,6 @@ func (s *WhatsappService) paramsMortalidade(params map[string]string, lote *mode
 	if r.MortosDia == 0 {
 		params["causa"] = "sem mortalidade"
 	}
-}
-
-// waUniformidade: % de aves com peso dentro de ±10 % da media da pesagem.
-// TODO(P2-A): trocar pela uniformidade oficial do servico de indicadores (D24).
-func waUniformidade(p *model.Pesagem) string {
-	if len(p.Items) < 2 || p.PesoMedio <= 0 {
-		return ""
-	}
-	dentro, total := 0, 0
-	for _, it := range p.Items {
-		q := it.Quantidade
-		if q <= 0 {
-			q = 1
-		}
-		total += q
-		if math.Abs(it.PesoMedio-p.PesoMedio) <= 0.1*p.PesoMedio {
-			dentro += q
-		}
-	}
-	if total == 0 {
-		return ""
-	}
-	return waNum(float64(dentro)*100/float64(total), 1) + " %"
 }
 
 func waData(t time.Time) string { return t.Format("02/01/2006") }

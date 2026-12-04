@@ -282,6 +282,13 @@ func TestWhatsApp_DeepLinkPadrao(t *testing.T) {
 	assert.True(t, strings.HasPrefix(texto, "*Pesagem semanal*"), texto)
 	assert.Contains(t, texto, "Peso médio:")
 	assert.Contains(t, texto, "Uniformidade:")
+	// D24: a uniformidade e a gravada na pesagem (P2-A), nao um recalculo.
+	var unif *float64
+	require.NoError(t, e.db.Raw(`SELECT uniformidade_pct FROM pesagens WHERE id = ?`, e.seed.PesagemA).Scan(&unif).Error)
+	require.NotNil(t, unif, "seed pesa ave a ave")
+	params := prev["params"].(map[string]interface{})
+	assert.Equal(t, strings.Replace(fmt.Sprintf("%.1f", *unif), ".", ",", 1)+" %", params["uniformidade"])
+	assert.NotEmpty(t, params["peso_padrao"], "padrao na idade da pesagem")
 	assert.Equal(t, whatsapp.TplPesagem, prev["template"])
 
 	res = e.do("GET", base+"/whatsapp/previa?tipo=resumo_diario", atorA, nil)
