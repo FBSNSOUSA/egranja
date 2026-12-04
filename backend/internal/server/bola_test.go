@@ -45,6 +45,7 @@ var rotasLote = []rota{
 	{"POST", "/api/v1/lotes/%s/mensagens", "chat"},
 	{"POST", "/api/v1/lotes/%s/visitas", "chat"},
 	{"GET", "/api/v1/lotes/%s/alertas", "read"},
+	{"GET", "/api/v1/lotes/%s/alertas/historico", "read"}, // P2-A
 	{"GET", "/api/v1/lotes/%s/whatsapp_recipients", "read"},
 	{"POST", "/api/v1/lotes/%s/whatsapp_recipients", "write"},
 	{"DELETE", "/api/v1/lotes/%s/whatsapp_recipients/00000000-0000-0000-0000-000000000000", "write"},
