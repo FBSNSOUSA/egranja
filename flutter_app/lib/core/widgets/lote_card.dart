@@ -165,27 +165,32 @@ class LoteCard extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                data.galpaoNome,
-                                style: theme.textTheme.titleLarge,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              const SizedBox(height: 2),
-                              Text(detalhes, style: theme.textTheme.bodySmall),
-                            ],
+                          child: Text(
+                            data.galpaoNome,
+                            style: theme.textTheme.titleLarge,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                         const SizedBox(width: GranjexEspaco.sm),
-                        if (estado != null) EstadoSelo(estado: estado, compacto: true) else const _SeloFinalizado(),
+                        // O selo nunca toma mais que metade da linha do título
+                        // (sem LayoutBuilder: o cartão vive numa grade de altura intrínseca).
+                        Flexible(
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            widthFactor: 1,
+                            child: estado != null
+                                ? EstadoSelo(estado: estado, compacto: true)
+                                : const _SeloFinalizado(),
+                          ),
+                        ),
                       ],
                     ),
+                    const SizedBox(height: 2),
+                    Text(detalhes, style: theme.textTheme.bodySmall),
                     const SizedBox(height: GranjexEspaco.md),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
