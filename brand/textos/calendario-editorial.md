@@ -14,8 +14,8 @@
 
 | Dia | Canal e formato | Conteúdo | CTA |
 |---|---|---|---|
-| Seg 7h | Instagram + TikTok, Reels 20 s | #1 "Sem sinal no galpão? Sem problema." | Criar conta grátis (bio) |
-| Seg 12h | WhatsApp status | Card de boas-vindas com o logo e o slogan | Chama aqui para receber o link |
+| Seg 7h | Instagram + TikTok, Reels 20 s | #1 "Sem sinal no galpão? Sem problema." (fecha com "Funciona onde o sinal não chega.") | Criar conta grátis (bio) |
+| Seg 12h | WhatsApp status | Card de boas-vindas com o logo e o slogan "Funciona onde o sinal não chega." | Chama aqui para receber o link |
 | Qua 19h30 | Instagram carrossel | "O que é o Granjex em 5 telas": registro, indicadores, fechamento, sanidade, sem sinal | Salva |
 | Qui 20h | YouTube tutorial 5 min | "Primeiro acesso e o primeiro lote no Granjex" | Inscreva-se; link na descrição |
 | Sex 7h | Instagram + TikTok, Reels | #8 "Tablet na porta do galpão" | Manda para quem cuida do galpão |

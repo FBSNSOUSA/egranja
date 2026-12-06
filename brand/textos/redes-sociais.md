@@ -40,7 +40,7 @@ O primeiro módulo é o Granjex Corte, para frango de corte. Funciona no galpão
 Vídeo novo toda semana. Inscreva-se e ative o sininho.
 Crie sua conta grátis pelo link do canal.
 
-Granjex. Cada lote no ponto.
+Granjex — Funciona onde o sinal não chega.
 <!-- /bio -->
 
 ### LinkedIn (página da empresa)

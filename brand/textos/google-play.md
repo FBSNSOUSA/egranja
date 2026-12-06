@@ -75,7 +75,7 @@ Você decide quem vê o seu lote. Exporte seus dados ou exclua sua conta quando 
 
 Crie sua conta grátis e comece pelo próximo alojamento.
 
-Granjex. Cada lote no ponto.
+Granjex — Funciona onde o sinal não chega.
 <!-- /longa -->
 
 Contagem: **2.417** caracteres (folga para incluir novidades).

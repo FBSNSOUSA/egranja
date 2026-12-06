@@ -296,8 +296,8 @@ ${grupoSimbolo({ corpo: '#165A30', barra: '#165A30' }, { x: 770, y: 60, tam: 400
 ${galpoes(1024, 500, C['verde-campo'], 0.7, { passo: 170, base: 500 })}
 <rect x="0" y="0" width="1024" height="6" fill="${C['ambar-campanula']}"/>
 ${L.svg}
-<text x="96" y="330" ${FT} font-weight="700" font-size="46" fill="${C.branco}">Cada lote no ponto.</text>
-<text x="96" y="378" ${FI} font-weight="500" font-size="24" fill="${C['verde-broto']}">Gestão da granja no celular, até sem internet.</text>`;
+<text x="96" y="330" ${FT} font-weight="700" font-size="46" fill="${C.branco}">Funciona onde o sinal não chega.</text>
+<text x="96" y="378" ${FI} font-weight="500" font-size="24" fill="${C['verde-broto']}">Sua granja sob controle.</text>`;
   grava(APL, 'google-play-destaque.svg', svg(1024, 500, c, 'Granjex - destaque Google Play'));
 }
 
@@ -310,7 +310,7 @@ ${L.svg}
 ${linhasTelhado(2560, 1440, C['verde-campo'], 0.35, 120)}
 <rect x="507" y="508" width="1546" height="423" fill="${C['verde-mata']}"/>
 ${L.svg}
-<text x="1280" y="800" text-anchor="middle" ${FT} font-weight="700" font-size="64" fill="${C.branco}">Cada lote no ponto.</text>
+<text x="1280" y="800" text-anchor="middle" ${FT} font-weight="700" font-size="64" fill="${C.branco}">Funciona onde o sinal não chega.</text>
 <text x="1280" y="872" text-anchor="middle" ${FI} font-weight="500" font-size="36" fill="${C['ambar-campanula']}">Tutoriais, manejo e números da granja</text>`;
   grava(APL, 'youtube-capa.svg', svg(2560, 1440, c, 'Granjex - capa YouTube'));
 }
@@ -344,7 +344,7 @@ ${L.svg}
 <text x="120" y="1106" ${FI} font-weight="500" font-size="26" fill="${C['cinza-texto']}">quanto menor, melhor (menos ração por quilo de frango)</text>
 <rect x="0" y="1206" width="1080" height="144" fill="${C['verde-mata']}"/>
 <text x="80" y="1290" ${FI} font-weight="600" font-size="32" fill="${C.branco}">@granjex</text>
-<text x="1000" y="1290" text-anchor="end" ${FT} font-weight="700" font-size="34" fill="${C['ambar-campanula']}">Cada lote no ponto.</text>`;
+<text x="1000" y="1290" text-anchor="end" ${FT} font-weight="700" font-size="34" fill="${C['ambar-campanula']}">Funciona onde o sinal não chega.</text>`;
   grava(APL, 'instagram-card.svg', svg(1080, 1350, c, 'Granjex - card Instagram'));
 }
 // ---------------------------------------------------------------------------

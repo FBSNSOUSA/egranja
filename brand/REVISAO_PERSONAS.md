@@ -77,7 +77,7 @@ Cada entregável passou por uma rodada de crítica com as personas abaixo, em du
 
 **Avicultura de corte**
 - Apontou: o lote do integrado termina na **apanha**; o abate é no frigorífico. A alternativa de slogan “Do alojamento ao abate” soa como de quem não está no galpão.
-- Mudou: o manual registra a variante recomendada “Do alojamento à apanha, tudo na mão.” (a decisão final é do cliente) e os textos usam “apanha”.
+- Mudou: o manual registra a variante recomendada “Do alojamento à apanha, tudo na mão.” (a decisão final é do cliente) e os textos usam “apanha”. (Superado: o cliente trocou o slogan por “Funciona onde o sinal não chega.”)
 - Apontou: “o app lembra o prazo de carência” promete um lembrete que não está documentado.
 - Mudou: “cada medicamento fica registrado com o período de carência, para conferir antes da apanha”.
 - Apontou: as dores certas são sem sinal no galpão, caderno e planilha, fechamento de lote corrido, cobrança da integradora e visita do técnico sem histórico.

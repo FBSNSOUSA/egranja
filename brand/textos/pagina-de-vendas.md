@@ -6,9 +6,11 @@
 
 ## 1. Topo da página (hero)
 
-**Título:** A gestão da sua granja na palma da mão. Até sem internet.
+**Título:** Funciona onde o sinal não chega.
 
-**Subtítulo:** Pesagem, mortalidade, ração, água e ambiência anotadas no galpão, mesmo sem sinal. A conversão alimentar, o IEP e o GPD saem na hora, e o fechamento do lote fica pronto quando chega a apanha.
+**Frase de apoio:** Sua granja sob controle.
+
+**Subtítulo:** A gestão da sua granja na palma da mão, até sem internet. Pesagem, mortalidade, ração, água e ambiência anotadas no galpão, mesmo sem sinal. A conversão alimentar, o IEP e o GPD saem na hora, e o fechamento do lote fica pronto quando chega a apanha.
 
 **Botão principal:** Criar conta grátis
 **Botão secundário:** Ver como funciona (vídeo de 1 minuto)
@@ -152,7 +154,7 @@ Você, quem você convidar (colaborador ou técnico) e ninguém mais. Pode expor
 
 ## 10. Chamada final
 
-**Título:** Cada lote no ponto.
+**Título:** Sua granja sob controle.
 **Texto:** Comece pelo próximo alojamento. Anote no galpão, veja o número na hora e feche o lote sem sufoco.
 **Botão:** Criar conta grátis
 **Abaixo:** Grátis para começar · Funciona sem internet · Seus dados são seus

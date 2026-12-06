@@ -2,7 +2,8 @@
 
 Identidade da plataforma **Granjex** (hoje “eGranja” no código): gestão de granja no celular, até sem internet. O primeiro módulo é o **Granjex Corte**, para frango de corte. Comece pelo manual: [`manual/index.html`](manual/index.html) (abra no navegador; as imagens são relativas).
 
-**Slogan:** Granjex. Cada lote no ponto.
+**Slogan:** Granjex — Funciona onde o sinal não chega.
+**Frase de apoio:** Sua granja sob controle.
 **Cores:** verde campo `#1B6E3A` (primária), âmbar campânula `#F2A51A` (destaque), verde mata `#0E3B21`, tinta `#17201B`, papel `#F6F7F3`.
 **Fontes:** Barlow (títulos e logotipo) e Inter (texto), ambas SIL OFL 1.1.
 
