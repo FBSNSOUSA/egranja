@@ -103,6 +103,12 @@ String _sexo(String tipo) => switch (tipo.toLowerCase()) {
   _ => tipo,
 };
 
+/// Texto curto do selo no cartão (cabe numa linha ao lado do galpão).
+String seloCurto(GranjexEstado e) => switch (e) {
+  GranjexEstado.ok => 'No esperado',
+  _ => e.rotulo,
+};
+
 String _dataBr(DateTime d) => '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
 
 /// Cartão compacto de lote para a tela inicial: galpão e estado, linhagem,
@@ -176,35 +182,35 @@ class LoteCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: GranjexEspaco.sm),
-                        // O selo nunca toma mais que metade da linha do título
-                        // (sem LayoutBuilder: o cartão vive numa grade de altura intrínseca).
-                        Flexible(
-                          child: Align(
-                            alignment: Alignment.centerRight,
-                            widthFactor: 1,
-                            child: estado != null
-                                ? EstadoSelo(estado: estado, compacto: true)
-                                : const _SeloFinalizado(),
-                          ),
-                        ),
+                        // Selo curto sempre numa linha; o nome do galpão cede
+                        // (reticências) se faltar espaço.
+                        if (estado != null)
+                          EstadoSelo(estado: estado, compacto: true, texto: seloCurto(estado))
+                        else
+                          const _SeloFinalizado(),
                       ],
                     ),
                     const SizedBox(height: 2),
                     Text(detalhes, style: theme.textTheme.bodySmall),
                     const SizedBox(height: GranjexEspaco.md),
+                    // Números em 2 x 2: rótulos inteiros mesmo no celular (390)
+                    // e na coluna estreita da grade do desktop.
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
-                          flex: 3,
-                          child: _Numero(valor: '${data.diasDeVidaEfetivo}', rotulo: 'dias'),
+                          child: _Numero(valor: '${data.diasDeVidaEfetivo}', rotulo: 'dias de vida'),
                         ),
                         Expanded(
-                          flex: 4,
                           child: _Numero(valor: NumberUtils.formatInt(data.avesVivasEfetivo), rotulo: 'aves vivas'),
                         ),
+                      ],
+                    ),
+                    const SizedBox(height: GranjexEspaco.sm),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                         Expanded(
-                          flex: 4,
                           child: _Numero(
                             valor: NumberUtils.formatPercentage(data.mortalidadePct, decimals: 2),
                             rotulo: 'mortalidade',
@@ -212,7 +218,6 @@ class LoteCard extends StatelessWidget {
                           ),
                         ),
                         Expanded(
-                          flex: 4,
                           child: _Numero(
                             valor: peso != null ? NumberUtils.formatWeight(peso) : '–',
                             rotulo: 'peso médio',
@@ -297,7 +302,7 @@ class _Numero extends StatelessWidget {
             Text(
               dica!,
               style: theme.textTheme.bodySmall?.copyWith(fontSize: 13),
-              maxLines: 2,
+              maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
         ],

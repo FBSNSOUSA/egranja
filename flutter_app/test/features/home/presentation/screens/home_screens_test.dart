@@ -166,7 +166,7 @@ void main() {
     testWidgets('estado do lote com ícone e texto no cartão', (t) async {
       await _pump(t, const HomeScreen(), home: tresLotes);
       expect(find.text('Fora do esperado'), findsOneWidget);
-      expect(find.text('Dentro do esperado'), findsNWidgets(2));
+      expect(find.text('No esperado'), findsNWidgets(2));
     });
 
     testWidgets('carregando sem dados: esqueleto do painel e mensagem curta', (t) async {

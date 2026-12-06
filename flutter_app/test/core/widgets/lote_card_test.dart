@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:egranja_flutter/core/theme/granjex_tokens.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -53,7 +54,7 @@ void main() {
       await tester.pumpWidget(buildTestWidget(LoteCard(data: data)));
 
       expect(find.text('25'), findsOneWidget);
-      expect(find.text('dias'), findsOneWidget);
+      expect(find.text('dias de vida'), findsOneWidget);
     });
 
     testWidgets('renderiza dias de vida do backend quando disponivel', (tester) async {
@@ -64,7 +65,7 @@ void main() {
       await tester.pumpWidget(buildTestWidget(LoteCard(data: data)));
 
       expect(find.text('24'), findsOneWidget);
-      expect(find.text('dias'), findsOneWidget);
+      expect(find.text('dias de vida'), findsOneWidget);
     });
 
     testWidgets('renderiza aves vivas calculadas', (tester) async {
@@ -160,7 +161,7 @@ void main() {
   group('LoteCard estado e atalhos', () {
     testWidgets('lote em dia: ícone e texto de dentro do esperado', (tester) async {
       await tester.pumpWidget(buildTestWidget(LoteCard(data: createTestData(mortalidadeAcumulada: 150))));
-      expect(find.text('Dentro do esperado'), findsOneWidget);
+      expect(find.text('No esperado'), findsOneWidget);
       expect(find.byIcon(Icons.check_circle), findsOneWidget);
     });
 
@@ -193,6 +194,31 @@ void main() {
       expect(find.text('-10,0% do padrão'), findsOneWidget);
       expect(find.textContaining('Ross 308 · Fêmea'), findsOneWidget);
       expect(find.text('900 g'), findsOneWidget);
+    });
+
+    testWidgets('celular 390: números em 2 x 2, rótulos inteiros e selo numa linha', (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        buildTestWidget(
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: LoteCard(data: createTestData()),
+          ),
+        ),
+      );
+      for (final r in ['dias de vida', 'aves vivas', 'mortalidade', 'peso médio', 'sem pesagem']) {
+        final p = tester.renderObject<RenderParagraph>(find.text(r));
+        expect(p.didExceedMaxLines, isFalse, reason: '"$r" sem reticências');
+      }
+      // dias e aves na 1ª linha; mortalidade e peso na 2ª.
+      final dias = tester.getTopLeft(find.text('dias de vida'));
+      expect(tester.getTopLeft(find.text('aves vivas')).dy, dias.dy);
+      expect(tester.getTopLeft(find.text('mortalidade')).dy, greaterThan(dias.dy));
+      final selo = tester.renderObject<RenderParagraph>(find.text('No esperado'));
+      expect(selo.size.height, lessThan(selo.text.style!.fontSize! * 2), reason: 'selo numa linha');
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('sem pesagem diz isso em vez de zero', (tester) async {
