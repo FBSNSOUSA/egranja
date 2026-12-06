@@ -344,3 +344,15 @@ func TestAlertas_TecnicoPrecisaDeVinculo(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, e.do("GET", path, atorTecX, nil).Code)
 	assert.Equal(t, http.StatusOK, e.do("GET", path, atorTec, nil).Code)
 }
+
+// O detalhe do lote devolve o papel de quem pediu, para a UI esconder as acoes
+// de escrita de quem so le.
+func TestLoteGet_DevolvePermissao(t *testing.T) {
+	e := newEnv(t)
+	path := "/api/v1/lotes/" + s(e.seed.LoteAtivoA)
+	for ator, papel := range map[string]string{atorA: "proprietario", atorVis: "visualizador", atorTec: "tecnico"} {
+		res := e.do("GET", path, ator, nil)
+		require.Equal(t, http.StatusOK, res.Code, ator)
+		assert.Equal(t, papel, res.data(t)["permissao"], ator)
+	}
+}

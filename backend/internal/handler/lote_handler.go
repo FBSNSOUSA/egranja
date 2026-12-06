@@ -237,6 +237,9 @@ func (h *LoteHandler) Get(c *gin.Context) {
 	}
 
 	resp := h.buildLoteResponse(lote)
+	if d, ok := authz.DecisionFrom(c); ok {
+		resp.Permissao = d.Papel()
+	}
 	dto.RespondSuccess(c, http.StatusOK, resp)
 }
 

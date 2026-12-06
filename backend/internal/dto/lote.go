@@ -41,6 +41,9 @@ type LoteResponse struct {
 	PesoEntregueG     *int64     `json:"peso_entregue_g,omitempty"`
 	CreatedAt         time.Time  `json:"created_at"`
 	UpdatedAt         time.Time  `json:"updated_at"`
+	// Permissao e o papel de quem pediu (proprietario, editor, tecnico, visualizador,
+	// operador). So vem no detalhe do lote; a UI usa para esconder acoes de escrita.
+	Permissao string `json:"permissao,omitempty"`
 }
 
 // LoteIndicadoresResponse representa os indicadores zootecnicos do lote.
