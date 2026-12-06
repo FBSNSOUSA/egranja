@@ -1,73 +1,76 @@
 import 'dart:ui';
 
-/// Paleta de cores do eGranja.
+import 'granjex_tokens.dart';
+
+/// Paleta do app, ligada aos tokens da marca Granjex (`brand/tokens.json`).
 ///
-/// Paleta profissional para agronegocio/avicultura.
-/// Verde primario representa agricultura/crescimento, dourado/ambar
-/// secundario representa graos/colheita, azul terciario para informacoes.
-/// Vermelho reservado exclusivamente para erros e alertas criticos.
+/// Os nomes antigos continuam valendo para não espalhar mudança pelas telas,
+/// mas todos apontam para [GranjexCores]. Regras da marca:
+/// - âmbar campânula é destaque (barra, selo, FAB): nunca texto sobre branco;
+///   para texto e ícone fino de alerta use [warning] (âmbar queimado);
+/// - estado nunca só pela cor: sempre com ícone e texto (sol forte, daltonismo).
 class AppColors {
   AppColors._();
 
   // ── Identidade visual ────────────────────────────────────────────────
-  static const Color primary = Color(0xFF2E7D32); // Verde agricultura
-  static const Color primaryDark = Color(0xFF1B5E20); // press/active
-  static const Color primaryLight = Color(0xFF66BB6A); // hover/disabled
+  static const Color primary = GranjexCores.verdeCampo;
+  static const Color primaryDark = GranjexCores.verdeMata;
+  static const Color primaryLight = Color(0xFF4E9A66);
 
-  static const Color secondary = Color(0xFFF9A825); // Dourado/ambar colheita
-  static const Color secondaryDark = Color(0xFFF57F17);
-  static const Color secondaryLight = Color(0xFFFDD835);
+  static const Color secondary = GranjexCores.ambarCampanula;
+  static const Color secondaryDark = GranjexCores.ambarQueimado;
+  static const Color secondaryLight = GranjexCores.ambarClaro;
 
-  static const Color tertiary = Color(0xFF1976D2); // Azul informativo
-  static const Color tertiaryDark = Color(0xFF0D47A1);
-  static const Color tertiaryLight = Color(0xFF42A5F5);
+  static const Color tertiary = GranjexCores.info;
+  static const Color tertiaryDark = Color(0xFF134A85);
+  static const Color tertiaryLight = Color(0xFF5B8FCB);
 
-  static const Color white = Color(0xFFFFFFFF);
+  static const Color white = GranjexCores.branco;
   static const Color black = Color(0xFF000000);
 
-  // ── Cores semanticas (indicadores zootecnicos) ───────────────────────
-  static const Color success = Color(0xFF388E3C); // Verde - dentro do esperado
-  static const Color successLight = Color(0xFFE8F5E9);
-  static const Color warning = Color(0xFFEF6C00); // Laranja - atencao
-  static const Color warningLight = Color(0xFFFFF3E0);
-  static const Color danger = Color(0xFFC62828); // Vermelho escuro - critico
-  static const Color dangerLight = Color(0xFFFFEBEE);
-  static const Color info = Color(0xFF1976D2); // Azul - informativo
-  static const Color infoLight = Color(0xFFE3F2FD);
+  // ── Cores semânticas (indicadores zootécnicos) ───────────────────────
+  static const Color success = GranjexCores.verdeCampo;
+  static const Color successLight = GranjexCores.verdeBroto;
+  static const Color warning = GranjexCores.ambarQueimado;
+  static const Color warningLight = GranjexCores.ambarClaro;
+  static const Color danger = GranjexCores.erro;
+  static const Color dangerLight = GranjexCores.erroFundo;
+  static const Color info = GranjexCores.info;
+  static const Color infoLight = GranjexCores.infoFundo;
 
-  // ── Escala de cinza ──────────────────────────────────────────────────
-  static const Color gray50 = Color(0xFFFAFAFA);
-  static const Color gray100 = Color(0xFFF5F5F5);
-  static const Color gray200 = Color(0xFFEEEEEE);
-  static const Color gray300 = Color(0xFFE0E0E0);
-  static const Color gray400 = Color(0xFFBDBDBD);
-  static const Color gray500 = Color(0xFF9E9E9E);
-  static const Color gray600 = Color(0xFF757575);
-  static const Color gray700 = Color(0xFF616161);
-  static const Color gray800 = Color(0xFF424242);
-  static const Color gray900 = Color(0xFF212121);
+  // ── Escala de cinza (neutros esverdeados da marca) ───────────────────
+  static const Color gray50 = Color(0xFFFAFBF8);
+  static const Color gray100 = Color(0xFFEEF1EC);
+  static const Color gray200 = Color(0xFFE1E6DF);
+  static const Color gray300 = GranjexCores.linha;
+  static const Color gray400 = Color(0xFFA9B2AC);
+  static const Color gray500 = GranjexCores.cinzaBorda;
+  static const Color gray600 = Color(0xFF636D67);
+  static const Color gray700 = GranjexCores.cinzaTexto;
+  static const Color gray800 = Color(0xFF353F39);
+  static const Color gray900 = GranjexCores.tinta;
 
   // ── Cores funcionais ─────────────────────────────────────────────────
-  static const Color background = Color(0xFFF8F9FA);
-  static const Color surface = Color(0xFFFFFFFF);
-  static const Color textPrimary = Color(0xFF212121);
-  static const Color textSecondary = Color(0xFF616161);
-  static const Color textOnPrimary = Color(0xFFFFFFFF);
-  static const Color textOnSecondary = Color(0xFF212121);
-  static const Color divider = Color(0xFFE0E0E0);
-  static const Color disabled = Color(0xFFBDBDBD);
+  static const Color background = GranjexCores.papel;
+  static const Color surface = GranjexCores.branco;
+  static const Color textPrimary = GranjexCores.tinta;
+  static const Color textSecondary = GranjexCores.cinzaTexto;
+  static const Color textOnPrimary = GranjexCores.branco;
+  static const Color textOnSecondary = GranjexCores.tinta;
+  static const Color divider = GranjexCores.linha;
+  static const Color disabled = Color(0xFFA9B2AC);
 
-  // ── Status de conexao ────────────────────────────────────────────────
-  static const Color online = Color(0xFF388E3C);
+  // ── Status de conexão ────────────────────────────────────────────────
+  static const Color online = GranjexCores.verdeCampo;
   // Banner de conectividade: texto branco com contraste >= 4,5:1 (WCAG AA).
   // [UX-006] O laranja antigo (#EF6C00) dava 3,08:1.
-  static const Color offline = Color(0xFFB53D00); // ~5,8:1 com branco
-  static const Color onOffline = Color(0xFFFFFFFF);
-  static const Color syncing = Color(0xFF1565C0); // ~5,8:1 com branco
+  static const Color offline = GranjexCores.ambarQueimado; // 6,2:1 com branco
+  static const Color onOffline = GranjexCores.branco;
+  static const Color syncing = GranjexCores.info; // 6,3:1 com branco
 
-  // ── Classificacao IEP ────────────────────────────────────────────────
-  static const Color iepRuim = Color(0xFFC62828); // < 260
-  static const Color iepRegular = Color(0xFFEF6C00); // 260-350
-  static const Color iepBom = Color(0xFF388E3C); // 350-400
-  static const Color iepExcelente = Color(0xFF1B5E20); // > 400
+  // ── Classificação IEP ────────────────────────────────────────────────
+  static const Color iepRuim = GranjexCores.erro; // < 260
+  static const Color iepRegular = GranjexCores.ambarQueimado; // 260-350
+  static const Color iepBom = GranjexCores.verdeCampo; // 350-400
+  static const Color iepExcelente = GranjexCores.verdeMata; // > 400
 }

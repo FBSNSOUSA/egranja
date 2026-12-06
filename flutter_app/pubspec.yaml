@@ -1,5 +1,5 @@
 name: egranja_flutter
-description: "eGranja - Gestao completa de aviarios de corte"
+description: "Granjex - gestão de granja no celular, até sem internet (módulo Granjex Corte)"
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -87,3 +87,30 @@ dependency_overrides:
 
 flutter:
   uses-material-design: true
+
+  # Marca Granjex (brand/): simbolo e logotipos em SVG.
+  assets:
+    - assets/brand/
+
+  # Fontes embutidas (o app funciona sem internet; nada de google_fonts).
+  # Barlow (titulos) e Inter (texto), SIL Open Font License 1.1:
+  # assets/fonts/OFL-Barlow.txt e assets/fonts/OFL-Inter.txt.
+  fonts:
+    - family: Barlow
+      fonts:
+        - asset: assets/fonts/Barlow-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Barlow-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Barlow-Bold.ttf
+          weight: 700
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Inter-Bold.ttf
+          weight: 700
