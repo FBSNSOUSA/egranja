@@ -265,6 +265,22 @@ void main() {
       expect(find.text('Água'), findsOneWidget, reason: 'só a aba Água');
     });
 
+    for (final largura in [390.0, 1280.0]) {
+      testWidgets('detalhe $largura: faixa das abas de ponta a ponta e abas alinhadas ao cabeçalho', (t) async {
+        await _pump(
+          t,
+          const LoteDetailScreen(loteId: 'l1'),
+          state: _carregado(),
+          tamanho: Size(largura, 900),
+        );
+        expect(t.getSize(find.byKey(const Key('lote_abas_faixa'))).width, largura);
+        final aba = t.getTopLeft(find.text('Resumo').first).dx;
+        final titulo = t.getTopLeft(find.text('Galpão 3').first).dx;
+        expect(aba, closeTo(titulo, 1), reason: 'aba Resumo começa onde começa o texto do cabeçalho');
+        expect(t.takeException(), isNull);
+      });
+    }
+
     testWidgets('detalhe: ações rápidas com registro para o proprietário', (t) async {
       await _pump(t, const LoteDetailScreen(loteId: 'l1'), state: _carregado());
       await t.tap(find.byTooltip('Ações rápidas'));

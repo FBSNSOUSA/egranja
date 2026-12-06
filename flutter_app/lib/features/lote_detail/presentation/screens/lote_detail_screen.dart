@@ -62,21 +62,34 @@ class _LoteDetailScreenState extends ConsumerState<LoteDetailScreen> with Ticker
         Column(
           children: [
             LoteDetalheCabecalho(lote: state.lote, indicadores: state.indicadores),
+            // Faixa verde de ponta a ponta, contínua com o cabeçalho; as abas
+            // começam alinhadas ao texto do cabeçalho (16 px no celular, borda
+            // da coluna de 1080 no desktop): o recuo vem do labelPadding.
             Material(
+              key: const Key('lote_abas_faixa'),
               color: GranjexCores.verdeCampo,
-              child: TabBar(
-                controller: _tabController,
-                isScrollable: true,
-                tabAlignment: TabAlignment.start,
-                padding: const EdgeInsets.symmetric(horizontal: GranjexEspaco.sm),
-                tabs: const [
-                  Tab(text: 'Resumo'),
-                  Tab(text: 'Pesagens'),
-                  Tab(text: 'Mortalidade'),
-                  Tab(text: 'Ração'),
-                  Tab(text: 'Água'),
-                  Tab(text: 'Linha do tempo'),
-                ],
+              child: LarguraConteudo(
+                larguraMaxima: GranjexEspaco.larguraConteudo + 2 * GranjexEspaco.lg,
+                child: SizedBox(
+                  // A TabBar rolável encolhe para o tamanho das abas; ocupa a
+                  // coluna toda para que as abas fiquem à esquerda.
+                  width: double.infinity,
+                  child: TabBar(
+                    controller: _tabController,
+                    isScrollable: true,
+                    tabAlignment: TabAlignment.start,
+                    padding: EdgeInsets.zero,
+                    labelPadding: const EdgeInsets.symmetric(horizontal: GranjexEspaco.lg),
+                    tabs: const [
+                      Tab(text: 'Resumo'),
+                      Tab(text: 'Pesagens'),
+                      Tab(text: 'Mortalidade'),
+                      Tab(text: 'Ração'),
+                      Tab(text: 'Água'),
+                      Tab(text: 'Linha do tempo'),
+                    ],
+                  ),
+                ),
               ),
             ),
             Expanded(
