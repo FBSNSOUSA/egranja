@@ -122,7 +122,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
 
       expect(find.byType(AppBar), findsOneWidget);
-      expect(find.text('eGranja'), findsOneWidget);
+      expect(find.text('Granjex'), findsOneWidget);
     });
 
     testWidgets('Main shell routes render without errors', (tester) async {
@@ -132,11 +132,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
 
       final mainRoutes = {
-        RouteNames.home: 'eGranja',
-        RouteNames.checklist: 'Checklist Diario',
+        RouteNames.home: 'Granjex',
+        RouteNames.checklist: 'Checklist diário',
         RouteNames.chatList: 'Mensagens',
-        RouteNames.relatorios: 'Relatorios',
-        RouteNames.configuracoes: 'Configuracoes',
+        RouteNames.relatorios: 'Relatórios',
+        RouteNames.configuracoes: 'Configurações',
         RouteNames.notificacoes: 'Alertas',
         RouteNames.granjaList: 'Granjas',
         RouteNames.mapaGalpoes: 'Mapa de Galpões',
@@ -173,7 +173,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
 
       expect(find.byType(AppBar), findsOneWidget);
-      expect(find.text('Detalhe do Lote'), findsOneWidget);
+      expect(find.text('Detalhe do lote'), findsOneWidget);
     });
 
     testWidgets('Form routes show correct titles', (tester) async {
@@ -182,12 +182,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
 
       final formRoutes = {
-        RouteNames.novaPesagem: 'Nova Pesagem',
-        RouteNames.novaMortalidade: 'Nova Mortalidade',
-        RouteNames.novoRecebimento: 'Novo Recebimento',
-        RouteNames.novoConsumo: 'Consumo de Racao',
-        RouteNames.novoConsumoAgua: 'Consumo de Agua',
-        RouteNames.finalizarLote: 'Finalizar Lote',
+        RouteNames.novaPesagem: 'Nova pesagem',
+        RouteNames.novaMortalidade: 'Registrar mortalidade',
+        RouteNames.novoRecebimento: 'Recebimento de ração',
+        RouteNames.novoConsumo: 'Consumo de ração',
+        RouteNames.novoConsumoAgua: 'Consumo de água',
+        RouteNames.finalizarLote: 'Finalizar lote',
       };
 
       for (final entry in formRoutes.entries) {
@@ -215,7 +215,7 @@ void main() {
       router.goNamed(RouteNames.granjaForm);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Nova Granja'), findsOneWidget);
+      expect(find.text('Nova granja'), findsOneWidget);
 
       router.goNamed(
         RouteNames.granjaDetail,
@@ -223,7 +223,7 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Detalhe da Granja'), findsOneWidget);
+      expect(find.text('Detalhe da granja'), findsOneWidget);
 
       router.goNamed(
         RouteNames.granjaFormEdit,
@@ -231,7 +231,7 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Editar Granja'), findsOneWidget);
+      expect(find.text('Editar granja'), findsOneWidget);
     });
 
     testWidgets('Home shows hamburger menu icon', (tester) async {
@@ -260,8 +260,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(find.text('Inicio'), findsOneWidget);
-      expect(find.text('Checklist Diario'), findsOneWidget);
+      expect(find.text('Início'), findsOneWidget);
+      expect(find.text('Checklist diário'), findsOneWidget);
       expect(find.text('Alertas'), findsOneWidget);
       expect(find.text('Sair'), findsOneWidget);
     });
@@ -280,12 +280,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       // Tap "Checklist Diario"
-      await tester.tap(find.text('Checklist Diario'));
+      await tester.tap(find.text('Checklist diário'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
       // Should navigate to checklist and show its title
-      expect(find.text('Checklist Diario'), findsWidgets);
+      expect(find.text('Checklist diário'), findsWidgets);
     });
 
     testWidgets('Drawer shows user info', (tester) async {

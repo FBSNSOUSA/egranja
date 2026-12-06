@@ -8,6 +8,8 @@ import '../../features/operacional/operacional_routes.dart' show tituloOperacion
 import '../router/route_names.dart';
 import '../sync/logout_flow.dart';
 import '../theme/app_colors.dart';
+import '../theme/granjex_tokens.dart';
+import 'granjex_marca.dart';
 
 /// Shell principal do app: Scaffold com AppBar + Drawer.
 ///
@@ -27,13 +29,13 @@ class AppShell extends ConsumerWidget {
   static String _titleForRoute(String routeName) {
     switch (routeName) {
       case RouteNames.home:
-        return 'eGranja';
+        return GranjexMarca.nome;
       case RouteNames.checklist:
-        return 'Checklist Diario';
+        return 'Checklist diário';
       case RouteNames.chatList:
         return 'Mensagens';
       case RouteNames.vacinacoes:
-        return 'Vacinacoes';
+        return 'Vacinações';
       case RouteNames.medicamentos:
         return 'Medicamentos';
       case RouteNames.visitantes:
@@ -41,104 +43,106 @@ class AppShell extends ConsumerWidget {
       case RouteNames.gta:
         return 'GTA';
       case RouteNames.vacinasProgramadas:
-        return 'Vacinas Programadas';
+        return 'Vacinas programadas';
       case RouteNames.biosseguridade:
         return 'Biosseguridade';
       case RouteNames.trilhaAuditoria:
-        return 'Trilha de Auditoria';
+        return 'Trilha de auditoria';
       case RouteNames.privacidade:
         return 'Privacidade';
       case RouteNames.meusDados:
-        return 'Meus Dados';
+        return 'Meus dados';
       case RouteNames.financeiroResumo:
         return 'Financeiro';
       case RouteNames.custos:
         return 'Custos';
       case RouteNames.remuneracao:
-        return 'Remuneracao';
+        return 'Remuneração';
       case RouteNames.relatorios:
-        return 'Relatorios';
+        return 'Relatórios';
       case RouteNames.comparativoLotes:
-        return 'Comparativo de Lotes';
+        return 'Comparativo de lotes';
       case RouteNames.relatorioPesagens:
-        return 'Relatorio de Pesagens';
+        return 'Relatório de pesagens';
       case RouteNames.relatorioMortalidade:
-        return 'Relatorio de Mortalidade';
+        return 'Relatório de mortalidade';
       case RouteNames.relatorioConversao:
-        return 'Conversao Alimentar';
+        return 'Conversão alimentar';
       case RouteNames.relatorioConsumo:
-        return 'Relatorio de Consumo';
+        return 'Relatório de consumo';
       case RouteNames.iaAssistente:
-        return 'Assistente IA';
+        return 'Assistente de IA';
       case RouteNames.iaAnalise:
-        return 'Analise IA';
+        return 'Análise com IA';
       case RouteNames.iotDashboard:
         return 'Sensores IoT';
       case RouteNames.iotHistorico:
-        return 'Historico Sensores';
+        return 'Histórico dos sensores';
       case RouteNames.iotConfig:
-        return 'Configuracao IoT';
+        return 'Configuração de IoT';
       case RouteNames.clima:
-        return 'Previsao do Tempo';
+        return 'Previsão do tempo';
       case RouteNames.mapaGalpoes:
         return 'Mapa de Galpões';
       case RouteNames.painel:
-        return 'Painel e Comparativo';
+        return 'Painel e comparativo';
       case RouteNames.granjaList:
         return 'Granjas';
       case RouteNames.configuracoes:
-        return 'Configuracoes';
+        return 'Configurações';
       case RouteNames.editarPerfil:
-        return 'Editar Perfil';
+        return 'Editar perfil';
       case RouteNames.preferenciasNotificacao:
-        return 'Preferencias de notificacao';
+        return 'Preferências de notificação';
       case RouteNames.notificacoes:
         return 'Alertas';
       case RouteNames.produtores:
         return 'Produtores';
       case RouteNames.novoLote:
-        return 'Novo Lote';
+        return 'Novo lote';
       case RouteNames.loteDetail:
-        return 'Detalhe do Lote';
+        return 'Detalhe do lote';
       case RouteNames.novaPesagem:
-        return 'Nova Pesagem';
+        return 'Nova pesagem';
       case RouteNames.novaMortalidade:
-        return 'Nova Mortalidade';
+        return 'Registrar mortalidade';
       case RouteNames.novoRecebimento:
-        return 'Novo Recebimento';
+        return 'Recebimento de ração';
       case RouteNames.novoConsumo:
-        return 'Consumo de Racao';
+        return 'Consumo de ração';
       case RouteNames.novoConsumoAgua:
-        return 'Consumo de Agua';
+        return 'Consumo de água';
       case RouteNames.finalizarLote:
-        return 'Finalizar Lote';
+        return 'Finalizar lote';
       case RouteNames.chat:
         return 'Chat';
       case RouteNames.novaVacinacao:
-        return 'Nova Vacinacao';
+        return 'Nova vacinação';
       case RouteNames.novoMedicamento:
-        return 'Novo Medicamento';
+        return 'Novo medicamento';
       case RouteNames.novoVisitante:
-        return 'Registrar Visitante';
+        return 'Registrar visitante';
       case RouteNames.novoCusto:
-        return 'Novo Custo';
+        return 'Novo custo';
       case RouteNames.galpaoDetalhe:
-        return 'Detalhe do Galpao';
+        return 'Detalhe do galpão';
       case RouteNames.granjaDetail:
-        return 'Detalhe da Granja';
+        return 'Detalhe da granja';
       case RouteNames.granjaForm:
-        return 'Nova Granja';
+        return 'Nova granja';
       case RouteNames.granjaFormEdit:
-        return 'Editar Granja';
+        return 'Editar granja';
       default:
-        return tituloOperacional(routeName) ?? 'eGranja';
+        return tituloOperacional(routeName) ?? GranjexMarca.nome;
     }
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     // Titulo dinamico — recebido diretamente do ShellRoute builder.
-    final title = routeName.isNotEmpty ? _titleForRoute(routeName) : 'eGranja';
+    final title = routeName.isNotEmpty
+        ? _titleForRoute(routeName)
+        : GranjexMarca.nome;
 
     // Badge de alertas
     int alertCount = 0;
@@ -148,9 +152,25 @@ class AppShell extends ConsumerWidget {
       // Provider chain nao pronta.
     }
 
+    // Na tela inicial a barra leva o símbolo da marca junto do nome.
+    final marca = title == GranjexMarca.nome;
+
     return Scaffold(
       appBar: AppBar(
-        title: Text(title),
+        title: marca
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const GranjexLogo(
+                    tipo: GranjexLogoTipo.simboloPequeno,
+                    negativo: true,
+                    altura: 26,
+                  ),
+                  const SizedBox(width: 10),
+                  Text(title),
+                ],
+              )
+            : Text(title),
         actions: [
           _NotificationBell(alertCount: alertCount),
         ],
@@ -174,7 +194,7 @@ class _NotificationBell extends StatelessWidget {
       children: [
         IconButton(
           icon: const Icon(Icons.notifications_outlined),
-          tooltip: 'Notificacoes',
+          tooltip: 'Notificações',
           onPressed: () => context.goNamed(RouteNames.notificacoes),
         ),
         if (alertCount > 0)
@@ -218,7 +238,7 @@ class _AppDrawer extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     // Proteger leitura do auth state
-    String userName = 'Usuario';
+    String userName = 'Usuário';
     String userEmail = '';
     String userInitial = 'U';
     String userTipo = 'produtor';
@@ -227,7 +247,7 @@ class _AppDrawer extends ConsumerWidget {
       final authState = ref.watch(authNotifierProvider);
       final user = authState.user;
       if (user != null) {
-        userName = user.nome.isNotEmpty ? user.nome : 'Usuario';
+        userName = user.nome.isNotEmpty ? user.nome : 'Usuário';
         userEmail = user.login;
         userTipo = user.tipo;
         if (user.nome.isNotEmpty) {
@@ -239,7 +259,7 @@ class _AppDrawer extends ConsumerWidget {
     }
 
     final isTecnico = userTipo == 'tecnico';
-    final tipoLabel = isTecnico ? 'Tecnico' : 'Produtor';
+    final tipoLabel = isTecnico ? 'Técnico' : 'Produtor';
 
     return Drawer(
       child: ListView(
@@ -320,11 +340,11 @@ class _AppDrawer extends ConsumerWidget {
 
           // ── Tarefas Diarias ──────────────────────────────────────────
           _DrawerSectionHeader(
-            label: isTecnico ? 'Painel Tecnico' : 'Tarefas Diarias',
+            label: isTecnico ? 'Painel técnico' : 'Tarefas do dia',
           ),
           _DrawerItem(
             icon: Icons.home_outlined,
-            label: 'Inicio',
+            label: 'Início',
             onTap: () => _navigate(context, RouteNames.home),
           ),
 
@@ -342,14 +362,14 @@ class _AppDrawer extends ConsumerWidget {
           ),
           _DrawerItem(
             icon: Icons.checklist_outlined,
-            label: 'Checklist Diario',
+            label: 'Checklist diário',
             onTap: () => _navigate(context, RouteNames.checklist),
           ),
 
           if (!isTecnico)
             _DrawerItem(
               icon: Icons.inventory_2_outlined,
-              label: 'Novo Lote',
+              label: 'Novo lote',
               onTap: () => _navigate(context, RouteNames.novoLote),
             ),
 
@@ -365,12 +385,12 @@ class _AppDrawer extends ConsumerWidget {
           _DrawerSectionHeader(label: 'Monitoramento'),
           _DrawerItem(
             icon: Icons.sensors_outlined,
-            label: 'IoT Sensores',
+            label: 'Sensores IoT',
             onTap: () => _navigate(context, RouteNames.iotDashboard),
           ),
           _DrawerItem(
             icon: Icons.settings_input_antenna_outlined,
-            label: 'IoT Configuracao',
+            label: 'Configuração de IoT',
             onTap: () => _navigate(context, RouteNames.iotConfig),
           ),
           _DrawerItem(
@@ -380,7 +400,7 @@ class _AppDrawer extends ConsumerWidget {
           ),
           _DrawerItem(
             icon: Icons.map_outlined,
-            label: 'Mapa Galpoes',
+            label: 'Mapa dos galpões',
             onTap: () => _navigate(context, RouteNames.mapaGalpoes),
           ),
 
@@ -390,7 +410,7 @@ class _AppDrawer extends ConsumerWidget {
           _DrawerSectionHeader(label: 'Sanidade'),
           _DrawerItem(
             icon: Icons.vaccines_outlined,
-            label: 'Vacinacoes',
+            label: 'Vacinações',
             onTap: () => _navigate(context, RouteNames.vacinacoes),
           ),
           _DrawerItem(
@@ -470,7 +490,7 @@ class _AppDrawer extends ConsumerWidget {
           ),
           _DrawerItem(
             icon: Icons.cleaning_services_outlined,
-            label: 'Ciclo do galpao',
+            label: 'Ciclo do galpão',
             onTap: () => _navigate(context, RouteNames.cicloGalpao),
           ),
           _DrawerItem(
@@ -480,7 +500,7 @@ class _AppDrawer extends ConsumerWidget {
           ),
           _DrawerItem(
             icon: Icons.picture_as_pdf_outlined,
-            label: 'Auditoria sanitaria (PDF)',
+            label: 'Auditoria sanitária (PDF)',
             onTap: () => _navigate(context, RouteNames.auditoriaSanitaria),
           ),
           _DrawerItem(
@@ -497,20 +517,20 @@ class _AppDrawer extends ConsumerWidget {
           const Divider(),
 
           // ── Analise & Relatorios ────────────────────────────────────
-          _DrawerSectionHeader(label: 'Analise'),
+          _DrawerSectionHeader(label: 'Análise'),
           _DrawerItem(
             icon: Icons.dashboard_outlined,
-            label: 'Painel e Comparativo',
+            label: 'Painel e comparativo',
             onTap: () => _navigate(context, RouteNames.painel),
           ),
           _DrawerItem(
             icon: Icons.bar_chart_outlined,
-            label: 'Relatorios',
+            label: 'Relatórios',
             onTap: () => _navigate(context, RouteNames.relatorios),
           ),
           _DrawerItem(
             icon: Icons.smart_toy_outlined,
-            label: 'IA Assistente',
+            label: 'Assistente de IA',
             onTap: () => _navigate(context, RouteNames.iaAssistente),
           ),
           _DrawerItem(
@@ -539,7 +559,7 @@ class _AppDrawer extends ConsumerWidget {
           // ── Configuracoes & Sair ────────────────────────────────────
           _DrawerItem(
             icon: Icons.settings_outlined,
-            label: 'Configuracoes',
+            label: 'Configurações',
             onTap: () => _navigate(context, RouteNames.configuracoes),
           ),
           _DrawerItem(

@@ -132,7 +132,7 @@ Widget _createFullBootstrapApp(List<Override> overrides) {
       builder: (context, ref, _) {
         final router = ref.read(goRouterProvider);
         return MaterialApp.router(
-          title: 'eGranja',
+          title: 'Granjex',
           theme: AppTheme.lightTheme,
           routerConfig: router,
           debugShowCheckedModeBanner: false,
@@ -197,15 +197,15 @@ void main() {
         await _pumpAndSettle(tester);
 
         // Verify we start on Home
-        expect(find.text('eGranja'), findsOneWidget);
+        expect(find.text('Granjex'), findsOneWidget);
 
         // Tap the hamburger icon -- like a real user would
         await _tapHamburgerIcon(tester);
 
         // Verify drawer content appears
         expect(find.byType(Drawer), findsOneWidget);
-        expect(find.text('Inicio'), findsOneWidget);
-        expect(find.text('Checklist Diario'), findsOneWidget);
+        expect(find.text('Início'), findsOneWidget);
+        expect(find.text('Checklist diário'), findsOneWidget);
         expect(find.text('Granjas'), findsOneWidget);
         expect(find.text('Alertas'), findsOneWidget);
         expect(find.text('Sair'), findsOneWidget);
@@ -252,13 +252,13 @@ void main() {
 
         // --- Second navigation: Granjas → Checklist ---
         await _tapHamburgerIcon(tester);
-        final checklistFinder = find.text('Checklist Diario');
+        final checklistFinder = find.text('Checklist diário');
         await tester.ensureVisible(checklistFinder);
         await tester.tap(checklistFinder);
         await _pumpAndSettle(tester);
 
         // Verify we navigated to Checklist
-        expect(find.text('Checklist Diario'), findsWidgets);
+        expect(find.text('Checklist diário'), findsWidgets);
       },
     );
 
@@ -309,7 +309,7 @@ void main() {
         await _pumpAndSettle(tester);
 
         // Verify the detail page renders with correct title
-        expect(find.text('Detalhe do Lote'), findsOneWidget);
+        expect(find.text('Detalhe do lote'), findsOneWidget);
         expect(find.byType(AppBar), findsOneWidget);
 
         // The hamburger icon should still be present (ShellRoute)
@@ -332,21 +332,21 @@ void main() {
           pathParameters: {'loteId': 'test-lote-42'},
         );
         await _pumpAndSettle(tester);
-        expect(find.text('Detalhe do Lote'), findsOneWidget);
+        expect(find.text('Detalhe do lote'), findsOneWidget);
 
         // Open drawer from lote detail page
         await _tapHamburgerIcon(tester);
 
         // Drawer should show user info and menu items
         expect(find.text('Produtor Teste'), findsOneWidget);
-        expect(find.text('Inicio'), findsOneWidget);
+        expect(find.text('Início'), findsOneWidget);
 
         // Tap "Inicio" to go back home
-        await tester.tap(find.text('Inicio'));
+        await tester.tap(find.text('Início'));
         await _pumpAndSettle(tester);
 
         // Verify we are back on Home
-        expect(find.text('eGranja'), findsOneWidget);
+        expect(find.text('Granjex'), findsOneWidget);
       },
     );
 
@@ -393,10 +393,10 @@ void main() {
 
         // Route → expected title after navigation
         final drawerNavigations = <String, String>{
-          'Checklist Diario': 'Checklist Diario',
-          'IoT Sensores': 'Sensores IoT',
-          'Relatorios': 'Relatorios',
-          'Configuracoes': 'Configuracoes',
+          'Checklist diário': 'Checklist diário',
+          'Sensores IoT': 'Sensores IoT',
+          'Relatórios': 'Relatórios',
+          'Configurações': 'Configurações',
         };
 
         for (final entry in drawerNavigations.entries) {
@@ -462,7 +462,7 @@ void main() {
         // Tecnico sees "Produtores" menu item
         expect(find.text('Produtores'), findsOneWidget);
         // Tecnico should NOT see "Novo Lote" (only produtor sees that)
-        expect(find.text('Novo Lote'), findsNothing);
+        expect(find.text('Novo lote'), findsNothing);
 
         tecnicoContainer.dispose();
       },
@@ -500,7 +500,7 @@ void main() {
         await _pumpAndSettle(tester);
 
         // Should render home without "Null check operator" errors
-        expect(find.text('eGranja'), findsOneWidget);
+        expect(find.text('Granjex'), findsOneWidget);
         expect(find.byType(AppBar), findsOneWidget);
 
         // Open drawer via hamburger tap
@@ -509,7 +509,7 @@ void main() {
         // Drawer should render with user info and menu items
         expect(find.byType(Drawer), findsOneWidget);
         expect(find.text('Produtor Teste'), findsOneWidget);
-        expect(find.text('Inicio'), findsOneWidget);
+        expect(find.text('Início'), findsOneWidget);
         expect(find.text('Granjas'), findsOneWidget);
       },
     );
@@ -540,12 +540,12 @@ void main() {
         await _tapHamburgerIcon(tester);
 
         // Navigate to Checklist
-        final checklistFinder = find.text('Checklist Diario');
+        final checklistFinder = find.text('Checklist diário');
         await tester.ensureVisible(checklistFinder);
         await tester.tap(checklistFinder);
         await _pumpAndSettle(tester);
 
-        expect(find.text('Checklist Diario'), findsWidgets);
+        expect(find.text('Checklist diário'), findsWidgets);
 
         // Open drawer again and navigate to Granjas
         await _tapHamburgerIcon(tester);
@@ -652,7 +652,7 @@ void main() {
               testContainer = ProviderScope.containerOf(context);
               final router = ref.read(goRouterProvider);
               return MaterialApp.router(
-                title: 'eGranja',
+                title: 'Granjex',
                 theme: AppTheme.lightTheme,
                 routerConfig: router,
                 debugShowCheckedModeBanner: false,
@@ -664,7 +664,7 @@ void main() {
         await tester.pumpWidget(app);
         await _pumpAndSettle(tester);
 
-        expect(find.text('eGranja'), findsOneWidget);
+        expect(find.text('Granjex'), findsOneWidget);
 
         // Navigate to lote detail
         final router = testContainer.read(goRouterProvider);
@@ -674,16 +674,16 @@ void main() {
         );
         await _pumpAndSettle(tester);
 
-        expect(find.text('Detalhe do Lote'), findsOneWidget);
+        expect(find.text('Detalhe do lote'), findsOneWidget);
 
         // Open drawer from lote detail and go back to Home
         await _tapHamburgerIcon(tester);
-        expect(find.text('Inicio'), findsOneWidget);
+        expect(find.text('Início'), findsOneWidget);
 
-        await tester.tap(find.text('Inicio'));
+        await tester.tap(find.text('Início'));
         await _pumpAndSettle(tester);
 
-        expect(find.text('eGranja'), findsOneWidget);
+        expect(find.text('Granjex'), findsOneWidget);
       },
     );
   });

@@ -91,6 +91,8 @@ flutter:
   # Marca Granjex (brand/): simbolo e logotipos em SVG.
   assets:
     - assets/brand/
+    - assets/fonts/OFL-Barlow.txt
+    - assets/fonts/OFL-Inter.txt
 
   # Fontes embutidas (o app funciona sem internet; nada de google_fonts).
   # Barlow (titulos) e Inter (texto), SIL Open Font License 1.1:

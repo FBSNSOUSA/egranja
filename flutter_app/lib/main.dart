@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
@@ -12,6 +13,17 @@ void main() {
 
   // Release mobile sem API_BASE_URL (ou sem HTTPS) não sobe. [FLT-007]
   ApiConstants.validate();
+
+  // Fontes embutidas (SIL OFL 1.1): a licença aparece na tela de licenças.
+  LicenseRegistry.addLicense(() async* {
+    for (final (familia, arquivo) in const [
+      ('Barlow', 'assets/fonts/OFL-Barlow.txt'),
+      ('Inter', 'assets/fonts/OFL-Inter.txt'),
+    ]) {
+      final texto = await rootBundle.loadString(arquivo);
+      yield LicenseEntryWithLineBreaks([familia], texto);
+    }
+  });
 
   if (AppConfig.isE2E) {
     // Árvore de semântica ligada desde o boot para o Playwright (D52).
