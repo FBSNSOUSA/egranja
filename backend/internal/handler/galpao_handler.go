@@ -136,7 +136,7 @@ func (h *GalpaoHandler) Create(c *gin.Context) {
 
 	// Todo galpao pertence a uma granja; criar exige escrita nela (dono ou editor).
 	if req.GranjaID == nil {
-		dto.RespondValidationError(c, []dto.ErrorDetail{{Field: "granja_id", Message: "granja_id é obrigatório."}})
+		dto.RespondValidationError(c, []dto.ErrorDetail{{Field: "granja_id", Message: "granja_id e obrigatorio."}})
 		return
 	}
 	granja, _, err := h.az.Granja(c.Request.Context(), userID, *req.GranjaID, authz.Write)

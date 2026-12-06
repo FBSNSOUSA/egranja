@@ -263,7 +263,7 @@ func TestEsqueciSenha_EnviaEmail(t *testing.T) {
 		defer e.mail.mu.Unlock()
 		return len(e.mail.envio) == 1
 	}, 3*time.Second, 20*time.Millisecond)
-	assert.Contains(t, e.mail.envio[0], seed.Produtor1.Email+"|[eGranja] Redefinicao de senha")
+	assert.Contains(t, e.mail.envio[0], seed.Produtor1.Email+"|[Granjex] Redefinição de senha")
 	// E-mail desconhecido: mesma resposta, nenhum envio.
 	r = e.do("POST", "/api/v1/auth/forgot-password", "", map[string]string{"email": "ninguem@granjex.dev"})
 	require.Equal(t, http.StatusOK, r.Code)

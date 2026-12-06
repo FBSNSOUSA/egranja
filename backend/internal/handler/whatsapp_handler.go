@@ -33,7 +33,7 @@ func NewWhatsappHandler(svc *service.WhatsappService, repo *repository.WhatsappR
 func (h *WhatsappHandler) fail(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, whatsapp.ErrNumeroInvalido):
-		dto.RespondValidationError(c, []dto.ErrorDetail{{Field: "numero", Message: "Número inválido. Use DDD + número (ex.: 49 99900-0101) ou +DDI para outro pais."}})
+		dto.RespondValidationError(c, []dto.ErrorDetail{{Field: "numero", Message: "Numero invalido. Use DDD + numero (ex.: 49 99900-0101) ou +DDI para outro pais."}})
 	case errors.Is(err, repository.ErrWhatsappNumeroDuplicado):
 		dto.RespondError(c, http.StatusConflict, dto.CodeConflict, "Este número já está cadastrado neste lote.")
 	case errors.Is(err, repository.ErrWhatsappRecipientNotFound):
@@ -43,7 +43,7 @@ func (h *WhatsappHandler) fail(c *gin.Context, err error) {
 	case errors.Is(err, service.ErrWASemDados):
 		dto.RespondNotFound(c, "Não ha registro deste lote para montar a mensagem.")
 	case errors.Is(err, service.ErrWATitularNaoConfere):
-		dto.RespondValidationError(c, []dto.ErrorDetail{{Field: "titular", Message: "So o titular pode consentir: o número precisa ser o telefone do seu perfil."}})
+		dto.RespondValidationError(c, []dto.ErrorDetail{{Field: "titular", Message: "So o titular pode consentir: o numero precisa ser o telefone do seu perfil."}})
 	case errors.Is(err, service.ErrWADesabilitado):
 		dto.RespondError(c, http.StatusConflict, "WHATSAPP_CLOUD_DESABILITADO", "O envio automático pela API oficial do WhatsApp não está configurado. Use o compartilhamento pelo app.")
 	case errors.Is(err, service.ErrWASemConsentimento):
@@ -103,7 +103,7 @@ func (h *WhatsappHandler) CreateRecipient(c *gin.Context) {
 	}
 	var in service.NovoDestinatario
 	if err := c.ShouldBindJSON(&in); err != nil || in.Numero == "" {
-		dto.RespondValidationError(c, []dto.ErrorDetail{{Field: "numero", Message: "Informe o número."}})
+		dto.RespondValidationError(c, []dto.ErrorDetail{{Field: "numero", Message: "Informe o numero."}})
 		return
 	}
 	r, err := h.svc.CriarDestinatario(c.Request.Context(), lote, userID, in)
@@ -205,7 +205,7 @@ func (h *WhatsappHandler) Compartilhar(c *gin.Context) {
 	}
 	var in service.PedidoEnvio
 	if err := c.ShouldBindJSON(&in); err != nil || in.RecipientID == uuid.Nil {
-		dto.RespondValidationError(c, []dto.ErrorDetail{{Field: "recipient_id", Message: "Informe o destinatário."}})
+		dto.RespondValidationError(c, []dto.ErrorDetail{{Field: "recipient_id", Message: "Informe o destinatario."}})
 		return
 	}
 	out, err := h.svc.Compartilhar(lote, userID, in)
@@ -229,7 +229,7 @@ func (h *WhatsappHandler) Enviar(c *gin.Context) {
 	}
 	var in service.PedidoEnvio
 	if err := c.ShouldBindJSON(&in); err != nil || in.RecipientID == uuid.Nil {
-		dto.RespondValidationError(c, []dto.ErrorDetail{{Field: "recipient_id", Message: "Informe o destinatário."}})
+		dto.RespondValidationError(c, []dto.ErrorDetail{{Field: "recipient_id", Message: "Informe o destinatario."}})
 		return
 	}
 	o, criada, err := h.svc.Enviar(c.Request.Context(), lote, userID, in)

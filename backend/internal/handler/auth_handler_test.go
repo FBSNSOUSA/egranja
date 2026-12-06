@@ -95,10 +95,10 @@ func TestTranslateValidationError(t *testing.T) {
 	for _, fe := range err.(validator.ValidationErrors) {
 		msgs[fe.Field()] = translateValidationError(fe)
 	}
-	assert.Equal(t, "Nome e obrigatorio.", msgs["Nome"])
-	assert.Equal(t, "Login deve ter no minimo 3 caracteres.", msgs["Login"])
-	assert.Equal(t, "Texto deve ter no maximo 2 caracteres.", msgs["Texto"])
+	assert.Equal(t, "Nome é obrigatório.", msgs["Nome"])
+	assert.Equal(t, "Login deve ter no mínimo 3 caracteres.", msgs["Login"])
+	assert.Equal(t, "Texto deve ter no máximo 2 caracteres.", msgs["Texto"])
 	assert.Equal(t, "Tipo deve ser um dos valores: a b.", msgs["Tipo"])
-	assert.Equal(t, "Email deve ser um email valido.", msgs["Email"])
+	assert.Equal(t, "Email deve ser um email válido.", msgs["Email"])
 	assert.Equal(t, "Qtd deve ser maior que 0.", msgs["Qtd"])
 }
