@@ -52,7 +52,7 @@ func NewGranjaHandler(
 func (h *GranjaHandler) List(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
@@ -105,13 +105,13 @@ func (h *GranjaHandler) List(c *gin.Context) {
 func (h *GranjaHandler) Create(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
 	var req dto.CreateGranjaRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Corpo da requisicao invalido.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Corpo da requisição inválido.")
 		return
 	}
 
@@ -128,7 +128,7 @@ func (h *GranjaHandler) Create(c *gin.Context) {
 			dto.RespondValidationError(c, details)
 			return
 		}
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Erro de validacao.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Erro de validação.")
 		return
 	}
 
@@ -151,8 +151,8 @@ func (h *GranjaHandler) Create(c *gin.Context) {
 	granja.Timezone = model.FusoPadrao
 	if req.Timezone != nil && *req.Timezone != "" {
 		if _, err := time.LoadLocation(*req.Timezone); err != nil {
-			dto.RespondError(c, http.StatusUnprocessableEntity, dto.CodeValidation, "Fuso horario invalido (use um nome IANA, ex.: America/Cuiaba).",
-				dto.ErrorDetail{Field: "timezone", Message: "fuso invalido"})
+			dto.RespondError(c, http.StatusUnprocessableEntity, dto.CodeValidation, "Fuso horário inválido (use um nome IANA, ex.: America/Cuiaba).",
+				dto.ErrorDetail{Field: "timezone", Message: "fuso inválido"})
 			return
 		}
 		granja.Timezone = *req.Timezone

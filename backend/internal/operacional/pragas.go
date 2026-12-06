@@ -306,7 +306,7 @@ func (a *API) CriarInspecao(c *gin.Context) {
 	}
 	pontoID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Identificador invalido.")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Identificador inválido.")
 		return
 	}
 	var in InspecaoInput

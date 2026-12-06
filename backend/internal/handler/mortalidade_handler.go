@@ -57,7 +57,7 @@ func NewMortalidadeHandler(mortalidadeRepo *repository.MortalidadeRepository, lo
 func (h *MortalidadeHandler) List(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
@@ -121,7 +121,7 @@ func (h *MortalidadeHandler) List(c *gin.Context) {
 func (h *MortalidadeHandler) Create(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
@@ -132,7 +132,7 @@ func (h *MortalidadeHandler) Create(c *gin.Context) {
 
 	var req dto.CreateMortalidadeRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Corpo da requisicao invalido.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Corpo da requisição inválido.")
 		return
 	}
 
@@ -149,13 +149,13 @@ func (h *MortalidadeHandler) Create(c *gin.Context) {
 			dto.RespondValidationError(c, details)
 			return
 		}
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Erro de validacao.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Erro de validação.")
 		return
 	}
 
 	data, err := time.Parse("2006-01-02", req.Data)
 	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Data invalida. Use formato YYYY-MM-DD.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Data inválida. Use formato YYYY-MM-DD.")
 		return
 	}
 
@@ -205,7 +205,7 @@ func (h *MortalidadeHandler) Create(c *gin.Context) {
 		// possivel aqui alem do lote (ja autorizado) e fk_mortalidades_causa.
 		if errors.Is(err, gorm.ErrForeignKeyViolated) || (errors.As(err, &pgErr) && pgErr.Code == "23503") {
 			dto.RespondError(c, http.StatusUnprocessableEntity, service.CodeCausaInvalida,
-				"Causa de mortalidade invalida. Consulte GET /causas-mortalidade.",
+				"Causa de mortalidade inválida. Consulte GET /causas-mortalidade.",
 				dto.ErrorDetail{Field: "causa", Message: "causa fora da lista"})
 			return
 		}

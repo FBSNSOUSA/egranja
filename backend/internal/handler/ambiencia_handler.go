@@ -51,7 +51,7 @@ type CreateAmbienciaRequest struct {
 func (h *AmbienciaHandler) List(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
@@ -87,7 +87,7 @@ func (h *AmbienciaHandler) List(c *gin.Context) {
 func (h *AmbienciaHandler) Create(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
@@ -98,13 +98,13 @@ func (h *AmbienciaHandler) Create(c *gin.Context) {
 
 	var req CreateAmbienciaRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Corpo da requisicao invalido.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Corpo da requisição inválido.")
 		return
 	}
 
 	data, err := time.Parse("2006-01-02", req.Data)
 	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Data invalida. Use formato YYYY-MM-DD.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Data inválida. Use formato YYYY-MM-DD.")
 		return
 	}
 
@@ -123,7 +123,7 @@ func (h *AmbienciaHandler) Create(c *gin.Context) {
 
 	if err := h.ambienciaRepo.Create(&registro); err != nil {
 		h.logger.Error("Erro ao registrar ambiencia", slog.Any("error", err))
-		dto.RespondInternalError(c, "Erro ao registrar ambiencia.")
+		dto.RespondInternalError(c, "Erro ao registrar ambiência.")
 		return
 	}
 

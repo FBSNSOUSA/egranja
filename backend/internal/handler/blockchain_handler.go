@@ -141,13 +141,13 @@ func (h *BlockchainHandler) Certificado(c *gin.Context) {
 		AncoraExterna: false, Problemas: problemasDTO(res.Problemas),
 		Garantias: []string{
 			"Cada evento do lote tem um SHA-256 encadeado ao do evento anterior.",
-			"Alterar, remover ou reordenar um evento e detectado ao verificar a trilha.",
-			"A insercao e serializada: nao existem dois elos concorrentes para o mesmo ponto da cadeia.",
+			"Alterar, remover ou reordenar um evento é detectado ao verificar a trilha.",
+			"A inserção é serializada: não existem dois elos concorrentes para o mesmo ponto da cadeia.",
 		},
 		Limitacoes: []string{
-			"Garante integridade interna do registro. Nao e uma ancora externa: nao ha assinatura de terceiro nem carimbo de tempo independente.",
+			"Garante integridade interna do registro. Não é uma âncora externa: não há assinatura de terceiro nem carimbo de tempo independente.",
 			"Quem controla o banco de dados por completo poderia reescrever a cadeia inteira de forma consistente.",
-			"Este certificado nao substitui documentos oficiais, como a GTA emitida pelo orgao sanitario.",
+			"Este certificado não substitui documentos oficiais, como a GTA emitida pelo órgão sanitário.",
 		},
 	})
 }

@@ -42,7 +42,7 @@ func NewRelatorioHandler(relatorioService *service.RelatorioService, loteRepo *r
 func (h *RelatorioHandler) Fechamento(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
@@ -57,7 +57,7 @@ func (h *RelatorioHandler) Fechamento(c *gin.Context) {
 		pdfBytes, err := h.relatorioService.GerarRelatorioPDF(lote)
 		if err != nil {
 			h.logger.Error("Erro ao gerar PDF", slog.Any("error", err))
-			dto.RespondInternalError(c, "Erro ao gerar relatorio PDF.")
+			dto.RespondInternalError(c, "Erro ao gerar relatório PDF.")
 			return
 		}
 
@@ -70,7 +70,7 @@ func (h *RelatorioHandler) Fechamento(c *gin.Context) {
 	fechamento, err := h.relatorioService.GerarFechamento(lote)
 	if err != nil {
 		h.logger.Error("Erro ao gerar fechamento", slog.Any("error", err))
-		dto.RespondInternalError(c, "Erro ao gerar relatorio de fechamento.")
+		dto.RespondInternalError(c, "Erro ao gerar relatório de fechamento.")
 		return
 	}
 
@@ -89,7 +89,7 @@ func (h *RelatorioHandler) Fechamento(c *gin.Context) {
 func (h *RelatorioHandler) Comparativo(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
@@ -120,7 +120,7 @@ func (h *RelatorioHandler) Comparativo(c *gin.Context) {
 func (h *RelatorioHandler) ExportCSV(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
@@ -153,7 +153,7 @@ func (h *RelatorioHandler) ExportCSV(c *gin.Context) {
 func (h *RelatorioHandler) Pesagens(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
@@ -165,7 +165,7 @@ func (h *RelatorioHandler) Pesagens(c *gin.Context) {
 	dados, err := h.relatorioService.RelatorioPesagens(lote)
 	if err != nil {
 		h.logger.Error("Erro ao gerar relatorio de pesagens", slog.Any("error", err))
-		dto.RespondInternalError(c, "Erro ao gerar relatorio de pesagens.")
+		dto.RespondInternalError(c, "Erro ao gerar relatório de pesagens.")
 		return
 	}
 
@@ -188,7 +188,7 @@ func (h *RelatorioHandler) Pesagens(c *gin.Context) {
 func (h *RelatorioHandler) Mortalidade(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
@@ -200,7 +200,7 @@ func (h *RelatorioHandler) Mortalidade(c *gin.Context) {
 	dados, err := h.relatorioService.RelatorioMortalidade(lote)
 	if err != nil {
 		h.logger.Error("Erro ao gerar relatorio de mortalidade", slog.Any("error", err))
-		dto.RespondInternalError(c, "Erro ao gerar relatorio de mortalidade.")
+		dto.RespondInternalError(c, "Erro ao gerar relatório de mortalidade.")
 		return
 	}
 
@@ -223,7 +223,7 @@ func (h *RelatorioHandler) Mortalidade(c *gin.Context) {
 func (h *RelatorioHandler) ConversaoAlimentar(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
@@ -235,7 +235,7 @@ func (h *RelatorioHandler) ConversaoAlimentar(c *gin.Context) {
 	dados, err := h.relatorioService.RelatorioConversaoAlimentar(lote)
 	if err != nil {
 		h.logger.Error("Erro ao gerar relatorio de conversao", slog.Any("error", err))
-		dto.RespondInternalError(c, "Erro ao gerar relatorio de conversao alimentar.")
+		dto.RespondInternalError(c, "Erro ao gerar relatório de conversao alimentar.")
 		return
 	}
 
@@ -254,7 +254,7 @@ func (h *RelatorioHandler) ConversaoAlimentar(c *gin.Context) {
 func (h *RelatorioHandler) Consumo(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
@@ -266,7 +266,7 @@ func (h *RelatorioHandler) Consumo(c *gin.Context) {
 	dados, err := h.relatorioService.RelatorioConsumo(lote)
 	if err != nil {
 		h.logger.Error("Erro ao gerar relatorio de consumo", slog.Any("error", err))
-		dto.RespondInternalError(c, "Erro ao gerar relatorio de consumo.")
+		dto.RespondInternalError(c, "Erro ao gerar relatório de consumo.")
 		return
 	}
 

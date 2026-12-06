@@ -29,7 +29,7 @@ func NewAdminHandler(svc *service.AdminService, logger *slog.Logger) *AdminHandl
 // bindAndValidate le o JSON e valida; responde o erro padrao se falhar.
 func bindAndValidate(c *gin.Context, v *validator.Validate, req interface{}) bool {
 	if err := c.ShouldBindJSON(req); err != nil {
-		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Corpo da requisicao invalido.")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Corpo da requisição inválido.")
 		return false
 	}
 	if err := v.Struct(req); err != nil {
@@ -42,7 +42,7 @@ func bindAndValidate(c *gin.Context, v *validator.Validate, req interface{}) boo
 			dto.RespondValidationError(c, details)
 			return false
 		}
-		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Erro de validacao.")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Erro de validação.")
 		return false
 	}
 	return true
@@ -51,7 +51,7 @@ func bindAndValidate(c *gin.Context, v *validator.Validate, req interface{}) boo
 func pathUUID(c *gin.Context, name string) (uuid.UUID, bool) {
 	id, err := uuid.Parse(c.Param(name))
 	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Identificador invalido na rota.")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Identificador inválido na rota.")
 		return uuid.Nil, false
 	}
 	return id, true
@@ -60,13 +60,13 @@ func pathUUID(c *gin.Context, name string) (uuid.UUID, bool) {
 func (h *AdminHandler) fail(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, service.ErrUserNotFound), errors.Is(err, service.ErrNotTecnico):
-		dto.RespondNotFound(c, "Tecnico nao encontrado.")
+		dto.RespondNotFound(c, "Técnico não encontrado.")
 	case errors.Is(err, service.ErrNotProdutor):
-		dto.RespondError(c, http.StatusUnprocessableEntity, "INVALID_PRODUTOR", "O usuario informado nao e um produtor ativo.")
+		dto.RespondError(c, http.StatusUnprocessableEntity, "INVALID_PRODUTOR", "O usuário informado não é um produtor ativo.")
 	case errors.Is(err, service.ErrEmailAlreadyExists):
-		dto.RespondError(c, http.StatusConflict, "EMAIL_EXISTS", "Este email ja esta cadastrado.")
+		dto.RespondError(c, http.StatusConflict, "EMAIL_EXISTS", "Este email já está cadastrado.")
 	case errors.Is(err, repository.ErrVinculoNotFound):
-		dto.RespondNotFound(c, "Vinculo nao encontrado.")
+		dto.RespondNotFound(c, "Vínculo não encontrado.")
 	default:
 		h.logger.Error("erro na administracao", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro interno.")

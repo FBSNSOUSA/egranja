@@ -106,7 +106,7 @@ func MontarManifest(now time.Time, q Qualidade, granja Local, galpoes []Local, i
 	campo := func(id, titulo, variavel string, l Legenda) Camada {
 		ll := l
 		return Camada{ID: id, Titulo: titulo, Tipo: "grade", Grupo: "campo", Variavel: variavel, Legenda: &ll,
-			Atribuicao: AtribuicaoOM, Nota: "Modelo numerico: passado recente e previsao horaria"}
+			Atribuicao: AtribuicaoOM, Nota: "Modelo numerico: passado recente e previsão horaria"}
 	}
 	vento := LegendaVento
 	if galpoes == nil {

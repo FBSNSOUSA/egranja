@@ -1,4 +1,4 @@
-// Package websocket implementa o hub de tempo real do eGranja.
+// Package websocket implementa o hub de tempo real do Granjex.
 //
 // Cada conexao pertence a uma sala:
 //

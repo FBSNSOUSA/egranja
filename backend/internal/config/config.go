@@ -37,7 +37,7 @@ var knownInsecureSecrets = []string{
 	"dev-only-insecure-jwt-secret-change-me-0000",
 }
 
-// Config armazena todas as configuracoes do backend eGranja.
+// Config armazena todas as configuracoes do backend Granjex.
 type Config struct {
 	AppEnv string
 

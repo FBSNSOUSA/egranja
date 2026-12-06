@@ -85,7 +85,7 @@ func TerminalGuard(db *gorm.DB) gin.HandlerFunc {
 		dv, _ := c.Get(middleware.ContextKeyTerminalDevice)
 		deviceID, _ := dv.(uuid.UUID)
 		if !TerminalRotaPermitida(c.Request.Method, c.FullPath()) {
-			dto.AbortError(c, http.StatusForbidden, "TERMINAL_ROTA_NAO_PERMITIDA", "Esta sessao de terminal nao pode usar esta funcao.")
+			dto.AbortError(c, http.StatusForbidden, "TERMINAL_ROTA_NAO_PERMITIDA", "Esta sessão de terminal não pode usar esta função.")
 			return
 		}
 		var n int64
@@ -121,7 +121,7 @@ type dispositivo struct {
 func (a *API) dispositivoDaChave(c *gin.Context) (*dispositivo, bool) {
 	chave := strings.TrimSpace(c.GetHeader(HeaderTerminal))
 	if chave == "" {
-		dto.RespondUnauthorized(c, "Chave do terminal nao informada.")
+		dto.RespondUnauthorized(c, "Chave do terminal não informada.")
 		return nil, false
 	}
 	var d dispositivo
@@ -133,7 +133,7 @@ func (a *API) dispositivoDaChave(c *gin.Context) (*dispositivo, bool) {
 		return nil, false
 	}
 	if res.RowsAffected == 0 {
-		dto.RespondUnauthorized(c, "Terminal nao reconhecido ou revogado.")
+		dto.RespondUnauthorized(c, "Terminal não reconhecido ou revogado.")
 		return nil, false
 	}
 	return &d, true
@@ -175,7 +175,7 @@ func (a *API) TerminalLogin(c *gin.Context) {
 	if !bind(c, &in) {
 		return
 	}
-	invalida := func() { dto.RespondUnauthorized(c, "Operador ou PIN invalido.") }
+	invalida := func() { dto.RespondUnauthorized(c, "Operador ou PIN inválido.") }
 	var row struct {
 		PinHash      string
 		Falhas       int
@@ -239,7 +239,7 @@ func (a *API) TerminalLogin(c *gin.Context) {
 func (a *API) TerminalContexto(c *gin.Context) {
 	gv, ok := c.Get(middleware.ContextKeyTerminalGalpao)
 	if !ok {
-		dto.RespondError(c, http.StatusForbidden, dto.CodeForbidden, "Disponivel so em sessao de terminal.")
+		dto.RespondError(c, http.StatusForbidden, dto.CodeForbidden, "Disponível só em sessão de terminal.")
 		return
 	}
 	galpaoID := gv.(uuid.UUID)
@@ -294,7 +294,7 @@ func (a *API) CriarDispositivo(c *gin.Context) {
 		return
 	}
 	dto.RespondSuccess(c, http.StatusCreated, gin.H{"id": id, "nome": in.Nome, "galpao_id": g.ID, "chave": raw,
-		"aviso": "Guarde a chave agora: ela nao sera mostrada de novo."})
+		"aviso": "Guarde a chave agora: ela não será mostrada de novo."})
 }
 
 // ListarDispositivos: GET /galpoes/:id/terminais

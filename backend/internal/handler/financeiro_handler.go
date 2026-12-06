@@ -53,7 +53,7 @@ func NewFinanceiroHandler(
 func (h *FinanceiroHandler) ListCustos(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
@@ -95,7 +95,7 @@ func (h *FinanceiroHandler) ListCustos(c *gin.Context) {
 func (h *FinanceiroHandler) CreateCusto(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
@@ -106,7 +106,7 @@ func (h *FinanceiroHandler) CreateCusto(c *gin.Context) {
 
 	var req dto.CreateCustoRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Corpo da requisicao invalido.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Corpo da requisição inválido.")
 		return
 	}
 
@@ -120,7 +120,7 @@ func (h *FinanceiroHandler) CreateCusto(c *gin.Context) {
 			dto.RespondValidationError(c, details)
 			return
 		}
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Erro de validacao.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Erro de validação.")
 		return
 	}
 
@@ -164,7 +164,7 @@ func (h *FinanceiroHandler) CreateCusto(c *gin.Context) {
 func (h *FinanceiroHandler) DeleteCusto(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
@@ -175,13 +175,13 @@ func (h *FinanceiroHandler) DeleteCusto(c *gin.Context) {
 
 	cid, err := uuid.Parse(c.Param("cid"))
 	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "ID do custo invalido.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "ID do custo inválido.")
 		return
 	}
 
 	if err := h.custoRepo.Delete(lote.ID, cid); err != nil {
 		if errors.Is(err, repository.ErrCustoNotFound) {
-			dto.RespondNotFound(c, "Custo nao encontrado.")
+			dto.RespondNotFound(c, "Custo não encontrado.")
 			return
 		}
 		h.logger.Error("Erro ao remover custo", slog.Any("error", err))
@@ -206,7 +206,7 @@ func (h *FinanceiroHandler) DeleteCusto(c *gin.Context) {
 func (h *FinanceiroHandler) CreateRemuneracao(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
@@ -217,7 +217,7 @@ func (h *FinanceiroHandler) CreateRemuneracao(c *gin.Context) {
 
 	var req dto.CreateRemuneracaoRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Corpo da requisicao invalido.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Corpo da requisição inválido.")
 		return
 	}
 
@@ -231,7 +231,7 @@ func (h *FinanceiroHandler) CreateRemuneracao(c *gin.Context) {
 			dto.RespondValidationError(c, details)
 			return
 		}
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Erro de validacao.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Erro de validação.")
 		return
 	}
 
@@ -274,7 +274,7 @@ func (h *FinanceiroHandler) CreateRemuneracao(c *gin.Context) {
 func (h *FinanceiroHandler) ResumoFinanceiro(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
@@ -351,7 +351,7 @@ func (h *FinanceiroHandler) ResumoFinanceiro(c *gin.Context) {
 func (h *FinanceiroHandler) RelatorioFinanceiro(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 

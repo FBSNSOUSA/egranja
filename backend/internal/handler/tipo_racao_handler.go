@@ -36,7 +36,7 @@ func (h *TipoRacaoHandler) List(c *gin.Context) {
 	tipos, err := h.tipoRacaoRepo.FindAll()
 	if err != nil {
 		h.logger.Error("Erro ao listar tipos de racao", slog.Any("error", err))
-		dto.RespondInternalError(c, "Erro ao listar tipos de racao.")
+		dto.RespondInternalError(c, "Erro ao listar tipos de ração.")
 		return
 	}
 

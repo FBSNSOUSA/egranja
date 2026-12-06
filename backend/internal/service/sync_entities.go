@@ -144,7 +144,7 @@ const (
 	SyncEntityChecklist        = "checklist"
 )
 
-// DefaultSyncRegistry registra as entidades do eGranja.
+// DefaultSyncRegistry registra as entidades do Granjex.
 func DefaultSyncRegistry() *SyncRegistry {
 	r := NewSyncRegistry()
 	r.Register(SyncEntity{Name: SyncEntityGranja, Table: "granjas", Parent: SyncParentNone, ParentColumn: "id"})

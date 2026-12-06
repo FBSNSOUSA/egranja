@@ -211,6 +211,7 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	// Galpao
 	p.GET("/galpoes/:id/iot/readings", galpaoR, iotH.ListReadings)
 	p.GET("/galpoes/:id/iot/latest", galpaoR, iotH.Latest)
+	p.GET("/galpoes/:id/iot/balanca", galpaoR, iotH.Balanca) // pesagem automatica (Granjex)
 	p.GET("/galpoes/:id/iot/historico", galpaoR, iotH.Historico)
 	p.GET("/galpoes/:id/iot/status", galpaoR, iotGwH.Status)
 	p.GET("/galpoes/:id/iot/gateways", galpaoR, iotGwH.ListarGateways)

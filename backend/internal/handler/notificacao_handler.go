@@ -28,7 +28,7 @@ func NewNotificacaoHandler(svc *notificacao.Service, assinante notificacao.Assin
 func usuario(c *gin.Context) (uuid.UUID, bool) {
 	id, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 	}
 	return id, ok
 }
@@ -49,7 +49,7 @@ func (h *NotificacaoHandler) Listar(c *gin.Context) {
 	itens, total, err := h.svc.Listar(c.Request.Context(), uid, c.Query("nao_lidas") == "true", page, size)
 	if err != nil {
 		h.logger.Error("erro ao listar notificacoes", slog.Any("error", err))
-		dto.RespondInternalError(c, "Erro ao listar notificacoes.")
+		dto.RespondInternalError(c, "Erro ao listar notificações.")
 		return
 	}
 	dto.RespondSuccessWithPagination(c, itens, dto.NewPaginationMeta(page, size, total))
@@ -67,7 +67,7 @@ func (h *NotificacaoHandler) Contagem(c *gin.Context) {
 	}
 	n, err := h.svc.ContarNaoLidas(c.Request.Context(), uid)
 	if err != nil {
-		dto.RespondInternalError(c, "Erro ao contar notificacoes.")
+		dto.RespondInternalError(c, "Erro ao contar notificações.")
 		return
 	}
 	dto.RespondSuccess(c, http.StatusOK, gin.H{"nao_lidas": n})
@@ -85,15 +85,15 @@ func (h *NotificacaoHandler) MarcarLida(c *gin.Context) {
 	}
 	id, err := uuid.Parse(c.Param("nid"))
 	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "ID invalido.")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "ID inválido.")
 		return
 	}
 	if err := h.svc.MarcarLida(c.Request.Context(), uid, id); err != nil {
 		if errors.Is(err, notificacao.ErrNaoEncontrada) {
-			dto.RespondNotFound(c, "Notificacao nao encontrada.")
+			dto.RespondNotFound(c, "Notificação não encontrada.")
 			return
 		}
-		dto.RespondInternalError(c, "Erro ao marcar notificacao.")
+		dto.RespondInternalError(c, "Erro ao marcar notificação.")
 		return
 	}
 	dto.RespondSuccess(c, http.StatusOK, gin.H{"lida": true})
@@ -111,7 +111,7 @@ func (h *NotificacaoHandler) MarcarTodas(c *gin.Context) {
 	}
 	n, err := h.svc.MarcarTodasLidas(c.Request.Context(), uid)
 	if err != nil {
-		dto.RespondInternalError(c, "Erro ao marcar notificacoes.")
+		dto.RespondInternalError(c, "Erro ao marcar notificações.")
 		return
 	}
 	dto.RespondSuccess(c, http.StatusOK, gin.H{"marcadas": n})
@@ -154,7 +154,7 @@ func (h *NotificacaoHandler) SalvarPreferencias(c *gin.Context) {
 		Preferencias []notificacao.Preferencia `json:"preferencias"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Corpo invalido.")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Corpo inválido.")
 		return
 	}
 	if err := h.svc.SalvarPreferencias(c.Request.Context(), uid, req.Preferencias); err != nil {
@@ -182,11 +182,11 @@ func (h *NotificacaoHandler) AssinarPush(c *gin.Context) {
 	a, err := h.svc.EmitirAssinaturaPush(c.Request.Context(), h.assinante, h.ntfyPublicURL, uid)
 	if err != nil {
 		if errors.Is(err, notificacao.ErrPushDesligado) {
-			dto.RespondError(c, http.StatusNotImplemented, "PUSH_INDISPONIVEL", "Push nao configurado neste servidor.")
+			dto.RespondError(c, http.StatusNotImplemented, "PUSH_INDISPONIVEL", "Push não configurado neste servidor.")
 			return
 		}
 		h.logger.Error("erro ao emitir assinatura push", slog.Any("error", err))
-		dto.RespondError(c, http.StatusBadGateway, dto.CodeUnavailable, "Servidor de push indisponivel.")
+		dto.RespondError(c, http.StatusBadGateway, dto.CodeUnavailable, "Servidor de push indisponível.")
 		return
 	}
 	dto.RespondSuccess(c, http.StatusCreated, a)

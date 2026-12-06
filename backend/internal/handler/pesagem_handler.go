@@ -53,7 +53,7 @@ func NewPesagemHandler(pesagemRepo *repository.PesagemRepository, loteRepo *repo
 func (h *PesagemHandler) List(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
@@ -95,7 +95,7 @@ func (h *PesagemHandler) List(c *gin.Context) {
 func (h *PesagemHandler) Create(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
@@ -106,7 +106,7 @@ func (h *PesagemHandler) Create(c *gin.Context) {
 
 	var req dto.CreatePesagemRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Corpo da requisicao invalido.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Corpo da requisição inválido.")
 		return
 	}
 
@@ -123,13 +123,13 @@ func (h *PesagemHandler) Create(c *gin.Context) {
 			dto.RespondValidationError(c, details)
 			return
 		}
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Erro de validacao.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Erro de validação.")
 		return
 	}
 
 	data, err := time.Parse("2006-01-02", req.Data)
 	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Data invalida. Use formato YYYY-MM-DD.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Data inválida. Use formato YYYY-MM-DD.")
 		return
 	}
 
@@ -187,7 +187,7 @@ func (h *PesagemHandler) Create(c *gin.Context) {
 func (h *PesagemHandler) Get(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
@@ -198,14 +198,14 @@ func (h *PesagemHandler) Get(c *gin.Context) {
 
 	pid, err := uuid.Parse(c.Param("pid"))
 	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "ID da pesagem invalido.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "ID da pesagem inválido.")
 		return
 	}
 
 	pesagem, err := h.pesagemRepo.FindByID(lote.ID, pid)
 	if err != nil {
 		if errors.Is(err, repository.ErrPesagemNotFound) {
-			dto.RespondNotFound(c, "Pesagem nao encontrada.")
+			dto.RespondNotFound(c, "Pesagem não encontrada.")
 			return
 		}
 		h.logger.Error("Erro ao buscar pesagem", slog.Any("error", err))

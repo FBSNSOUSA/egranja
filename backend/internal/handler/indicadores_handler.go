@@ -41,7 +41,7 @@ func NewIndicadoresHandler(indicadores *service.IndicadoresService, loteRepo *re
 func (h *IndicadoresHandler) Get(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 

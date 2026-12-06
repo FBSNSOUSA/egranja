@@ -70,7 +70,7 @@ func tileParams(c *gin.Context, maxZoom int) (z, x, y int, ok bool) {
 	x, e2 = strconv.Atoi(c.Param("x"))
 	y, e3 = strconv.Atoi(strings.TrimSuffix(strings.TrimSuffix(c.Param("y"), ".png"), ".jpg"))
 	if e1 != nil || e2 != nil || e3 != nil || !TileValido(z, x, y, maxZoom) {
-		dto.RespondError(c, http.StatusBadRequest, "TILE_INVALIDO", "Coordenada de tile invalida.")
+		dto.RespondError(c, http.StatusBadRequest, "TILE_INVALIDO", "Coordenada de tile inválida.")
 		return 0, 0, 0, false
 	}
 	return z, x, y, true
@@ -78,14 +78,14 @@ func tileParams(c *gin.Context, maxZoom int) (z, x, y int, ok bool) {
 
 func (m *Modulo) servir(c *gin.Context, e Entrada, o Origem, err error, maxAge time.Duration, imutavel bool) {
 	if errors.Is(err, ErrTileAusente) {
-		dto.RespondError(c, http.StatusNotFound, "TILE_AUSENTE", "Esse quadro do mapa nao existe para este instante.")
+		dto.RespondError(c, http.StatusNotFound, "TILE_AUSENTE", "Esse quadro do mapa não existe para este instante.")
 		return
 	}
 	if err != nil {
 		if m.Logger != nil {
 			m.Logger.Warn("tile do mapa indisponivel", slog.Any("error", err))
 		}
-		dto.RespondError(c, http.StatusBadGateway, "MAPA_UPSTREAM_INDISPONIVEL", "Camada do mapa indisponivel no momento.")
+		dto.RespondError(c, http.StatusBadGateway, "MAPA_UPSTREAM_INDISPONIVEL", "Camada do mapa indisponível no momento.")
 		return
 	}
 	cc := "private, max-age=" + strconv.Itoa(int(maxAge.Seconds()))
@@ -159,7 +159,7 @@ func (m *Modulo) centro(c *gin.Context) (Local, []Local, bool) {
 		       orientacao_graus, comprimento_m::float8 AS comprimento_m, largura_m::float8 AS largura_m
 		  FROM galpaos WHERE granja_id = ? AND latitude IS NOT NULL AND longitude IS NOT NULL
 		 ORDER BY created_at`, g.ID).Scan(&gps).Error; err != nil {
-		dto.RespondInternalError(c, "Erro ao carregar os galpoes.")
+		dto.RespondInternalError(c, "Erro ao carregar os galpões.")
 		return Local{}, nil, false
 	}
 	galpoes := make([]Local, 0, len(gps))
@@ -175,7 +175,7 @@ func (m *Modulo) centro(c *gin.Context) (Local, []Local, bool) {
 		loc.Lat, loc.Lon = galpoes[0].Lat, galpoes[0].Lon
 	default:
 		dto.RespondError(c, http.StatusUnprocessableEntity, "GRANJA_SEM_LOCALIZACAO",
-			"Cadastre a localizacao da granja ou de um galpao para ver o mapa de tempo.")
+			"Cadastre a localizacao da granja ou de um galpão para ver o mapa de tempo.")
 		return Local{}, nil, false
 	}
 	return loc, galpoes, true

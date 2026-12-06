@@ -33,7 +33,7 @@ type Mensagem struct {
 }
 
 // ErrNaoEncontrada indica notificacao inexistente ou de outro usuario.
-var ErrNaoEncontrada = errors.New("notificacao nao encontrada")
+var ErrNaoEncontrada = errors.New("notificação não encontrada")
 
 // Options configura o Service.
 type Options struct {
@@ -85,7 +85,7 @@ func (s *Service) Enviar(ctx context.Context, usuarioID uuid.UUID, tipo Tipo, ti
 // EnviarMensagem grava a notificacao e dispara os canais.
 func (s *Service) EnviarMensagem(ctx context.Context, usuarioID uuid.UUID, m Mensagem) (*model.Notificacao, error) {
 	if strings.TrimSpace(m.Titulo) == "" {
-		return nil, errors.New("titulo obrigatorio")
+		return nil, errors.New("título obrigatório")
 	}
 	if m.Tipo == "" {
 		m.Tipo = TipoSistema
@@ -99,7 +99,7 @@ func (s *Service) EnviarMensagem(ctx context.Context, usuarioID uuid.UUID, m Men
 	}
 	dados, err := json.Marshal(m.Dados)
 	if err != nil {
-		return nil, fmt.Errorf("dados invalidos: %w", err)
+		return nil, fmt.Errorf("dados inválidos: %w", err)
 	}
 
 	pref, err := s.preferencia(ctx, usuarioID, m.Tipo)
@@ -143,7 +143,7 @@ func (s *Service) EnviarMensagem(ctx context.Context, usuarioID uuid.UUID, m Men
 		n.EmailStatus = "pendente"
 	}
 	if err := s.db.WithContext(ctx).Create(n).Error; err != nil {
-		return nil, fmt.Errorf("gravar notificacao: %w", err)
+		return nil, fmt.Errorf("gravar notificação: %w", err)
 	}
 
 	if s.opt.Realtime != nil {
@@ -172,10 +172,10 @@ func (s *Service) entregar(n *model.Notificacao, topico, email string) {
 			st := "enviado"
 			corpo := n.Corpo
 			if l := s.link(n); l != "" {
-				corpo += "\n\nAbrir no eGranja: " + l
+				corpo += "\n\nAbrir no Granjex: " + l
 			}
-			corpo += "\n\nVoce recebe este e-mail pelas suas preferencias de notificacao no eGranja."
-			if err := s.opt.Mailer.EnviarEmail(ctx, email, "[eGranja] "+n.Titulo, corpo); err != nil {
+			corpo += "\n\nVocê recebe este e-mail pelas suas preferências de notificação no Granjex."
+			if err := s.opt.Mailer.EnviarEmail(ctx, email, "[Granjex] "+n.Titulo, corpo); err != nil {
 				st = "falha"
 				s.log.Warn("falha ao enviar e-mail de notificacao", slog.String("notificacao_id", n.ID.String()), slog.Any("error", err))
 			}
@@ -379,7 +379,7 @@ func (s *Service) Preferencias(ctx context.Context, usuarioID uuid.UUID) ([]Pref
 }
 
 // ErrTipoInvalido indica tipo de notificacao desconhecido.
-var ErrTipoInvalido = errors.New("tipo de notificacao desconhecido")
+var ErrTipoInvalido = errors.New("tipo de notificação desconhecido")
 
 // SalvarPreferencias grava as escolhas (upsert por tipo).
 func (s *Service) SalvarPreferencias(ctx context.Context, usuarioID uuid.UUID, prefs []Preferencia) error {

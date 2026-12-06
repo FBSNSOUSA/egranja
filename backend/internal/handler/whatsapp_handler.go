@@ -33,29 +33,29 @@ func NewWhatsappHandler(svc *service.WhatsappService, repo *repository.WhatsappR
 func (h *WhatsappHandler) fail(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, whatsapp.ErrNumeroInvalido):
-		dto.RespondValidationError(c, []dto.ErrorDetail{{Field: "numero", Message: "Numero invalido. Use DDD + numero (ex.: 49 99900-0101) ou +DDI para outro pais."}})
+		dto.RespondValidationError(c, []dto.ErrorDetail{{Field: "numero", Message: "Número inválido. Use DDD + número (ex.: 49 99900-0101) ou +DDI para outro pais."}})
 	case errors.Is(err, repository.ErrWhatsappNumeroDuplicado):
-		dto.RespondError(c, http.StatusConflict, dto.CodeConflict, "Este numero ja esta cadastrado neste lote.")
+		dto.RespondError(c, http.StatusConflict, dto.CodeConflict, "Este número já está cadastrado neste lote.")
 	case errors.Is(err, repository.ErrWhatsappRecipientNotFound):
-		dto.RespondNotFound(c, "Destinatario nao encontrado neste lote.")
+		dto.RespondNotFound(c, "Destinatário não encontrado neste lote.")
 	case errors.Is(err, service.ErrWATipoInvalido):
 		dto.RespondValidationError(c, []dto.ErrorDetail{{Field: "tipo_envio", Message: "Use pesagem, mortalidade, resumo_diario ou fechamento (data AAAA-MM-DD)."}})
 	case errors.Is(err, service.ErrWASemDados):
-		dto.RespondNotFound(c, "Nao ha registro deste lote para montar a mensagem.")
+		dto.RespondNotFound(c, "Não ha registro deste lote para montar a mensagem.")
 	case errors.Is(err, service.ErrWATitularNaoConfere):
-		dto.RespondValidationError(c, []dto.ErrorDetail{{Field: "titular", Message: "So o titular pode consentir: o numero precisa ser o telefone do seu perfil."}})
+		dto.RespondValidationError(c, []dto.ErrorDetail{{Field: "titular", Message: "So o titular pode consentir: o número precisa ser o telefone do seu perfil."}})
 	case errors.Is(err, service.ErrWADesabilitado):
-		dto.RespondError(c, http.StatusConflict, "WHATSAPP_CLOUD_DESABILITADO", "O envio automatico pela API oficial do WhatsApp nao esta configurado. Use o compartilhamento pelo app.")
+		dto.RespondError(c, http.StatusConflict, "WHATSAPP_CLOUD_DESABILITADO", "O envio automático pela API oficial do WhatsApp não está configurado. Use o compartilhamento pelo app.")
 	case errors.Is(err, service.ErrWASemConsentimento):
-		dto.RespondError(c, http.StatusConflict, "WHATSAPP_SEM_CONSENTIMENTO", "O destinatario ainda nao aceitou receber mensagens do eGranja.")
+		dto.RespondError(c, http.StatusConflict, "WHATSAPP_SEM_CONSENTIMENTO", "O destinatário ainda não aceitou receber mensagens do Granjex.")
 	case errors.Is(err, service.ErrWAOptOut):
-		dto.RespondError(c, http.StatusConflict, "WHATSAPP_OPT_OUT", "O destinatario pediu para nao receber mais mensagens.")
+		dto.RespondError(c, http.StatusConflict, "WHATSAPP_OPT_OUT", "O destinatário pediu para não receber mais mensagens.")
 	case errors.Is(err, service.ErrWANaoEntregavel):
-		dto.RespondError(c, http.StatusConflict, "WHATSAPP_NAO_ENTREGAVEL", "Este numero nao recebe mensagens do WhatsApp.")
+		dto.RespondError(c, http.StatusConflict, "WHATSAPP_NAO_ENTREGAVEL", "Este número não recebe mensagens do WhatsApp.")
 	case errors.Is(err, service.ErrWAConsentimentoUsuario):
 		dto.RespondError(c, http.StatusPreconditionRequired, "CONSENTIMENTO_NECESSARIO", "Para enviar pela API oficial do WhatsApp e preciso aceitar o uso do WhatsApp (Privacidade).")
 	case errors.Is(err, service.ErrWAPDFIndisponivel):
-		dto.RespondError(c, http.StatusConflict, "WHATSAPP_PDF_INDISPONIVEL", "O PDF do fechamento ainda nao pode ser enviado pela API; compartilhe pelo app.")
+		dto.RespondError(c, http.StatusConflict, "WHATSAPP_PDF_INDISPONIVEL", "O PDF do fechamento ainda não pode ser enviado pela API; compartilhe pelo app.")
 	default:
 		h.logger.Error("erro no whatsapp", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro no WhatsApp.")
@@ -94,7 +94,7 @@ func (h *WhatsappHandler) ListRecipients(c *gin.Context) {
 func (h *WhatsappHandler) CreateRecipient(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 	lote, err := loteAutorizado(c, userID)
@@ -103,7 +103,7 @@ func (h *WhatsappHandler) CreateRecipient(c *gin.Context) {
 	}
 	var in service.NovoDestinatario
 	if err := c.ShouldBindJSON(&in); err != nil || in.Numero == "" {
-		dto.RespondValidationError(c, []dto.ErrorDetail{{Field: "numero", Message: "Informe o numero."}})
+		dto.RespondValidationError(c, []dto.ErrorDetail{{Field: "numero", Message: "Informe o número."}})
 		return
 	}
 	r, err := h.svc.CriarDestinatario(c.Request.Context(), lote, userID, in)
@@ -122,14 +122,14 @@ func (h *WhatsappHandler) DeleteRecipient(c *gin.Context) {
 	}
 	rid, err := uuid.Parse(c.Param("rid"))
 	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "ID do destinatario invalido.")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "ID do destinatário inválido.")
 		return
 	}
 	if err := h.repo.DeleteRecipient(lote.ID, rid); err != nil {
 		h.fail(c, err)
 		return
 	}
-	dto.RespondSuccess(c, http.StatusOK, map[string]string{"message": "Destinatario removido."})
+	dto.RespondSuccess(c, http.StatusOK, map[string]string{"message": "Destinatário removido."})
 }
 
 // Convidar reenvia o convite de opt-in pela Cloud API.
@@ -141,7 +141,7 @@ func (h *WhatsappHandler) Convidar(c *gin.Context) {
 	}
 	rid, err := uuid.Parse(c.Param("rid"))
 	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "ID do destinatario invalido.")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "ID do destinatário inválido.")
 		return
 	}
 	r, err := h.repo.FindRecipientByID(lote.ID, rid)
@@ -161,7 +161,7 @@ func pedidoDaQuery(c *gin.Context) (service.PedidoMensagem, bool) {
 	if s := c.Query("ref_id"); s != "" {
 		id, err := uuid.Parse(s)
 		if err != nil {
-			dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "ref_id invalido.")
+			dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "ref_id inválido.")
 			return p, false
 		}
 		switch p.TipoEnvio {
@@ -196,7 +196,7 @@ func (h *WhatsappHandler) Previa(c *gin.Context) {
 func (h *WhatsappHandler) Compartilhar(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 	lote, err := loteAutorizado(c, userID)
@@ -205,7 +205,7 @@ func (h *WhatsappHandler) Compartilhar(c *gin.Context) {
 	}
 	var in service.PedidoEnvio
 	if err := c.ShouldBindJSON(&in); err != nil || in.RecipientID == uuid.Nil {
-		dto.RespondValidationError(c, []dto.ErrorDetail{{Field: "recipient_id", Message: "Informe o destinatario."}})
+		dto.RespondValidationError(c, []dto.ErrorDetail{{Field: "recipient_id", Message: "Informe o destinatário."}})
 		return
 	}
 	out, err := h.svc.Compartilhar(lote, userID, in)
@@ -220,7 +220,7 @@ func (h *WhatsappHandler) Compartilhar(c *gin.Context) {
 func (h *WhatsappHandler) Enviar(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 	lote, err := loteAutorizado(c, userID)
@@ -229,7 +229,7 @@ func (h *WhatsappHandler) Enviar(c *gin.Context) {
 	}
 	var in service.PedidoEnvio
 	if err := c.ShouldBindJSON(&in); err != nil || in.RecipientID == uuid.Nil {
-		dto.RespondValidationError(c, []dto.ErrorDetail{{Field: "recipient_id", Message: "Informe o destinatario."}})
+		dto.RespondValidationError(c, []dto.ErrorDetail{{Field: "recipient_id", Message: "Informe o destinatário."}})
 		return
 	}
 	o, criada, err := h.svc.Enviar(c.Request.Context(), lote, userID, in)
@@ -265,14 +265,14 @@ func (h *WhatsappHandler) Historico(c *gin.Context) {
 func (h *WhatsappHandler) WebhookVerify(c *gin.Context) {
 	cfg := h.svc.Config()
 	if !cfg.Enabled {
-		dto.RespondNotFound(c, "Recurso nao encontrado.")
+		dto.RespondNotFound(c, "Recurso não encontrado.")
 		return
 	}
 	if c.Query("hub.mode") == "subscribe" && whatsapp.VerificarToken(cfg.VerifyToken, c.Query("hub.verify_token")) {
 		c.String(http.StatusOK, c.Query("hub.challenge"))
 		return
 	}
-	dto.RespondForbidden(c, "Token de verificacao invalido.")
+	dto.RespondForbidden(c, "Token de verificacao inválido.")
 }
 
 // WebhookReceive valida a assinatura, grava o evento cru (idempotente) e
@@ -280,7 +280,7 @@ func (h *WhatsappHandler) WebhookVerify(c *gin.Context) {
 func (h *WhatsappHandler) WebhookReceive(c *gin.Context) {
 	cfg := h.svc.Config()
 	if !cfg.Enabled {
-		dto.RespondNotFound(c, "Recurso nao encontrado.")
+		dto.RespondNotFound(c, "Recurso não encontrado.")
 		return
 	}
 	body, err := io.ReadAll(io.LimitReader(c.Request.Body, 1<<20+1))
@@ -289,11 +289,11 @@ func (h *WhatsappHandler) WebhookReceive(c *gin.Context) {
 		return
 	}
 	if !whatsapp.VerificarAssinatura(cfg.AppSecret, body, c.GetHeader("X-Hub-Signature-256")) {
-		dto.RespondUnauthorized(c, "Assinatura invalida.")
+		dto.RespondUnauthorized(c, "Assinatura inválida.")
 		return
 	}
 	if _, err := whatsapp.Parse(body); err != nil {
-		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "JSON invalido.")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "JSON inválido.")
 		return
 	}
 	sum := sha256.Sum256(body)

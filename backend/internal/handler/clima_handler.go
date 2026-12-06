@@ -45,7 +45,7 @@ func NewClimaHandler(climaService *service.ClimaService, galpaoRepo *repository.
 func (h *ClimaHandler) Previsao(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
@@ -55,7 +55,7 @@ func (h *ClimaHandler) Previsao(c *gin.Context) {
 	}
 
 	if galpao.Latitude == nil || galpao.Longitude == nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Galpao nao possui coordenadas geograficas cadastradas.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Galpão não possui coordenadas geográficas cadastradas.")
 		return
 	}
 
@@ -64,7 +64,7 @@ func (h *ClimaHandler) Previsao(c *gin.Context) {
 	pc, err := h.climaService.Previsao(c.Request.Context(), *galpao.Latitude, *galpao.Longitude)
 	if err != nil {
 		h.logger.Warn("previsao do tempo indisponivel", slog.Any("error", err))
-		dto.RespondError(c, http.StatusServiceUnavailable, "CLIMA_INDISPONIVEL", "Previsao do tempo indisponivel no momento.")
+		dto.RespondError(c, http.StatusServiceUnavailable, "CLIMA_INDISPONIVEL", "Previsão do tempo indisponível no momento.")
 		return
 	}
 
@@ -88,7 +88,7 @@ func (h *ClimaHandler) Previsao(c *gin.Context) {
 func (h *ClimaHandler) Alertas(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
@@ -98,13 +98,13 @@ func (h *ClimaHandler) Alertas(c *gin.Context) {
 	}
 
 	if galpao.Latitude == nil || galpao.Longitude == nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Galpao nao possui coordenadas geograficas cadastradas.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Galpão não possui coordenadas geográficas cadastradas.")
 		return
 	}
 
 	pc, err := h.climaService.Previsao(c.Request.Context(), *galpao.Latitude, *galpao.Longitude)
 	if err != nil {
-		dto.RespondError(c, http.StatusServiceUnavailable, "CLIMA_INDISPONIVEL", "Previsao do tempo indisponivel no momento.")
+		dto.RespondError(c, http.StatusServiceUnavailable, "CLIMA_INDISPONIVEL", "Previsão do tempo indisponível no momento.")
 		return
 	}
 
