@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:egranja_flutter/core/theme/app_colors.dart';
+import 'package:egranja_flutter/core/theme/granjex_tokens.dart';
 import 'package:egranja_flutter/core/utils/number_utils.dart';
 import 'package:egranja_flutter/core/widgets/empty_state.dart';
 import 'package:egranja_flutter/core/widgets/error_widget.dart';
@@ -198,7 +199,7 @@ class _ClimaScreenState extends ConsumerState<ClimaScreen> {
           SizedBox(height: 48),
           EmptyState(
             icon: Icons.cloud_off,
-            titulo: 'Sem dados climaticos',
+            titulo: 'Sem dados de clima',
             descricao:
                 'Não foi possível obter dados de previsão do tempo '
                 'para este galpão.',
@@ -212,8 +213,13 @@ class _ClimaScreenState extends ConsumerState<ClimaScreen> {
     return RefreshIndicator(
       onRefresh: () =>
           ref.read(climaProvider(_selectedGalpaoId!).notifier).fetch(),
-      child: ListView(
-        padding: const EdgeInsets.only(bottom: 24),
+      // No desktop o conteúdo fica numa coluna de até 960 px, centrada.
+      child: LayoutBuilder(builder: (context, c) => ListView(
+        padding: EdgeInsets.only(
+          bottom: 24,
+          left: c.maxWidth > 992 ? (c.maxWidth - 960) / 2 : 0,
+          right: c.maxWidth > 992 ? (c.maxWidth - 960) / 2 : 0,
+        ),
         children: [
           // Condicoes atuais
           _buildCurrentConditions(previsao.atual, theme),
@@ -233,6 +239,7 @@ class _ClimaScreenState extends ConsumerState<ClimaScreen> {
           // Footer de dados
           _buildDataSourceFooter(theme, previsao),
         ],
+      ),
       ),
     );
   }
@@ -503,7 +510,8 @@ class _ClimaScreenState extends ConsumerState<ClimaScreen> {
               Text(
                 '${NumberUtils.formatDecimal(dia.tempMin, 0)}\u00B0',
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: AppColors.secondary,
+                  // mínima em azul: âmbar não é cor de texto sobre branco (manual)
+                  color: GranjexCores.info,
                 ),
               ),
 
@@ -516,13 +524,13 @@ class _ClimaScreenState extends ConsumerState<ClimaScreen> {
                   const Icon(
                     Icons.water_drop,
                     size: 10,
-                    color: AppColors.secondary,
+                    color: GranjexCores.info,
                   ),
                   const SizedBox(width: 2),
                   Text(
                     '${dia.probabilidadeChuva}%',
                     style: theme.textTheme.labelSmall?.copyWith(
-                      color: AppColors.secondary,
+                      color: GranjexCores.info,
                       fontSize: 10,
                     ),
                   ),
@@ -537,7 +545,10 @@ class _ClimaScreenState extends ConsumerState<ClimaScreen> {
 
   // ── Grafico de temperatura horaria ─────────────────────────────────────
 
-  Widget _buildHourlyChart(List<PrevisaoHora> horas, ThemeData theme) {
+  Widget _buildHourlyChart(List<PrevisaoHora> todas, ThemeData theme) {
+    // Dois dias hora a hora: com a semana inteira (168 pontos) os rótulos do
+    // eixo saíam fora de ordem (00:00, 21:00, 18:00...). A semana fica nos cartões.
+    final horas = todas.take(48).toList();
     final spots = horas
         .asMap()
         .entries
@@ -585,7 +596,7 @@ class _ClimaScreenState extends ConsumerState<ClimaScreen> {
               ),
               const SizedBox(width: 8),
               Text(
-                'Temperatura por hora',
+                'Temperatura hora a hora (2 dias)',
                 style: theme.textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.w600,
                 ),
@@ -697,7 +708,7 @@ class _ClimaScreenState extends ConsumerState<ClimaScreen> {
   double _calculateHourInterval(int count) {
     if (count <= 12) return 1;
     if (count <= 24) return 3;
-    return (count / 8).ceilToDouble();
+    return 6;
   }
 
   // ── Data source footer ────────────────────────────────────────────────

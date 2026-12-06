@@ -168,7 +168,7 @@ class PrevisaoDia {
   static String _diaDaSemana(String data) {
     try {
       final dt = DateTime.parse(data);
-      const nomes = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sab', 'Dom'];
+      const nomes = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
       return nomes[dt.weekday - 1];
     } catch (_) {
       return '';

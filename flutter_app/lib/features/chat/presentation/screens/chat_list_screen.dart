@@ -67,7 +67,7 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen> {
       return 'Ontem';
     }
     if (diff.inDays < 7) {
-      const diasSemana = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sab', 'Dom'];
+      const diasSemana = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
       return diasSemana[date.weekday - 1];
     }
     final dia = date.day.toString().padLeft(2, '0');
