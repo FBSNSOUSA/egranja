@@ -6,14 +6,14 @@ const AVISO = '2026-12-03';
 
 async function loginPelaTela(app: App, email: string, senha: string) {
   await app.abrir('/login', 'Entrar');
-  await app.digitar('Usuario', email);
+  await app.digitar('E-mail', email);
   await app.digitar('Senha', senha);
   await app.tocar('Entrar', { esperar: 800 });
 }
 
 test.describe('Autenticação', () => {
   const perfis: Array<[Perfil, RegExp]> = [
-    ['produtorA', /Joao/], ['produtorB', /Maria/], ['tecnico', /Carlos/], ['visualizadora', /Ana/],
+    ['produtorA', /Jo[aã]o/], ['produtorB', /Maria/], ['tecnico', /Carlos/], ['visualizadora', /Ana/],
     ['admin', /Administradora/], ['operador', /Pedro/], ['veterinaria', /Dra\./],
   ];
   for (const [perfil, saudacao] of perfis) {
@@ -39,7 +39,7 @@ test.describe('Autenticação', () => {
     await app.abrir('/financeiro');
     await app.ver('Entrar');
     expect(await app.hash()).toContain('login');
-    await app.digitar('Usuario', CONTAS.produtorA.email);
+    await app.digitar('E-mail', CONTAS.produtorA.email);
     await app.digitar('Senha', CONTAS.produtorA.senha);
     await app.tocar('Entrar', { esperar: 1500 });
     await app.ver(/CUSTO TOTAL|Lote/, 30_000);
@@ -49,7 +49,7 @@ test.describe('Autenticação', () => {
   test('logout pelo menu volta ao login e revoga o refresh token', async ({ page, entrar }) => {
     const { app, api } = await entrar('produtorA');
     const refresh = api.sessao!.refresh_token;
-    await app.abrir('/', /Joao/);
+    await app.abrir('/', /Jo[aã]o/);
     await app.menu('Sair');
     await app.ver('Entrar', 15_000);
     expect(await app.hash()).toContain('login');
@@ -60,7 +60,7 @@ test.describe('Autenticação', () => {
 
   test('cadastro de produtor pela tela, com aviso de privacidade', async ({ page }, info) => {
     const app = new App(page, info);
-    const email = `novo.${Date.now()}@egranja.dev`;
+    const email = `novo.${Date.now()}@granjex.dev`;
     await app.abrir('/register', 'Crie sua conta');
     await app.digitar('Nome completo', 'Produtor Teste E2E');
     await app.digitar('Email', email);
@@ -81,7 +81,7 @@ test.describe('Autenticação', () => {
   });
 
   test('cadastro público ignora o tipo "admin" e cria produtor', async () => {
-    const email = `adm${Date.now()}@egranja.dev`;
+    const email = `adm${Date.now()}@granjex.dev`;
     const r = await fetch(`${process.env.BASE_URL || 'http://localhost:18000'}/api/v1/auth/register`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ nome: 'X Y', email, senha: 'Teste@E2E2026', tipo: 'admin', telefone: '49999990002', aceite_privacidade_versao: AVISO }),
@@ -95,7 +95,7 @@ test.describe('Autenticação', () => {
   test('esqueci a senha: link no Mailpit, nova senha e novo login', async ({ page }, info) => {
     const app = new App(page, info);
     // conta propria do teste, para nao mexer nas contas do seed
-    const email = `reset.${Date.now()}@egranja.dev`;
+    const email = `reset.${Date.now()}@granjex.dev`;
     const reg = await fetch(`${process.env.BASE_URL || 'http://localhost:18000'}/api/v1/auth/register`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ nome: 'Reset Teste', email, senha: 'Antiga@E2E2026', telefone: '49999990001', aceite_privacidade_versao: AVISO }),

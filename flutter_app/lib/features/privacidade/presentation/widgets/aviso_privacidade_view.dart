@@ -18,7 +18,7 @@ class AvisoPrivacidadeView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Versao ${aviso.versao}',
+        Text('Versão ${aviso.versao}',
             style: theme.textTheme.bodySmall
                 ?.copyWith(color: AppColors.textSecondary)),
         const SizedBox(height: 12),
@@ -64,7 +64,7 @@ class _AvisoDialog extends ConsumerWidget {
             child: Center(child: CircularProgressIndicator()),
           ),
           error: (_, _) => const Text(
-              'Nao foi possivel carregar o aviso. Verifique sua conexao.'),
+              'Não foi possível carregar o aviso. Verifique sua conexão.'),
         ),
       ),
       actions: [

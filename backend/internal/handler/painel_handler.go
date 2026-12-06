@@ -32,7 +32,7 @@ func NewPainelHandler(painel *service.PainelService, analise *service.AnaliseSer
 func (h *PainelHandler) Dashboard(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 	r, err := h.painel.Dashboard(userID)
@@ -51,7 +51,7 @@ func (h *PainelHandler) Dashboard(c *gin.Context) {
 func (h *PainelHandler) Comparativo(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 	status := c.DefaultQuery("status", service.PainelAtivos)
@@ -83,7 +83,7 @@ func queryBool(c *gin.Context, k string) bool {
 func (h *PainelHandler) PredicaoPeso(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 	lote, err := loteAutorizado(c, userID)
@@ -94,7 +94,7 @@ func (h *PainelHandler) PredicaoPeso(c *gin.Context) {
 	if v := c.Query("idade_alvo"); v != "" {
 		n, e := strconv.Atoi(v)
 		if e != nil || n < 1 || n > 70 {
-			dto.RespondError(c, http.StatusBadRequest, "IDADE_ALVO_INVALIDA", "idade_alvo deve ser um numero de dias entre 1 e 70.")
+			dto.RespondError(c, http.StatusBadRequest, "IDADE_ALVO_INVALIDA", "idade_alvo deve ser um número de dias entre 1 e 70.")
 			return
 		}
 		alvo = n
@@ -115,7 +115,7 @@ func (h *PainelHandler) PredicaoPeso(c *gin.Context) {
 func (h *PainelHandler) Anomalias(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 	lote, err := loteAutorizado(c, userID)

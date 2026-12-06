@@ -58,7 +58,7 @@ type AlertaDTO struct {
 func (h *TecnicoHandler) ListLotes(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
@@ -128,7 +128,7 @@ func (h *TecnicoHandler) ListLotes(c *gin.Context) {
 func (h *TecnicoHandler) ListAlertas(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
@@ -183,7 +183,7 @@ func (h *TecnicoHandler) ListAlertas(c *gin.Context) {
 			alertas = append(alertas, AlertaDTO{
 				LoteID: l.ID, GalpaoNome: l.Galpao.Nome,
 				Tipo: "peso_baixo", Prioridade: prioridade,
-				Mensagem:   "Peso abaixo do padrao da linhagem.",
+				Mensagem:   "Peso abaixo do padrão da linhagem.",
 				DiasDeVida: indicadores.DiasDeVida,
 			})
 		}
@@ -193,7 +193,7 @@ func (h *TecnicoHandler) ListAlertas(c *gin.Context) {
 			alertas = append(alertas, AlertaDTO{
 				LoteID: l.ID, GalpaoNome: l.Galpao.Nome,
 				Tipo: "racao_acabando", Prioridade: "ALTA",
-				Mensagem:   "Estoque de racao para menos de 2 dias.",
+				Mensagem:   "Estoque de ração para menos de 2 dias.",
 				DiasDeVida: indicadores.DiasDeVida,
 			})
 		}
@@ -204,7 +204,7 @@ func (h *TecnicoHandler) ListAlertas(c *gin.Context) {
 			alertas = append(alertas, AlertaDTO{
 				LoteID: l.ID, GalpaoNome: l.Galpao.Nome,
 				Tipo: "proximo_abate", Prioridade: "MEDIA",
-				Mensagem:   "Lote proximo da data prevista de abate.",
+				Mensagem:   "Lote próximo da data prevista de abate.",
 				DiasDeVida: indicadores.DiasDeVida,
 			})
 		}

@@ -167,7 +167,7 @@ func TestGTAPDF_EstruturaValida(t *testing.T) {
 
 	assert.True(t, bytes.HasPrefix(pdf, []byte("%PDF-1.4")))
 	assert.True(t, bytes.HasSuffix(pdf, []byte("%%EOF\n")))
-	for _, trecho := range []string{"GTA-123", "Frigorifico \\(Seara\\)", "9800", "20/03/2026", "carencia", "Cobb 500"} {
+	for _, trecho := range []string{"GTA-123", "Frigorifico \\(Seara\\)", "9800", "20/03/2026", "car\xeancia", "Cobb 500"} {
 		assert.Contains(t, string(pdf), trecho)
 	}
 

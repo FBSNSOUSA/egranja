@@ -145,7 +145,7 @@ class _IAAnaliseScreenState extends ConsumerState<IAAnaliseScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              'Escolha um lote para visualizar a analise IA.',
+              'Escolha um lote para visualizar a análise IA.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: AppColors.textSecondary,
               ),
@@ -201,10 +201,10 @@ class _IAAnaliseScreenState extends ConsumerState<IAAnaliseScreen> {
           Expanded(
             child: EmptyState(
               icon: Icons.analytics_outlined,
-              titulo: 'Nenhuma analise disponivel',
+              titulo: 'Nenhuma análise disponível',
               descricao:
-                  'Gere uma analise IA para obter insights sobre o desempenho deste lote.',
-              actionLabel: 'Gerar analise',
+                  'Gere uma análise IA para obter insights sobre o desempenho deste lote.',
+              actionLabel: 'Gerar análise',
               actionIcon: Icons.auto_awesome,
               onAction: state.isGerando ? null : _gerarNovaAnalise,
             ),
@@ -247,7 +247,7 @@ class _IAAnaliseScreenState extends ConsumerState<IAAnaliseScreen> {
 
           // Pontos de Atencao
           _buildSection(
-            title: 'Pontos de Atencao',
+            title: 'Pontos de Atenção',
             items: analise.pontosAtencao,
             icon: Icons.warning_amber_rounded,
             borderColor: AppColors.warning,
@@ -259,7 +259,7 @@ class _IAAnaliseScreenState extends ConsumerState<IAAnaliseScreen> {
 
           // Acoes Recomendadas
           _buildSection(
-            title: 'Acoes Recomendadas',
+            title: 'Ações Recomendadas',
             items: analise.acoesRecomendadas,
             icon: Icons.lightbulb_outline,
             borderColor: AppColors.secondary,
@@ -285,7 +285,7 @@ class _IAAnaliseScreenState extends ConsumerState<IAAnaliseScreen> {
                     )
                   : const Icon(Icons.auto_awesome),
               label: Text(
-                state.isGerando ? 'Gerando analise...' : 'Gerar nova analise',
+                state.isGerando ? 'Gerando análise...' : 'Gerar nova análise',
               ),
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.secondary,
@@ -336,7 +336,7 @@ class _IAAnaliseScreenState extends ConsumerState<IAAnaliseScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Analise do Lote',
+                        'Análise do Lote',
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),

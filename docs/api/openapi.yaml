@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
-  title: eGranja API
+  title: Granjex API
   version: 2.0.0
   description: |
-    API REST do eGranja v2 (backend Go/Gin). Gerada a partir das rotas registradas em
+    API REST do Granjex v2 (backend Go/Gin). Gerada a partir das rotas registradas em
     `backend/internal/server/*.go` e `backend/internal/operacional/routes.go`.
 
     Convencoes

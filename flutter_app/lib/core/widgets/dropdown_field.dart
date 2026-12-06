@@ -104,7 +104,7 @@ class DropdownField extends StatelessWidget {
     final displayLabel = required ? '$label *' : label;
 
     return Semantics(
-      label: '$label, campo de selecao',
+      label: '$label, campo de seleção',
       child: GestureDetector(
         onTap: disabled ? null : () => _openSheet(context),
         child: AbsorbPointer(

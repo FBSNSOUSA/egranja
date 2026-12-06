@@ -60,7 +60,7 @@ func CORSMiddleware(allowed []string) gin.HandlerFunc {
 
 		if c.Request.Method == http.MethodOptions && c.GetHeader("Access-Control-Request-Method") != "" {
 			if !ok {
-				dto.AbortError(c, http.StatusForbidden, dto.CodeForbidden, "Origem nao permitida.")
+				dto.AbortError(c, http.StatusForbidden, dto.CodeForbidden, "Origem não permitida.")
 				return
 			}
 			c.AbortWithStatus(http.StatusNoContent)

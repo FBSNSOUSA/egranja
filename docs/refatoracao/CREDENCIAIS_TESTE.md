@@ -32,19 +32,19 @@ O login é o e-mail (sem diferenciar maiúsculas e minúsculas).
 
 | Papel | Nome | Login (e-mail) | Senha | O que pode fazer |
 |---|---|---|---|---|
-| Admin da plataforma | Administradora eGranja | `admin@egranja.dev` | `Admin@Dev2026` | `/api/v1/admin/*`: cadastrar, editar e desativar técnicos e vinculá-los a produtores. Não vê dados das granjas. |
-| Produtor A | João Produtor | `joao.produtor@egranja.dev` | `Produtor1@Dev2026` | Dono da Granja Boa Vista (Chapecó-SC): tudo na granja, galpões e lotes. |
-| Produtor B | Maria Produtora | `maria.produtora@egranja.dev` | `Produtor2@Dev2026` | Dona da Granja Santa Rita (Concórdia-SC). Não vê nada do produtor A (usada nos testes de acesso indevido). |
-| Técnico vinculado | Carlos Técnico | `carlos.tecnico@egranja.dev` | `Tecnico@Dev2026` | Vinculado ao produtor A: lê tudo da Granja Boa Vista, conversa no chat e usa a IA. Não registra dados. |
-| Colaboradora visualizadora | Ana Visualizadora | `ana.visualizadora@egranja.dev` | `Visual@Dev2026` | Visualizadora da Granja Boa Vista: só lê. Qualquer escrita retorna 403. |
-| Operador | Pedro Operador | `pedro.operador@egranja.dev` | `Operador@Dev2026` | Papel `operador` na Granja Boa Vista: registra o dia a dia, sem custos nem configuração. **PIN do terminal: `2468`**. |
-| Técnica veterinária | Dra. Vera Veterinaria | `vera.veterinaria@egranja.dev` | `Vet@Dev2026` | Técnica vinculada ao produtor A, com habilitação de veterinário (`usuarios.habilitacao = 'veterinario'`): rotula capturas da IA de campo como veterinária. |
+| Admin da plataforma | Administradora Granjex | `admin@granjex.dev` | `Admin@Dev2026` | `/api/v1/admin/*`: cadastrar, editar e desativar técnicos e vinculá-los a produtores. Não vê dados das granjas. |
+| Produtor A | João Produtor | `joao.produtor@granjex.dev` | `Produtor1@Dev2026` | Dono da Granja Boa Vista (Chapecó-SC): tudo na granja, galpões e lotes. |
+| Produtor B | Maria Produtora | `maria.produtora@granjex.dev` | `Produtor2@Dev2026` | Dona da Granja Santa Rita (Concórdia-SC). Não vê nada do produtor A (usada nos testes de acesso indevido). |
+| Técnico vinculado | Carlos Técnico | `carlos.tecnico@granjex.dev` | `Tecnico@Dev2026` | Vinculado ao produtor A: lê tudo da Granja Boa Vista, conversa no chat e usa a IA. Não registra dados. |
+| Colaboradora visualizadora | Ana Visualizadora | `ana.visualizadora@granjex.dev` | `Visual@Dev2026` | Visualizadora da Granja Boa Vista: só lê. Qualquer escrita retorna 403. |
+| Operador | Pedro Operador | `pedro.operador@granjex.dev` | `Operador@Dev2026` | Papel `operador` na Granja Boa Vista: registra o dia a dia, sem custos nem configuração. **PIN do terminal: `2468`**. |
+| Técnica veterinária | Dra. Vera Veterinária | `vera.veterinaria@granjex.dev` | `Vet@Dev2026` | Técnica vinculada ao produtor A, com habilitação de veterinário (`usuarios.habilitacao = 'veterinario'`): rotula capturas da IA de campo como veterinária. |
 
 ### Terminal (tablet do galpão)
 
 | Item | Valor |
 |---|---|
-| Tablet cadastrado | `Tablet Aviario 1` (Aviário 1 da Granja Boa Vista) |
+| Tablet cadastrado | `Tablet Aviário 1` (Aviário 1 da Granja Boa Vista) |
 | Chave do dispositivo (campo "Chave do dispositivo" em `/#/terminal`) | `dev-terminal-key-aviario1-0001` |
 | Operador e PIN | Pedro Operador, PIN `2468` (5 erros seguidos bloqueiam por 15 min) |
 

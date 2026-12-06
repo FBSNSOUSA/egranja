@@ -35,37 +35,37 @@ void main() {
 
       test('retorna "ha X minutos" para menos de 1 hora', () {
         final date = DateTime.now().subtract(const Duration(minutes: 5));
-        expect(AppDateUtils.formatRelative(date), 'ha 5 minutos');
+        expect(AppDateUtils.formatRelative(date), 'há 5 minutos');
       });
 
       test('retorna "ha 1 minuto" no singular', () {
         final date = DateTime.now().subtract(const Duration(minutes: 1));
-        expect(AppDateUtils.formatRelative(date), 'ha 1 minuto');
+        expect(AppDateUtils.formatRelative(date), 'há 1 minuto');
       });
 
       test('retorna "ha X horas" para menos de 1 dia', () {
         final date = DateTime.now().subtract(const Duration(hours: 3));
-        expect(AppDateUtils.formatRelative(date), 'ha 3 horas');
+        expect(AppDateUtils.formatRelative(date), 'há 3 horas');
       });
 
       test('retorna "ha 1 hora" no singular', () {
         final date = DateTime.now().subtract(const Duration(hours: 1));
-        expect(AppDateUtils.formatRelative(date), 'ha 1 hora');
+        expect(AppDateUtils.formatRelative(date), 'há 1 hora');
       });
 
       test('retorna "ha X dias" para menos de 1 semana', () {
         final date = DateTime.now().subtract(const Duration(days: 3));
-        expect(AppDateUtils.formatRelative(date), 'ha 3 dias');
+        expect(AppDateUtils.formatRelative(date), 'há 3 dias');
       });
 
       test('retorna "ha X semanas" para menos de 1 mes', () {
         final date = DateTime.now().subtract(const Duration(days: 14));
-        expect(AppDateUtils.formatRelative(date), 'ha 2 semanas');
+        expect(AppDateUtils.formatRelative(date), 'há 2 semanas');
       });
 
       test('retorna "ha X meses" para menos de 1 ano', () {
         final date = DateTime.now().subtract(const Duration(days: 60));
-        expect(AppDateUtils.formatRelative(date), 'ha 2 meses');
+        expect(AppDateUtils.formatRelative(date), 'há 2 meses');
       });
 
       test('retorna data formatada para mais de 1 ano', () {

@@ -128,7 +128,7 @@ func AbortError(c *gin.Context, statusCode int, code, message string) {
 
 // RespondValidationError envia uma resposta de erro de validacao (422).
 func RespondValidationError(c *gin.Context, details []ErrorDetail) {
-	RespondError(c, http.StatusUnprocessableEntity, CodeValidation, "Erro de validacao nos dados enviados.", details...)
+	RespondError(c, http.StatusUnprocessableEntity, CodeValidation, "Erro de validação nos dados enviados.", details...)
 }
 
 // RespondNotFound envia uma resposta 404.

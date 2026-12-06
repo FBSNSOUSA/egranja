@@ -46,7 +46,7 @@ class NtfySubscriber {
       final j = jsonDecode(raw);
       if (j is! Map<String, dynamic> || j['event'] != 'message') return null;
       return PushRecebido(
-        titulo: j['title'] as String? ?? 'eGranja',
+        titulo: j['title'] as String? ?? 'Granjex',
         corpo: j['message'] as String? ?? '',
         prioridade: (j['priority'] as num?)?.toInt() ?? 3,
         click: j['click'] as String?,

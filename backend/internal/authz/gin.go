@@ -23,21 +23,21 @@ const (
 func Respond(c *gin.Context, err error, logger *slog.Logger) {
 	switch {
 	case errors.Is(err, ErrNotFound):
-		dto.AbortError(c, http.StatusNotFound, dto.CodeNotFound, "Recurso nao encontrado.")
+		dto.AbortError(c, http.StatusNotFound, dto.CodeNotFound, "Recurso não encontrado.")
 	case errors.Is(err, ErrForbidden):
-		dto.AbortError(c, http.StatusForbidden, dto.CodeForbidden, "Voce nao tem permissao para esta acao.")
+		dto.AbortError(c, http.StatusForbidden, dto.CodeForbidden, "Você não tem permissão para esta ação.")
 	default:
 		if logger != nil {
 			logger.Error("erro ao verificar autorizacao", slog.Any("error", err))
 		}
-		dto.AbortError(c, http.StatusInternalServerError, dto.CodeInternal, "Erro ao verificar permissao.")
+		dto.AbortError(c, http.StatusInternalServerError, dto.CodeInternal, "Erro ao verificar permissão.")
 	}
 }
 
 func paramUUID(c *gin.Context, name string) (uuid.UUID, bool) {
 	id, err := uuid.Parse(c.Param(name))
 	if err != nil {
-		dto.AbortError(c, http.StatusBadRequest, dto.CodeBadRequest, "Identificador invalido na rota.")
+		dto.AbortError(c, http.StatusBadRequest, dto.CodeBadRequest, "Identificador inválido na rota.")
 		return uuid.Nil, false
 	}
 	return id, true
@@ -46,7 +46,7 @@ func paramUUID(c *gin.Context, name string) (uuid.UUID, bool) {
 func currentUser(c *gin.Context) (uuid.UUID, bool) {
 	uid, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.AbortError(c, http.StatusUnauthorized, dto.CodeUnauthorized, "Usuario nao autenticado.")
+		dto.AbortError(c, http.StatusUnauthorized, dto.CodeUnauthorized, "Usuário não autenticado.")
 	}
 	return uid, ok
 }
@@ -160,5 +160,5 @@ func DecisionFrom(c *gin.Context) (Decision, bool) {
 // Missing responde 500 quando um handler protegido roda sem o middleware de
 // autorizacao (falha fechada: erro de configuracao de rota nunca libera acesso).
 func Missing(c *gin.Context) {
-	dto.AbortError(c, http.StatusInternalServerError, dto.CodeInternal, "Rota sem verificacao de autorizacao.")
+	dto.AbortError(c, http.StatusInternalServerError, dto.CodeInternal, "Rota sem verificacao de autorização.")
 }

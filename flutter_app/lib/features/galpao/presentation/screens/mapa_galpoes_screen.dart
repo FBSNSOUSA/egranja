@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:egranja_flutter/core/theme/app_colors.dart';
+import 'package:egranja_flutter/core/utils/number_utils.dart';
 import 'package:egranja_flutter/core/widgets/error_widget.dart';
 import 'package:egranja_flutter/core/widgets/loading_skeleton.dart';
 import 'package:egranja_flutter/core/router/route_names.dart';
@@ -89,7 +90,7 @@ class _MapaGalpoesScreenState extends ConsumerState<MapaGalpoesScreen> {
             ),
             const SizedBox(height: 16),
             Text(
-              'Nenhum galpao cadastrado.',
+              'Nenhum galpão cadastrado.',
               style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                     color: AppColors.textSecondary,
                   ),
@@ -260,7 +261,7 @@ class _GalpaoSchematicCard extends StatelessWidget {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            '${galpao.larguraM.toStringAsFixed(0)}x${galpao.comprimentoM.toStringAsFixed(0)}m',
+                            '${NumberUtils.formatDecimal(galpao.larguraM, 0)}x${NumberUtils.formatDecimal(galpao.comprimentoM, 0)}m',
                             style: TextStyle(
                               fontSize: 9,
                               color: AppColors.textSecondary,
@@ -290,7 +291,7 @@ class _GalpaoSchematicCard extends StatelessWidget {
                                   size: 10, color: AppColors.gray500),
                               const SizedBox(width: 2),
                               Text(
-                                '${galpao.orientacaoGraus.toStringAsFixed(0)}\u00B0',
+                                '${NumberUtils.formatDecimal(galpao.orientacaoGraus, 0)}\u00B0',
                                 style: const TextStyle(
                                   fontSize: 9,
                                   color: AppColors.gray600,
@@ -401,7 +402,7 @@ class _GalpaoSchematicCard extends StatelessWidget {
                                 size: 12, color: AppColors.warning),
                             const SizedBox(width: 2),
                             Text(
-                              '${galpao.iot!.temperatura!.toStringAsFixed(1)}\u00B0',
+                              '${NumberUtils.formatDecimal(galpao.iot!.temperatura!, 1)}\u00B0',
                               style: const TextStyle(
                                   fontSize: 10, fontWeight: FontWeight.w600),
                             ),
@@ -412,7 +413,7 @@ class _GalpaoSchematicCard extends StatelessWidget {
                                 size: 12, color: AppColors.tertiary),
                             const SizedBox(width: 2),
                             Text(
-                              '${galpao.iot!.umidade!.toStringAsFixed(0)}%',
+                              '${NumberUtils.formatDecimal(galpao.iot!.umidade!, 0)}%',
                               style: const TextStyle(
                                   fontSize: 10, fontWeight: FontWeight.w600),
                             ),

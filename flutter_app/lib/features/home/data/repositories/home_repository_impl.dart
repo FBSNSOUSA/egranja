@@ -20,15 +20,24 @@ class HomeRepositoryImpl implements HomeRepository {
   /// Ciclo de sync, usado quando o aparelho ainda está vazio (1º acesso).
   final Future<void> Function()? _sync;
 
-  HomeRepositoryImpl({required SyncedRecords repo, Future<void> Function()? sync})
-      : _repo = repo,
+  HomeRepositoryImpl({
+    required SyncedRecords repo,
+    Future<void> Function()? sync,
+    this.esperaSync = const Duration(seconds: 3),
+  })  : _repo = repo,
         _sync = sync;
+
+  /// Quanto a 1ª carga (aparelho vazio) espera pelo ciclo de sync antes de
+  /// devolver o que já houver. O ciclo segue em segundo plano e a Home se
+  /// atualiza por [changes] quando os dados chegam: ninguém fica olhando só
+  /// o esqueleto.
+  final Duration esperaSync;
 
   Future<List<Map<String, dynamic>>> _listOrSync(String entity) async {
     var rows = await _repo.list(entity);
     final sync = _sync;
     if (rows.isEmpty && sync != null) {
-      await sync().timeout(const Duration(seconds: 20), onTimeout: () {});
+      await sync().timeout(esperaSync, onTimeout: () {});
       rows = await _repo.list(entity);
     }
     return rows;

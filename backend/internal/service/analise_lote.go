@@ -320,7 +320,7 @@ func quedaConsumo(d DadosLote, serie []DiaValor, tipo, nome, un string) *Anomali
 	return &Anomalia{
 		Tipo: tipo, Severidade: sev, Data: ult.Data, Valor: roundTo(ult.Valor, 1), Referencia: roundTo(ref, 1),
 		VariacaoPct: roundTo(-queda, 1), Unidade: un,
-		Mensagem: fmt.Sprintf("Consumo de %s caiu %.0f%% em relacao a media dos ultimos %d registros.", nome, queda, len(base)),
+		Mensagem: fmt.Sprintf("Consumo de %s caiu %.0f%% em relação à média dos últimos %d registros.", nome, queda, len(base)),
 	}
 }
 

@@ -38,7 +38,7 @@ test.describe('Granja, galpão e lote (produtor novo)', () => {
 
     // lote
     await app.abrir('/lotes/novo', 'Criar Lote');
-    await app.escolher('Galpao', /Aviario Tela 1/);
+    await app.escolher('Galpão', /Aviario Tela 1/);
     await app.digitar('Quantidade de Aves', '22000');
     await app.escolher('Linhagem', /Cobb 500/);
     await app.digitar('Peso Inicial', '42');
@@ -58,7 +58,7 @@ test.describe('Granja, galpão e lote (produtor novo)', () => {
     await app.abrir('/granjas', 'Granja Boa Vista');
     await app.foto('lista-granjas');
     await app.tocar(/Granja Boa Vista/);
-    await app.ver(/2 Galpoes|2 galpoes/);
+    await app.ver(/2 Galp[oõ]es/i);
     await app.foto('detalhe-granja-seed');
     await app.abrir(`/galpoes/${seed.galpaoA1}`);
     await app.ver(/28000 aves/);
@@ -73,8 +73,8 @@ test.describe('Registro diário completo', () => {
     const app = await App.comSessao(page, info, api);
 
     // pesagem ave a ave
-    await app.abrir(`/lotes/${lote.id}/pesagem`, 'Pesagem ave a ave');
-    // pesagem rapida: digita e Enter; confere o contador e repete se a ave nao entrou
+    await app.abrir(`/lotes/${lote.id}/pesagem`, 'Como vai pesar?');
+    // pesagem rapida (modo padrao ave a ave): digita e Enter; confere o contador e repete se a ave nao entrou
     const campoAve = app.campo('Peso da ave');
     let n = 0;
     for (const peso of ['450', '470', '455', '480', '460']) {
@@ -91,9 +91,9 @@ test.describe('Registro diário completo', () => {
       n += 1;
       await app.ver(new RegExp(`${n} aves? pesadas?`));
     }
-    await app.ver(/Peso Medio Total/i);
+    await app.ver(/Peso médio/i);
     await app.foto('pesagem-ave-a-ave');
-    await app.tocar('Finalizar e Enviar Pesagem', { esperar: 3000 });
+    await app.tocar('Salvar pesagem', { esperar: 3000 });
     await expect.poll(async () => ((await api.get(`/lotes/${lote.id}/pesagens`)).data as any[]).length, { timeout: 30_000 }).toBe(1);
     const pes = ((await api.get(`/lotes/${lote.id}/pesagens`)).data as any[])[0];
     expect(pes.peso_medio_g).toBeCloseTo(463, 0);
@@ -110,7 +110,7 @@ test.describe('Registro diário completo', () => {
     // recebimento de racao + consumo
     await app.abrir(`/lotes/${lote.id}/recebimento`, 'Salvar Recebimento');
     await app.digitar('Quantidade', '12000');
-    await app.escolher('Tipo de Racao', /Inicial/);
+    await app.escolher('Tipo de ração', /Inicial/);
     await app.escolher('Origem', /Compra/);
     await app.digitar('Fornecedor', 'Cooperativa E2E');
     await app.foto('recebimento-racao');
@@ -132,8 +132,8 @@ test.describe('Registro diário completo', () => {
     await expect.poll(async () => ((await api.get(`/lotes/${lote.id}/water_consumptions`)).data as any[]).length, { timeout: 30_000 }).toBe(1);
 
     // detalhe do lote reflete o que foi lancado
-    await app.abrir(`/lotes/${lote.id}`, /Dias de Vida/);
-    await app.ver(/Mortes Hoje/);
+    await app.abrir(`/lotes/${lote.id}`, /dias de vida/i);
+    await app.ver(/Mortes hoje/i);
     await app.foto('detalhe-lote-depois-do-registro');
   });
 
@@ -154,9 +154,12 @@ test.describe('Registro diário completo', () => {
     const { api } = await novoProdutor('decimal');
     const { lote } = await montarLote(api, { dias: 8 });
     const app = await App.comSessao(page, info, api);
-    await app.abrir(`/lotes/${lote.id}/pesagem`, 'Pesagem ave a ave');
-    await app.digitar('Quantidade', '30');
-    await app.digitar('Peso Total', '13800,5');
+    await app.abrir(`/lotes/${lote.id}/pesagem`, 'Como vai pesar?');
+    await app.tocar('Por lote', { esperar: 800 });
+    await app.digitar('Aves no grupo', '30');
+    await app.digitar('Peso total do grupo', '13800,5');
+    expect(await app.valorCampo('Peso total do grupo')).toBe('13.800,5');
+    await app.ver(/Média 460 g/);
     await app.foto('pesagem-amostra-virgula');
   });
 });

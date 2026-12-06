@@ -121,7 +121,7 @@ class _GranjaDetailContent extends StatelessWidget {
                     children: [
                       Expanded(
                         child: _InfoTile(
-                          label: 'Galpoes',
+                          label: 'Galpões',
                           value: '${granja.totalGalpaos}',
                           icon: Icons.warehouse_outlined,
                         ),
@@ -135,7 +135,7 @@ class _GranjaDetailContent extends StatelessWidget {
                       ),
                       Expanded(
                         child: _InfoTile(
-                          label: 'Permissao',
+                          label: 'Permissão',
                           value: _formatPermissao(granja.permissao),
                           icon: Icons.security_outlined,
                         ),
@@ -160,7 +160,7 @@ class _GranjaDetailContent extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Localizacao',
+                    'Localização',
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
@@ -210,7 +210,7 @@ class _GranjaDetailContent extends StatelessWidget {
                       ),
                       child: const Center(
                         child: Text(
-                          'Localizacao nao informada',
+                          'Localização não informada',
                           style: TextStyle(color: AppColors.gray500),
                         ),
                       ),
@@ -232,9 +232,9 @@ class _GranjaDetailContent extends StatelessWidget {
                 ListTile(
                   leading: const Icon(Icons.warehouse_outlined,
                       color: AppColors.primary),
-                  title: const Text('Ver Galpoes'),
+                  title: const Text('Ver Galpões'),
                   subtitle:
-                      Text('${granja.totalGalpaos} galpoes nesta granja'),
+                      Text('${granja.totalGalpaos} galpões nesta granja'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => context.goNamed(RouteNames.mapaGalpoes),
                 ),
@@ -286,7 +286,7 @@ class _GranjaDetailContent extends StatelessWidget {
   String _formatPermissao(String? permissao) {
     switch (permissao) {
       case 'proprietario':
-        return 'Proprietario';
+        return 'Proprietário';
       case 'editor':
         return 'Editor';
       case 'visualizador':
@@ -294,7 +294,7 @@ class _GranjaDetailContent extends StatelessWidget {
       case 'operador':
         return 'Operador';
       case 'tecnico':
-        return 'Tecnico';
+        return 'Técnico';
       default:
         return permissao ?? '-';
     }

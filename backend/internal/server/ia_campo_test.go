@@ -257,7 +257,7 @@ func TestIACampo_CamaRotulagemConcordanciaEAlerta(t *testing.T) {
 	assert.Len(t, e.do("GET", "/api/v1/lotes/"+e.lote+"/ia-campo/rotulagem", atorTec, nil).data(t)["itens"], 0)
 
 	// Veterinario (habilitacao no cadastro) confirma: o rotulo dele vale mais.
-	require.NoError(t, e.db.Exec(`UPDATE usuarios SET habilitacao = 'veterinario' WHERE id = ?`, e.seed.Usuarios["joao.produtor@egranja.dev"]).Error)
+	require.NoError(t, e.db.Exec(`UPDATE usuarios SET habilitacao = 'veterinario' WHERE id = ?`, e.seed.Usuarios["joao.produtor@granjex.dev"]).Error)
 	r = e.do("POST", url, atorA, map[string]interface{}{"confirmado": true})
 	require.Equal(t, http.StatusOK, r.Code, string(r.Body))
 	papeis := map[string]bool{}
@@ -279,7 +279,7 @@ func TestIACampo_CamaRotulagemConcordanciaEAlerta(t *testing.T) {
 	require.Len(t, al, 1)
 	assert.Equal(t, iacampo.AlertaCamaUmida, al[0].(map[string]interface{})["tipo"])
 	var n int64
-	e.db.Model(&model.Notificacao{}).Where("usuario_id = ? AND titulo LIKE ?", e.seed.Usuarios["joao.produtor@egranja.dev"], "Cama%").Count(&n)
+	e.db.Model(&model.Notificacao{}).Where("usuario_id = ? AND titulo LIKE ?", e.seed.Usuarios["joao.produtor@granjex.dev"], "Cama%").Count(&n)
 	assert.EqualValues(t, 1, n)
 }
 
@@ -378,7 +378,7 @@ func TestIACampo_SomTendenciaAlertaContextoEVoz(t *testing.T) {
 	assert.Equal(t, "MEDIA", alerta["prioridade"], "Beta: nunca critica so pelo som")
 	assert.Contains(t, alerta["mensagem"], "Não é diagnóstico")
 	var n int64
-	e.db.Model(&model.Notificacao{}).Where("usuario_id = ? AND titulo LIKE ?", e.seed.Usuarios["joao.produtor@egranja.dev"], "Som do galp%").Count(&n)
+	e.db.Model(&model.Notificacao{}).Where("usuario_id = ? AND titulo LIKE ?", e.seed.Usuarios["joao.produtor@granjex.dev"], "Som do galp%").Count(&n)
 	assert.EqualValues(t, 1, n)
 
 	// Nova leitura alta na mesma janela: sem alerta duplicado. Com voz: audio apagado.

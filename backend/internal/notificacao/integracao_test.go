@@ -91,7 +91,7 @@ func TestSMTP_EnviaParaMailpit(t *testing.T) {
 	}
 	port, _ := strconv.Atoi(os.Getenv("SMTP_TEST_PORT"))
 	m := notificacao.NewSMTPMailer(notificacao.SMTPConfig{Host: host, Port: port, From: "noreply@egranja.local"})
-	para := "teste+" + uuid.NewString()[:8] + "@egranja.dev"
+	para := "teste+" + uuid.NewString()[:8] + "@granjex.dev"
 	assunto, corpo := notificacao.TextoRedefinicaoSenha("http://localhost:18000", "codigo-123")
 	require.NoError(t, m.EnviarEmail(context.Background(), para, assunto, corpo))
 
@@ -107,5 +107,5 @@ func TestSMTP_EnviaParaMailpit(t *testing.T) {
 	}
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&r))
 	require.Len(t, r.Messages, 1)
-	assert.Equal(t, "[eGranja] Redefinicao de senha", r.Messages[0].Subject)
+	assert.Equal(t, "[Granjex] Redefinição de senha", r.Messages[0].Subject)
 }

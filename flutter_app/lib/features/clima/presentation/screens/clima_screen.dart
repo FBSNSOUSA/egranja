@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:egranja_flutter/core/theme/app_colors.dart';
+import 'package:egranja_flutter/core/utils/number_utils.dart';
 import 'package:egranja_flutter/core/widgets/empty_state.dart';
 import 'package:egranja_flutter/core/widgets/error_widget.dart';
 import 'package:egranja_flutter/features/clima/domain/entities/previsao.dart';
@@ -137,7 +138,7 @@ class _ClimaScreenState extends ConsumerState<ClimaScreen> {
           return DropdownMenu<String>(
             initialSelection: currentValue,
             expandedInsets: EdgeInsets.zero,
-            label: const Text('Galpao'),
+            label: const Text('Galpão'),
             inputDecorationTheme: const InputDecorationTheme(
               border: OutlineInputBorder(),
               contentPadding:
@@ -155,7 +156,7 @@ class _ClimaScreenState extends ConsumerState<ClimaScreen> {
         },
         loading: () => const LinearProgressIndicator(),
         error: (e, _) => Text(
-          'Erro ao carregar galpoes',
+          'Erro ao carregar galpões',
           style: theme.textTheme.bodyMedium?.copyWith(
             color: AppColors.danger,
           ),
@@ -170,9 +171,9 @@ class _ClimaScreenState extends ConsumerState<ClimaScreen> {
     if (_selectedGalpaoId == null || _selectedGalpaoId!.isEmpty) {
       return const EmptyState(
         icon: Icons.cloud_off,
-        titulo: 'Selecione um galpao',
+        titulo: 'Selecione um galpão',
         descricao:
-            'Escolha um galpao para ver a previsao do tempo da regiao.',
+            'Escolha um galpão para ver a previsão do tempo da região.',
       );
     }
 
@@ -199,8 +200,8 @@ class _ClimaScreenState extends ConsumerState<ClimaScreen> {
             icon: Icons.cloud_off,
             titulo: 'Sem dados climaticos',
             descricao:
-                'Nao foi possivel obter dados de previsao do tempo '
-                'para este galpao.',
+                'Não foi possível obter dados de previsão do tempo '
+                'para este galpão.',
           ),
         ],
       );
@@ -269,7 +270,7 @@ class _ClimaScreenState extends ConsumerState<ClimaScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '${atual.temperatura.toStringAsFixed(0)}\u00B0C',
+                    '${NumberUtils.formatDecimal(atual.temperatura, 0)}\u00B0C',
                     style: const TextStyle(
                       fontSize: 48,
                       fontWeight: FontWeight.bold,
@@ -288,9 +289,9 @@ class _ClimaScreenState extends ConsumerState<ClimaScreen> {
 
           const SizedBox(height: 4),
 
-          // Sensacao termica
+          // Sensação térmica
           Text(
-            'Sensacao termica: ${atual.sensacaoTermica.toStringAsFixed(0)}\u00B0C',
+            'Sensação térmica: ${NumberUtils.formatDecimal(atual.sensacaoTermica, 0)}\u00B0C',
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -307,20 +308,20 @@ class _ClimaScreenState extends ConsumerState<ClimaScreen> {
               _buildDetailColumn(
                 icon: Icons.water_drop,
                 label: 'Umidade',
-                value: '${atual.umidade.toStringAsFixed(0)}%',
+                value: '${NumberUtils.formatDecimal(atual.umidade, 0)}%',
                 theme: theme,
               ),
               _buildDetailColumn(
                 icon: Icons.air,
                 label: 'Vento',
                 value:
-                    '${atual.ventoVelocidade.toStringAsFixed(0)} km/h ${atual.ventoDirecaoTexto}',
+                    '${NumberUtils.formatDecimal(atual.ventoVelocidade, 0)} km/h ${atual.ventoDirecaoTexto}',
                 theme: theme,
               ),
               _buildDetailColumn(
                 icon: Icons.grain,
-                label: 'Precipitacao',
-                value: '${atual.precipitacao.toStringAsFixed(1)} mm',
+                label: 'Precipitação',
+                value: '${NumberUtils.formatDecimal(atual.precipitacao, 1)} mm',
                 theme: theme,
               ),
             ],
@@ -432,7 +433,7 @@ class _ClimaScreenState extends ConsumerState<ClimaScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
           child: Text(
-            'Proximos 7 dias',
+            'Próximos 7 dias',
             style: theme.textTheme.titleSmall?.copyWith(
               fontWeight: FontWeight.bold,
             ),
@@ -494,13 +495,13 @@ class _ClimaScreenState extends ConsumerState<ClimaScreen> {
 
               // Temperaturas max / min
               Text(
-                '${dia.tempMax.toStringAsFixed(0)}\u00B0',
+                '${NumberUtils.formatDecimal(dia.tempMax, 0)}\u00B0',
                 style: theme.textTheme.bodyMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
               ),
               Text(
-                '${dia.tempMin.toStringAsFixed(0)}\u00B0',
+                '${NumberUtils.formatDecimal(dia.tempMin, 0)}\u00B0',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: AppColors.secondary,
                 ),
@@ -674,7 +675,7 @@ class _ClimaScreenState extends ConsumerState<ClimaScreen> {
                                 ? horas[idx].hora
                                 : '';
                         return LineTooltipItem(
-                          '$hora\n${spot.y.toStringAsFixed(1)}\u00B0C',
+                          '$hora\n${NumberUtils.formatDecimal(spot.y, 1)}\u00B0C',
                           const TextStyle(
                             color: AppColors.danger,
                             fontWeight: FontWeight.w600,
@@ -708,7 +709,7 @@ class _ClimaScreenState extends ConsumerState<ClimaScreen> {
         ? null
         : "${hora.hour.toString().padLeft(2, '0')}:${hora.minute.toString().padLeft(2, '0')}";
     final texto = previsao.stale
-        ? 'Dados de ${hhmm ?? 'horario desconhecido'} (desatualizados) - Open-Meteo'
+        ? 'Dados de ${hhmm ?? 'horário desconhecido'} (desatualizados) - Open-Meteo'
         : 'Dados de Open-Meteo${hhmm != null ? ' atualizados as $hhmm' : ''}';
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),

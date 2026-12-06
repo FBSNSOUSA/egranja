@@ -32,7 +32,7 @@ test.describe('IA com o provedor mock', () => {
   test('assistente: pergunta sobre o lote e recebe resposta do registro de provedores', async ({ entrar }) => {
     const { app } = await entrar('produtorA');
     await app.abrir('/ia/assistente', /Selecione um lote/);
-    await app.escolher('Lote', /Aviario 1/);
+    await app.escolher('Lote', /Avi[aá]rio 1/);
     const pergunta = 'Como está a conversão alimentar do meu lote?';
     const caixa = app.page.locator('textarea').first();
     await caixa.dispatchEvent('click'); await caixa.focus();
@@ -48,7 +48,7 @@ test.describe('IA com o provedor mock', () => {
   test('análise com IA: explicar o lote (predição de peso, anomalias)', async ({ entrar }) => {
     const { app } = await entrar('produtorA');
     await app.abrir('/ia/analise', /Selecione um lote/);
-    await app.escolher('Lote', /Aviario 1/);
+    await app.escolher('Lote', /Avi[aá]rio 1/);
     await app.page.waitForTimeout(3500);
     await app.foto('analise-lote');
     if (await app.temControle(/Explicar/)) {

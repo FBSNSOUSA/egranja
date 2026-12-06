@@ -97,7 +97,7 @@ class IAAnaliseNotifier extends StateNotifier<IAAnaliseState> {
       if (!mounted) return;
       state = state.copyWith(
         isLoading: false,
-        errorMessage: 'Sem conexao. Tente novamente.',
+        errorMessage: 'Sem conexão. Tente novamente.',
       );
     } catch (e) {
       debugPrint('[IAAnaliseNotifier] Erro ao carregar analise: $e');
@@ -132,7 +132,7 @@ class IAAnaliseNotifier extends StateNotifier<IAAnaliseState> {
       if (!mounted) return;
       state = state.copyWith(
         isGerando: false,
-        errorMessage: 'Sem conexao. Tente novamente.',
+        errorMessage: 'Sem conexão. Tente novamente.',
       );
     } on ServerException catch (e) {
       // IA_LIMITE_DIARIO, IA_INDISPONIVEL, CONSENTIMENTO_NECESSARIO (pt-BR).
@@ -143,7 +143,7 @@ class IAAnaliseNotifier extends StateNotifier<IAAnaliseState> {
       if (!mounted) return;
       state = state.copyWith(
         isGerando: false,
-        errorMessage: 'Erro ao gerar analise. Tente novamente.',
+        errorMessage: 'Erro ao gerar análise. Tente novamente.',
       );
     }
   }

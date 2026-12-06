@@ -92,14 +92,14 @@ class IAAssistenteNotifier extends StateNotifier<IAAssistenteState> {
       if (!mounted) return;
       state = state.copyWith(
         isCarregandoHistorico: false,
-        errorMessage: 'Sem conexao. Tente novamente.',
+        errorMessage: 'Sem conexão. Tente novamente.',
       );
     } catch (e) {
       debugPrint('[IAAssistenteNotifier] Erro ao carregar historico: $e');
       if (!mounted) return;
       state = state.copyWith(
         isCarregandoHistorico: false,
-        errorMessage: 'Erro ao carregar historico.',
+        errorMessage: 'Erro ao carregar histórico.',
       );
     }
   }
@@ -159,14 +159,14 @@ class IAAssistenteNotifier extends StateNotifier<IAAssistenteState> {
       final errorMsg = IAMensagem(
         id: 'error_${DateTime.now().millisecondsSinceEpoch}',
         remetente: 'ia',
-        texto: 'Sem conexao com a internet. Tente novamente quando estiver online.',
+        texto: 'Sem conexão com a internet. Tente novamente quando estiver online.',
         timestamp: DateTime.now(),
       );
 
       state = state.copyWith(
         mensagens: [...state.mensagens, errorMsg],
         isEnviando: false,
-        errorMessage: 'Sem conexao. Tente novamente.',
+        errorMessage: 'Sem conexão. Tente novamente.',
       );
     } on ServerException catch (e) {
       // Limite diário, IA indisponível, consentimento: a mensagem vem do

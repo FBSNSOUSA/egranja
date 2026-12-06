@@ -14,7 +14,7 @@ Gerada por `e2e/tests/10-matriz-perfis.spec.ts`. Esperado conforme `internal/aut
 | operador | 120 | 117 | 3 |
 | admin | 120 | 120 | 0 |
 
-## produtorA (joao.produtor@egranja.dev)
+## produtorA (joao.produtor@granjex.dev)
 
 | Rota | Modo | Esperado | Obtido | OK | Detalhe |
 |---|---|---|---|---|---|
@@ -139,7 +139,7 @@ Gerada por `e2e/tests/10-matriz-perfis.spec.ts`. Esperado conforme `internal/aut
 | `menu: Configuracoes` | nav | abre | abre+escrita | sim | #/configuracoes |
 | `menu: Privacidade` | nav | abre | abre | sim | #/privacidade |
 
-## produtorB (maria.produtora@egranja.dev)
+## produtorB (maria.produtora@granjex.dev)
 
 | Rota | Modo | Esperado | Obtido | OK | Detalhe |
 |---|---|---|---|---|---|
@@ -264,7 +264,7 @@ Gerada por `e2e/tests/10-matriz-perfis.spec.ts`. Esperado conforme `internal/aut
 | `menu: Configuracoes` | nav | abre | abre+escrita | sim | #/configuracoes |
 | `menu: Privacidade` | nav | abre | abre | sim | #/privacidade |
 
-## tecnico (carlos.tecnico@egranja.dev)
+## tecnico (carlos.tecnico@granjex.dev)
 
 | Rota | Modo | Esperado | Obtido | OK | Detalhe |
 |---|---|---|---|---|---|
@@ -389,7 +389,7 @@ Gerada por `e2e/tests/10-matriz-perfis.spec.ts`. Esperado conforme `internal/aut
 | `menu: Configuracoes` | nav | abre | abre+escrita | sim | #/configuracoes |
 | `menu: Privacidade` | nav | abre | abre | sim | #/privacidade |
 
-## veterinaria (vera.veterinaria@egranja.dev)
+## veterinaria (vera.veterinaria@granjex.dev)
 
 | Rota | Modo | Esperado | Obtido | OK | Detalhe |
 |---|---|---|---|---|---|
@@ -514,7 +514,7 @@ Gerada por `e2e/tests/10-matriz-perfis.spec.ts`. Esperado conforme `internal/aut
 | `menu: Configuracoes` | nav | abre | abre+escrita | sim | #/configuracoes |
 | `menu: Privacidade` | nav | abre | abre | sim | #/privacidade |
 
-## visualizadora (ana.visualizadora@egranja.dev)
+## visualizadora (ana.visualizadora@granjex.dev)
 
 | Rota | Modo | Esperado | Obtido | OK | Detalhe |
 |---|---|---|---|---|---|
@@ -639,7 +639,7 @@ Gerada por `e2e/tests/10-matriz-perfis.spec.ts`. Esperado conforme `internal/aut
 | `menu: Configuracoes` | nav | abre | abre+escrita | sim | #/configuracoes |
 | `menu: Privacidade` | nav | abre | abre | sim | #/privacidade |
 
-## operador (pedro.operador@egranja.dev)
+## operador (pedro.operador@granjex.dev)
 
 | Rota | Modo | Esperado | Obtido | OK | Detalhe |
 |---|---|---|---|---|---|
@@ -764,7 +764,7 @@ Gerada por `e2e/tests/10-matriz-perfis.spec.ts`. Esperado conforme `internal/aut
 | `menu: Configuracoes` | nav | abre | abre+escrita | sim | #/configuracoes |
 | `menu: Privacidade` | nav | abre | abre | sim | #/privacidade |
 
-## admin (admin@egranja.dev)
+## admin (admin@granjex.dev)
 
 | Rota | Modo | Esperado | Obtido | OK | Detalhe |
 |---|---|---|---|---|---|

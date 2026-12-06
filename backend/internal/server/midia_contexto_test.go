@@ -51,7 +51,7 @@ func TestMidia_FotoDePerfil(t *testing.T) {
 	e := newP2C(t)
 	r := e.uploadAlvo(atorA, "", "", "perfil")
 	id := e.midiaID(r)
-	assert.Contains(t, r.data(t)["url"], "/usuarios/"+s(e.seed.Usuarios["joao.produtor@egranja.dev"])+"/perfil/")
+	assert.Contains(t, r.data(t)["url"], "/usuarios/"+s(e.seed.Usuarios["joao.produtor@granjex.dev"])+"/perfil/")
 
 	assert.Equal(t, http.StatusNotFound, e.do("GET", "/api/v1/midias/"+id, atorB, nil).Code)
 	assert.Equal(t, http.StatusUnprocessableEntity, e.do("PUT", "/api/v1/auth/profile/foto", atorB, map[string]interface{}{"midia_id": id}).Code,

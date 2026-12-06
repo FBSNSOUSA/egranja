@@ -59,7 +59,7 @@ func (h *BenchmarkHandler) Get(c *gin.Context) {
 	curva := benchmark.GetCurva(c.Param("linhagem"), c.Query("sexo"))
 	if curva == nil {
 		dto.RespondErrorDetails(c, http.StatusNotFound, dto.CodeNotFound,
-			"Linhagem sem curva de referencia. Disponiveis: "+strings.Join(benchmark.ListLinhagens(), ", "),
+			"Linhagem sem curva de referência. Disponíveis: "+strings.Join(benchmark.ListLinhagens(), ", "),
 			map[string]interface{}{"linhagens": benchmark.ListLinhagens()})
 		return
 	}

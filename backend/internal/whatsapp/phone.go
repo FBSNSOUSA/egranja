@@ -1,4 +1,4 @@
-// Package whatsapp concentra o WhatsApp do eGranja (D43): normalizacao de
+// Package whatsapp concentra o WhatsApp do Granjex (D43): normalizacao de
 // numeros (E.164), templates pt_BR do relatorio, cliente da Cloud API
 // oficial da Meta (desligado por padrao), classificacao dos codigos de erro
 // da Graph API e validacao/parse do webhook.

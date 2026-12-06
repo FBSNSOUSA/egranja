@@ -1,4 +1,4 @@
-# Sync offline-first do eGranja
+# Sync offline-first do Granjex
 
 Este documento descreve o protocolo de sincronização entre o app Flutter e o backend Go (pacote P2-B, decisões D30–D33) e o passo a passo para tornar uma entidade nova sincronizável. Está escrito para quem vai mexer no sync, como o P3-D.
 

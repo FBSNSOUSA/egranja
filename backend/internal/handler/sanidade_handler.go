@@ -61,7 +61,7 @@ func (h *SanidadeHandler) internalError(c *gin.Context, msg string, err error) {
 func parseData(c *gin.Context, valor, campo string) (time.Time, bool) {
 	t, err := time.Parse("2006-01-02", valor)
 	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, campo+" invalida. Use o formato AAAA-MM-DD.")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, campo+" inválida. Use o formato AAAA-MM-DD.")
 		return time.Time{}, false
 	}
 	return t, true
@@ -205,7 +205,7 @@ func (h *SanidadeHandler) CreateMedicamento(c *gin.Context) {
 			return
 		}
 		if fim.Before(inicio) {
-			dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "A data de fim nao pode ser anterior a de inicio.")
+			dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "A data de fim não pode ser anterior a de início.")
 			return
 		}
 		m.DataFim = &fim
@@ -302,7 +302,7 @@ func (h *SanidadeHandler) CreateVisitante(c *gin.Context) {
 	if perr != nil {
 		if entrada, perr = time.Parse(time.RFC3339, req.DataEntrada); perr != nil {
 			if entrada, perr = time.Parse("2006-01-02", req.DataEntrada); perr != nil {
-				dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Data de entrada invalida.")
+				dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Data de entrada inválida.")
 				return
 			}
 		}
@@ -351,18 +351,18 @@ func (h *SanidadeHandler) RegistrarSaidaVisitante(c *gin.Context) {
 	}
 	vid, perr := uuid.Parse(c.Param("vid"))
 	if perr != nil {
-		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "ID do visitante invalido.")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "ID do visitante inválido.")
 		return
 	}
 	if err := h.visitanteRepo.RegistrarSaida(vid, granja.ID); err != nil {
 		if errors.Is(err, repository.ErrVisitanteNotFound) {
-			dto.RespondNotFound(c, "Visitante nao encontrado.")
+			dto.RespondNotFound(c, "Visitante não encontrado.")
 			return
 		}
 		h.internalError(c, "Erro ao registrar saida", err)
 		return
 	}
-	dto.RespondSuccess(c, http.StatusOK, map[string]string{"message": "Saida registrada."})
+	dto.RespondSuccess(c, http.StatusOK, map[string]string{"message": "Saída registrada."})
 }
 
 // ── Trilha de auditoria (D17) ────────────────────────────────────────────
@@ -497,7 +497,7 @@ func (h *SanidadeHandler) EmitirGTA(c *gin.Context) {
 	switch {
 	case errors.As(err, &carencia):
 		dto.RespondErrorDetails(c, http.StatusConflict, "LOTE_EM_CARENCIA",
-			"O lote tem medicamento em carencia na data de abate. Informe uma justificativa para emitir mesmo assim.",
+			"O lote tem medicamento em carência na data de abate. Informe uma justificativa para emitir mesmo assim.",
 			map[string]interface{}{"medicamentos": carencia.Medicamentos})
 	case errors.Is(err, sanidade.ErrQuantidadeExcede):
 		dto.RespondError(c, http.StatusUnprocessableEntity, dto.CodeValidation, "A quantidade supera as aves vivas do lote.",
@@ -524,12 +524,12 @@ func (h *SanidadeHandler) GetGTAPDF(c *gin.Context) {
 	}
 	gid, perr := uuid.Parse(c.Param("gid"))
 	if perr != nil {
-		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "ID da GTA invalido.")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "ID da GTA inválido.")
 		return
 	}
 	g, err := h.san.BuscarGTA(c.Request.Context(), lote.ID, gid)
 	if errors.Is(err, sanidade.ErrNaoEncontrado) {
-		dto.RespondNotFound(c, "GTA nao encontrada.")
+		dto.RespondNotFound(c, "GTA não encontrada.")
 		return
 	}
 	if err != nil {
@@ -614,8 +614,8 @@ func (h *SanidadeHandler) CreateBiosseguranca(c *gin.Context) {
 	if h.midias != nil && len(fotos) > 0 {
 		err := h.midias.Validar(c.Request.Context(), fotos, service.AlvoMidia{GranjaID: &granja.ID}, uid, service.ContextoBiosseguranca)
 		if errors.Is(err, service.ErrMidiaReferencia) {
-			dto.RespondError(c, http.StatusUnprocessableEntity, dto.CodeValidation, "Foto invalida: envie a foto com contexto biosseguranca nesta granja.",
-				dto.ErrorDetail{Field: "itens.midia_ids", Message: "midia invalida"})
+			dto.RespondError(c, http.StatusUnprocessableEntity, dto.CodeValidation, "Foto inválida: envie a foto com contexto biossegurança nesta granja.",
+				dto.ErrorDetail{Field: "itens.midia_ids", Message: "mídia inválida"})
 			return
 		}
 		if err != nil {
@@ -705,12 +705,12 @@ func (h *SanidadeHandler) CancelVacinaProgramada(c *gin.Context) {
 	}
 	vid, perr := uuid.Parse(c.Param("vid"))
 	if perr != nil {
-		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "ID invalido.")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "ID inválido.")
 		return
 	}
 	switch err := h.san.CancelarProgramada(c.Request.Context(), lote.ID, vid); {
 	case errors.Is(err, sanidade.ErrNaoEncontrado):
-		dto.RespondNotFound(c, "Vacina programada nao encontrada ou ja concluida.")
+		dto.RespondNotFound(c, "Vacina programada não encontrada ou já concluída.")
 	case err != nil:
 		h.internalError(c, "Erro ao cancelar a vacina programada", err)
 	default:

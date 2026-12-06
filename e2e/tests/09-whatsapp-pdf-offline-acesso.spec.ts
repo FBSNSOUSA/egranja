@@ -26,11 +26,11 @@ test.describe('WhatsApp (deep link) e relatório PDF', () => {
 
   test('relatório de fechamento gera PDF de verdade', async ({ page, entrar, seed }) => {
     const { app, api } = await entrar('produtorA');
-    await app.abrir('/relatorios', /Tipos de Relatorio/);
+    await app.abrir('/relatorios', /Tipos de Relat[oó]rio/);
     await app.foto('relatorios-lista');
     const [dl] = await Promise.all([
       page.waitForEvent('download', { timeout: 30_000 }).catch(() => null),
-      app.tocar(/Relatorio de Fechamento/, { esperar: 5000 }),
+      app.tocar(/Relat[oó]rio de Fechamento/, { esperar: 5000 }),
     ]);
     await app.foto('fechamento-gerado');
     await app.naoVer(/Erro ao gerar|Algo deu errado/);
@@ -113,8 +113,10 @@ test.describe('Tentativas de acesso indevido', () => {
 
   test('visualizadora lê, mas não consegue gravar (tela e API)', async ({ entrar, seed }) => {
     const { app, api: v } = await entrar('visualizadora');
-    await app.abrir(`/lotes/${seed.loteAtivoA.id}`, /Dias de Vida/);
+    await app.abrir(`/lotes/${seed.loteAtivoA.id}`, /dias de vida/i);
     await app.foto('visualizadora-le-o-lote');
+    // somente leitura: o resumo não oferece o registro do dia
+    expect(await app.temControle(/^Registrar /), 'sem botões de registro no detalhe').toBe(false);
     const antes = ((await seed.a.get(`/lotes/${seed.loteAtivoA.id}/mortalidades`)).data as any[]).length;
     // a tela nao oferece o formulario: mostra "somente leitura" em vez de um botao que o servidor recusaria
     await app.abrir(`/lotes/${seed.loteAtivoA.id}/mortalidade`, /Somente leitura/);
@@ -155,7 +157,7 @@ test.describe('Perfis na interface', () => {
     const { app } = await entrar('veterinaria');
     await app.abrir('/', /Dra\./);
     await app.foto('veterinaria-inicio');
-    await app.abrir('/produtores', /Joao|Produtor/);
+    await app.abrir('/produtores', /Jo[aã]o|Produtor/);
     await app.foto('veterinaria-produtores');
   });
 
@@ -164,7 +166,7 @@ test.describe('Perfis na interface', () => {
     await app.abrir('/', /Carlos/);
     await app.tocar('Abrir menu de navegação', { esperar: 1200 });
     await app.ver(/painel tecnico/i);
-    expect(await app.temControle('Novo Lote')).toBeFalsy();
+    expect(await app.temControle(/Novo lote/i)).toBeFalsy();
     await app.foto('menu-tecnico');
   });
 });

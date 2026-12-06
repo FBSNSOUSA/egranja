@@ -7,6 +7,7 @@ import 'package:egranja_flutter/core/di/providers.dart';
 import 'package:egranja_flutter/core/error/exceptions.dart';
 import 'package:egranja_flutter/core/theme/app_colors.dart';
 import 'package:egranja_flutter/core/utils/media_upload_helper.dart';
+import 'package:egranja_flutter/core/utils/number_utils.dart';
 import 'package:egranja_flutter/core/widgets/error_widget.dart';
 
 import '../../domain/entities/sanidade_models.dart';
@@ -71,7 +72,7 @@ class _BiosseguridadeConteudoState extends ConsumerState<BiosseguridadeConteudo>
           _respostas.clear();
           _fotos.clear();
         });
-        _snack('Checklist registrado. Score: ${r.score.toStringAsFixed(0)}%');
+        _snack('Checklist registrado. Score: ${NumberUtils.formatDecimal(r.score, 0)}%');
       }
     } catch (e) {
       if (mounted) _snack(_erro(e));
@@ -121,7 +122,7 @@ class _BiosseguridadeConteudoState extends ConsumerState<BiosseguridadeConteudo>
                 style: theme.textTheme.titleMedium
                     ?.copyWith(fontWeight: FontWeight.bold)),
             const SizedBox(height: 4),
-            Text('Marque o que esta em conformidade hoje.',
+            Text('Marque o que está em conformidade hoje.',
                 style: theme.textTheme.bodySmall
                     ?.copyWith(color: AppColors.textSecondary)),
             for (final i in lista)
@@ -160,7 +161,7 @@ class _BiosseguridadeConteudoState extends ConsumerState<BiosseguridadeConteudo>
               ),
             ),
             const SizedBox(height: 24),
-            Text('Historico',
+            Text('Histórico',
                 style: theme.textTheme.titleMedium
                     ?.copyWith(fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
@@ -177,7 +178,7 @@ class _BiosseguridadeConteudoState extends ConsumerState<BiosseguridadeConteudo>
                             title: Text(
                                 c.data == null ? '-' : DateFormat('dd/MM/yyyy').format(c.data!)),
                             subtitle: Text('${c.conformes} de ${c.total} itens em conformidade'),
-                            trailing: Text('${c.score.toStringAsFixed(0)}%',
+                            trailing: Text('${NumberUtils.formatDecimal(c.score, 0)}%',
                                 key: Key('bio_score_${c.id}'),
                                 style: theme.textTheme.titleMedium
                                     ?.copyWith(fontWeight: FontWeight.bold)),

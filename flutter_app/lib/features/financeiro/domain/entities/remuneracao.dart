@@ -47,7 +47,7 @@ class Remuneracao {
 
   /// Label legivel para o tipo de remuneracao.
   static String tipoLabel(String? tipo) {
-    if (tipo == null) return 'Nao informado';
+    if (tipo == null) return 'Não informado';
     const labels = {
       'por_kg': 'Por kg',
       'por_ave': 'Por ave',

@@ -81,13 +81,13 @@ func (a *API) responderErro(c *gin.Context, err error) {
 		return
 	}
 	a.Log.Error("erro no modulo operacional", slog.String("rota", c.FullPath()), slog.Any("error", err))
-	dto.RespondInternalError(c, "Erro interno ao processar a solicitacao.")
+	dto.RespondInternalError(c, "Erro interno ao processar a solicitação.")
 }
 
 // bind le o JSON e valida as tags `validate`. Em falha responde 400/422 e devolve false.
 func bind(c *gin.Context, dst interface{}) bool {
 	if err := c.ShouldBindJSON(dst); err != nil {
-		dto.RespondErrorDetails(c, http.StatusBadRequest, dto.CodeBadRequest, "Corpo da requisicao invalido.", nil)
+		dto.RespondErrorDetails(c, http.StatusBadRequest, dto.CodeBadRequest, "Corpo da requisição inválido.", nil)
 		return false
 	}
 	if err := validate.Struct(dst); err != nil {
@@ -98,7 +98,7 @@ func bind(c *gin.Context, dst interface{}) bool {
 				details[fe.Field()] = fe.Tag()
 			}
 		}
-		dto.RespondErrorDetails(c, http.StatusUnprocessableEntity, dto.CodeValidation, "Dados invalidos.", details)
+		dto.RespondErrorDetails(c, http.StatusUnprocessableEntity, dto.CodeValidation, "Dados inválidos.", details)
 		return false
 	}
 	return true

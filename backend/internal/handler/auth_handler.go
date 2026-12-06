@@ -56,7 +56,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 	if err != nil {
 		switch {
 		case errors.Is(err, service.ErrInvalidCredentials):
-			dto.RespondError(c, http.StatusUnauthorized, "INVALID_CREDENTIALS", "Usuario ou senha incorretos.")
+			dto.RespondError(c, http.StatusUnauthorized, "INVALID_CREDENTIALS", "Usuário ou senha incorretos.")
 		case errors.Is(err, service.ErrAccountLocked):
 			dto.RespondError(c, http.StatusTooManyRequests, "ACCOUNT_LOCKED", "Muitas tentativas. Tente novamente mais tarde.")
 		default:
@@ -82,13 +82,13 @@ func (h *AuthHandler) Refresh(c *gin.Context) {
 	// Corpo ausente ou sem refresh_token = sessao invalida (401), como o cliente espera.
 	var req dto.RefreshRequest
 	if err := c.ShouldBindJSON(&req); err != nil || req.RefreshToken == "" {
-		dto.RespondError(c, http.StatusUnauthorized, "INVALID_REFRESH_TOKEN", "Refresh token invalido ou expirado. Faca login novamente.")
+		dto.RespondError(c, http.StatusUnauthorized, "INVALID_REFRESH_TOKEN", "Refresh token inválido ou expirado. Faça login novamente.")
 		return
 	}
 	result, err := h.authService.RefreshToken(c.Request.Context(), req, sessionMeta(c))
 	if err != nil {
 		if errors.Is(err, service.ErrInvalidRefreshToken) {
-			dto.RespondError(c, http.StatusUnauthorized, "INVALID_REFRESH_TOKEN", "Refresh token invalido ou expirado. Faca login novamente.")
+			dto.RespondError(c, http.StatusUnauthorized, "INVALID_REFRESH_TOKEN", "Refresh token inválido ou expirado. Faça login novamente.")
 			return
 		}
 		h.logger.Error("erro ao renovar sessao", slog.Any("error", err))
@@ -110,19 +110,19 @@ func (h *AuthHandler) Refresh(c *gin.Context) {
 func (h *AuthHandler) Logout(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 	var req dto.LogoutRequest
 	if c.Request.ContentLength != 0 {
 		if err := c.ShouldBindJSON(&req); err != nil {
-			dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Corpo da requisicao invalido.")
+			dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Corpo da requisição inválido.")
 			return
 		}
 	}
 	if err := h.authService.Logout(c.Request.Context(), userID, req.RefreshToken, req.Todas); err != nil {
 		h.logger.Error("erro no logout", slog.Any("error", err))
-		dto.RespondInternalError(c, "Erro interno ao encerrar sessao.")
+		dto.RespondInternalError(c, "Erro interno ao encerrar sessão.")
 		return
 	}
 	c.Status(http.StatusNoContent)
@@ -145,14 +145,14 @@ func (h *AuthHandler) Register(c *gin.Context) {
 	}
 	if req.AceitePrivacidadeVersao != privacidade.VersaoAviso {
 		dto.RespondError(c, http.StatusUnprocessableEntity, "AVISO_PRIVACIDADE_NAO_ACEITO",
-			"E preciso ler e aceitar a versao vigente do aviso de privacidade para criar a conta.",
-			dto.ErrorDetail{Field: "aceite_privacidade_versao", Message: "Informe a versao vigente do aviso (GET /privacidade/aviso)."})
+			"E preciso ler e aceitar a versão vigente do aviso de privacidade para criar a conta.",
+			dto.ErrorDetail{Field: "aceite_privacidade_versao", Message: "Informe a versão vigente do aviso (GET /privacidade/aviso)."})
 		return
 	}
 	result, err := h.authService.Register(req)
 	if err != nil {
 		if errors.Is(err, service.ErrEmailAlreadyExists) {
-			dto.RespondError(c, http.StatusConflict, "EMAIL_EXISTS", "Este email ja esta cadastrado.")
+			dto.RespondError(c, http.StatusConflict, "EMAIL_EXISTS", "Este email já está cadastrado.")
 			return
 		}
 		h.logger.Error("erro no cadastro", slog.Any("error", err))
@@ -178,7 +178,7 @@ func (h *AuthHandler) ForgotPassword(c *gin.Context) {
 	result, token, err := h.authService.ForgotPassword(req)
 	if err != nil {
 		h.logger.Error("erro em esqueci-a-senha", slog.Any("error", err))
-		dto.RespondInternalError(c, "Erro interno ao processar solicitacao.")
+		dto.RespondInternalError(c, "Erro interno ao processar solicitação.")
 		return
 	}
 	// P2-C: e-mail de redefinicao por SMTP, assincrono (mesma latencia com ou
@@ -205,7 +205,7 @@ func (h *AuthHandler) ResetPassword(c *gin.Context) {
 	}
 	if err := h.authService.ResetPassword(c.Request.Context(), req.Token, req.NovaSenha); err != nil {
 		if errors.Is(err, service.ErrInvalidResetToken) {
-			dto.RespondError(c, http.StatusBadRequest, "INVALID_RESET_TOKEN", "Token de redefinicao invalido ou expirado.")
+			dto.RespondError(c, http.StatusBadRequest, "INVALID_RESET_TOKEN", "Token de redefinição inválido ou expirado.")
 			return
 		}
 		h.logger.Error("erro ao redefinir senha", slog.Any("error", err))
@@ -225,13 +225,13 @@ func (h *AuthHandler) ResetPassword(c *gin.Context) {
 func (h *AuthHandler) GetProfile(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 	result, err := h.authService.GetProfile(userID)
 	if err != nil {
 		if errors.Is(err, service.ErrUserNotFound) {
-			dto.RespondNotFound(c, "Usuario nao encontrado.")
+			dto.RespondNotFound(c, "Usuário não encontrado.")
 			return
 		}
 		h.logger.Error("erro ao obter perfil", slog.Any("error", err))
@@ -253,7 +253,7 @@ func (h *AuthHandler) GetProfile(c *gin.Context) {
 func (h *AuthHandler) UpdateProfile(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 	var req dto.UpdateProfileRequest
@@ -264,9 +264,9 @@ func (h *AuthHandler) UpdateProfile(c *gin.Context) {
 	if err != nil {
 		switch {
 		case errors.Is(err, service.ErrUserNotFound):
-			dto.RespondNotFound(c, "Usuario nao encontrado.")
+			dto.RespondNotFound(c, "Usuário não encontrado.")
 		case errors.Is(err, service.ErrEmailAlreadyExists):
-			dto.RespondError(c, http.StatusConflict, "EMAIL_EXISTS", "Este email ja esta cadastrado.")
+			dto.RespondError(c, http.StatusConflict, "EMAIL_EXISTS", "Este email já está cadastrado.")
 		default:
 			h.logger.Error("erro ao atualizar perfil", slog.Any("error", err))
 			dto.RespondInternalError(c, "Erro interno ao atualizar perfil.")
@@ -280,11 +280,11 @@ func (h *AuthHandler) UpdateProfile(c *gin.Context) {
 func translateValidationError(fe validator.FieldError) string {
 	switch fe.Tag() {
 	case "required":
-		return fe.Field() + " e obrigatorio."
+		return fe.Field() + " é obrigatório."
 	case "min":
-		return fe.Field() + " deve ter no minimo " + fe.Param() + " caracteres."
+		return fe.Field() + " deve ter no mínimo " + fe.Param() + " caracteres."
 	case "max":
-		return fe.Field() + " deve ter no maximo " + fe.Param() + " caracteres."
+		return fe.Field() + " deve ter no máximo " + fe.Param() + " caracteres."
 	case "gt":
 		return fe.Field() + " deve ser maior que " + fe.Param() + "."
 	case "gte":
@@ -292,8 +292,8 @@ func translateValidationError(fe validator.FieldError) string {
 	case "oneof":
 		return fe.Field() + " deve ser um dos valores: " + fe.Param() + "."
 	case "email":
-		return fe.Field() + " deve ser um email valido."
+		return fe.Field() + " deve ser um email válido."
 	default:
-		return fe.Field() + " invalido."
+		return fe.Field() + " inválido."
 	}
 }

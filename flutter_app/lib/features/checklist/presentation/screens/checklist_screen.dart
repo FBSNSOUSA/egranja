@@ -98,7 +98,7 @@ class _ChecklistScreenState extends ConsumerState<ChecklistScreen> {
           children: [
             ListTile(
               leading: const Icon(Icons.camera_alt),
-              title: const Text('Camera'),
+              title: const Text('Câmera'),
               onTap: () => Navigator.pop(ctx, ImageSource.camera),
             ),
             ListTile(
@@ -378,7 +378,7 @@ class _ChecklistScreenState extends ConsumerState<ChecklistScreen> {
                     setState(() => _expandedIndex = -1);
                   }
                 : null,
-            tooltip: 'Proximo dia',
+            tooltip: 'Próximo dia',
           ),
         ],
       ),
@@ -427,7 +427,7 @@ class _ChecklistScreenState extends ConsumerState<ChecklistScreen> {
             icon: Icons.check_box_outline_blank,
             titulo: 'Nenhum checklist',
             descricao:
-                'Nao ha checklist disponivel para esta data. '
+                'Não há checklist disponível para esta data. '
                 'Selecione outra data ou verifique o lote.',
           ),
         ],
@@ -575,7 +575,7 @@ class _ChecklistScreenState extends ConsumerState<ChecklistScreen> {
     );
     final galpaoNome = lote.isNotEmpty
         ? lote.first.galpaoNome
-        : 'Galpao';
+        : 'Galpão';
 
     final checklist = state.checklist!;
     final dataDisplay = _displayDateFormat.format(state.selectedDate);
@@ -603,7 +603,7 @@ class _ChecklistScreenState extends ConsumerState<ChecklistScreen> {
     if (!sent && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Nao foi possivel abrir o WhatsApp.'),
+          content: Text('Não foi possível abrir o WhatsApp.'),
           backgroundColor: AppColors.warning,
           behavior: SnackBarBehavior.floating,
         ),
@@ -800,7 +800,7 @@ class _ChecklistScreenState extends ConsumerState<ChecklistScreen> {
 
           // Observacao
           Text(
-            'Observacao',
+            'Observação',
             style: theme.textTheme.labelMedium?.copyWith(
               fontWeight: FontWeight.w600,
               color: AppColors.textSecondary,
@@ -814,7 +814,7 @@ class _ChecklistScreenState extends ConsumerState<ChecklistScreen> {
                   child: TextField(
                     controller: _obsController,
                     decoration: InputDecoration(
-                      hintText: 'Adicionar observacao...',
+                      hintText: 'Adicionar observação...',
                       isDense: true,
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 12,
@@ -834,7 +834,7 @@ class _ChecklistScreenState extends ConsumerState<ChecklistScreen> {
                 IconButton(
                   icon: const Icon(Icons.check, color: AppColors.success),
                   onPressed: () => _saveObservacao(index),
-                  tooltip: 'Salvar observacao',
+                  tooltip: 'Salvar observação',
                 ),
               ],
             )
@@ -845,7 +845,7 @@ class _ChecklistScreenState extends ConsumerState<ChecklistScreen> {
             )
           else
             Text(
-              'Nenhuma observacao.',
+              'Nenhuma observação.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: AppColors.gray400,
                 fontStyle: FontStyle.italic,

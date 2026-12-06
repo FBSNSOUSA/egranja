@@ -65,7 +65,7 @@ Future<bool> garantirConsentimentoAudioImagem(BuildContext context, WidgetRef re
       key: const Key('dialog_consentimento_audio_imagem'),
       title: const Text('Gravar áudio e imagem do galpão'),
       content: const Text(
-        'Para analisar a cama, o peso e o som do galpão, o eGranja grava fotos e áudio. '
+        'Para analisar a cama, o peso e o som do galpão, o Granjex grava fotos e áudio. '
         'Vozes humanas são detectadas e descartadas; os áudios ficam guardados por até 1 ano. '
         'Você pode revogar quando quiser em Privacidade.',
       ),

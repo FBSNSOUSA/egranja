@@ -1,0 +1,220 @@
+import 'package:flutter/material.dart';
+
+import 'package:egranja_flutter/core/theme/granjex_tokens.dart';
+import 'package:egranja_flutter/core/utils/number_utils.dart';
+import 'package:egranja_flutter/core/widgets/grade_responsiva.dart';
+import 'package:egranja_flutter/features/lote_detail/domain/entities/lote.dart';
+import 'package:egranja_flutter/features/lote_detail/domain/entities/indicadores.dart';
+
+String _dataBr(DateTime d) => '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+
+DateTime? _data(String? iso) => iso == null || iso.isEmpty ? null : DateTime.tryParse(iso);
+
+/// Sexo do lote no jeito que se fala no galpão.
+String sexoDoLote(String tipo) => switch (tipo.toLowerCase()) {
+  'femea' || 'fêmea' => 'Fêmea',
+  'macho' => 'Macho',
+  'misto' => 'Misto',
+  _ => tipo,
+};
+
+/// "em 12 dias", "hoje", "amanhã", "atrasada 2 dias".
+String prazoApanha(DateTime prevista, DateTime hoje) {
+  final d = DateTime(
+    prevista.year,
+    prevista.month,
+    prevista.day,
+  ).difference(DateTime(hoje.year, hoje.month, hoje.day)).inDays;
+  if (d == 0) return 'hoje';
+  if (d == 1) return 'amanhã';
+  if (d > 1) return 'em $d dias';
+  return d == -1 ? 'atrasada 1 dia' : 'atrasada ${-d} dias';
+}
+
+/// Cabeçalho do detalhe do lote: galpão, linhagem e sexo, idade, aves vivas,
+/// alojamento e previsão de apanha. Usa o que houver: com os indicadores do
+/// servidor ou só com o lote salvo no aparelho (sem sinal).
+class LoteDetalheCabecalho extends StatelessWidget {
+  const LoteDetalheCabecalho({super.key, this.lote, this.indicadores, this.hoje});
+
+  final Lote? lote;
+  final Indicadores? indicadores;
+
+  /// Data de referência (testes); padrão: agora.
+  final DateTime? hoje;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = lote;
+    final i = indicadores;
+    if (l == null && i == null) return const SizedBox.shrink();
+    final agora = hoje ?? DateTime.now();
+    final theme = Theme.of(context);
+
+    final alojamento = _data(l?.dataAlojamento);
+    final idade = i?.diasDeVida ?? l?.diasDeVida ?? (alojamento != null ? agora.difference(alojamento).inDays : null);
+    final alojadas = i?.avesAlojadas ?? l?.quantidade;
+    final vivas = i?.avesVivas ?? l?.avesVivas ?? (l != null ? l.quantidade - (l.mortalidadeTotal ?? 0) : null);
+    final apanha = _data(l?.dataPrevistaAbate);
+    final finalizado = l?.status == 'finalizado';
+
+    final detalhes = [
+      if (l?.linhagem != null && l!.linhagem!.isNotEmpty) l.linhagem!,
+      if (l != null && l.tipo.isNotEmpty) sexoDoLote(l.tipo),
+      if (alojamento != null) 'alojado em ${_dataBr(alojamento)}',
+    ].join(' · ');
+
+    final fatos = <Widget>[
+      if (idade != null) _Fato(valor: '$idade', rotulo: idade == 1 ? 'dia de vida' : 'dias de vida'),
+      if (vivas != null)
+        _Fato(
+          valor: NumberUtils.formatInt(vivas),
+          rotulo: 'aves vivas',
+          dica: alojadas != null ? 'de ${NumberUtils.formatInt(alojadas)} alojadas' : null,
+        ),
+      if (apanha != null && !finalizado)
+        _Fato(
+          valor: '${apanha.day.toString().padLeft(2, '0')}/${apanha.month.toString().padLeft(2, '0')}',
+          rotulo: 'apanha prevista',
+          dica: prazoApanha(apanha, agora),
+        ),
+    ];
+
+    final titulo = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            Flexible(
+              child: Semantics(
+                header: true,
+                child: Text(
+                  l?.galpaoNome ?? 'Lote',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.headlineSmall?.copyWith(color: GranjexCores.branco),
+                ),
+              ),
+            ),
+            const SizedBox(width: GranjexEspaco.sm),
+            if (l != null) _StatusLote(finalizado: finalizado),
+          ],
+        ),
+        if (detalhes.isNotEmpty) ...[
+          const SizedBox(height: 2),
+          Text(detalhes, style: theme.textTheme.bodyMedium?.copyWith(color: GranjexCores.branco)),
+        ],
+      ],
+    );
+
+    return Container(
+      key: const Key('lote_detalhe_cabecalho'),
+      width: double.infinity,
+      color: GranjexCores.verdeCampo,
+      padding: const EdgeInsets.fromLTRB(GranjexEspaco.lg, GranjexEspaco.sm, GranjexEspaco.lg, GranjexEspaco.md),
+      child: LarguraConteudo(
+        child: LayoutBuilder(
+          builder: (context, c) {
+            final largo = c.maxWidth >= 760;
+            final linhaFatos = Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [for (final f in fatos) largo ? SizedBox(width: 170, child: f) : Expanded(child: f)],
+            );
+            if (largo) {
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(child: titulo),
+                  linhaFatos,
+                ],
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                titulo,
+                if (fatos.isNotEmpty) ...[const SizedBox(height: GranjexEspaco.md), linhaFatos],
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _Fato extends StatelessWidget {
+  const _Fato({required this.valor, required this.rotulo, this.dica});
+
+  final String valor;
+  final String rotulo;
+  final String? dica;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final legenda = theme.textTheme.bodySmall?.copyWith(color: GranjexCores.branco);
+    return MergeSemantics(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              valor,
+              maxLines: 1,
+              style: const TextStyle(
+                fontFamily: GranjexFontes.titulo,
+                fontFamilyFallback: GranjexFontes.fallback,
+                fontSize: 28,
+                height: 1.1,
+                fontWeight: FontWeight.w700,
+                color: GranjexCores.branco,
+              ),
+            ),
+          ),
+          Text(rotulo, style: legenda?.copyWith(fontWeight: FontWeight.w600)),
+          if (dica != null) Text(dica!, style: legenda),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatusLote extends StatelessWidget {
+  const _StatusLote({required this.finalizado});
+
+  final bool finalizado;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: GranjexEspaco.sm, vertical: 2),
+      decoration: BoxDecoration(
+        color: finalizado ? GranjexCores.verdeMata : GranjexCores.verdeBroto,
+        borderRadius: BorderRadius.circular(GranjexEspaco.raioPequeno),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            finalizado ? Icons.flag_outlined : Icons.circle,
+            size: finalizado ? 16 : 10,
+            color: finalizado ? GranjexCores.branco : GranjexCores.verdeCampo,
+          ),
+          const SizedBox(width: GranjexEspaco.xs),
+          Text(
+            finalizado ? 'Finalizado' : 'Ativo',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: finalizado ? GranjexCores.branco : GranjexCores.verdeMata,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

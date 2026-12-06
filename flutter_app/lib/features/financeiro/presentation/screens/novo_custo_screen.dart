@@ -15,13 +15,13 @@ import '../providers/financeiro_provider.dart';
 /// Valores correspondem as categorias aceitas pelo backend:
 /// mao_de_obra, energia, aquecimento, cama, manutencao, depreciacao, agua, outros
 const _categoriasCusto = [
-  DropdownOption(value: 'mao_de_obra', label: 'Mao de obra'),
+  DropdownOption(value: 'mao_de_obra', label: 'Mão de obra'),
   DropdownOption(value: 'energia', label: 'Energia'),
   DropdownOption(value: 'aquecimento', label: 'Aquecimento'),
   DropdownOption(value: 'cama', label: 'Cama'),
-  DropdownOption(value: 'manutencao', label: 'Manutencao'),
-  DropdownOption(value: 'depreciacao', label: 'Depreciacao'),
-  DropdownOption(value: 'agua', label: 'Agua'),
+  DropdownOption(value: 'manutencao', label: 'Manutenção'),
+  DropdownOption(value: 'depreciacao', label: 'Depreciação'),
+  DropdownOption(value: 'agua', label: 'Água'),
   DropdownOption(value: 'outros', label: 'Outros'),
 ];
 
@@ -56,7 +56,7 @@ class _NovoCustoScreenState extends ConsumerState<NovoCustoScreen> {
   /// Converte string monetaria BR para numero.
   /// "12,5", "12.5" e "1.234,56" sao aceitos; "12.5" nao vira 125. [UX-001]
   double _parseValor(String text) {
-    return NumberUtils.parseDecimal(text.replaceAll('R\$', '')) ?? 0;
+    return NumberUtils.parseGrouped(text) ?? 0;
   }
 
   bool _validate() {
@@ -146,8 +146,8 @@ class _NovoCustoScreenState extends ConsumerState<NovoCustoScreen> {
 
           // Descricao (opcional)
           FormFieldWidget(
-            label: 'Descricao',
-            placeholder: 'Descricao do custo (opcional)',
+            label: 'Descrição',
+            placeholder: 'Descrição do custo (opcional)',
             controller: _descricaoController,
             textInputAction: TextInputAction.next,
           ),
@@ -160,10 +160,10 @@ class _NovoCustoScreenState extends ConsumerState<NovoCustoScreen> {
             required: true,
             controller: _valorController,
             keyboardType: NumericInput.decimalKeyboard,
-            inputFormatters: NumericInput.decimal(decimalDigits: 2),
-            leftIcon: Icons.attach_money,
+            inputFormatters: NumericInput.money(),
+            prefix: 'R\$ ',
             helperText: 'Informe o valor em reais (R\$)',
-            validator: Validators.decimal(),
+            validator: Validators.decimal(grouped: true),
           ),
           const SizedBox(height: 16),
 
@@ -180,9 +180,9 @@ class _NovoCustoScreenState extends ConsumerState<NovoCustoScreen> {
           // Botao salvar
           SizedBox(
             width: double.infinity,
-            child: FilledButton(
+            child: FilledButton.icon(
               onPressed: state.isSaving ? null : _submit,
-              child: state.isSaving
+              icon: state.isSaving
                   ? const SizedBox(
                       height: 20,
                       width: 20,
@@ -191,7 +191,8 @@ class _NovoCustoScreenState extends ConsumerState<NovoCustoScreen> {
                         color: AppColors.white,
                       ),
                     )
-                  : const Text('Salvar custo'),
+                  : const Icon(Icons.check),
+              label: Text(state.isSaving ? 'Salvando…' : 'Salvar custo'),
               ),
             ),
           ],

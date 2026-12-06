@@ -60,7 +60,7 @@ class _NovoLoteScreenState extends ConsumerState<NovoLoteScreen> {
     if (_selectedGalpaoId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Selecione um galpao.'),
+          content: Text('Selecione um galpão.'),
           backgroundColor: AppColors.danger,
         ),
       );
@@ -175,7 +175,7 @@ class _NovoLoteScreenState extends ConsumerState<NovoLoteScreen> {
           // Galpao dropdown
           galpaosAsync.when(
             data: (galpoes) => DropdownField(
-              label: 'Galpao',
+              label: 'Galpão',
               value: _selectedGalpaoId,
               required: true,
               options: galpoes
@@ -192,21 +192,21 @@ class _NovoLoteScreenState extends ConsumerState<NovoLoteScreen> {
               onSelect: (option) {
                 setState(() => _selectedGalpaoId = option.value);
               },
-              placeholder: 'Selecione o galpao',
+              placeholder: 'Selecione o galpão',
             ),
             loading: () => const DropdownField(
-              label: 'Galpao',
+              label: 'Galpão',
               options: [],
               required: true,
               disabled: true,
-              placeholder: 'Carregando galpoes...',
+              placeholder: 'Carregando galpões...',
             ),
             error: (e, s) => DropdownField(
-              label: 'Galpao',
+              label: 'Galpão',
               options: const [],
               required: true,
               disabled: true,
-              error: 'Erro ao carregar galpoes',
+              error: 'Erro ao carregar galpões',
             ),
           ),
           const SizedBox(height: 16),
@@ -266,7 +266,7 @@ class _NovoLoteScreenState extends ConsumerState<NovoLoteScreen> {
             segments: const [
               ButtonSegment(
                 value: 'Femea',
-                label: Text('Femea'),
+                label: Text('Fêmea'),
                 icon: Icon(Icons.female),
               ),
               ButtonSegment(
@@ -310,7 +310,7 @@ class _NovoLoteScreenState extends ConsumerState<NovoLoteScreen> {
             inputFormatters: NumericInput.decimal(decimalDigits: 1),
             suffix: 'g',
             leftIcon: Icons.monitor_weight_outlined,
-            helperText: 'Peso medio dos pintainhos ao alojar',
+            helperText: 'Peso médio dos pintainhos ao alojar',
             validator: Validators.decimal(unit: 'g'),
           ),
           const SizedBox(height: 32),

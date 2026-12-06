@@ -294,7 +294,7 @@ class _IAAssistenteScreenState extends ConsumerState<IAAssistenteScreen> {
 
           // Title
           Text(
-            'Assistente IA eGranja',
+            'Assistente IA Granjex',
             style: theme.textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.bold,
               color: AppColors.secondary,
@@ -304,8 +304,8 @@ class _IAAssistenteScreenState extends ConsumerState<IAAssistenteScreen> {
 
           // Description
           Text(
-            'Tire duvidas sobre o manejo do seu lote, analise indicadores '
-            'e receba recomendacoes personalizadas baseadas nos dados reais.',
+            'Tire dúvidas sobre o manejo do seu lote, analise indicadores '
+            'e receba recomendações personalizadas baseadas nos dados reais.',
             style: theme.textTheme.bodyMedium?.copyWith(
               color: AppColors.textSecondary,
             ),
@@ -315,7 +315,7 @@ class _IAAssistenteScreenState extends ConsumerState<IAAssistenteScreen> {
 
           // Quick suggestion chips
           Text(
-            'Sugestoes rapidas:',
+            'Sugestões rápidas:',
             style: theme.textTheme.titleSmall?.copyWith(
               color: AppColors.textSecondary,
             ),

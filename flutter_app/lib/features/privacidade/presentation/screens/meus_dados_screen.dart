@@ -57,7 +57,7 @@ class _MeusDadosScreenState extends ConsumerState<MeusDadosScreen> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-          const SnackBar(content: Text('JSON copiado para a area de transferencia.')));
+          const SnackBar(content: Text('JSON copiado para a área de transferência.')));
   }
 
   Future<void> _excluir() async {
@@ -156,9 +156,9 @@ class _MeusDadosScreenState extends ConsumerState<MeusDadosScreen> {
                         fontWeight: FontWeight.bold, color: AppColors.danger)),
                 const SizedBox(height: 8),
                 const Text(
-                  'Seus dados pessoais serao anonimizados e voce nao podera mais '
+                  'Seus dados pessoais serão anonimizados e você não poderá mais '
                   'entrar. Os dados zootecnicos dos lotes ficam guardados apenas de '
-                  'forma anonima. Esta acao nao pode ser desfeita.',
+                  'forma anônima. Esta ação não pode ser desfeita.',
                 ),
                 const SizedBox(height: 12),
                 Semantics(
@@ -234,7 +234,7 @@ class _ExcluirContaDialogState extends ConsumerState<_ExcluirContaDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Digite sua senha para confirmar. Esta acao nao pode ser desfeita.'),
+          const Text('Digite sua senha para confirmar. Esta ação não pode ser desfeita.'),
           const SizedBox(height: 12),
           TextField(
             key: const Key('excluir_senha'),

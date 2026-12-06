@@ -68,7 +68,7 @@ func NewLoteHandler(
 func (h *LoteHandler) List(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
@@ -110,13 +110,13 @@ func (h *LoteHandler) List(c *gin.Context) {
 func (h *LoteHandler) Create(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
 	var req dto.CreateLoteRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Corpo da requisicao invalido.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Corpo da requisição inválido.")
 		return
 	}
 
@@ -133,7 +133,7 @@ func (h *LoteHandler) Create(c *gin.Context) {
 			dto.RespondValidationError(c, details)
 			return
 		}
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Erro de validacao.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Erro de validação.")
 		return
 	}
 
@@ -146,13 +146,13 @@ func (h *LoteHandler) Create(c *gin.Context) {
 
 	dataAlojamento, err := time.Parse("2006-01-02", req.DataAlojamento)
 	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Data de alojamento invalida. Use formato YYYY-MM-DD.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Data de alojamento inválida. Use formato YYYY-MM-DD.")
 		return
 	}
 
 	dataPrevistaAbate, err := time.Parse("2006-01-02", req.DataPrevistaAbate)
 	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Data prevista de abate invalida. Use formato YYYY-MM-DD.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Data prevista de abate inválida. Use formato YYYY-MM-DD.")
 		return
 	}
 
@@ -227,7 +227,7 @@ func (h *LoteHandler) Create(c *gin.Context) {
 func (h *LoteHandler) Get(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
@@ -258,7 +258,7 @@ func (h *LoteHandler) Get(c *gin.Context) {
 func (h *LoteHandler) Finalizar(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
@@ -268,13 +268,13 @@ func (h *LoteHandler) Finalizar(c *gin.Context) {
 	}
 
 	if !lote.IsAtivo() {
-		dto.RespondError(c, http.StatusConflict, service.CodeLoteFinalizado, "Lote ja foi finalizado.")
+		dto.RespondError(c, http.StatusConflict, service.CodeLoteFinalizado, "Lote já foi finalizado.")
 		return
 	}
 
 	var req dto.FinalizarLoteRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Corpo da requisicao invalido.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Corpo da requisição inválido.")
 		return
 	}
 
@@ -288,7 +288,7 @@ func (h *LoteHandler) Finalizar(c *gin.Context) {
 			dto.RespondValidationError(c, details)
 			return
 		}
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Erro de validacao.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Erro de validação.")
 		return
 	}
 

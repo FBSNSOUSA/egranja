@@ -275,15 +275,15 @@ func TestBOLA_RecursoNoCorpo(t *testing.T) {
 func TestEditorCriaLoteDoDono(t *testing.T) {
 	e := newEnv(t)
 	require.NoError(t, e.db.Create(&model.GranjaColaborador{
-		GranjaID: e.seed.GranjaA, UsuarioID: e.seed.Usuarios["maria.produtora@egranja.dev"],
-		Permissao: "editor", ConvidadoPor: e.seed.Usuarios["joao.produtor@egranja.dev"],
+		GranjaID: e.seed.GranjaA, UsuarioID: e.seed.Usuarios["maria.produtora@granjex.dev"],
+		Permissao: "editor", ConvidadoPor: e.seed.Usuarios["joao.produtor@granjex.dev"],
 	}).Error)
 	res := e.do("POST", "/api/v1/lotes", atorB, map[string]interface{}{
 		"galpao_id": e.seed.GalpaoA1, "data_alojamento": "2026-01-01", "data_prevista_abate": "2026-02-12",
 		"quantidade": 1000, "tipo": "Misto",
 	})
 	require.Equal(t, http.StatusCreated, res.Code, string(res.Body))
-	assert.Equal(t, e.seed.Usuarios["joao.produtor@egranja.dev"].String(), res.data(t)["usuario_id"])
+	assert.Equal(t, e.seed.Usuarios["joao.produtor@granjex.dev"].String(), res.data(t)["usuario_id"])
 }
 
 // Listagens respeitam o escopo (proprio + colaborado + tecnico vinculado).

@@ -63,7 +63,7 @@ class _PesagensNotifier extends StateNotifier<_PesagensState> {
       state = _PesagensState(pontos: response.data);
     } on NetworkException {
       if (!mounted) return;
-      state = const _PesagensState(error: 'Sem conexao. Tente novamente.');
+      state = const _PesagensState(error: 'Sem conexão. Tente novamente.');
     } catch (e) {
       if (!mounted) return;
       state = _PesagensState(error: mensagemAoCarregar(e, 'Erro ao carregar pesagens.'));
@@ -168,7 +168,7 @@ class _RelatorioPesagensScreenState
                 Icon(Icons.show_chart, size: 20, color: AppColors.secondary),
                 const SizedBox(width: 8),
                 Text(
-                  'Evolucao do Peso Medio',
+                  'Evolução do Peso Médio',
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
@@ -257,7 +257,7 @@ class _RelatorioPesagensScreenState
                       getTooltipItems: (touchedSpots) {
                         return touchedSpots.map((spot) {
                           return LineTooltipItem(
-                            '${spot.y.toStringAsFixed(0)} g',
+                            '${NumberUtils.formatDecimal(spot.y, 0)} g',
                             const TextStyle(
                               color: AppColors.white,
                               fontWeight: FontWeight.w600,
@@ -288,7 +288,7 @@ class _RelatorioPesagensScreenState
           columns: const [
             DataColumn(label: Text('Data')),
             DataColumn(label: Text('Dia')),
-            DataColumn(label: Text('Peso Medio'), numeric: true),
+            DataColumn(label: Text('Peso Médio'), numeric: true),
             DataColumn(label: Text('Qtd.'), numeric: true),
           ],
           rows: pontos.map((p) {

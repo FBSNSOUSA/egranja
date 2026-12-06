@@ -103,7 +103,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         }
       case WSTipo.error:
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(msg.data['message'] as String? ?? 'Mensagem nao enviada.'),
+          content: Text(msg.data['message'] as String? ?? 'Mensagem não enviada.'),
           backgroundColor: AppColors.danger,
         ));
     }
@@ -187,7 +187,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             ListTile(
               leading: const Icon(Icons.camera_alt, color: AppColors.primary),
               title: const Text('Tirar foto'),
-              subtitle: const Text('Abrir a camera do dispositivo'),
+              subtitle: const Text('Abrir a câmera do dispositivo'),
               onTap: () {
                 Navigator.pop(ctx);
                 _pickPhoto(ImageSource.camera);
@@ -232,7 +232,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Erro ao acessar ${source == ImageSource.camera ? 'camera' : 'galeria'}: ${mensagemDoErro(e)}'),
+            content: Text('Erro ao acessar ${source == ImageSource.camera ? 'câmera' : 'galeria'}: ${mensagemDoErro(e)}'),
             backgroundColor: AppColors.danger,
           ),
         );
@@ -302,7 +302,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Permissao de microfone necessaria para gravar audio.'),
+              content: Text('Permissão de microfone necessária para gravar áudio.'),
               backgroundColor: AppColors.warning,
             ),
           );
@@ -339,7 +339,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Erro ao iniciar gravacao: ${mensagemDoErro(e)}'),
+            content: Text('Erro ao iniciar gravação: ${mensagemDoErro(e)}'),
             backgroundColor: AppColors.danger,
           ),
         );
@@ -372,7 +372,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         setState(() => _isRecording = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Erro ao parar gravacao: ${mensagemDoErro(e)}'),
+            content: Text('Erro ao parar gravação: ${mensagemDoErro(e)}'),
             backgroundColor: AppColors.danger,
           ),
         );
@@ -442,7 +442,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         setState(() => _isUploading = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const Text('Erro ao enviar audio. Tente novamente.'),
+            content: const Text('Erro ao enviar áudio. Tente novamente.'),
             backgroundColor: AppColors.danger,
             action: SnackBarAction(
               label: 'Tentar novamente',
@@ -719,7 +719,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 320),
         child: SolicitacaoCard(
-          titulo: 'Solicitacao',
+          titulo: 'Solicitação',
           descricao: mensagem.conteudo,
           prazo: prazo,
           status: SolicitacaoStatus.pendente,
@@ -879,7 +879,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             ),
             const SizedBox(width: 8),
             Text(
-              'Audio',
+              'Áudio',
               style: TextStyle(
                 fontSize: 12,
                 color: isMe ? AppColors.textOnPrimary : AppColors.textSecondary,
@@ -1022,7 +1022,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'Audio gravado',
+                    'Áudio gravado',
                     style: theme.textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
@@ -1042,7 +1042,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               icon: const Icon(Icons.delete_outline),
               onPressed: _isUploading ? null : _descartarAudio,
               color: AppColors.danger,
-              tooltip: 'Descartar audio',
+              tooltip: 'Descartar áudio',
             ),
 
             // Enviar
@@ -1056,7 +1056,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   : const Icon(Icons.send),
               onPressed: _isUploading ? null : _enviarAudio,
               color: AppColors.primary,
-              tooltip: 'Enviar audio',
+              tooltip: 'Enviar áudio',
             ),
           ],
         ),
@@ -1171,7 +1171,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               icon: const Icon(Icons.mic_outlined),
               color: AppColors.gray600,
               onPressed: state.isSending ? null : _iniciarGravacao,
-              tooltip: 'Gravar audio',
+              tooltip: 'Gravar áudio',
             ),
 
             // Campo de texto

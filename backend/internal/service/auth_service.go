@@ -247,7 +247,7 @@ func (s *AuthService) Register(req dto.RegisterRequest) (*dto.RegisterResponse, 
 // quem entrega o e-mail; a resposta HTTP nao o expoe.
 func (s *AuthService) ForgotPassword(req dto.ForgotPasswordRequest) (*dto.ForgotPasswordResponse, string, error) {
 	resp := &dto.ForgotPasswordResponse{
-		Message: "Se o email estiver cadastrado, voce recebera instrucoes para redefinir sua senha.",
+		Message: "Se o email estiver cadastrado, você recebera instrucoes para redefinir sua senha.",
 	}
 	usuario, err := s.usuarioRepo.FindByEmail(req.Email)
 	if err != nil {

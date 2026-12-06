@@ -1,5 +1,5 @@
 # =============================================================
-# eGranja Backend - build multi-stage  [OPS-008]
+# Granjex Backend - build multi-stage  [OPS-008]
 # - binario estatico, sem simbolos de debug (-s -w) e sem caminhos locais (-trimpath)
 # - multi-arquitetura via TARGETOS/TARGETARCH (amd64 e arm64)
 # - runtime alpine suportado, usuario nao root, sem curl

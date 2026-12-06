@@ -47,8 +47,8 @@ func (h *ChecklistHandler) validarFotos(c *gin.Context, loteID uuid.UUID, itens 
 	err := h.midias.Validar(c.Request.Context(), ids, service.AlvoMidia{LoteID: &loteID}, uuid.Nil, service.ContextoChecklist)
 	switch {
 	case errors.Is(err, service.ErrMidiaReferencia):
-		dto.RespondError(c, http.StatusUnprocessableEntity, dto.CodeValidation, "Foto invalida: envie a foto com contexto checklist neste lote.",
-			dto.ErrorDetail{Field: "itens.midia_id", Message: "midia invalida"})
+		dto.RespondError(c, http.StatusUnprocessableEntity, dto.CodeValidation, "Foto inválida: envie a foto com contexto checklist neste lote.",
+			dto.ErrorDetail{Field: "itens.midia_id", Message: "mídia inválida"})
 		return false
 	case err != nil:
 		h.logger.Error("erro ao validar fotos do checklist", slog.Any("error", err))
@@ -80,7 +80,7 @@ func NewChecklistHandler(checklistRepo *repository.ChecklistRepository, loteRepo
 func (h *ChecklistHandler) List(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
@@ -130,7 +130,7 @@ func (h *ChecklistHandler) List(c *gin.Context) {
 func (h *ChecklistHandler) Create(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
@@ -141,7 +141,7 @@ func (h *ChecklistHandler) Create(c *gin.Context) {
 
 	var req dto.CreateChecklistRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Corpo da requisicao invalido.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Corpo da requisição inválido.")
 		return
 	}
 
@@ -158,13 +158,13 @@ func (h *ChecklistHandler) Create(c *gin.Context) {
 			dto.RespondValidationError(c, details)
 			return
 		}
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Erro de validacao.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Erro de validação.")
 		return
 	}
 
 	data, err := time.Parse("2006-01-02", req.Data)
 	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Data invalida. Use formato YYYY-MM-DD.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Data inválida. Use formato YYYY-MM-DD.")
 		return
 	}
 
@@ -273,7 +273,7 @@ func (h *ChecklistHandler) Create(c *gin.Context) {
 func (h *ChecklistHandler) UpdateByData(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
@@ -285,14 +285,14 @@ func (h *ChecklistHandler) UpdateByData(c *gin.Context) {
 	dataStr := c.Param("data")
 	data, err := time.Parse("2006-01-02", dataStr)
 	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Data invalida. Use formato YYYY-MM-DD.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Data inválida. Use formato YYYY-MM-DD.")
 		return
 	}
 
 	checklist, err := h.checklistRepo.FindByLoteData(lote.ID, data)
 	if err != nil {
 		if errors.Is(err, repository.ErrChecklistNotFound) {
-			dto.RespondNotFound(c, "Checklist nao encontrado para esta data.")
+			dto.RespondNotFound(c, "Checklist não encontrado para esta data.")
 			return
 		}
 		h.logger.Error("Erro ao buscar checklist", slog.Any("error", err))
@@ -302,7 +302,7 @@ func (h *ChecklistHandler) UpdateByData(c *gin.Context) {
 
 	var req dto.UpdateChecklistRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Corpo da requisicao invalido.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Corpo da requisição inválido.")
 		return
 	}
 	if !h.validarFotos(c, lote.ID, req.Itens) {

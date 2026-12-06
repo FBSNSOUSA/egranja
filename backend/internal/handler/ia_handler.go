@@ -31,7 +31,7 @@ func NewIAHandler(ia *service.IAService, iaRepo *repository.IARepository, logger
 func RespondIAError(c *gin.Context, logger *slog.Logger, err error) {
 	switch {
 	case errors.Is(err, ai.ErrLimiteDiario):
-		dto.RespondError(c, http.StatusTooManyRequests, "IA_LIMITE_DIARIO", "Limite diario de consultas a IA atingido. Tente novamente amanha.")
+		dto.RespondError(c, http.StatusTooManyRequests, "IA_LIMITE_DIARIO", "Limite diário de consultas a IA atingido. Tente novamente amanhã.")
 	case errors.Is(err, ai.ErrConsentimentoNecessario):
 		dto.RespondError(c, http.StatusPreconditionRequired, "CONSENTIMENTO_NECESSARIO",
 			"Para usar a IA com provedores externos e preciso aceitar o envio de dados do lote a esses provedores (Privacidade).")
@@ -40,7 +40,7 @@ func RespondIAError(c *gin.Context, logger *slog.Logger, err error) {
 	case errors.Is(err, ai.ErrBadRequest):
 		dto.RespondError(c, http.StatusUnprocessableEntity, "IA_REQUISICAO_INVALIDA", "O provedor de IA rejeitou o pedido.")
 	case errors.Is(err, ai.ErrSemProvedor), errors.Is(err, ai.ErrUnavailable), errors.Is(err, service.ErrIAInvalida):
-		dto.RespondError(c, http.StatusServiceUnavailable, "IA_INDISPONIVEL", "Assistente de IA indisponivel no momento. Tente mais tarde.")
+		dto.RespondError(c, http.StatusServiceUnavailable, "IA_INDISPONIVEL", "Assistente de IA indisponível no momento. Tente mais tarde.")
 	default:
 		logger.Error("erro no assistente de IA", slog.String("error", ai.Sanitize(err.Error())))
 		dto.RespondInternalError(c, "Erro ao consultar o assistente de IA.")
@@ -53,7 +53,7 @@ func RespondIAError(c *gin.Context, logger *slog.Logger, err error) {
 func (h *IAHandler) Consultar(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 	lote, err := loteAutorizado(c, userID)
@@ -62,7 +62,7 @@ func (h *IAHandler) Consultar(c *gin.Context) {
 	}
 	var req dto.IAConsultaRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Corpo da requisicao invalido.")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Corpo da requisição inválido.")
 		return
 	}
 	req.Pergunta = strings.TrimSpace(req.Pergunta)
@@ -84,7 +84,7 @@ func (h *IAHandler) Consultar(c *gin.Context) {
 func (h *IAHandler) Analisar(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 	lote, err := loteAutorizado(c, userID)
@@ -105,7 +105,7 @@ func (h *IAHandler) Analisar(c *gin.Context) {
 func (h *IAHandler) Status(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 	lote, err := loteAutorizado(c, userID)
@@ -127,7 +127,7 @@ func (h *IAHandler) Status(c *gin.Context) {
 func (h *IAHandler) Historico(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 	lote, err := loteAutorizado(c, userID)
@@ -138,7 +138,7 @@ func (h *IAHandler) Historico(c *gin.Context) {
 	interacoes, total, err := h.iaRepo.FindByLoteID(lote.ID, page, perPage)
 	if err != nil {
 		h.logger.Error("erro ao buscar historico de IA", slog.Any("error", err))
-		dto.RespondInternalError(c, "Erro ao buscar historico de interacoes.")
+		dto.RespondInternalError(c, "Erro ao buscar histórico de interacoes.")
 		return
 	}
 	out := make([]dto.IAInteracaoResponse, 0, len(interacoes))

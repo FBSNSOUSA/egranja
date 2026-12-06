@@ -90,7 +90,7 @@ class _TrilhaConteudoState extends ConsumerState<TrilhaConteudo> {
                   const SizedBox(height: 4),
                   Text(
                     'Cada evento do lote tem um SHA-256 encadeado ao anterior. '
-                    'A verificacao recalcula todos eles.',
+                    'A verificação recalcula todos eles.',
                     style: theme.textTheme.bodySmall
                         ?.copyWith(color: AppColors.textSecondary),
                   ),
@@ -250,7 +250,7 @@ class _CertificadoCard extends StatelessWidget {
                 ]),
               ),
             const SizedBox(height: 8),
-            Text('O que ela nao garante',
+            Text('O que ela não garante',
                 style: theme.textTheme.titleSmall
                     ?.copyWith(fontWeight: FontWeight.bold)),
             for (final l in c.limitacoes)

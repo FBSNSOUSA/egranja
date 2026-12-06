@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import 'package:egranja_flutter/core/theme/app_colors.dart';
+import 'package:egranja_flutter/core/utils/number_utils.dart';
 import 'package:egranja_flutter/core/widgets/empty_state.dart';
 import 'package:egranja_flutter/core/widgets/error_widget.dart';
 import 'package:egranja_flutter/features/iot/domain/entities/historico_iot.dart';
@@ -153,7 +154,7 @@ class _IoTHistoricoScreenState extends ConsumerState<IoTHistoricoScreen> {
         icon: Icons.show_chart,
         titulo: 'Sem dados historicos',
         descricao:
-            'Nao ha registros para o sensor e periodo selecionados.',
+            'Não há registros para o sensor e período selecionados.',
       );
     }
 
@@ -239,7 +240,7 @@ class _IoTHistoricoScreenState extends ConsumerState<IoTHistoricoScreen> {
                       return Padding(
                         padding: const EdgeInsets.only(right: 4),
                         child: Text(
-                          value.toStringAsFixed(0),
+                          NumberUtils.formatDecimal(value, 0),
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: AppColors.textSecondary,
                             fontSize: 10,
@@ -289,7 +290,7 @@ class _IoTHistoricoScreenState extends ConsumerState<IoTHistoricoScreen> {
                       final timeStr =
                           DateFormat('dd/MM HH:mm').format(ts);
                       return LineTooltipItem(
-                        '${spot.y.toStringAsFixed(1)}\n$timeStr',
+                        '${NumberUtils.formatDecimal(spot.y, 1)}\n$timeStr',
                         TextStyle(
                           color: AppColors.white,
                           fontSize: 12,
@@ -352,7 +353,7 @@ class _IoTHistoricoScreenState extends ConsumerState<IoTHistoricoScreen> {
         ),
         const SizedBox(width: 6),
         Text(
-          'Faixa ideal: ${range.min.toStringAsFixed(0)} - ${range.max.toStringAsFixed(0)}',
+          'Faixa ideal: ${NumberUtils.formatDecimal(range.min, 0)} - ${NumberUtils.formatDecimal(range.max, 0)}',
           style: theme.textTheme.bodySmall?.copyWith(
             color: AppColors.textSecondary,
           ),
@@ -373,7 +374,7 @@ class _IoTHistoricoScreenState extends ConsumerState<IoTHistoricoScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Estatisticas do periodo',
+              'Estatísticas do período',
               style: theme.textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.w600,
               ),
@@ -386,8 +387,8 @@ class _IoTHistoricoScreenState extends ConsumerState<IoTHistoricoScreen> {
                   child: _StatColumn(
                     icon: Icons.arrow_downward,
                     iconColor: AppColors.secondary,
-                    label: 'Minimo',
-                    value: estatisticas.minimo.toStringAsFixed(1),
+                    label: 'Mínimo',
+                    value: NumberUtils.formatDecimal(estatisticas.minimo, 1),
                   ),
                 ),
                 // Media
@@ -395,8 +396,8 @@ class _IoTHistoricoScreenState extends ConsumerState<IoTHistoricoScreen> {
                   child: _StatColumn(
                     icon: Icons.remove,
                     iconColor: AppColors.warning,
-                    label: 'Media',
-                    value: estatisticas.media.toStringAsFixed(1),
+                    label: 'Média',
+                    value: NumberUtils.formatDecimal(estatisticas.media, 1),
                   ),
                 ),
                 // Maximo
@@ -404,8 +405,8 @@ class _IoTHistoricoScreenState extends ConsumerState<IoTHistoricoScreen> {
                   child: _StatColumn(
                     icon: Icons.arrow_upward,
                     iconColor: AppColors.danger,
-                    label: 'Maximo',
-                    value: estatisticas.maximo.toStringAsFixed(1),
+                    label: 'Máximo',
+                    value: NumberUtils.formatDecimal(estatisticas.maximo, 1),
                   ),
                 ),
               ],

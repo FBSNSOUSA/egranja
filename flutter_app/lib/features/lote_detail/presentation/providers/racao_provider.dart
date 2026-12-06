@@ -118,7 +118,7 @@ class RacaoNotifier extends StateNotifier<RacaoState> {
     } catch (e) {
       debugPrint('[RacaoNotifier] Erro ao ler racao: $e');
       if (!mounted) return;
-      state = state.copyWith(isLoading: false, errorMessage: 'Erro ao carregar dados de racao.');
+      state = state.copyWith(isLoading: false, errorMessage: 'Erro ao carregar dados de ração.');
     }
   }
 

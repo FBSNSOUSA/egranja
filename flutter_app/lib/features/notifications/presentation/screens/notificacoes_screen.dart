@@ -120,7 +120,7 @@ class _AlertasAtivosViewState extends ConsumerState<AlertasAtivosView> {
               children: [
                 _CountBadge(
                   label:
-                      '${state.totalCriticos} Critico${state.totalCriticos != 1 ? 's' : ''}',
+                      '${state.totalCriticos} Crítico${state.totalCriticos != 1 ? 's' : ''}',
                   color: AppColors.danger,
                 ),
                 const SizedBox(width: 8),
@@ -131,7 +131,7 @@ class _AlertasAtivosViewState extends ConsumerState<AlertasAtivosView> {
                 ),
                 const SizedBox(width: 8),
                 _CountBadge(
-                  label: '$medios Medio${medios != 1 ? 's' : ''}',
+                  label: '$medios Médio${medios != 1 ? 's' : ''}',
                   color: AppColors.info,
                 ),
               ],
@@ -161,7 +161,7 @@ class _AlertasAtivosViewState extends ConsumerState<AlertasAtivosView> {
         icon: Icons.check_circle_outline,
         titulo: 'Nenhum alerta ativo',
         descricao:
-            'Todos os indicadores estao dentro dos parametros normais.',
+            'Todos os indicadores estão dentro dos parâmetros normais.',
       );
     }
 

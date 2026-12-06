@@ -36,7 +36,7 @@ func loadMapa() MapaConfig {
 		GIBSMatrixSet:     getEnv("MAPA_GIBS_MATRIX_SET", "GoogleMapsCompatible_Level7"),
 		GIBSLatencia:      parseDuration("MAPA_GIBS_LATENCIA", time.Hour),
 		GIBSIntervalo:     parseDuration("MAPA_GIBS_INTERVALO", 10*time.Minute),
-		UserAgent:         getEnv("MAPA_USER_AGENT", "eGranja/2.0 (mapa de tempo)"),
+		UserAgent:         getEnv("MAPA_USER_AGENT", "Granjex/2.0 (mapa de tempo)"),
 		UpstreamTimeout:   parseDuration("MAPA_UPSTREAM_TIMEOUT", 8*time.Second),
 		CacheMemMB:        getEnvInt("MAPA_CACHE_MEM_MB", 128),
 		CacheDir:          getEnv("MAPA_CACHE_DIR", ""),

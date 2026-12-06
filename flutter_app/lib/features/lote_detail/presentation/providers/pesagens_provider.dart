@@ -233,3 +233,142 @@ double _round(double v, int casas) {
   final dp = math.sqrt(q / (n - 1));
   return (cvPct: _round(dp / media * 100, 2), uniformidadePct: _round(dentro / n * 100, 1));
 }
+
+// ── Painel ao vivo da pesagem (prévia na tela) ──────────────────────────
+
+/// Faixas de leitura do painel (iguais às do servidor quando existem):
+/// - peso vs padrão: até 5% abaixo está dentro do esperado; de 5% a 10%
+///   abaixo pede atenção; mais de 10% abaixo é o alerta "peso abaixo do
+///   padrão" do servidor (< 90%, `LimitePesoAbaixoPct`). Mais de 15% acima
+///   também pede atenção: costuma ser data ou pesagem errada.
+/// - uniformidade (% em ±10% da média): 80% ou mais é bom; 70% a 80%,
+///   atenção; abaixo de 70%, fora do esperado.
+/// - CV: até 10% bom; de 10% a 12%, atenção; acima de 12%, fora.
+abstract final class FaixasPesagem {
+  static const desvioAtencaoPct = -5.0;
+  static const desvioCriticoPct = -10.0;
+  static const desvioAcimaPct = 15.0;
+  static const uniformidadeBoa = 80.0;
+  static const uniformidadeMinima = 70.0;
+  static const cvBom = 10.0;
+  static const cvMaximo = 12.0;
+
+  /// Amostra mínima recomendada para a uniformidade ter valor.
+  static const amostraRecomendada = 30;
+}
+
+enum NivelPesagem { ok, atencao, critico }
+
+NivelPesagem nivelDesvio(double desvioPct) {
+  if (desvioPct < FaixasPesagem.desvioCriticoPct) return NivelPesagem.critico;
+  if (desvioPct < FaixasPesagem.desvioAtencaoPct) return NivelPesagem.atencao;
+  if (desvioPct > FaixasPesagem.desvioAcimaPct) return NivelPesagem.atencao;
+  return NivelPesagem.ok;
+}
+
+NivelPesagem nivelUniformidade(double pct) {
+  if (pct >= FaixasPesagem.uniformidadeBoa) return NivelPesagem.ok;
+  if (pct >= FaixasPesagem.uniformidadeMinima) return NivelPesagem.atencao;
+  return NivelPesagem.critico;
+}
+
+NivelPesagem nivelCv(double pct) {
+  if (pct <= FaixasPesagem.cvBom) return NivelPesagem.ok;
+  if (pct <= FaixasPesagem.cvMaximo) return NivelPesagem.atencao;
+  return NivelPesagem.critico;
+}
+
+/// Resumo calculado na tela enquanto o técnico pesa.
+class ResumoPesagem {
+  const ResumoPesagem({
+    required this.aves,
+    required this.pesoTotalG,
+    this.cvPct,
+    this.uniformidadePct,
+    this.padraoG,
+  });
+
+  /// Aves pesadas (na pesagem por lote, a soma dos grupos).
+  final int aves;
+  final double pesoTotalG;
+
+  /// Só na pesagem ave a ave com 2 aves ou mais.
+  final double? cvPct;
+  final double? uniformidadePct;
+
+  /// Peso padrão da linhagem na idade (g), se houver curva.
+  final double? padraoG;
+
+  static const vazio = ResumoPesagem(aves: 0, pesoTotalG: 0);
+
+  bool get temDados => aves > 0 && pesoTotalG > 0;
+  double get mediaG => aves > 0 ? pesoTotalG / aves : 0;
+
+  /// Diferença da média para o padrão, em gramas (negativa = abaixo).
+  double? get diferencaG =>
+      (temDados && padraoG != null && padraoG! > 0) ? mediaG - padraoG! : null;
+
+  /// Diferença em % do padrão, com 1 casa (como `desvio_pct` do servidor).
+  double? get diferencaPct {
+    final d = diferencaG;
+    if (d == null) return null;
+    return (d / padraoG! * 1000).round() / 10;
+  }
+
+  /// Ave a ave: cada peso (g) é uma ave.
+  factory ResumoPesagem.aveAAve(List<double> pesosG, {double? padraoG}) {
+    final validos = [for (final p in pesosG) if (p > 0) p];
+    final est = estatisticaPesagem(validos);
+    return ResumoPesagem(
+      aves: validos.length,
+      pesoTotalG: validos.fold(0.0, (s, p) => s + p),
+      cvPct: est.cvPct,
+      uniformidadePct: est.uniformidadePct,
+      padraoG: padraoG,
+    );
+  }
+
+  /// Por lote: grupos (nº de aves, peso total do grupo em g). A média é
+  /// ponderada (peso total / aves), como no servidor.
+  factory ResumoPesagem.grupos(List<(int, double)> grupos, {double? padraoG}) {
+    var aves = 0;
+    var peso = 0.0;
+    for (final g in grupos) {
+      if (g.$1 <= 0 || g.$2 <= 0) continue;
+      aves += g.$1;
+      peso += g.$2;
+    }
+    return ResumoPesagem(aves: aves, pesoTotalG: peso, padraoG: padraoG);
+  }
+}
+
+/// Faixa do histograma: [inicioG, fimG) em gramas e quantas aves caíram nela.
+class FaixaHistograma {
+  const FaixaHistograma(this.inicioG, this.fimG, this.aves);
+  final double inicioG;
+  final double fimG;
+  final int aves;
+}
+
+/// Distribui os pesos em faixas de largura "redonda" (10, 20, 25, 50, 100,
+/// 200, 250, 500 ou 1.000 g) para dar cerca de [alvo] barras.
+List<FaixaHistograma> histogramaPesos(List<double> pesosG, {int alvo = 8}) {
+  final pesos = [for (final p in pesosG) if (p > 0) p];
+  if (pesos.isEmpty) return const [];
+  final minimo = pesos.reduce(math.min);
+  final maximo = pesos.reduce(math.max);
+  const larguras = [10.0, 20.0, 25.0, 50.0, 100.0, 200.0, 250.0, 500.0, 1000.0];
+  final bruto = (maximo - minimo) / alvo;
+  final largura = larguras.firstWhere((l) => l >= bruto, orElse: () => 1000.0);
+  final inicio = (minimo / largura).floorToDouble() * largura;
+  final n = math.max(1, ((maximo - inicio) / largura).floor() + 1);
+  final contagem = List<int>.filled(n, 0);
+  for (final p in pesos) {
+    final i = math.min(n - 1, ((p - inicio) / largura).floor());
+    contagem[i]++;
+  }
+  return [
+    for (var i = 0; i < n; i++)
+      FaixaHistograma(inicio + i * largura, inicio + (i + 1) * largura, contagem[i]),
+  ];
+}

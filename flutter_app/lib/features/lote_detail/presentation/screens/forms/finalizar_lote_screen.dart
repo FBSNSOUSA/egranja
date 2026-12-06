@@ -2,34 +2,31 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:egranja_flutter/core/theme/app_colors.dart';
+import 'package:egranja_flutter/core/theme/granjex_tokens.dart';
 import 'package:egranja_flutter/core/utils/decimal_input.dart';
 import 'package:egranja_flutter/core/utils/number_utils.dart';
 import 'package:egranja_flutter/core/utils/validators.dart';
-import 'package:egranja_flutter/core/widgets/form_field_widget.dart';
 import 'package:egranja_flutter/core/widgets/date_picker_field.dart';
+import 'package:egranja_flutter/core/widgets/form_field_widget.dart';
 import 'package:egranja_flutter/features/lote_detail/domain/entities/finalizar_lote_payload.dart';
 import 'package:egranja_flutter/features/lote_detail/domain/entities/indicadores.dart';
-import 'package:egranja_flutter/features/relatorios/data/relatorio_arquivo_service.dart';
 import 'package:egranja_flutter/features/operacional/presentation/providers/operacional_providers.dart';
+import 'package:egranja_flutter/features/relatorios/data/relatorio_arquivo_service.dart';
 import '../../providers/lote_detail_provider.dart';
+import '../../widgets/registro_form_layout.dart';
 
-/// Tela de finalizacao de lote.
-///
-/// Coleta dados de encerramento (aves entregues, peso, sobra de racao)
-/// e exibe dialogo de confirmacao antes de submeter.
+/// Finalização do lote: aves e peso entregues (kg com milhar pt-BR), sobra
+/// de ração e confirmação antes de enviar. Com romaneio, já vem preenchida.
 class FinalizarLoteScreen extends ConsumerStatefulWidget {
   const FinalizarLoteScreen({super.key, required this.loteId});
 
   final String loteId;
 
   @override
-  ConsumerState<FinalizarLoteScreen> createState() =>
-      _FinalizarLoteScreenState();
+  ConsumerState<FinalizarLoteScreen> createState() => _FinalizarLoteScreenState();
 }
 
-class _FinalizarLoteScreenState
-    extends ConsumerState<FinalizarLoteScreen> {
+class _FinalizarLoteScreenState extends ConsumerState<FinalizarLoteScreen> {
   final _formKey = GlobalKey<FormState>();
   final _avesController = TextEditingController();
   final _pesoTotalController = TextEditingController();
@@ -43,10 +40,9 @@ class _FinalizarLoteScreenState
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Confirmar Finalizacao'),
+        title: const Text('Confirmar finalização'),
         content: const Text(
-          'Tem certeza que deseja finalizar este lote? '
-          'Esta acao nao pode ser desfeita.',
+          'Tem certeza que deseja finalizar este lote? Esta ação não pode ser desfeita.',
         ),
         actions: [
           TextButton(
@@ -54,10 +50,8 @@ class _FinalizarLoteScreenState
             child: const Text('Cancelar'),
           ),
           FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
             onPressed: () => Navigator.of(ctx).pop(true),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.primary,
-            ),
             child: const Text('Confirmar'),
           ),
         ],
@@ -70,19 +64,16 @@ class _FinalizarLoteScreenState
   }
 
   Future<void> _submit() async {
-    final dataFormatted =
-        '${_dataFinalizacao.year}-${_dataFinalizacao.month.toString().padLeft(2, '0')}-${_dataFinalizacao.day.toString().padLeft(2, '0')}';
-
     final sobraRacao = _sobraRacaoController.text.isNotEmpty
-        ? NumberUtils.parseDecimal(_sobraRacaoController.text)
+        ? NumberUtils.parseGrouped(_sobraRacaoController.text)
         : null;
 
     var payload = FinalizarLotePayload(
-      dataFinalizacao: dataFormatted,
+      dataFinalizacao: dataIso(_dataFinalizacao),
       avesEntregues: NumberUtils.parseInt(_avesController.text)!,
       // DOM-018: a API recebe gramas; o produtor digita kg do romaneio.
       pesoEntregueG: FinalizarLotePayload.kgParaGramas(
-          NumberUtils.parseDecimal(_pesoTotalController.text)!),
+          NumberUtils.parseGrouped(_pesoTotalController.text)!),
       sobraRacaoKg: sobraRacao,
       transferirSobra: _transferirSobra && (sobraRacao ?? 0) > 0,
     );
@@ -90,7 +81,7 @@ class _FinalizarLoteScreenState
     final notifier = ref.read(loteDetailProvider(widget.loteId).notifier);
     var resultado = await notifier.finalizarLote(payload);
 
-    // D26: medicamento em carencia na data do abate exige justificativa.
+    // D26: medicamento em carência na data do abate exige justificativa.
     if (resultado is FinalizacaoEmCarencia && mounted) {
       final justificativa = await _pedirJustificativa(resultado.medicamentos);
       if (justificativa == null || !mounted) return;
@@ -99,51 +90,19 @@ class _FinalizarLoteScreenState
     }
 
     if (resultado is FinalizacaoOk && mounted) {
-      final message =
-          ref.read(loteDetailProvider(widget.loteId)).successMessage;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              const Icon(Icons.check_circle, color: AppColors.white, size: 20),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(message ?? 'Lote finalizado com sucesso!'),
-              ),
-            ],
-          ),
-          backgroundColor: AppColors.success,
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 3),
-        ),
-      );
-      // §4.6/§4.11: relatorio de fechamento gerado; oferece compartilhar o PDF.
+      mostrarSucessoRegistro(
+          context, ref.read(loteDetailProvider(widget.loteId)).successMessage ?? 'Lote finalizado.');
+      // §4.6/§4.11: relatório de fechamento gerado; oferece compartilhar o PDF.
       await _oferecerRelatorio(resultado.fechamento);
       if (!mounted) return;
       ref.read(loteDetailProvider(widget.loteId).notifier).invalidateCache();
-      // Volta para a tela anterior (lote detail)
       context.pop();
     } else if (resultado is FinalizacaoErro && mounted) {
-      final error = resultado.mensagem;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              const Icon(Icons.error_outline, color: AppColors.white, size: 20),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(error),
-              ),
-            ],
-          ),
-          backgroundColor: AppColors.danger,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      mostrarErroRegistro(context, resultado.mensagem);
     }
   }
 
-  /// Pede a justificativa do abate em carencia (D26). Nulo = cancelado.
+  /// Pede a justificativa do abate em carência (D26). Nulo = cancelado.
   Future<String?> _pedirJustificativa(List<String> medicamentos) {
     final controller = TextEditingController();
     return showDialog<String>(
@@ -189,6 +148,7 @@ class _FinalizarLoteScreenState
             ),
             FilledButton(
               key: const Key('botao_confirmar_carencia'),
+              style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
               onPressed: controller.text.trim().length >= 10
                   ? () => Navigator.of(ctx).pop(controller.text.trim())
                   : null,
@@ -230,6 +190,7 @@ class _FinalizarLoteScreenState
           ),
           FilledButton.icon(
             key: const Key('botao_compartilhar_fechamento'),
+            style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
             onPressed: () => Navigator.of(ctx).pop(true),
             icon: const Icon(Icons.share),
             label: const Text('Compartilhar PDF'),
@@ -273,7 +234,8 @@ class _FinalizarLoteScreenState
           _avesController.text = '${(sug['aves_entregues'] as num).toInt()}';
         }
         if (_pesoTotalController.text.isEmpty) {
-          _pesoTotalController.text = NumberUtils.formatInput((sug['peso_entregue_g'] as num) / 1000, maxDecimals: 2);
+          _pesoTotalController.text =
+              NumberUtils.formatGroupedInput((sug['peso_entregue_g'] as num) / 1000, maxDecimals: 2);
         }
       });
     } catch (_) {
@@ -292,138 +254,92 @@ class _FinalizarLoteScreenState
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(loteDetailProvider(widget.loteId));
-    final theme = Theme.of(context);
+    final romaneios = (_sugestaoRomaneio?['romaneios'] as num?)?.toInt() ?? 0;
 
-    return Form(
-      key: _formKey,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          // Aviso
-          Card(
-            color: AppColors.warningLight,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.warning_amber,
-                    color: AppColors.warning,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'Ao finalizar o lote, nao sera possivel adicionar novos registros.',
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          if (_sugestaoRomaneio != null) ...[
-            const SizedBox(height: 12),
-            Card(
-              key: const Key('finalizar_romaneio_aviso'),
-              color: AppColors.infoLight,
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Text(
-                  'Preenchido pelos ${_sugestaoRomaneio!['romaneios']} romaneio(s) do lote: '
-                  '${NumberUtils.formatInt((_sugestaoRomaneio!['aves_entregues'] as num?) ?? 0)} aves entregues. '
-                  'Confira e ajuste se precisar.',
-                  style: theme.textTheme.bodySmall,
-                ),
-              ),
-            ),
-          ],
-          const SizedBox(height: 24),
-
-          DatePickerField(
-            label: 'Data da Finalizacao',
-            value: _dataFinalizacao,
-            required: true,
-            maximumDate: DateTime.now(),
-            onChange: (date) =>
-                setState(() => _dataFinalizacao = date),
-          ),
-          const SizedBox(height: 16),
-
-          FormFieldWidget(
-            key: const Key('finalizar_aves'),
-            label: 'Aves Entregues',
-            placeholder: 'Quantidade de aves entregues ao abate',
-            keyboardType: NumericInput.integerKeyboard,
-            inputFormatters: NumericInput.integer(),
-            controller: _avesController,
-            required: true,
-            validator: Validators.integer(),
-          ),
-          const SizedBox(height: 16),
-
-          FormFieldWidget(
-            key: const Key('finalizar_peso'),
-            label: 'Peso Total Entregue',
-            placeholder: 'Peso total em kg',
-            keyboardType: NumericInput.decimalKeyboard,
-            inputFormatters: NumericInput.decimal(decimalDigits: 2),
-            suffix: 'kg',
-            controller: _pesoTotalController,
-            required: true,
-            validator: Validators.decimal(),
-          ),
-          const SizedBox(height: 16),
-
-          FormFieldWidget(
-            label: 'Sobra de Racao',
-            placeholder: 'Quantidade em kg (opcional)',
-            keyboardType: NumericInput.decimalKeyboard,
-            inputFormatters: NumericInput.decimal(decimalDigits: 2),
-            suffix: 'kg',
-            controller: _sobraRacaoController,
-            validator: Validators.decimal(required: false, allowZero: true),
-          ),
-          const SizedBox(height: 8),
-          Semantics(
-            label: 'Transferir a sobra de ração para o próximo lote do galpão',
-            child: SwitchListTile(
-              key: const Key('switch_transferir_sobra'),
-              contentPadding: EdgeInsets.zero,
-              value: _transferirSobra,
-              onChanged: (v) => setState(() => _transferirSobra = v),
-              title: const Text('Transferir sobra para o próximo lote'),
-              subtitle: const Text(
-                  'Lançada como "remanescente" no próximo lote do mesmo galpão.'),
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          SizedBox(
-            width: double.infinity,
-            height: 52,
-            child: FilledButton.icon(
-              onPressed:
-                  state.isFinalizando ? null : _showConfirmDialog,
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.primary,
-              ),
-              icon: state.isFinalizando
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: AppColors.white,
-                      ),
-                    )
-                  : const Icon(Icons.check_circle_outline),
-              label: Text(
-                state.isFinalizando ? 'Finalizando...' : 'Finalizar Lote',
-                style: const TextStyle(fontSize: 16),
-              ),
-            ),
+    return RegistroFormLayout(
+      formKey: _formKey,
+      loteId: widget.loteId,
+      data: _dataFinalizacao,
+      campos: [
+        const AvisoRegistro(
+          estado: GranjexEstado.atencao,
+          texto: 'Depois de finalizar, o lote não aceita novos registros.',
+        ),
+        if (_sugestaoRomaneio != null) ...[
+          const SizedBox(height: GranjexEspaco.md),
+          AvisoRegistro(
+            key: const Key('finalizar_romaneio_aviso'),
+            estado: GranjexEstado.info,
+            texto: 'Preenchido pelos dados de ${NumberUtils.formatInt(romaneios)} '
+                '${romaneios == 1 ? 'romaneio' : 'romaneios'} do lote: '
+                '${NumberUtils.formatInt((_sugestaoRomaneio!['aves_entregues'] as num?) ?? 0)} aves entregues. '
+                'Confira e ajuste se precisar.',
           ),
         ],
+        const SizedBox(height: GranjexEspaco.xl),
+        DatePickerField(
+          label: 'Data da finalização',
+          value: _dataFinalizacao,
+          required: true,
+          maximumDate: DateTime.now(),
+          onChange: (date) => setState(() => _dataFinalizacao = date),
+        ),
+        kEspacoCampos,
+        FormFieldWidget(
+          key: const Key('finalizar_aves'),
+          label: 'Aves entregues',
+          placeholder: 'Ex.: 19000',
+          helperText: 'Total de aves carregadas para o abate.',
+          keyboardType: NumericInput.integerKeyboard,
+          inputFormatters: NumericInput.integer(),
+          controller: _avesController,
+          required: true,
+          validator: Validators.integer(),
+        ),
+        kEspacoCampos,
+        FormFieldWidget(
+          key: const Key('finalizar_peso'),
+          label: 'Peso total entregue',
+          placeholder: 'Ex.: 45.000',
+          helperText: 'Peso líquido do romaneio de abate, em quilos.',
+          keyboardType: NumericInput.decimalKeyboard,
+          inputFormatters: NumericInput.grouped(decimalDigits: 2),
+          suffix: 'kg',
+          controller: _pesoTotalController,
+          required: true,
+          validator: Validators.decimal(grouped: true, unit: 'kg'),
+        ),
+        kEspacoCampos,
+        FormFieldWidget(
+          key: const Key('finalizar_sobra'),
+          label: 'Sobra de ração (opcional)',
+          placeholder: 'Ex.: 1.200',
+          keyboardType: NumericInput.decimalKeyboard,
+          inputFormatters: NumericInput.grouped(decimalDigits: 2),
+          suffix: 'kg',
+          controller: _sobraRacaoController,
+          validator: Validators.decimal(grouped: true, required: false, allowZero: true, unit: 'kg'),
+        ),
+        const SizedBox(height: GranjexEspaco.sm),
+        Semantics(
+          label: 'Transferir a sobra de ração para o próximo lote do galpão',
+          child: SwitchListTile(
+            key: const Key('switch_transferir_sobra'),
+            contentPadding: EdgeInsets.zero,
+            value: _transferirSobra,
+            onChanged: (v) => setState(() => _transferirSobra = v),
+            title: const Text('Transferir sobra para o próximo lote'),
+            subtitle: const Text('Lançada como "sobra do lote anterior" no próximo lote do mesmo galpão.'),
+          ),
+        ),
+      ],
+      botao: BotaoSalvarRegistro(
+        key: const Key('finalizar_salvar'),
+        rotulo: 'Finalizar lote',
+        rotuloSalvando: 'Finalizando…',
+        icone: Icons.check_circle_outline,
+        salvando: state.isFinalizando,
+        onPressed: _showConfirmDialog,
       ),
     );
   }

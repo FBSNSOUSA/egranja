@@ -145,7 +145,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         ),
         const SizedBox(height: 12),
         Text(
-          'Se o email estiver cadastrado, voce recebera instrucoes '
+          'Se o email estiver cadastrado, você receberá instruções '
           'para redefinir sua senha.',
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -209,7 +209,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Informe seu email cadastrado e enviaremos instrucoes '
+            'Informe seu email cadastrado e enviaremos instruções '
             'para redefinir sua senha.',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -239,7 +239,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                 r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$',
               );
               if (!emailRegex.hasMatch(value.trim())) {
-                return 'Informe um email valido';
+                return 'Informe um email válido';
               }
               return null;
             },

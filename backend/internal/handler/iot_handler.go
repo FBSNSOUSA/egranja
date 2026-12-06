@@ -46,7 +46,7 @@ func NewIoTHandler(iotRepo *repository.IoTRepository, galpaoRepo *repository.Gal
 func (h *IoTHandler) ListReadings(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
@@ -59,14 +59,14 @@ func (h *IoTHandler) ListReadings(c *gin.Context) {
 	if fromStr := c.Query("from"); fromStr != "" {
 		from, err = time.Parse("2006-01-02T15:04:05", fromStr)
 		if err != nil {
-			dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Parametro 'from' invalido. Use formato YYYY-MM-DDTHH:MM:SS.")
+			dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Parâmetro 'from' inválido. Use formato YYYY-MM-DDTHH:MM:SS.")
 			return
 		}
 	}
 	if toStr := c.Query("to"); toStr != "" {
 		to, err = time.Parse("2006-01-02T15:04:05", toStr)
 		if err != nil {
-			dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Parametro 'to' invalido. Use formato YYYY-MM-DDTHH:MM:SS.")
+			dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Parâmetro 'to' inválido. Use formato YYYY-MM-DDTHH:MM:SS.")
 			return
 		}
 	}
@@ -108,7 +108,7 @@ func (h *IoTHandler) ListReadings(c *gin.Context) {
 func (h *IoTHandler) Latest(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
@@ -158,7 +158,7 @@ func (h *IoTHandler) Latest(c *gin.Context) {
 func (h *IoTHandler) Historico(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
@@ -172,7 +172,7 @@ func (h *IoTHandler) Historico(c *gin.Context) {
 	intervalo := c.Query("intervalo")
 
 	if fromStr == "" || toStr == "" {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Parametros 'from' e 'to' sao obrigatorios.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Parâmetros 'from' e 'to' são obrigatórios.")
 		return
 	}
 
@@ -180,18 +180,18 @@ func (h *IoTHandler) Historico(c *gin.Context) {
 		intervalo = "hora"
 	}
 	if intervalo != "hora" && intervalo != "dia" {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Parametro 'intervalo' deve ser 'hora' ou 'dia'.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Parâmetro 'intervalo' deve ser 'hora' ou 'dia'.")
 		return
 	}
 
 	from, err := time.Parse("2006-01-02T15:04:05", fromStr)
 	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Parametro 'from' invalido. Use formato YYYY-MM-DDTHH:MM:SS.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Parâmetro 'from' inválido. Use formato YYYY-MM-DDTHH:MM:SS.")
 		return
 	}
 	to, err := time.Parse("2006-01-02T15:04:05", toStr)
 	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Parametro 'to' invalido. Use formato YYYY-MM-DDTHH:MM:SS.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Parâmetro 'to' inválido. Use formato YYYY-MM-DDTHH:MM:SS.")
 		return
 	}
 
@@ -201,14 +201,14 @@ func (h *IoTHandler) Historico(c *gin.Context) {
 		maxRange = 366 * 24 * time.Hour
 	}
 	if !to.After(from) || to.Sub(from) > maxRange {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Periodo invalido: 'to' deve ser depois de 'from' e o intervalo maximo e de 90 dias (hora) ou 1 ano (dia).")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Período inválido: 'to' deve ser depois de 'from' e o intervalo máximo é de 90 dias (hora) ou 1 ano (dia).")
 		return
 	}
 
 	agregados, err := h.iotRepo.FindAgregado(galpao.ID, from, to, intervalo)
 	if err != nil {
 		h.logger.Error("Erro ao buscar historico agregado IoT", slog.Any("error", err))
-		dto.RespondInternalError(c, "Erro ao buscar historico agregado.")
+		dto.RespondInternalError(c, "Erro ao buscar histórico agregado.")
 		return
 	}
 

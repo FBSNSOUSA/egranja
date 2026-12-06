@@ -1,3 +1,4 @@
+import 'package:egranja_flutter/core/utils/number_utils.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Utilitarios para compartilhamento via WhatsApp.
@@ -48,9 +49,9 @@ class WhatsAppUtils {
     return '\u{1F4CA} *Pesagem - $galpaoNome*\n'
         'Data: $data\n'
         'Amostras: $numAmostras\n'
-        'Peso Medio: ${pesoMedio.toStringAsFixed(0)}g\n'
+        'Peso Médio: ${NumberUtils.formatDecimal(pesoMedio, 0)}g\n'
         'Total Aves: $totalAves\n'
-        '\n_Enviado via eGranja_';
+        '\n_Enviado via Granjex_';
   }
 
   /// Formata resumo de mortalidade para envio via WhatsApp.
@@ -76,7 +77,7 @@ class WhatsAppUtils {
       buffer.writeln('Obs: $observacao');
     }
     buffer.writeln();
-    buffer.write('_Enviado via eGranja_');
+    buffer.write('_Enviado via Granjex_');
     return buffer.toString();
   }
 
@@ -106,7 +107,7 @@ class WhatsAppUtils {
       }
     }
     buffer.writeln();
-    buffer.write('_Enviado via eGranja_');
+    buffer.write('_Enviado via Granjex_');
     return buffer.toString();
   }
 }

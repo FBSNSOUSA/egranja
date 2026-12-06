@@ -71,7 +71,7 @@ class _GalpaoDetalheScreenState extends ConsumerState<GalpaoDetalheScreen> {
     final galpao = state.galpao;
     if (galpao == null) {
       return const Center(
-        child: Text('Nenhum dado disponivel.'),
+        child: Text('Nenhum dado disponível.'),
       );
     }
 
@@ -114,7 +114,7 @@ class _GalpaoDetalheScreenState extends ConsumerState<GalpaoDetalheScreen> {
                     color: theme.colorScheme.primary),
                 const SizedBox(width: 8),
                 Text(
-                  'Informacoes',
+                  'Informações',
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -124,22 +124,22 @@ class _GalpaoDetalheScreenState extends ConsumerState<GalpaoDetalheScreen> {
             const Divider(height: 24),
             _infoRow(
               theme,
-              'Dimensoes',
-              '${galpao.larguraM.toStringAsFixed(1)} x '
-                  '${galpao.comprimentoM.toStringAsFixed(1)} m',
+              'Dimensões',
+              '${NumberUtils.formatDecimal(galpao.larguraM, 1)} x '
+                  '${NumberUtils.formatDecimal(galpao.comprimentoM, 1)} m',
               Icons.straighten,
             ),
             _infoRow(
               theme,
-              'Orientacao',
+              'Orientação',
               galpao.orientacaoTexto.isNotEmpty
-                  ? '${galpao.orientacaoTexto} (${galpao.orientacaoGraus.toStringAsFixed(0)})'
-                  : galpao.orientacaoGraus.toStringAsFixed(0),
+                  ? '${galpao.orientacaoTexto} (${NumberUtils.formatDecimal(galpao.orientacaoGraus, 0)})'
+                  : NumberUtils.formatDecimal(galpao.orientacaoGraus, 0),
               Icons.explore,
             ),
             _infoRow(
               theme,
-              'Ventilacao',
+              'Ventilação',
               galpao.ventilacao.isNotEmpty ? galpao.ventilacao : '-',
               Icons.air,
             ),
@@ -204,7 +204,7 @@ class _GalpaoDetalheScreenState extends ConsumerState<GalpaoDetalheScreen> {
                     color: theme.colorScheme.primary),
                 const SizedBox(width: 8),
                 Text(
-                  'Localizacao',
+                  'Localização',
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -356,7 +356,7 @@ class _GalpaoDetalheScreenState extends ConsumerState<GalpaoDetalheScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Historico de Lotes',
+          'Histórico de Lotes',
           style: theme.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.w700,
           ),

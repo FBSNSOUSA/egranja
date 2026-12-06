@@ -120,8 +120,8 @@ class _CartaoAceite extends StatelessWidget {
               Expanded(
                 child: Text(
                   vigente
-                      ? 'Aviso de privacidade aceito (versao ${status.versaoAceita}).'
-                      : 'Ha uma versao nova do aviso de privacidade (${status.versaoAtual}).',
+                      ? 'Aviso de privacidade aceito (versão ${status.versaoAceita}).'
+                      : 'Há uma versão nova do aviso de privacidade (${status.versaoAtual}).',
                   key: const Key('privacidade_situacao'),
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
@@ -177,7 +177,7 @@ class _CartaoConsentimentos extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
               child: Text(
                 'Recursos opcionais so funcionam com o seu consentimento. '
-                'Voce pode revogar quando quiser.',
+                'Você pode revogar quando quiser.',
                 style: Theme.of(context)
                     .textTheme
                     .bodySmall
@@ -216,7 +216,7 @@ class _CartaoAviso extends ConsumerWidget {
           aviso.when(
             data: (a) => AvisoPrivacidadeView(aviso: a),
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (_, _) => const Text('Nao foi possivel carregar o aviso.'),
+            error: (_, _) => const Text('Não foi possível carregar o aviso.'),
           ),
         ],
       ),

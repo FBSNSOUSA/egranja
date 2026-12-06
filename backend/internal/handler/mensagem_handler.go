@@ -99,7 +99,7 @@ func (e *errMensagem) Error() string { return e.msg }
 // A autorizacao (acao Chat no lote) ja foi feita pelo chamador.
 func (h *MensagemHandler) CriarMensagem(ctx context.Context, userID, loteID uuid.UUID, req dto.CreateMensagemRequest) (*dto.MensagemResponse, error) {
 	if err := h.validate.Struct(req); err != nil {
-		return nil, &errMensagem{http.StatusUnprocessableEntity, dto.CodeValidation, "Tipo de mensagem invalido."}
+		return nil, &errMensagem{http.StatusUnprocessableEntity, dto.CodeValidation, "Tipo de mensagem inválido."}
 	}
 	mensagem := model.Mensagem{LoteID: loteID, RemetenteID: userID, Tipo: req.Tipo, Conteudo: req.Conteudo}
 
@@ -107,17 +107,17 @@ func (h *MensagemHandler) CriarMensagem(ctx context.Context, userID, loteID uuid
 	case "foto", "audio":
 		// IOT-016/SEC-016: so midia do proprio storage, do mesmo lote e ativa.
 		if req.MidiaID == nil {
-			return nil, &errMensagem{http.StatusUnprocessableEntity, dto.CodeValidation, "Envie a midia antes (POST /upload) e informe midia_id."}
+			return nil, &errMensagem{http.StatusUnprocessableEntity, dto.CodeValidation, "Envie a mídia antes (POST /upload) e informe midia_id."}
 		}
 		if h.midias == nil {
-			return nil, &errMensagem{http.StatusNotImplemented, "STORAGE_INDISPONIVEL", "Envio de midia indisponivel."}
+			return nil, &errMensagem{http.StatusNotImplemented, "STORAGE_INDISPONIVEL", "Envio de mídia indisponível."}
 		}
 		m, err := h.midias.Buscar(ctx, *req.MidiaID)
 		if err != nil || m.LoteID == nil || *m.LoteID != loteID || m.Status != "ativo" {
-			return nil, &errMensagem{http.StatusUnprocessableEntity, "MIDIA_INVALIDA", "Midia inexistente, pendente ou de outro lote."}
+			return nil, &errMensagem{http.StatusUnprocessableEntity, "MIDIA_INVALIDA", "Mídia inexistente, pendente ou de outro lote."}
 		}
 		if (req.Tipo == "audio") != strings.HasPrefix(m.ContentType, "audio/") {
-			return nil, &errMensagem{http.StatusUnprocessableEntity, "MIDIA_INVALIDA", "O tipo da mensagem nao combina com a midia."}
+			return nil, &errMensagem{http.StatusUnprocessableEntity, "MIDIA_INVALIDA", "O tipo da mensagem não combina com a mídia."}
 		}
 		mensagem.MidiaID = &m.ID
 	case "texto":
@@ -136,7 +136,7 @@ func (h *MensagemHandler) CriarMensagem(ctx context.Context, userID, loteID uuid
 		}
 	}
 	if req.Conteudo != nil && len(*req.Conteudo) > 4000 {
-		return nil, &errMensagem{http.StatusUnprocessableEntity, dto.CodeValidation, "Mensagem muito longa (maximo 4000 caracteres)."}
+		return nil, &errMensagem{http.StatusUnprocessableEntity, dto.CodeValidation, "Mensagem muito longa (máximo 4000 caracteres)."}
 	}
 
 	if err := h.mensagemRepo.Create(&mensagem); err != nil {
@@ -162,7 +162,7 @@ func (h *MensagemHandler) publicar(ctx context.Context, userID, loteID uuid.UUID
 	tipo := notificacao.TipoChatMensagem
 	titulo := "Nova mensagem no chat do lote"
 	if m.Tipo == "solicitacao" {
-		tipo, titulo = notificacao.TipoChatSolicitacao, "Nova solicitacao do tecnico"
+		tipo, titulo = notificacao.TipoChatSolicitacao, "Nova solicitação do técnico"
 	}
 	if m.Remetente.Nome != "" {
 		titulo += " (" + m.Remetente.Nome + ")"
@@ -218,7 +218,7 @@ func (h *MensagemHandler) responderErro(c *gin.Context, err error) {
 func (h *MensagemHandler) Create(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 	lote, err := loteAutorizado(c, userID)
@@ -227,7 +227,7 @@ func (h *MensagemHandler) Create(c *gin.Context) {
 	}
 	var req dto.CreateMensagemRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Corpo da requisicao invalido.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Corpo da requisição inválido.")
 		return
 	}
 	resp, err := h.CriarMensagem(c.Request.Context(), userID, lote.ID, req)
@@ -249,12 +249,12 @@ func (h *MensagemHandler) Create(c *gin.Context) {
 func (h *MensagemHandler) MarcarLida(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 	mid, err := uuid.Parse(c.Param("mid"))
 	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "ID da mensagem invalido.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "ID da mensagem inválido.")
 		return
 	}
 	// SEC-025: so quem le o lote marca a mensagem, e nunca a propria.
@@ -264,12 +264,12 @@ func (h *MensagemHandler) MarcarLida(c *gin.Context) {
 		return
 	}
 	if msg.RemetenteID == userID {
-		dto.RespondError(c, http.StatusUnprocessableEntity, "OWN_MESSAGE", "O remetente nao marca a propria mensagem como lida.")
+		dto.RespondError(c, http.StatusUnprocessableEntity, "OWN_MESSAGE", "O remetente não marca a própria mensagem como lida.")
 		return
 	}
 	if err := h.mensagemRepo.MarcarLida(msg.ID); err != nil {
 		if errors.Is(err, repository.ErrMensagemNotFound) {
-			dto.RespondNotFound(c, "Mensagem nao encontrada.")
+			dto.RespondNotFound(c, "Mensagem não encontrada.")
 			return
 		}
 		h.logger.Error("Erro ao marcar mensagem como lida", slog.Any("error", err))
@@ -295,7 +295,7 @@ func (h *MensagemHandler) MarcarLida(c *gin.Context) {
 func (h *MensagemHandler) CriarVisita(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 	lote, err := loteAutorizado(c, userID)
@@ -304,7 +304,7 @@ func (h *MensagemHandler) CriarVisita(c *gin.Context) {
 	}
 	var req dto.VisitaRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Corpo da requisicao invalido.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Corpo da requisição inválido.")
 		return
 	}
 	conteudo := fmt.Sprintf("Visita tecnica em %s", req.DataHora)

@@ -8,7 +8,7 @@ import 'core/sync/sync_state.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/presentation/providers/auth_provider.dart';
 
-/// Widget raiz do eGranja.
+/// Widget raiz da Granjex.
 ///
 /// No boot verifica a sessão salva ([AuthNotifier.checkAuth]); enquanto isso
 /// o router mostra o splash, inclusive no reload e em deep links da web.
@@ -42,7 +42,7 @@ class _EGranjaAppState extends ConsumerState<EGranjaApp> {
     // cloro, ciclo...) mostrava a lista vazia.
     ref.listen(syncProvider, (_, _) {});
     return MaterialApp.router(
-      title: 'eGranja',
+      title: 'Granjex',
       theme: AppTheme.lightTheme,
       routerConfig: router,
       debugShowCheckedModeBanner: false,

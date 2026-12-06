@@ -22,7 +22,7 @@ class VisitanteAvisos extends StatelessWidget {
         fundo: AppColors.dangerLight,
         texto: h == null
             ? 'Menos de 48 h desde o contato com aves'
-            : 'Contato com aves ha ${h.round()} h (minimo 48 h)',
+            : 'Contato com aves ha ${h.round()} h (mínimo 48 h)',
       ));
     }
     if (visitante.mascarado) {

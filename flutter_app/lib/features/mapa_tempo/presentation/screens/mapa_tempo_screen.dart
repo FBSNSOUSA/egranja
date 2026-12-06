@@ -269,7 +269,7 @@ class _MapaTempoScreenState extends ConsumerState<MapaTempoScreen> {
                 : '/clima/mapa/tiles/base/{z}/{x}/{y}',
             maxNativeZoom: man.base.maxZoom,
             tileProvider: _tilesBase,
-            userAgentPackageName: 'br.com.egranja',
+            userAgentPackageName: 'br.com.granjex.app',
             tileDisplay: const TileDisplay.instantaneous(),
           ),
           if (camada?.grupo == 'nuvens' && frame != null)
@@ -280,7 +280,7 @@ class _MapaTempoScreenState extends ConsumerState<MapaTempoScreen> {
                 urlTemplate: frame.url,
                 maxNativeZoom: camada!.maxZoom,
                 tileProvider: _tilesNuvens,
-                userAgentPackageName: 'br.com.egranja',
+                userAgentPackageName: 'br.com.granjex.app',
                 tileDisplay: const TileDisplay.instantaneous(),
               ),
             ),

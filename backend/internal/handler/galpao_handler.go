@@ -53,7 +53,7 @@ func NewGalpaoHandler(
 func (h *GalpaoHandler) List(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
@@ -63,7 +63,7 @@ func (h *GalpaoHandler) List(c *gin.Context) {
 	galpaos, err := h.galpaoRepo.FindAcessiveis(userID, granjaIDs)
 	if err != nil {
 		h.logger.Error("Erro ao listar galpoes", slog.Any("error", err))
-		dto.RespondInternalError(c, "Erro ao listar galpoes.")
+		dto.RespondInternalError(c, "Erro ao listar galpões.")
 		return
 	}
 
@@ -107,13 +107,13 @@ func (h *GalpaoHandler) List(c *gin.Context) {
 func (h *GalpaoHandler) Create(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
 	var req dto.CreateGalpaoRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Corpo da requisicao invalido.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Corpo da requisição inválido.")
 		return
 	}
 
@@ -130,7 +130,7 @@ func (h *GalpaoHandler) Create(c *gin.Context) {
 			dto.RespondValidationError(c, details)
 			return
 		}
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Erro de validacao.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Erro de validação.")
 		return
 	}
 
@@ -161,7 +161,7 @@ func (h *GalpaoHandler) Create(c *gin.Context) {
 
 	if err := h.galpaoRepo.Create(&galpao); err != nil {
 		h.logger.Error("Erro ao criar galpao", slog.Any("error", err))
-		dto.RespondInternalError(c, "Erro ao criar galpao.")
+		dto.RespondInternalError(c, "Erro ao criar galpão.")
 		return
 	}
 

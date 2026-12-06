@@ -41,21 +41,21 @@ func NewSyncHandler(svc *service.SyncService, logger *slog.Logger) *SyncHandler 
 func (h *SyncHandler) Push(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 	var req service.SyncPushRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Corpo da requisicao invalido.")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Corpo da requisição inválido.")
 		return
 	}
 	if len(req.Ops) == 0 {
-		dto.RespondError(c, http.StatusBadRequest, dto.CodeValidation, "Envie ao menos uma operacao.")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeValidation, "Envie ao menos uma operação.")
 		return
 	}
 	if len(req.Ops) > service.SyncMaxOpsPorPush {
 		dto.RespondErrorDetails(c, http.StatusRequestEntityTooLarge, dto.CodePayloadTooLarge,
-			fmt.Sprintf("No maximo %d operacoes por envio.", service.SyncMaxOpsPorPush),
+			fmt.Sprintf("No máximo %d operações por envio.", service.SyncMaxOpsPorPush),
 			map[string]interface{}{"max_ops": service.SyncMaxOpsPorPush})
 		return
 	}
@@ -81,21 +81,21 @@ func (h *SyncHandler) Push(c *gin.Context) {
 func (h *SyncHandler) Pull(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 	limit := 0
 	if v := c.Query("limit"); v != "" {
 		n, err := strconv.Atoi(v)
 		if err != nil || n <= 0 {
-			dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "limit invalido.")
+			dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "limit inválido.")
 			return
 		}
 		limit = n
 	}
 	resp, err := h.svc.Pull(c.Request.Context(), userID, c.Query("cursor"), limit)
 	if errors.Is(err, service.ErrSyncCursorInvalido) {
-		dto.RespondError(c, http.StatusBadRequest, "CURSOR_INVALIDO", "Cursor de sincronizacao invalido. Refaca a carga completa.")
+		dto.RespondError(c, http.StatusBadRequest, "CURSOR_INVALIDO", "Cursor de sincronização inválido. Refaça a carga completa.")
 		return
 	}
 	if err != nil {

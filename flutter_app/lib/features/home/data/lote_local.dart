@@ -1,5 +1,6 @@
 import 'package:egranja_flutter/core/sync/sync_entities.dart';
 import 'package:egranja_flutter/core/sync/synced_records.dart';
+import 'package:egranja_flutter/features/lote_detail/domain/curva_padrao.dart';
 
 /// Resumo do lote calculado no aparelho a partir dos registros locais
 /// (o mesmo que a API devolve em `LoteResponse`), para a Home e o detalhe
@@ -9,7 +10,9 @@ import 'package:egranja_flutter/core/sync/synced_records.dart';
 /// - `mortalidade_total`: soma das mortalidades do lote;
 /// - `aves_vivas`: alojadas menos a mortalidade;
 /// - `dias_de_vida`: dias desde o alojamento;
-/// - `ultimo_peso_medio`: peso médio da pesagem mais recente.
+/// - `ultimo_peso_medio`: peso médio da pesagem mais recente (`peso_medio_g`
+///   no protocolo; `peso_medio` em registros antigos);
+/// - `peso_padrao_g`: padrão da linhagem na idade dessa pesagem (curva local).
 Future<Map<String, dynamic>> enrichLoteLocal(
   SyncedRecords repo,
   Map<String, dynamic> lote, {
@@ -20,6 +23,14 @@ Future<Map<String, dynamic>> enrichLoteLocal(
   final galpao = galpaoId == null ? null : await repo.get(SyncEntity.galpao, galpaoId);
   final mortes = await repo.list(SyncEntity.mortalidade, parentId: id);
   final pesagens = sortByDateDesc(await repo.list(SyncEntity.pesagem, parentId: id));
+
+  final ultima = pesagens.isEmpty ? null : pesagens.first;
+  final pesoUltima = ((ultima?['peso_medio_g'] ?? ultima?['peso_medio']) as num?)?.toDouble();
+  final dataUltima = DateTime.tryParse((ultima?['data'] ?? '').toString());
+  final idadeUltima = dataUltima == null ? null : idadeNaData(lote['data_alojamento']?.toString(), dataUltima);
+  final padrao = idadeUltima == null
+      ? null
+      : CurvaPadrao.daLinhagem(lote['linhagem']?.toString())?.pesoNoDia(idadeUltima);
 
   final mortalidade = mortes.fold<int>(0, (s, m) => s + ((m['quantidade'] as num?)?.toInt() ?? 0));
   final quantidade = (lote['quantidade'] as num?)?.toInt() ?? 0;
@@ -37,7 +48,8 @@ Future<Map<String, dynamic>> enrichLoteLocal(
     'mortalidade_total': mortalidade,
     'aves_vivas': quantidade - mortalidade,
     'dias_de_vida': ?dias,
-    'ultimo_peso_medio': pesagens.isEmpty ? null : (pesagens.first['peso_medio'] as num?)?.toDouble(),
+    'ultimo_peso_medio': pesoUltima,
+    'peso_padrao_g': pesoUltima == null ? null : padrao,
     'created_at': lote['created_at'] ?? nowIsoUtc(),
     'updated_at': lote['updated_at'] ?? lote['created_at'] ?? nowIsoUtc(),
   };

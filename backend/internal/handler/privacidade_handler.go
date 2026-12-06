@@ -34,7 +34,7 @@ func NewPrivacidadeHandler(svc *privacidade.Service, cons *consentimento.Service
 func userIDFrom(c *gin.Context) (uuid.UUID, bool) {
 	uid, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 	}
 	return uid, ok
 }
@@ -69,7 +69,7 @@ func (h *PrivacidadeHandler) Status(c *gin.Context) {
 	}
 	st, err := h.svc.Status(c.Request.Context(), uid)
 	if errors.Is(err, privacidade.ErrUsuarioNaoExiste) {
-		dto.RespondNotFound(c, "Usuario nao encontrado.")
+		dto.RespondNotFound(c, "Usuário não encontrado.")
 		return
 	}
 	if err != nil {
@@ -104,9 +104,9 @@ func (h *PrivacidadeHandler) Aceitar(c *gin.Context) {
 	switch err := h.svc.RegistrarAceite(c.Request.Context(), uid, req.Versao); {
 	case errors.Is(err, privacidade.ErrVersaoDesatualizada):
 		dto.RespondError(c, http.StatusUnprocessableEntity, "AVISO_PRIVACIDADE_DESATUALIZADO",
-			"Esta nao e a versao vigente do aviso de privacidade. Leia a versao atual.")
+			"Esta não é a versão vigente do aviso de privacidade. Leia a versão atual.")
 	case errors.Is(err, privacidade.ErrUsuarioNaoExiste):
-		dto.RespondNotFound(c, "Usuario nao encontrado.")
+		dto.RespondNotFound(c, "Usuário não encontrado.")
 	case err != nil:
 		h.internalError(c, "Erro ao registrar o aceite", err)
 	default:
@@ -188,7 +188,7 @@ func (h *PrivacidadeHandler) Exportar(c *gin.Context) {
 	}
 	dados, err := h.svc.Exportar(c.Request.Context(), uid)
 	if errors.Is(err, privacidade.ErrUsuarioNaoExiste) {
-		dto.RespondNotFound(c, "Usuario nao encontrado.")
+		dto.RespondNotFound(c, "Usuário não encontrado.")
 		return
 	}
 	if err != nil {
@@ -227,9 +227,9 @@ func (h *PrivacidadeHandler) Excluir(c *gin.Context) {
 		// 403 (e nao 401) para o cliente nao tentar renovar a sessao.
 		dto.RespondError(c, http.StatusForbidden, "SENHA_INCORRETA", "Senha incorreta.")
 	case errors.Is(err, privacidade.ErrAdminNaoRemovivel):
-		dto.RespondError(c, http.StatusConflict, "ADMIN_NAO_REMOVIVEL", "A conta de administrador nao pode ser excluida por aqui.")
+		dto.RespondError(c, http.StatusConflict, "ADMIN_NAO_REMOVIVEL", "A conta de administrador não pode ser excluída por aqui.")
 	case errors.Is(err, privacidade.ErrUsuarioNaoExiste):
-		dto.RespondNotFound(c, "Usuario nao encontrado.")
+		dto.RespondNotFound(c, "Usuário não encontrado.")
 	case err != nil:
 		h.internalError(c, "Erro ao excluir a conta", err)
 	default:

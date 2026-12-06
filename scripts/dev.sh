@@ -1,6 +1,6 @@
 #!/bin/sh
 # =============================================================
-# eGranja - comandos do ambiente de desenvolvimento
+# Granjex - comandos do ambiente de desenvolvimento
 # Funciona em Linux, macOS e Windows (Git Bash), so com Docker.
 # O Makefile da raiz apenas chama este script; sem `make`, use direto:
 #   sh scripts/dev.sh up            sobe tudo (PROFILES="ia-local clima-local" opcional)

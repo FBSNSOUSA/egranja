@@ -149,7 +149,7 @@ void main() {
       expect(find.byKey(const Key('gta_carencia')), findsOneWidget);
       expect(find.textContaining('Enrofloxacina: liberado em 23/12/2026'), findsOneWidget);
       expect(find.textContaining('Frigorifico X'), findsOneWidget);
-      expect(find.text('Em carencia'), findsOneWidget);
+      expect(find.text('Em carência'), findsOneWidget);
     });
 
     testWidgets('sem GTA emitida mostra a mensagem vazia', (tester) async {

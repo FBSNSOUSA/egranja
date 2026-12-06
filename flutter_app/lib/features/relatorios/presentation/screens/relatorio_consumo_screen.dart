@@ -75,7 +75,7 @@ class _ConsumoNotifier extends StateNotifier<_ConsumoState> {
       );
     } on NetworkException {
       if (!mounted) return;
-      state = const _ConsumoState(error: 'Sem conexao. Tente novamente.');
+      state = const _ConsumoState(error: 'Sem conexão. Tente novamente.');
     } catch (e) {
       if (!mounted) return;
       state = _ConsumoState(error: mensagemAoCarregar(e, 'Erro ao carregar consumo.'));
@@ -133,7 +133,7 @@ class _RelatorioConsumoScreenState
       return const EmptyState(
         icon: Icons.water_drop_outlined,
         titulo: 'Sem registros de consumo',
-        descricao: 'Nenhum consumo de racao ou agua foi registrado.',
+        descricao: 'Nenhum consumo de ração ou água foi registrado.',
       );
     }
 
@@ -167,7 +167,7 @@ class _RelatorioConsumoScreenState
                   Icon(Icons.restaurant, color: AppColors.secondary, size: 28),
                   const SizedBox(height: 8),
                   Text(
-                    'Total Racao',
+                    'Total Ração',
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: AppColors.textSecondary,
                     ),
@@ -195,7 +195,7 @@ class _RelatorioConsumoScreenState
                   Icon(Icons.water_drop, color: AppColors.tertiary, size: 28),
                   const SizedBox(height: 8),
                   Text(
-                    'Total Agua',
+                    'Total Água',
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: AppColors.textSecondary,
                     ),
@@ -231,7 +231,7 @@ class _RelatorioConsumoScreenState
     return _buildLineChart(
       pontos: pontos,
       spots: spots,
-      title: 'Consumo de Racao (kg/dia)',
+      title: 'Consumo de Ração (kg/dia)',
       icon: Icons.restaurant,
       color: AppColors.secondary,
       theme: theme,
@@ -253,7 +253,7 @@ class _RelatorioConsumoScreenState
     return _buildLineChart(
       pontos: pontos,
       spots: spots,
-      title: 'Consumo de Agua (L/dia)',
+      title: 'Consumo de Água (L/dia)',
       icon: Icons.water_drop,
       color: AppColors.tertiary,
       theme: theme,
@@ -353,7 +353,7 @@ class _RelatorioConsumoScreenState
                         interval: maxY / 5,
                         getTitlesWidget: (value, meta) {
                           return Text(
-                            value.toStringAsFixed(0),
+                            NumberUtils.formatDecimal(value, 0),
                             style: const TextStyle(fontSize: 10),
                           );
                         },
@@ -387,7 +387,7 @@ class _RelatorioConsumoScreenState
                             ? pontos[idx]['data'] as String? ?? ''
                             : '';
                         return BarTooltipItem(
-                          '$data\n${rod.toY.toStringAsFixed(1)} $yLabel',
+                          '$data\n${NumberUtils.formatDecimal(rod.toY, 1)} $yLabel',
                           const TextStyle(
                             color: AppColors.white,
                             fontWeight: FontWeight.w600,
@@ -417,8 +417,8 @@ class _RelatorioConsumoScreenState
           columns: const [
             DataColumn(label: Text('Data')),
             DataColumn(label: Text('Dia')),
-            DataColumn(label: Text('Racao (kg)'), numeric: true),
-            DataColumn(label: Text('Agua (L)'), numeric: true),
+            DataColumn(label: Text('Ração (kg)'), numeric: true),
+            DataColumn(label: Text('Água (L)'), numeric: true),
           ],
           rows: pontos.map((p) {
             final data = p['data'] as String? ?? '';

@@ -46,11 +46,11 @@ func erro(status int, code, msg string) error { return &Erro{Status: status, Cod
 
 // Erros conhecidos.
 var (
-	ErrNaoEncontrado = erro(http.StatusNotFound, "NOT_FOUND", "Captura nao encontrada.")
+	ErrNaoEncontrado = erro(http.StatusNotFound, "NOT_FOUND", "Captura não encontrada.")
 )
 
 // AvisoInferenciaOff e a mensagem exibida quando o servico esta desligado.
-const AvisoInferenciaOff = "Servico de analise (inference) desligado: a captura foi guardada e sera analisada quando o servico for ligado."
+const AvisoInferenciaOff = "Serviço de análise (inference) desligado: a captura foi guardada e será analisada quando o serviço for ligado."
 
 // Service orquestra a IA de campo.
 type Service struct {
@@ -112,11 +112,11 @@ func (s *Service) Status(ctx context.Context) StatusInferencia {
 	st.Disponivel = s.InferenciaDisponivel(ctx)
 	switch {
 	case !st.Configurado:
-		st.Mensagem = "Servico de analise nao configurado (INFERENCE_URL). As capturas ficam na fila; peca ao administrador para ligar o perfil inference."
+		st.Mensagem = "Serviço de análise não configurado (INFERENCE_URL). As capturas ficam na fila; peça ao administrador para ligar o perfil inference."
 	case !st.Disponivel:
-		st.Mensagem = "Servico de analise fora do ar no momento. As capturas ficam na fila e serao analisadas quando ele voltar."
+		st.Mensagem = "Serviço de análise fora do ar no momento. As capturas ficam na fila e serão analisadas quando ele voltar."
 	default:
-		st.Mensagem = "Servico de analise ligado."
+		st.Mensagem = "Serviço de análise ligado."
 	}
 	return st
 }
@@ -200,7 +200,7 @@ func validarNova(in *NovaCaptura) error {
 	case in.MidiaID == uuid.Nil:
 		return inval("Informe o midia_id do arquivo enviado em /upload (contexto ia_campo).")
 	case !TipoValido(in.Tipo):
-		return inval("Tipo invalido (use cama, peso ou som).")
+		return inval("Tipo inválido (use cama, peso ou som).")
 	case in.EscoreManual != nil && (*in.EscoreManual < 0 || *in.EscoreManual > 4):
 		return inval("O escore manual da cama vai de 0 a 4.")
 	case in.EscoreManual != nil && in.Tipo != TipoCama:
@@ -208,7 +208,7 @@ func validarNova(in *NovaCaptura) error {
 	case in.LadoMarcadorCM != nil && (*in.LadoMarcadorCM < 5 || *in.LadoMarcadorCM > 100):
 		return inval("O lado do marcador vai de 5 a 100 cm.")
 	case in.Regiao != nil && len(*in.Regiao) > 30:
-		return inval("Regiao com no maximo 30 caracteres.")
+		return inval("Região com no máximo 30 caracteres.")
 	}
 	return nil
 }
@@ -225,7 +225,7 @@ func (s *Service) CriarCaptura(ctx context.Context, usuarioID uuid.UUID, papel s
 	}
 	if res.RowsAffected > 0 {
 		if existente.LoteID != lote.ID {
-			return nil, false, erro(http.StatusConflict, "CONFLICT", "Este id de captura ja foi usado em outro lote.")
+			return nil, false, erro(http.StatusConflict, "CONFLICT", "Este id de captura já foi usado em outro lote.")
 		}
 		v, err := s.view(ctx, existente)
 		return v, false, err
@@ -241,11 +241,11 @@ func (s *Service) CriarCaptura(ctx context.Context, usuarioID uuid.UUID, papel s
 	}
 	if !cfg.Habilitado(in.Tipo) {
 		return nil, false, erro(http.StatusConflict, "IA_CAMPO_DESLIGADO",
-			"Este recurso da IA de campo esta desligado nesta granja. O proprietario pode liga-lo em Granja > IA de campo (Beta).")
+			"Este recurso da IA de campo está desligado nesta granja. O proprietário pode ligá-lo em Granja > IA de campo (Beta).")
 	}
 	if !s.consent.Tem(ctx, usuarioID, consentimento.AudioImagem) {
 		return nil, false, erro(http.StatusForbidden, "CONSENTIMENTO_NECESSARIO",
-			"Para gravar audio e imagem do galpao, aceite o consentimento de audio e imagem (Privacidade).")
+			"Para gravar áudio e imagem do galpão, aceite o consentimento de áudio e imagem (Privacidade).")
 	}
 	if err := s.validarMidia(ctx, in, lote.ID); err != nil {
 		return nil, false, err
@@ -267,7 +267,7 @@ func (s *Service) CriarCaptura(ctx context.Context, usuarioID uuid.UUID, papel s
 	}
 	rawMeta, err := json.Marshal(meta)
 	if err != nil {
-		return nil, false, erro(http.StatusUnprocessableEntity, "VALIDATION_ERROR", "Metadados invalidos.")
+		return nil, false, erro(http.StatusUnprocessableEntity, "VALIDATION_ERROR", "Metadados inválidos.")
 	}
 	agora := s.now().UTC()
 	quando := agora
@@ -303,22 +303,22 @@ func (s *Service) validarMidia(ctx context.Context, in NovaCaptura, loteID uuid.
 	inval := func(msg string) error { return erro(http.StatusUnprocessableEntity, "MIDIA_INVALIDA", msg) }
 	m, err := s.midias.Buscar(ctx, in.MidiaID)
 	if errors.Is(err, service.ErrMidiaNaoExiste) {
-		return inval("Midia nao encontrada: envie o arquivo em /upload com contexto ia_campo.")
+		return inval("Mídia não encontrada: envie o arquivo em /upload com contexto ia_campo.")
 	}
 	if err != nil {
 		return err
 	}
 	switch {
 	case m.LoteID == nil || *m.LoteID != loteID:
-		return inval("A midia nao pertence a este lote.")
+		return inval("A mídia não pertence a este lote.")
 	case m.Contexto != service.ContextoIACampo:
-		return inval("A midia precisa ser enviada com contexto ia_campo.")
+		return inval("A mídia precisa ser enviada com contexto ia_campo.")
 	case m.Status != "ativo":
-		return inval("A midia ainda nao foi confirmada.")
+		return inval("A mídia ainda não foi confirmada.")
 	case in.Tipo == TipoSom && !strings.HasPrefix(m.ContentType, "audio/"):
-		return inval("A analise de som precisa de um arquivo de audio (WAV).")
+		return inval("A análise de som precisa de um arquivo de áudio (WAV).")
 	case in.Tipo != TipoSom && !strings.HasPrefix(m.ContentType, "image/"):
-		return inval("A analise de cama e de peso precisa de uma foto.")
+		return inval("A análise de cama e de peso precisa de uma foto.")
 	}
 	return nil
 }
@@ -447,7 +447,7 @@ func (s *Service) Rotular(ctx context.Context, usuarioID uuid.UUID, papel string
 	valor := in.Valor
 	if in.Confirmado && valor == nil {
 		if v.Resultado == nil || v.Resultado.Valor == nil {
-			return nil, inval("Nao ha estimativa para confirmar: informe o valor correto.")
+			return nil, inval("Não há estimativa para confirmar: informe o valor correto.")
 		}
 		valor = v.Resultado.Valor
 	}
@@ -461,7 +461,7 @@ func (s *Service) Rotular(ctx context.Context, usuarioID uuid.UUID, papel string
 		}
 	}
 	if in.Classe != nil && len(*in.Classe) > 40 {
-		return nil, inval("Classe com no maximo 40 caracteres.")
+		return nil, inval("Classe com no máximo 40 caracteres.")
 	}
 	agora := s.now().UTC()
 	r := Rotulo{CapturaID: capturaID, RotuladorID: &usuarioID, Papel: papel, Confirmado: in.Confirmado, Valor: valor,
@@ -505,7 +505,7 @@ func (s *Service) Alertas(ctx context.Context, loteID uuid.UUID, limite int) ([]
 // FeedbackAlerta marca o alerta como reconhecido ou falso positivo.
 func (s *Service) FeedbackAlerta(ctx context.Context, usuarioID, loteID, alertaID uuid.UUID, estado string) (*Alerta, error) {
 	if estado != "reconhecido" && estado != "falso_positivo" {
-		return nil, erro(http.StatusUnprocessableEntity, "VALIDATION_ERROR", "Estado invalido (use reconhecido ou falso_positivo).")
+		return nil, erro(http.StatusUnprocessableEntity, "VALIDATION_ERROR", "Estado inválido (use reconhecido ou falso_positivo).")
 	}
 	res := s.db.WithContext(ctx).Model(&Alerta{}).Where("id = ? AND lote_id = ?", alertaID, loteID).
 		Updates(map[string]interface{}{"estado": estado, "feedback_por": usuarioID})
@@ -513,7 +513,7 @@ func (s *Service) FeedbackAlerta(ctx context.Context, usuarioID, loteID, alertaI
 		return nil, res.Error
 	}
 	if res.RowsAffected == 0 {
-		return nil, erro(http.StatusNotFound, "NOT_FOUND", "Alerta nao encontrado.")
+		return nil, erro(http.StatusNotFound, "NOT_FOUND", "Alerta não encontrado.")
 	}
 	var a Alerta
 	err := s.db.WithContext(ctx).First(&a, "id = ?", alertaID).Error

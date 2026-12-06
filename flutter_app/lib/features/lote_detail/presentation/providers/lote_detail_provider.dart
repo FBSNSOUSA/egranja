@@ -130,7 +130,7 @@ class LoteDetailNotifier extends StateNotifier<LoteDetailState> {
       state = state.copyWith(
         isLoading: false,
         errorMessage:
-            'Sem conexao. Verifique sua internet e tente novamente.',
+            'Sem conexão. Verifique sua internet e tente novamente.',
       );
     } on ServerException catch (e) {
       if (e.statusCode == 404 &&
@@ -197,7 +197,7 @@ class LoteDetailNotifier extends StateNotifier<LoteDetailState> {
           dadosGraficoMortalidade: montarGraficoMortalidade(response.data));
     } catch (e) {
       debugPrint(
-          '[LoteDetailNotifier] Erro ao buscar grafico mortalidade: $e');
+          '[LoteDetailNotifier] Erro ao buscar gráfico mortalidade: $e');
     }
   }
 

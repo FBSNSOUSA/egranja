@@ -37,7 +37,7 @@ func (h *IAAdminHandler) fail(c *gin.Context, err error) {
 	case errors.As(err, &ce):
 		dto.RespondErrorDetails(c, http.StatusConflict, dto.CodeConflict, ce.Msg, ce.Details)
 	case errors.Is(err, ai.ErrProviderNotFound):
-		dto.RespondNotFound(c, "Provedor de IA nao encontrado.")
+		dto.RespondNotFound(c, "Provedor de IA não encontrado.")
 	default:
 		h.logger.Error("erro na administracao de IA", slog.String("error", ai.Sanitize(err.Error())))
 		dto.RespondInternalError(c, "Erro na administracao de provedores de IA.")
@@ -52,7 +52,7 @@ func iaActor(c *gin.Context) uuid.UUID {
 func iaParamID(c *gin.Context) (uuid.UUID, bool) {
 	id, err := uuid.Parse(c.Param("id"))
 	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "ID invalido.")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "ID inválido.")
 		return uuid.Nil, false
 	}
 	return id, true
@@ -91,7 +91,7 @@ func (h *IAAdminHandler) Get(c *gin.Context) {
 func (h *IAAdminHandler) Create(c *gin.Context) {
 	var in ai.ProviderInput
 	if err := c.ShouldBindJSON(&in); err != nil {
-		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Corpo da requisicao invalido.")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Corpo da requisição inválido.")
 		return
 	}
 	p, err := h.admin.Create(c.Request.Context(), iaActor(c), in)
@@ -110,7 +110,7 @@ func (h *IAAdminHandler) Update(c *gin.Context) {
 	}
 	var in ai.ProviderInput
 	if err := c.ShouldBindJSON(&in); err != nil {
-		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Corpo da requisicao invalido.")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Corpo da requisição inválido.")
 		return
 	}
 	p, err := h.admin.Update(c.Request.Context(), iaActor(c), id, in)
@@ -174,14 +174,14 @@ func (h *IAAdminHandler) Test(c *gin.Context) {
 func (h *IAAdminHandler) TestDraft(c *gin.Context) {
 	var in ai.ProviderInput
 	if err := c.ShouldBindJSON(&in); err != nil {
-		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Corpo da requisicao invalido.")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Corpo da requisição inválido.")
 		return
 	}
 	var existing *uuid.UUID
 	if s := c.Query("provider_id"); s != "" {
 		id, err := uuid.Parse(s)
 		if err != nil {
-			dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "provider_id invalido.")
+			dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "provider_id inválido.")
 			return
 		}
 		existing = &id
@@ -219,7 +219,7 @@ func (h *IAAdminHandler) SetOrdem(c *gin.Context) {
 		ProviderIDs []uuid.UUID `json:"provider_ids"`
 	}
 	if err := c.ShouldBindJSON(&in); err != nil {
-		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Corpo da requisicao invalido.")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Corpo da requisição inválido.")
 		return
 	}
 	tipo, id, err := ai.ParseEscopo(in.EscopoTipo, in.EscopoID)
@@ -259,7 +259,7 @@ func (h *IAAdminHandler) Uso(c *gin.Context) {
 	if s := c.Query("provider_id"); s != "" {
 		id, err := uuid.Parse(s)
 		if err != nil {
-			dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "provider_id invalido.")
+			dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "provider_id inválido.")
 			return
 		}
 		pid = &id
@@ -292,7 +292,7 @@ func (h *IAAdminHandler) GetConfig(c *gin.Context) {
 func (h *IAAdminHandler) SetConfig(c *gin.Context) {
 	var in ai.ConfigView
 	if err := c.ShouldBindJSON(&in); err != nil {
-		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Corpo da requisicao invalido.")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Corpo da requisição inválido.")
 		return
 	}
 	out, err := h.admin.SetConfig(c.Request.Context(), iaActor(c), in)

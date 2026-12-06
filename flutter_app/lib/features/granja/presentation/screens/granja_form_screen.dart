@@ -247,7 +247,7 @@ class _GranjaFormScreenState extends ConsumerState<GranjaFormScreen> {
                             child: OutlinedButton.icon(
                               onPressed: _takePhoto,
                               icon: const Icon(Icons.camera_alt_outlined),
-                              label: const Text('Camera'),
+                              label: const Text('Câmera'),
                             ),
                           ),
                         ],
@@ -291,16 +291,16 @@ class _GranjaFormScreenState extends ConsumerState<GranjaFormScreen> {
                         controller: _nomeController,
                         decoration: const InputDecoration(
                           labelText: 'Nome da granja *',
-                          hintText: 'Ex: Granja Sao Jose',
+                          hintText: 'Ex: Granja São José',
                           prefixIcon: Icon(Icons.agriculture_outlined),
                         ),
                         textCapitalization: TextCapitalization.words,
                         validator: (v) {
                           if (v == null || v.trim().isEmpty) {
-                            return 'Nome obrigatorio';
+                            return 'Nome obrigatório';
                           }
                           if (v.trim().length > 200) {
-                            return 'Maximo 200 caracteres';
+                            return 'Máximo 200 caracteres';
                           }
                           return null;
                         },
@@ -311,7 +311,7 @@ class _GranjaFormScreenState extends ConsumerState<GranjaFormScreen> {
                       TextFormField(
                         controller: _enderecoController,
                         decoration: const InputDecoration(
-                          labelText: 'Endereco',
+                          labelText: 'Endereço',
                           hintText: 'Ex: Rod. MG-050, Km 12',
                           prefixIcon: Icon(Icons.location_on_outlined),
                         ),
@@ -333,7 +333,7 @@ class _GranjaFormScreenState extends ConsumerState<GranjaFormScreen> {
                               textCapitalization: TextCapitalization.words,
                               validator: (v) {
                                 if (v != null && v.length > 100) {
-                                  return 'Maximo 100 caracteres';
+                                  return 'Máximo 100 caracteres';
                                 }
                                 return null;
                               },
@@ -396,7 +396,7 @@ class _GranjaFormScreenState extends ConsumerState<GranjaFormScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Localizacao',
+                        'Localização',
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w600,
                         ),
@@ -478,7 +478,7 @@ class _GranjaFormScreenState extends ConsumerState<GranjaFormScreen> {
                             Expanded(
                               child: Text(
                                 'Informe as coordenadas para exibir a granja '
-                                'no mapa. Voce pode obter pelo GPS do celular.',
+                                'no mapa. Você pode obter pelo GPS do celular.',
                                 style:
                                     Theme.of(context).textTheme.bodySmall?.copyWith(
                                           color: AppColors.info,
@@ -516,7 +516,7 @@ class _GranjaFormScreenState extends ConsumerState<GranjaFormScreen> {
                           ),
                         )
                       : Text(
-                          _isEditing ? 'Salvar Alteracoes' : 'Criar Granja',
+                          _isEditing ? 'Salvar Alterações' : 'Criar Granja',
                           style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w600,

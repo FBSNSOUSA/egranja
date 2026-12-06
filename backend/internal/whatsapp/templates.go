@@ -14,7 +14,7 @@ const (
 )
 
 // Rodape padrao de todo template (opt-out, §4.6).
-const Rodape = "eGranja · Responda SAIR para não receber mais."
+const Rodape = "Granjex · Responda SAIR para não receber mais."
 
 // HeaderDocumento indica cabecalho com o PDF (media ID).
 const HeaderDocumento = "DOCUMENT"
@@ -59,15 +59,15 @@ var verApp = []Botao{{Tipo: "URL", Texto: "Ver no app", URL: "{{app}}"}}
 // Templates e o catalogo (diag §5). Todos UTILITY, pt_BR, parametros nomeados.
 var Templates = map[string]Template{
 	TplOptin: {Nome: TplOptin, Categoria: CategoriaUtility, Idioma: "pt_BR",
-		Corpo:  "Olá! {{produtor}} cadastrou este número para receber relatórios do aviário {{aviario}} pelo eGranja (pesagens, mortalidade e fechamento de lote). Você aceita receber essas mensagens?",
+		Corpo:  "Olá! {{produtor}} cadastrou este número para receber relatórios do aviário {{aviario}} pelo Granjex (pesagens, mortalidade e fechamento de lote). Você aceita receber essas mensagens?",
 		Botoes: []Botao{{Tipo: "QUICK_REPLY", Texto: "Aceitar"}, {Tipo: "QUICK_REPLY", Texto: "Não aceito"}}},
 	TplPesagem: {Nome: TplPesagem, Categoria: CategoriaUtility, Idioma: "pt_BR", Header: "Pesagem semanal",
 		Corpo: "Aviário {{aviario}} – Lote {{lote}}\nData: {{data}} | Idade: {{idade}} dias\nAves vivas: {{aves_vivas}}\nPeso médio: {{peso_medio}} g\n" +
-			"Padrão {{linhagem}}: {{peso_padrao}} g (diferença {{diferenca}})\nUniformidade: {{uniformidade}}\nGPD: {{gpd}} g/dia | CA parcial: {{ca}}\nDetalhes no app eGranja.",
+			"Padrão {{linhagem}}: {{peso_padrao}} g (diferença {{diferenca}})\nUniformidade: {{uniformidade}}\nGPD: {{gpd}} g/dia | CA parcial: {{ca}}\nDetalhes no app Granjex.",
 		Botoes: verApp},
 	TplMortalidade: {Nome: TplMortalidade, Categoria: CategoriaUtility, Idioma: "pt_BR", Header: "Mortalidade diária",
 		Corpo: "Aviário {{aviario}} – Lote {{lote}}\nData: {{data}} | Idade: {{idade}} dias\nMortos hoje: {{mortos_dia}} ({{pct_dia}})\n" +
-			"Acumulado: {{mortos_acum}} ({{pct_acum}})\nAves vivas: {{aves_vivas}}\nCausa principal: {{causa}}. Detalhes no app eGranja.",
+			"Acumulado: {{mortos_acum}} ({{pct_acum}})\nAves vivas: {{aves_vivas}}\nCausa principal: {{causa}}. Detalhes no app Granjex.",
 		Botoes: verApp},
 	TplResumoDiario: {Nome: TplResumoDiario, Categoria: CategoriaUtility, Idioma: "pt_BR", Header: "Resumo do dia",
 		Corpo: "Aviário {{aviario}} – Lote {{lote}}, {{idade}} dias, em {{data}}.\nMortalidade: {{mortos_dia}} aves ({{pct_dia}}). Ração: {{racao_kg}} kg. Água: {{agua_l}} L.\n" +
@@ -76,7 +76,7 @@ var Templates = map[string]Template{
 	TplFechamento: {Nome: TplFechamento, Categoria: CategoriaUtility, Idioma: "pt_BR", Header: HeaderDocumento,
 		Corpo: "O lote {{lote}} do aviário {{aviario}} foi finalizado em {{data}}.\nPeso médio: {{peso_medio}} g | CA: {{ca}} | Viabilidade: {{viabilidade}} | IEP: {{iep}}.\nO relatório completo está em anexo."},
 	TplAlertaLote: {Nome: TplAlertaLote, Categoria: CategoriaUtility, Idioma: "pt_BR", Header: "Alerta {{prioridade}}",
-		Corpo:  "Atenção: o lote {{lote}} do aviário {{aviario}} gerou um alerta em {{data_hora}}.\n{{descricao}}\nRecomendação: {{acao}}. Veja os detalhes no app eGranja.",
+		Corpo:  "Atenção: o lote {{lote}} do aviário {{aviario}} gerou um alerta em {{data_hora}}.\n{{descricao}}\nRecomendação: {{acao}}. Veja os detalhes no app Granjex.",
 		Botoes: []Botao{{Tipo: "URL", Texto: "Abrir alerta", URL: "{{app}}"}}},
 	TplAlertaSensor: {Nome: TplAlertaSensor, Categoria: CategoriaUtility, Idioma: "pt_BR", Header: "Alerta de ambiência",
 		Corpo:  "O sensor de {{sensor}} do aviário {{aviario}} registrou {{valor}} às {{hora}} (limite: {{limite}}). Verifique ventilação, nebulização e água.",
@@ -84,9 +84,9 @@ var Templates = map[string]Template{
 	TplSensorOff: {Nome: TplSensorOff, Categoria: CategoriaUtility, Idioma: "pt_BR",
 		Corpo: "O sensor de {{sensor}} do aviário {{aviario}} está sem enviar dados desde {{desde}}. Verifique a energia e a conexão do gateway."},
 	TplAlertaClima: {Nome: TplAlertaClima, Categoria: CategoriaUtility, Idioma: "pt_BR", Header: "Previsão do tempo",
-		Corpo: "Previsão para a granja {{granja}} em {{data}}: {{evento}} ({{valor}}). Ação sugerida: {{acao}}. Acompanhe pelo app eGranja."},
+		Corpo: "Previsão para a granja {{granja}} em {{data}}: {{evento}} ({{valor}}). Ação sugerida: {{acao}}. Acompanhe pelo app Granjex."},
 	TplSolicitacao: {Nome: TplSolicitacao, Categoria: CategoriaUtility, Idioma: "pt_BR",
-		Corpo:  "O técnico {{tecnico}} fez uma solicitação sobre o lote {{lote}} do aviário {{aviario}}: \"{{resumo}}\". Prazo: {{prazo}}. Responda pelo app eGranja.",
+		Corpo:  "O técnico {{tecnico}} fez uma solicitação sobre o lote {{lote}} do aviário {{aviario}}: \"{{resumo}}\". Prazo: {{prazo}}. Responda pelo app Granjex.",
 		Botoes: []Botao{{Tipo: "URL", Texto: "Responder", URL: "{{app}}"}}},
 	TplVacinacao: {Nome: TplVacinacao, Categoria: CategoriaUtility, Idioma: "pt_BR",
 		Corpo: "Lembrete: a vacinação {{vacina}} do lote {{lote}} (aviário {{aviario}}) está prevista para {{data}}, aos {{idade}} dias."},

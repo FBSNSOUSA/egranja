@@ -70,7 +70,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         setState(() {
           _isSubmitting = false;
           _erroAceite =
-              'Nao foi possivel carregar o aviso de privacidade. Verifique sua conexao.';
+              'Não foi possível carregar o aviso de privacidade. Verifique sua conexão.';
         });
       }
       return;
@@ -162,7 +162,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         ),
                         child: Center(
                           child: Text(
-                            'eGranja',
+                            'Granjex',
                             style: Theme.of(context)
                                 .textTheme
                                 .titleSmall
@@ -185,7 +185,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Preencha os dados abaixo para comecar',
+                      'Preencha os dados abaixo para começar',
                       textAlign: TextAlign.center,
                       style:
                           Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -211,7 +211,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         ),
                         ButtonSegment<String>(
                           value: 'tecnico',
-                          label: Text('Tecnico'),
+                          label: Text('Técnico'),
                           icon: Icon(Icons.engineering),
                         ),
                       ],
@@ -245,7 +245,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           return 'Informe seu nome';
                         }
                         if (value.trim().length < 2) {
-                          return 'Nome deve ter no minimo 2 caracteres';
+                          return 'Nome deve ter no mínimo 2 caracteres';
                         }
                         return null;
                       },
@@ -273,7 +273,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$',
                         );
                         if (!emailRegex.hasMatch(value.trim())) {
-                          return 'Informe um email valido';
+                          return 'Informe um email válido';
                         }
                         return null;
                       },
@@ -297,7 +297,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           return 'Informe seu telefone';
                         }
                         if (value.trim().length < 8) {
-                          return 'Telefone deve ter no minimo 8 digitos';
+                          return 'Telefone deve ter no mínimo 8 dígitos';
                         }
                         return null;
                       },
@@ -313,7 +313,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       style: const TextStyle(fontSize: 16),
                       decoration: InputDecoration(
                         labelText: 'Senha',
-                        hintText: 'Minimo 6 caracteres',
+                        hintText: 'Mínimo 6 caracteres',
                         prefixIcon: const Icon(Icons.lock_outline),
                         suffixIcon: IconButton(
                           icon: Icon(
@@ -333,7 +333,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           return 'Informe sua senha';
                         }
                         if (value.length < 6) {
-                          return 'Senha deve ter no minimo 6 caracteres';
+                          return 'Senha deve ter no mínimo 6 caracteres';
                         }
                         return null;
                       },
@@ -370,7 +370,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           return 'Confirme sua senha';
                         }
                         if (value != _senhaController.text) {
-                          return 'As senhas nao conferem';
+                          return 'As senhas não conferem';
                         }
                         return null;
                       },
@@ -458,7 +458,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Text(
-                          'Ja tem uma conta? ',
+                          'Já tem uma conta? ',
                           style:
                               Theme.of(context).textTheme.bodyMedium?.copyWith(
                                     color: AppColors.textSecondary,

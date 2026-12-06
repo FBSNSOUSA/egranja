@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'package:egranja_flutter/core/theme/app_colors.dart';
+import 'package:egranja_flutter/core/utils/number_utils.dart';
 
 /// Widget de visualizacao de vento e sol para um galpao.
 ///
@@ -77,7 +78,7 @@ class GalpaoWindSunView extends StatelessWidget {
               Icon(Icons.air, size: 16, color: _windColor()),
               const SizedBox(width: 4),
               Text(
-                'Vento: $direcaoTexto - ${ventoVelocidade.toStringAsFixed(0)} km/h',
+                'Vento: $direcaoTexto - ${NumberUtils.formatDecimal(ventoVelocidade, 0)} km/h',
                 style: theme.textTheme.bodySmall,
               ),
             ],
@@ -99,7 +100,7 @@ class GalpaoWindSunView extends StatelessWidget {
               const Icon(Icons.thermostat, size: 16, color: AppColors.warning),
               const SizedBox(width: 4),
               Text(
-                'Temp. externa: ${temperaturaExterna.toStringAsFixed(1)} C',
+                'Temp. externa: ${NumberUtils.formatDecimal(temperaturaExterna, 1)} °C',
                 style: theme.textTheme.bodySmall,
               ),
             ],

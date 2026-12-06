@@ -36,13 +36,13 @@ func AuthMiddleware(tm *auth.TokenManager, logger *slog.Logger) gin.HandlerFunc 
 	return func(c *gin.Context) {
 		authHeader := c.GetHeader("Authorization")
 		if authHeader == "" {
-			dto.AbortError(c, http.StatusUnauthorized, dto.CodeUnauthorized, "Token de autenticacao nao fornecido.")
+			dto.AbortError(c, http.StatusUnauthorized, dto.CodeUnauthorized, "Token de autenticação não fornecido.")
 			return
 		}
 
 		parts := strings.SplitN(authHeader, " ", 2)
 		if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") || strings.TrimSpace(parts[1]) == "" {
-			dto.AbortError(c, http.StatusUnauthorized, dto.CodeUnauthorized, "Formato de token invalido. Use: Bearer <token>.")
+			dto.AbortError(c, http.StatusUnauthorized, dto.CodeUnauthorized, "Formato de token inválido. Use: Bearer <token>.")
 			return
 		}
 
@@ -53,7 +53,7 @@ func AuthMiddleware(tm *auth.TokenManager, logger *slog.Logger) gin.HandlerFunc 
 				return
 			}
 			logger.Debug("access token recusado", slog.String("motivo", err.Error()))
-			dto.AbortError(c, http.StatusUnauthorized, dto.CodeTokenInvalid, "Token invalido.")
+			dto.AbortError(c, http.StatusUnauthorized, dto.CodeTokenInvalid, "Token inválido.")
 			return
 		}
 
@@ -92,7 +92,7 @@ func RequireTipo(tipos ...string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		tipo, ok := GetUserTipoFromContext(c)
 		if !ok {
-			dto.AbortError(c, http.StatusUnauthorized, dto.CodeUnauthorized, "Usuario nao autenticado.")
+			dto.AbortError(c, http.StatusUnauthorized, dto.CodeUnauthorized, "Usuário não autenticado.")
 			return
 		}
 		for _, t := range tipos {
@@ -101,6 +101,6 @@ func RequireTipo(tipos ...string) gin.HandlerFunc {
 				return
 			}
 		}
-		dto.AbortError(c, http.StatusForbidden, dto.CodeForbidden, "Acesso nao permitido para seu tipo de usuario.")
+		dto.AbortError(c, http.StatusForbidden, dto.CodeForbidden, "Acesso não permitido para seu tipo de usuário.")
 	}
 }

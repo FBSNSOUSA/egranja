@@ -129,14 +129,14 @@ class IoTHistoricoNotifier extends StateNotifier<IoTHistoricoState> {
       state = state.copyWith(
         isLoading: false,
         errorMessage:
-            'Sem conexao. Verifique sua internet e tente novamente.',
+            'Sem conexão. Verifique sua internet e tente novamente.',
       );
     } catch (e) {
       debugPrint('[IoTHistoricoNotifier] Erro ao buscar historico: $e');
       if (!mounted) return;
       state = state.copyWith(
         isLoading: false,
-        errorMessage: 'Erro ao carregar historico. Tente novamente.',
+        errorMessage: 'Erro ao carregar histórico. Tente novamente.',
       );
     }
   }
