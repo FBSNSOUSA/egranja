@@ -35,7 +35,7 @@ test.describe('Sanidade (produtor novo, lote próprio)', () => {
     await app.digitar('Aves Entregues', '19000');
     await app.digitar('Peso Total Entregue', '45000');
     await app.tocar('Finalizar Lote', { esperar: 1500 });
-    await app.ver(/Confirmar Finalizacao/);
+    await app.ver(/Confirmar finaliza[cç][aã]o/i);
     await app.tocar('Confirmar', { esperar: 2500 });
     await app.ver(/car[eê]ncia/i);
     await app.foto('dialogo-carencia');

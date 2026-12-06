@@ -58,7 +58,7 @@ void main() {
     expect(texto(tester, 'finalizar_aves'), '19950');
     expect(texto(tester, 'finalizar_peso'), '52.341,5');
     expect(find.byKey(const Key('finalizar_romaneio_aviso')), findsOneWidget);
-    expect(find.textContaining('2 romaneio(s)'), findsOneWidget);
+    expect(find.textContaining('2 romaneios'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
   });

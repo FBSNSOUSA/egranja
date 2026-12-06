@@ -154,7 +154,7 @@ test.describe('Registro diario', () => {
     const { api } = await novoProdutor('valpes');
     const { lote } = await montarLote(api, { dias: 12 });
     const app = await App.comSessao(page, info, api);
-    await app.abrir(`/lotes/${lote.id}/pesagem`, 'Pesagem ave a ave');
+    await app.abrir(`/lotes/${lote.id}/pesagem`, 'Como vai pesar?');
     for (const [valor, dica] of [['2,35', /fora do esperado/i], ['0', /Informe o peso da ave/i], ['abc', /Informe o peso da ave/i], ['90000', /fora do esperado/i]] as const) {
       // recarrega a cada valor: o valor e o erro da tentativa anterior continuariam na tela
       await app.recarregar();
@@ -166,7 +166,8 @@ test.describe('Registro diario', () => {
     }
     await app.foto('pesagem-kg-em-g');
     expect((await app.todoTexto())).not.toMatch(/[1-9]\d* aves? pesadas?/);
-    await app.tocar('Finalizar e Enviar Pesagem', { esperar: 2000 }).catch(() => {});
+    await app.tocar('Salvar pesagem', { esperar: 2000 }).catch(() => {});
+    await mensagemPtBr(app, /Pese pelo menos uma ave/i);
     expect((await lista(api, `/lotes/${lote.id}/pesagens`)).length, 'nada gravado').toBe(0);
   });
 
