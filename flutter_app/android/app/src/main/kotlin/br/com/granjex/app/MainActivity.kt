@@ -1,4 +1,4 @@
-package com.egranja.egranja_flutter
+package br.com.granjex.app
 
 import io.flutter.embedding.android.FlutterActivity
 

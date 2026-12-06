@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- brand/tokens.json -->
+    <color name="granjex_verde_campo">#1B6E3A</color>
+    <color name="granjex_verde_mata">#0E3B21</color>
+</resources>
