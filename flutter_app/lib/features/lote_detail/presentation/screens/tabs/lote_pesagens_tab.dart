@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:egranja_flutter/core/database/app_database.dart' hide PesagemItem;
 import 'package:egranja_flutter/core/di/providers.dart';
 import 'package:egranja_flutter/core/router/route_names.dart';
+import 'package:egranja_flutter/core/sync/sync_state.dart';
 import 'package:egranja_flutter/core/theme/granjex_tokens.dart';
 import 'package:egranja_flutter/core/utils/number_utils.dart';
 import 'package:egranja_flutter/core/widgets/empty_state.dart';
@@ -130,11 +133,37 @@ class _LotePesagensTabState extends ConsumerState<LotePesagensTab>
     final podeGravar = podeGravarNoLote(ref, widget.loteId, NivelEscrita.registro);
     final lote = loteParaContexto(ref, widget.loteId);
     final curva = CurvaPadrao.daLinhagem(lote?.linhagem);
+    // Lote ativo: o gráfico vai até hoje; finalizado: até a finalização.
+    final fim = lote == null
+        ? null
+        : (lote.status == 'ativo' ? DateTime.now() : DateTime.tryParse(lote.dataFinalizacao ?? ''));
+    final idadeAtual = fim == null ? null : idadeNaData(lote?.dataAlojamento, fim);
+    // Primeira carga do aparelho: o pull chega em páginas, por data de
+    // alteração; pesagens recentes podem ainda não ter chegado.
+    final sync = ref.watch(syncProvider);
+    final recebendo = sync.isSyncing && sync.lastSync == null;
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: kLarguraAbaPesagens),
-        child: _buildBody(state, podeGravar, lote?.dataAlojamento, curva),
+        child: _buildBody(state, podeGravar, lote?.dataAlojamento, curva,
+            idadeAtual: idadeAtual, recebendo: recebendo),
+      ),
+    );
+  }
+
+  Widget _avisoRecebendo(ThemeData theme) {
+    return Padding(
+      key: const Key('pesagens_sincronizando'),
+      padding: const EdgeInsets.only(bottom: GranjexEspaco.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const LinearProgressIndicator(),
+          const SizedBox(height: GranjexEspaco.xs),
+          Text('Recebendo dados do servidor. Pesagens recentes podem levar alguns segundos para aparecer.',
+              style: theme.textTheme.bodySmall),
+        ],
       ),
     );
   }
@@ -174,7 +203,8 @@ class _LotePesagensTabState extends ConsumerState<LotePesagensTab>
     );
   }
 
-  Widget _buildBody(PesagensState state, bool podeGravar, String? dataAlojamento, CurvaPadrao? curva) {
+  Widget _buildBody(PesagensState state, bool podeGravar, String? dataAlojamento, CurvaPadrao? curva,
+      {int? idadeAtual, bool recebendo = false}) {
     final theme = Theme.of(context);
     if (state.isLoading && state.pesagens.isEmpty) {
       return const Padding(padding: EdgeInsets.all(16), child: SkeletonList(itemCount: 3));
@@ -190,6 +220,7 @@ class _LotePesagensTabState extends ConsumerState<LotePesagensTab>
       return ListView(
         padding: const EdgeInsets.all(GranjexEspaco.md),
         children: [
+          if (recebendo) _avisoRecebendo(theme),
           if (_draft != null && podeGravar) _buildDraftBanner(theme),
           EmptyState(
             key: const Key('pesagens_vazio'),
@@ -212,8 +243,9 @@ class _LotePesagensTabState extends ConsumerState<LotePesagensTab>
         PesagemComPadrao.de(p, dataAlojamento: dataAlojamento, curva: curva),
     ];
     final cabecalho = <Widget>[
+      if (recebendo) _avisoRecebendo(theme),
       if (_draft != null && podeGravar) _buildDraftBanner(theme),
-      _CardCurva(itens: itens, curva: curva),
+      _CardCurva(itens: itens, curva: curva, idadeAtual: idadeAtual),
       const SizedBox(height: GranjexEspaco.lg),
       Padding(
         padding: const EdgeInsets.only(bottom: GranjexEspaco.sm),
@@ -253,10 +285,13 @@ class _LotePesagensTabState extends ConsumerState<LotePesagensTab>
 }
 
 class _CardCurva extends StatelessWidget {
-  const _CardCurva({required this.itens, required this.curva});
+  const _CardCurva({required this.itens, required this.curva, this.idadeAtual});
 
   final List<PesagemComPadrao> itens;
   final CurvaPadrao? curva;
+
+  /// Idade do lote hoje (ou na finalização): o eixo X vai até ela.
+  final int? idadeAtual;
 
   @override
   Widget build(BuildContext context) {
@@ -265,7 +300,8 @@ class _CardCurva extends StatelessWidget {
       for (final i in itens)
         if (i.idadeDias != null) (i.idadeDias!, i.pesagem.pesoMedio),
     ];
-    final maxDia = pontos.fold<int>(0, (m, p) => p.$1 > m ? p.$1 : m);
+    final ultimaPesagem = pontos.fold<int>(0, (m, p) => p.$1 > m ? p.$1 : m);
+    final maxDia = math.max(ultimaPesagem, math.min(idadeAtual ?? 0, CurvaPadrao.diaMaximo));
     return Card(
       key: const Key('pesagens_curva'),
       margin: EdgeInsets.zero,
@@ -285,8 +321,9 @@ class _CardCurva extends StatelessWidget {
             else
               GraficoCurvaPeso(
                 pontosReais: pontos,
-                curvaPadrao: curva?.diaria(maxDia + 3) ?? const [],
+                curvaPadrao: curva?.diaria(maxDia) ?? const [],
                 rotuloPadrao: curva?.rotulo,
+                ateDia: maxDia,
               ),
           ],
         ),
@@ -346,8 +383,10 @@ class PesagemLinha extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(width: GranjexEspaco.sm),
-                Flexible(
+                const SizedBox(width: GranjexEspaco.md),
+                // Sem flex: valor e selo ficam colados à direita da linha.
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 220),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [

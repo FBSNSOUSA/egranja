@@ -257,7 +257,12 @@ class GraficoCurvaPeso extends StatelessWidget {
     this.curvaPadrao = const [],
     this.rotuloPadrao,
     this.altura = 220,
+    this.ateDia,
   });
+
+  /// Último dia do eixo X (ex.: idade atual do lote). Sem ele, vai até
+  /// 3 dias depois da última pesagem.
+  final int? ateDia;
 
   /// (idade em dias, peso médio em g), em qualquer ordem.
   final List<(int, double)> pontosReais;
@@ -274,7 +279,7 @@ class GraficoCurvaPeso extends StatelessWidget {
     final theme = Theme.of(context);
     final reais = [...pontosReais]..sort((a, b) => a.$1.compareTo(b.$1));
     if (reais.isEmpty) return const SizedBox.shrink();
-    final maxDia = math.max(7, reais.last.$1 + 3);
+    final maxDia = math.max(7, math.max(ateDia ?? 0, reais.last.$1 + (ateDia == null ? 3 : 0)));
     final padrao = [for (final p in curvaPadrao) if (p.$1 <= maxDia) p];
     var maxY = 0.0;
     for (final p in [...reais, ...padrao]) {

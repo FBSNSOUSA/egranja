@@ -163,6 +163,14 @@ void main() {
     expect(w, lessThanOrEqualTo(kLarguraAbaPesagens));
     final cx = tester.getCenter(find.byKey(const Key('pesagens_curva'))).dx;
     expect(cx, closeTo(700, 1));
+    // Valor e selo colados à direita da linha, não soltos no meio.
+    final linha = tester.getRect(find.byKey(const Key('pesagem_linha_p-28')));
+    final selo = tester.getRect(find.byKey(const Key('pesagem_linha_p-28_desvio')));
+    final valor = tester.getRect(find.text('1.400 g'));
+    expect(linha.right - selo.right, lessThan(40));
+    expect(linha.right - valor.right, lessThan(40));
+    // Eixo X até a idade atual do lote (35 d), não só até a última pesagem.
+    expect(tester.widget<GraficoCurvaPeso>(find.byType(GraficoCurvaPeso)).ateDia, 35);
     await finish(tester);
   });
 

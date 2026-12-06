@@ -90,6 +90,15 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
   bool get _hasData =>
       _modo == ModoPesagem.porLote ? _temGrupos : _aves.isNotEmpty;
 
+  /// O que falta para poder salvar (botão desativado, em cinza, até lá).
+  String? get _dicaSemDados => switch (_modo) {
+        ModoPesagem.balanca =>
+          'Toque em "Usar estas leituras" para levar as pesagens da balança, ou pese ave a ave.',
+        ModoPesagem.aveAAve when _aves.isEmpty => 'Pese pelo menos uma ave antes de salvar.',
+        ModoPesagem.porLote when !_temGrupos => 'Informe pelo menos um grupo de aves.',
+        _ => null,
+      };
+
   List<(int, double)> get _gruposValores =>
       [for (final g in _grupos) (g.quantidade, g.pesoG)];
 
@@ -306,7 +315,7 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
     final erro = _validarPesoAve(peso);
     if (erro != null) {
       setState(() => _aveErro = erro);
-      _aveFocus.requestFocus();
+      _manterFocoNaAve();
       return;
     }
     setState(() {
@@ -315,8 +324,19 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
       _aves.add(peso!);
       _aveController.clear();
     });
-    _aveFocus.requestFocus();
+    _manterFocoNaAve();
     _scheduleSave();
+  }
+
+  /// Devolve o foco ao campo de peso agora e de novo após o rebuild (a lista
+  /// e o painel crescem e não podem roubar o foco).
+  void _manterFocoNaAve() {
+    _aveFocus.requestFocus();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_aveFocus.hasFocus && _modo == ModoPesagem.aveAAve) {
+        _aveFocus.requestFocus();
+      }
+    });
   }
 
   void _desfazerUltima() {
@@ -579,6 +599,7 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
       final rodape = _Rodape(
         salvando: state.isSaving,
         habilitado: !somenteLeitura,
+        dica: somenteLeitura ? null : _dicaSemDados,
         rotulo: _rotuloSalvar(resumo),
         erro: _erroSalvar,
         rascunho: _isDraft,
@@ -758,7 +779,9 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
                   keyboardType: NumericInput.decimalKeyboard,
                   inputFormatters: NumericInput.decimal(decimalDigits: 1),
                   textInputAction: TextInputAction.done,
-                  onSubmitted: (_) => _addAveRapida(),
+                  // Com onEditingComplete definido o Enter/"OK" não tira o
+                  // foco do campo: a próxima ave é digitada na hora.
+                  onEditingComplete: _addAveRapida,
                   style: estiloPeso,
                   decoration: InputDecoration(
                     labelText: 'Peso da ave (g)',
@@ -995,26 +1018,39 @@ class _SeletorModo extends StatelessWidget {
       children: [
         Text('Como vai pesar?', style: theme.textTheme.titleMedium),
         const SizedBox(height: GranjexEspaco.sm),
-        SegmentedButton<ModoPesagem>(
-          key: const Key('pesagem_modo'),
-          showSelectedIcon: false,
-          style: SegmentedButton.styleFrom(
-            minimumSize: const Size(48, 56),
-            textStyle: theme.textTheme.labelLarge,
-          ),
-          segments: [
-            for (final m in ModoPesagem.values)
-              ButtonSegment(
-                value: m,
-                icon: Icon(m.icone),
-                label: Text(m.rotulo, key: Key('pesagem_modo_${m.name}')),
-                tooltip: m == ModoPesagem.balanca ? 'Balança automática' : null,
-              ),
-          ],
-          selected: {modo},
-          onSelectionChanged:
-              habilitado ? (s) => onChanged(s.first) : null,
-        ),
+        LayoutBuilder(builder: (context, c) {
+          // Ícones só com folga; o rótulo nunca quebra (reduz se preciso).
+          final comIcone = c.maxWidth >= 480;
+          return SegmentedButton<ModoPesagem>(
+            key: const Key('pesagem_modo'),
+            showSelectedIcon: false,
+            style: SegmentedButton.styleFrom(
+              minimumSize: const Size(48, 56),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              textStyle: theme.textTheme.labelLarge,
+            ),
+            segments: [
+              for (final m in ModoPesagem.values)
+                ButtonSegment(
+                  value: m,
+                  icon: comIcone ? Icon(m.icone, size: 20) : null,
+                  label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      m.rotulo,
+                      key: Key('pesagem_modo_${m.name}'),
+                      maxLines: 1,
+                      softWrap: false,
+                    ),
+                  ),
+                  tooltip: m == ModoPesagem.balanca ? 'Balança automática' : null,
+                ),
+            ],
+            selected: {modo},
+            onSelectionChanged:
+                habilitado ? (s) => onChanged(s.first) : null,
+          );
+        }),
         const SizedBox(height: GranjexEspaco.xs),
         Text(modo.ajuda,
             key: const Key('pesagem_modo_ajuda'),
@@ -1035,10 +1071,14 @@ class _Rodape extends StatelessWidget {
     required this.rascunho,
     required this.salvoNoAparelho,
     required this.onSalvar,
+    this.dica,
   });
 
   final bool salvando;
   final bool habilitado;
+
+  /// O que falta para salvar; com dica o botão fica desativado.
+  final String? dica;
   final String rotulo;
   final String? erro;
   final bool rascunho;
@@ -1085,6 +1125,26 @@ class _Rodape extends StatelessWidget {
                     ),
                   ),
                 )
+              else if (dica != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: GranjexEspaco.sm),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Row(
+                      children: [
+                        Icon(Icons.info_outline,
+                            size: 20, color: theme.colorScheme.onSurfaceVariant),
+                        const SizedBox(width: GranjexEspaco.xs),
+                        Expanded(
+                          child: Text(dica!,
+                              key: const Key('pesagem_salvar_dica'),
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: GranjexCores.cinzaTexto)),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
               else if (status != null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: GranjexEspaco.xs),
@@ -1107,8 +1167,23 @@ class _Rodape extends StatelessWidget {
                 height: 64,
                 child: FilledButton.icon(
                   key: const Key('pesagem_salvar'),
-                  onPressed: (!habilitado || salvando) ? null : onSalvar,
-                  style: FilledButton.styleFrom(minimumSize: const Size(48, 64)),
+                  onPressed: (!habilitado || salvando || dica != null) ? null : onSalvar,
+                  // Habilitado: verde com texto branco. Desativado: cinza com
+                  // texto cinza-escuro (4,9:1), sem parecer clicável.
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(48, 64),
+                    backgroundColor: GranjexCores.verdeCampo,
+                    foregroundColor: GranjexCores.branco,
+                    iconColor: GranjexCores.branco,
+                    disabledBackgroundColor: GranjexCores.linha,
+                    disabledForegroundColor: GranjexCores.cinzaTexto,
+                    disabledIconColor: GranjexCores.cinzaTexto,
+                    textStyle: TextStyle(
+                      fontSize: theme.textTheme.titleMedium?.fontSize,
+                      fontFamily: theme.textTheme.titleMedium?.fontFamily,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                   icon: salvando
                       ? const SizedBox(
                           height: 20,
@@ -1121,8 +1196,6 @@ class _Rodape extends StatelessWidget {
                     !habilitado
                         ? 'Somente leitura'
                         : (salvando ? 'Salvando…' : rotulo),
-                    style: theme.textTheme.titleMedium
-                        ?.copyWith(color: null, fontWeight: FontWeight.w700),
                   ),
                 ),
               ),

@@ -161,7 +161,7 @@ class _NovoCustoScreenState extends ConsumerState<NovoCustoScreen> {
             controller: _valorController,
             keyboardType: NumericInput.decimalKeyboard,
             inputFormatters: NumericInput.money(),
-            leftIcon: Icons.attach_money,
+            prefix: 'R\$ ',
             helperText: 'Informe o valor em reais (R\$)',
             validator: Validators.decimal(grouped: true),
           ),
@@ -180,9 +180,9 @@ class _NovoCustoScreenState extends ConsumerState<NovoCustoScreen> {
           // Botao salvar
           SizedBox(
             width: double.infinity,
-            child: FilledButton(
+            child: FilledButton.icon(
               onPressed: state.isSaving ? null : _submit,
-              child: state.isSaving
+              icon: state.isSaving
                   ? const SizedBox(
                       height: 20,
                       width: 20,
@@ -191,7 +191,8 @@ class _NovoCustoScreenState extends ConsumerState<NovoCustoScreen> {
                         color: AppColors.white,
                       ),
                     )
-                  : const Text('Salvar custo'),
+                  : const Icon(Icons.check),
+              label: Text(state.isSaving ? 'Salvando…' : 'Salvar custo'),
               ),
             ),
           ],

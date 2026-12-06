@@ -9,6 +9,7 @@ import 'package:egranja_flutter/core/database/app_database.dart';
 import 'package:egranja_flutter/core/database/local_store.dart';
 import 'package:egranja_flutter/core/di/providers.dart';
 import 'package:egranja_flutter/core/theme/app_theme.dart';
+import 'package:egranja_flutter/core/theme/granjex_tokens.dart';
 import 'package:egranja_flutter/core/widgets/escrita_guard.dart';
 import 'package:egranja_flutter/features/lote_detail/presentation/providers/balanca_provider.dart';
 import 'package:egranja_flutter/features/lote_detail/presentation/screens/forms/nova_pesagem_screen.dart';
@@ -180,12 +181,58 @@ void main() {
     await finish(tester);
   });
 
-  testWidgets('salvar sem aves avisa e não grava', (tester) async {
+  testWidgets('Enter em sequência: 3 aves e o foco continua no campo', (tester) async {
+    await pump(tester, size: const Size(390, 1600));
+    final campo = find.byKey(const Key('pesagem_ave_peso'));
+    bool focado() => tester.widget<EditableText>(find.descendant(of: campo, matching: find.byType(EditableText)))
+        .focusNode
+        .hasFocus;
+    await tester.tap(campo);
+    await tester.pump();
+    for (final p in ['1180', '1215', '1090']) {
+      // Digita sem tocar no campo de novo (como o operador com a balança).
+      tester.testTextInput.updateEditingValue(TextEditingValue(
+          text: p, selection: TextSelection.collapsed(offset: p.length)));
+      await tester.pump();
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(focado(), isTrue, reason: 'foco fica no campo depois do Enter');
+      expect(tester.widget<TextField>(campo).controller!.text, isEmpty);
+    }
+    expect(find.text('3 aves pesadas · média 1.162 g'), findsOneWidget);
+    await finish(tester);
+  });
+
+  testWidgets('sem aves o salvar fica cinza, desativado, e diz o que falta', (tester) async {
     await pump(tester);
-    await tester.tap(find.byKey(const Key('pesagem_salvar')));
-    await tester.pumpAndSettle();
+    final botao = find.byKey(const Key('pesagem_salvar'));
+    expect(tester.widget<ButtonStyleButton>(botao).onPressed, isNull);
     expect(find.text('Pese pelo menos uma ave antes de salvar.'), findsOneWidget);
+    Color? cor(WidgetStateProperty<Color?>? Function(ButtonStyle s) p, Set<WidgetState> st) =>
+        p(tester.widget<ButtonStyleButton>(botao).style!)?.resolve(st);
+    const desativado = {WidgetState.disabled};
+    expect(cor((s) => s.backgroundColor, desativado), GranjexCores.linha);
+    expect(cor((s) => s.foregroundColor, desativado), GranjexCores.cinzaTexto);
+    await tester.tap(botao, warnIfMissed: false);
+    await tester.pumpAndSettle();
     expect(await tester.runAsync(() => store.outbox('u1')), isEmpty);
+
+    await adicionar(tester, '2350');
+    expect(tester.widget<ButtonStyleButton>(botao).onPressed, isNotNull);
+    expect(find.text('Pese pelo menos uma ave antes de salvar.'), findsNothing);
+    expect(cor((s) => s.backgroundColor, {}), GranjexCores.verdeCampo);
+    expect(cor((s) => s.foregroundColor, {}), GranjexCores.branco);
+    await finish(tester);
+  });
+
+  testWidgets('seletor de modo: nenhum rótulo quebra linha a 360 px', (tester) async {
+    await pump(tester, size: const Size(360, 1600));
+    for (final m in ['aveAAve', 'porLote', 'balanca']) {
+      final rotulo = find.byKey(Key('pesagem_modo_$m'));
+      expect(tester.widget<Text>(rotulo).maxLines, 1);
+      expect(tester.getSize(rotulo).height, lessThan(30), reason: '$m em uma linha');
+    }
+    expect(tester.takeException(), isNull);
     await finish(tester);
   });
 

@@ -25,6 +25,7 @@ class FormFieldWidget extends StatelessWidget {
     this.rightIcon,
     this.onRightIconPress,
     this.suffix,
+    this.prefix,
     this.obscureText = false,
     this.controller,
     this.validator,
@@ -75,6 +76,9 @@ class FormFieldWidget extends StatelessWidget {
 
   /// Callback ao pressionar o icone direito.
   final VoidCallback? onRightIconPress;
+
+  /// Texto de prefixo (ex.: "R$ "), no lugar de um ícone de moeda.
+  final String? prefix;
 
   /// Texto de sufixo (ex: "g", "kg", "L").
   final String? suffix;
@@ -133,6 +137,7 @@ class FormFieldWidget extends StatelessWidget {
                   onPressed: onRightIconPress,
                 )
               : null,
+          prefixText: prefix,
           suffixText: suffix,
         ),
       ),
