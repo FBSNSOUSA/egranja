@@ -1,3 +1,4 @@
+import 'package:egranja_flutter/core/error/exceptions.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:egranja_flutter/core/di/provider_cache.dart';
@@ -83,7 +84,7 @@ class ProdutoresNotifier extends StateNotifier<ProdutoresState> {
       if (!mounted) return;
       state = state.copyWith(
         isLoading: false,
-        error: e.toString().replaceFirst('Exception: ', ''),
+        error: mensagemDoErro(e),
       );
     }
   }

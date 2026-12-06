@@ -386,8 +386,12 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             name: RouteNames.novoVisitante,
             pageBuilder: (context, state) => buildFadeSlideTransition(
               state: state,
-              child: NovoVisitanteScreen(
+              child: EscritaGuard(
                 granjaId: state.uri.queryParameters['granjaId'] ?? '',
+                nivel: NivelEscrita.escrita,
+                child: NovoVisitanteScreen(
+                  granjaId: state.uri.queryParameters['granjaId'] ?? '',
+                ),
               ),
             ),
           ),
@@ -773,8 +777,12 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             name: RouteNames.galpaoForm,
             pageBuilder: (context, state) => buildFadeSlideTransition(
               state: state,
-              child: GalpaoFormScreen(
+              child: EscritaGuard(
                 granjaId: state.pathParameters['granjaId']!,
+                nivel: NivelEscrita.escrita,
+                child: GalpaoFormScreen(
+                  granjaId: state.pathParameters['granjaId']!,
+                ),
               ),
             ),
           ),
@@ -783,8 +791,12 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             name: RouteNames.granjaFormEdit,
             pageBuilder: (context, state) => buildFadeSlideTransition(
               state: state,
-              child: GranjaFormScreen(
-                granjaId: state.pathParameters['granjaId'],
+              child: EscritaGuard(
+                granjaId: state.pathParameters['granjaId'] ?? '',
+                nivel: NivelEscrita.escrita,
+                child: GranjaFormScreen(
+                  granjaId: state.pathParameters['granjaId'],
+                ),
               ),
             ),
           ),

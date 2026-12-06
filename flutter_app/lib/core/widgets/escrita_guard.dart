@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:egranja_flutter/core/di/provider_cache.dart';
+import 'package:egranja_flutter/core/error/exceptions.dart';
 import 'package:egranja_flutter/core/di/providers.dart';
 import 'package:egranja_flutter/core/widgets/empty_state.dart';
 
@@ -14,10 +15,15 @@ enum NivelEscrita {
   escrita,
 }
 
+/// Papel devolvido quando o servidor nega ou esconde o recurso (403/404).
+const kPapelSemAcesso = 'sem-acesso';
+
 /// `true` se o [papel] na granja pode gravar no [nivel]. Papel desconhecido
 /// (carregando ou sem conexão) não bloqueia: quem decide é o servidor.
 bool papelPodeEscrever(String? papel, NivelEscrita nivel) {
   switch (papel) {
+    case kPapelSemAcesso:
+      return false;
     case null:
     case '':
     case 'proprietario':
@@ -30,23 +36,30 @@ bool papelPodeEscrever(String? papel, NivelEscrita nivel) {
   }
 }
 
-/// Papel do usuário num lote (`permissao` do detalhe do lote). `null` se não deu para saber.
-final papelNoLoteProvider = FutureProvider.autoDispose.family<String?, String>((
-  ref,
-  loteId,
-) async {
-  ref.scopeToUser();
+Future<String?> _buscarPapel(Ref ref, String caminho) async {
   try {
-    final r = await ref
-        .watch(apiClientProvider)
-        .apiGet<String?>(
-          '/lotes/$loteId',
+    final r = await ref.watch(apiClientProvider).apiGet<String?>(
+          caminho,
           fromJson: (json) => json is Map ? json['permissao'] as String? : null,
         );
     return r.data;
+  } on ServerException catch (e) {
+    return (e.statusCode == 403 || e.statusCode == 404) ? kPapelSemAcesso : null;
   } catch (_) {
-    return null;
+    return null; // sem conexao: quem decide e o servidor
   }
+}
+
+/// Papel do usuário num lote (`permissao` do detalhe do lote). `null` se não deu para saber.
+final papelNoLoteProvider = FutureProvider.autoDispose.family<String?, String>((ref, loteId) async {
+  ref.scopeToUser();
+  return _buscarPapel(ref, '/lotes/$loteId');
+});
+
+/// Papel do usuário numa granja (`permissao` do detalhe da granja).
+final papelNaGranjaApiProvider = FutureProvider.autoDispose.family<String?, String>((ref, granjaId) async {
+  ref.scopeToUser();
+  return _buscarPapel(ref, '/granjas/$granjaId');
 });
 
 /// Mostra o formulário só para quem pode gravar; os demais veem "somente leitura"
@@ -54,35 +67,42 @@ final papelNoLoteProvider = FutureProvider.autoDispose.family<String?, String>((
 class EscritaGuard extends ConsumerWidget {
   const EscritaGuard({
     super.key,
-    required this.loteId,
+    this.loteId = '',
+    this.granjaId = '',
     required this.nivel,
     required this.child,
   });
 
   /// Lote do formulário. Vazio: não dá para saber o papel, mostra o formulário.
   final String loteId;
+
+  /// Granja do formulário (quando não há lote). Vazio: mostra o formulário.
+  final String granjaId;
   final NivelEscrita nivel;
   final Widget child;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (loteId.isEmpty) return child;
-    final papel = ref.watch(papelNoLoteProvider(loteId));
+    if (loteId.isEmpty && granjaId.isEmpty) return child;
+    final papel = loteId.isNotEmpty ? ref.watch(papelNoLoteProvider(loteId)) : ref.watch(papelNaGranjaApiProvider(granjaId));
     return papel.when(
       loading: () =>
           const Scaffold(body: Center(child: CircularProgressIndicator())),
       error: (_, _) => child,
-      data: (p) => papelPodeEscrever(p, nivel)
-          ? child
-          : Scaffold(
-              appBar: AppBar(title: const Text('Somente leitura')),
-              body: const EmptyState(
-                icon: Icons.lock_outline,
-                titulo: 'Você só pode consultar este lote',
-                descricao:
-                    'Seu acesso não permite registrar ou alterar dados aqui. Fale com o proprietário da granja.',
-              ),
-            ),
+      data: (p) {
+        if (papelPodeEscrever(p, nivel)) return child;
+        final semAcesso = p == kPapelSemAcesso;
+        return Scaffold(
+          appBar: AppBar(title: Text(semAcesso ? 'Sem acesso' : 'Somente leitura')),
+          body: EmptyState(
+            icon: Icons.lock_outline,
+            titulo: semAcesso ? 'Você não tem acesso a este cadastro' : 'Você só pode consultar este cadastro',
+            descricao: semAcesso
+                ? 'Este lote ou granja não está na sua conta. Fale com o proprietário da granja.'
+                : 'Seu acesso não permite registrar ou alterar dados aqui. Fale com o proprietário da granja.',
+          ),
+        );
+      },
     );
   }
 }

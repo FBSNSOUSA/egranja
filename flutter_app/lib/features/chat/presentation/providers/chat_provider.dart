@@ -1,3 +1,4 @@
+import 'package:egranja_flutter/core/error/exceptions.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:egranja_flutter/core/di/provider_cache.dart';
@@ -265,7 +266,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
 
   String _extractErrorMessage(Object error) {
     if (error is Exception) {
-      return error.toString().replaceFirst('Exception: ', '');
+      return mensagemDoErro(error);
     }
     return 'Ocorreu um erro inesperado. Tente novamente.';
   }

@@ -92,6 +92,7 @@ void main() {
   test('operador e visualizador nao gerem tarefas', () {
     expect(podeGerirTarefas('operador'), isFalse);
     expect(podeGerirTarefas('visualizador'), isFalse);
+    expect(podeGerirTarefas('tecnico'), isFalse);
     expect(podeGerirTarefas('proprietario'), isTrue);
     expect(podeGerirTarefas('editor'), isTrue);
   });

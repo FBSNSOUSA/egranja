@@ -1,3 +1,4 @@
+import 'package:egranja_flutter/core/error/exceptions.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -176,7 +177,7 @@ class HomeNotifier extends StateNotifier<HomeState> {
 
   String _extractErrorMessage(Object error) {
     if (error is Exception) {
-      return error.toString().replaceFirst('Exception: ', '');
+      return mensagemDoErro(error);
     }
     return 'Ocorreu um erro inesperado. Tente novamente.';
   }

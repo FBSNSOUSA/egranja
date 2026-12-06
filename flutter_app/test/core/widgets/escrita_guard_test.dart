@@ -26,6 +26,10 @@ void main() {
       }
     });
 
+    test('sem acesso (403/404) nunca grava', () {
+      expect(papelPodeEscrever(kPapelSemAcesso, NivelEscrita.registro), isFalse);
+    });
+
     test('papel desconhecido nao bloqueia (o servidor decide)', () {
       expect(papelPodeEscrever(null, NivelEscrita.escrita), isTrue);
     });
@@ -42,7 +46,7 @@ void main() {
     await tester.pumpWidget(app('visualizador'));
     await tester.pumpAndSettle();
     expect(find.text('formulario'), findsNothing);
-    expect(find.text('Você só pode consultar este lote'), findsOneWidget);
+    expect(find.text('Você só pode consultar este cadastro'), findsOneWidget);
   });
 
   testWidgets('dono ve o formulario', (tester) async {

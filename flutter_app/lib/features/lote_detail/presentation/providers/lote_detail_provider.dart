@@ -139,9 +139,12 @@ class LoteDetailNotifier extends StateNotifier<LoteDetailState> {
         return;
       }
       if (!mounted) return;
+      final semAcesso = e.statusCode == 403 || e.statusCode == 404;
       state = state.copyWith(
         isLoading: false,
-        errorMessage: 'Erro ao carregar indicadores. Tente novamente.',
+        errorMessage: semAcesso
+            ? 'Você não tem acesso a este lote.'
+            : 'Erro ao carregar indicadores. Tente novamente.',
       );
     } catch (e) {
       debugPrint('[LoteDetailNotifier] Erro ao buscar indicadores: $e');

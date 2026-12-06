@@ -24,7 +24,7 @@ final papelNaGranjaProvider = FutureProvider.autoDispose.family<String?, String>
 });
 
 /// Quem pode criar, editar e excluir tarefas. O operador só conclui.
-bool podeGerirTarefas(String? papel) => papel != 'operador' && papel != 'visualizador';
+bool podeGerirTarefas(String? papel) => papel != 'operador' && papel != 'visualizador' && papel != 'tecnico';
 
 /// Tarefas da equipe (L3): minhas e da equipe, com atraso destacado.
 class TarefasScreen extends StatelessWidget {

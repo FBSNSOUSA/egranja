@@ -89,6 +89,11 @@ void mensagemDoErroTests() {
       expect(mensagemDoErro(const NetworkException()), contains('Sem conexão'));
     });
 
+    test('Exception simples com mensagem em pt-BR e mantida; com texto tecnico nao', () {
+      expect(mensagemDoErro(Exception('Lote nao encontrado.')), 'Lote nao encontrado.');
+      expect(mensagemDoErro(Exception('DioException [connection error]')), 'Ocorreu um erro inesperado. Tente novamente.');
+    });
+
     test('nunca expoe o texto tecnico de excecoes desconhecidas', () {
       final msg = mensagemDoErro(StateError('Null check operator used on a null value'));
       expect(msg, isNot(contains('Null check')));

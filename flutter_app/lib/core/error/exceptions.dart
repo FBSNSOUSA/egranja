@@ -87,5 +87,12 @@ String mensagemDoErro(Object? erro) {
   if (erro is NetworkException) return erro.message;
   if (erro is AuthException) return erro.message;
   if (erro is CacheException) return erro.message;
+  // `Exception('mensagem em pt-BR')` lancada pelos repositorios
+  if (erro is Exception) {
+    final t = erro.toString();
+    if (t.startsWith('Exception: ') && !_textoTecnico.hasMatch(t)) return t.substring('Exception: '.length);
+  }
   return 'Ocorreu um erro inesperado. Tente novamente.';
 }
+
+final _textoTecnico = RegExp(r'DioException|SocketException|TypeError|Null check|XMLHttpRequest|ClientException|FormatException|StackTrace|status code', caseSensitive: false);
