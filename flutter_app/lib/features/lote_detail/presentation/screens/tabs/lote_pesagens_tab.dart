@@ -2,20 +2,65 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:egranja_flutter/core/di/providers.dart';
 import 'package:egranja_flutter/core/database/app_database.dart' hide PesagemItem;
-import 'package:egranja_flutter/core/theme/app_colors.dart';
-import 'package:egranja_flutter/core/widgets/empty_state.dart';
-import 'package:egranja_flutter/core/widgets/loading_skeleton.dart';
-import 'package:egranja_flutter/core/widgets/error_widget.dart';
+import 'package:egranja_flutter/core/di/providers.dart';
 import 'package:egranja_flutter/core/router/route_names.dart';
+import 'package:egranja_flutter/core/theme/granjex_tokens.dart';
+import 'package:egranja_flutter/core/utils/number_utils.dart';
+import 'package:egranja_flutter/core/widgets/empty_state.dart';
+import 'package:egranja_flutter/core/widgets/error_widget.dart';
+import 'package:egranja_flutter/core/widgets/grafico_evolucao_peso.dart';
+import 'package:egranja_flutter/core/widgets/loading_skeleton.dart';
+import 'package:egranja_flutter/features/lote_detail/domain/curva_padrao.dart';
 import 'package:egranja_flutter/features/lote_detail/domain/entities/pesagem.dart';
+import 'package:egranja_flutter/core/widgets/escrita_guard.dart';
 import '../../providers/pesagens_provider.dart';
+import '../../utils/permissao_lote.dart';
+import '../../widgets/lote_contexto_header.dart';
+import '../../widgets/pesagem_painel.dart';
 
-/// Aba de pesagens do lote.
-///
-/// Exibe lista de pesagens com indicadores de cor, paginacao
-/// e FAB para nova pesagem.
+/// Largura máxima do conteúdo da aba no desktop.
+const double kLarguraAbaPesagens = 900;
+
+String _dataBr(String iso) {
+  final d = DateTime.tryParse(iso);
+  if (d == null) return iso;
+  return '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+}
+
+/// Pesagem com idade e padrão resolvidos (do servidor ou, offline, pela curva
+/// embarcada e data de alojamento do lote).
+class PesagemComPadrao {
+  PesagemComPadrao(this.pesagem, {this.idadeDias, this.padraoG});
+
+  factory PesagemComPadrao.de(Pesagem p, {String? dataAlojamento, CurvaPadrao? curva}) {
+    final data = DateTime.tryParse(p.data);
+    final idade = p.idadeDias ?? (data == null ? null : idadeNaData(dataAlojamento, data));
+    final padrao = (p.pesoPadraoG != null && p.pesoPadraoG! > 0)
+        ? p.pesoPadraoG
+        : (curva != null && idade != null ? curva.pesoNoDia(idade) : null);
+    return PesagemComPadrao(p, idadeDias: idade, padraoG: padrao);
+  }
+
+  final Pesagem pesagem;
+  final int? idadeDias;
+  final double? padraoG;
+
+  bool get aveAAve => pesagem.metodo == 'ave_a_ave';
+  double? get diferencaG => padraoG == null ? null : pesagem.pesoMedio - padraoG!;
+  double? get diferencaPct {
+    if (padraoG == null || padraoG! <= 0) return null;
+    return pesagem.desvioPct ?? ((pesagem.pesoMedio - padraoG!) / padraoG! * 1000).round() / 10;
+  }
+
+  String get metodoRotulo {
+    final n = pesagem.quantidadeTotal;
+    final aves = '${NumberUtils.formatInt(n)} ${n == 1 ? 'ave' : 'aves'}';
+    return aveAAve ? 'Ave a ave ($aves)' : 'Por lote ($aves)';
+  }
+}
+
+/// Aba de pesagens do lote: curva real x padrão no topo e lista compacta.
 class LotePesagensTab extends ConsumerStatefulWidget {
   const LotePesagensTab({super.key, required this.loteId});
 
@@ -32,7 +77,6 @@ class _LotePesagensTabState extends ConsumerState<LotePesagensTab>
 
   final ScrollController _scrollController = ScrollController();
 
-  // ── Draft state ─────────────────────────────────────────────────────
   Pesagen? _draft;
   int _draftItemCount = 0;
 
@@ -53,141 +97,132 @@ class _LotePesagensTabState extends ConsumerState<LotePesagensTab>
   }
 
   Future<void> _checkDraft() async {
-    final dao = ref.read(pesagensDaoProvider);
-    final draft = await dao.getDraft(widget.loteId, DateTime.now());
-    if (!mounted) return;
-    if (draft != null) {
-      final items = await dao.getItemsByPesagemId(draft.id.toString());
+    try {
+      final dao = ref.read(pesagensDaoProvider);
+      final draft = await dao.getDraft(widget.loteId, DateTime.now());
+      if (!mounted) return;
+      final count = draft == null ? 0 : (await dao.getItemsByPesagemId(draft.id.toString())).length;
       if (!mounted) return;
       setState(() {
         _draft = draft;
-        _draftItemCount = items.length;
+        _draftItemCount = count;
       });
-    } else {
-      setState(() {
-        _draft = null;
-        _draftItemCount = 0;
-      });
+    } catch (_) {
+      // Sem banco local (ex.: testes): segue sem rascunho.
     }
   }
 
   void _onScroll() {
-    if (_scrollController.position.pixels >=
-        _scrollController.position.maxScrollExtent - 200) {
+    if (_scrollController.position.pixels >= _scrollController.position.maxScrollExtent - 200) {
       ref.read(pesagensProvider(widget.loteId).notifier).loadMore();
     }
   }
 
-  void _navigateToForm() async {
-    await context.pushNamed(
-      RouteNames.novaPesagem,
-      pathParameters: {'loteId': widget.loteId},
-    );
-    // Refresh draft state when returning from the form
-    if (mounted) {
-      _checkDraft();
-    }
+  Future<void> _navigateToForm() async {
+    await context.pushNamed(RouteNames.novaPesagem, pathParameters: {'loteId': widget.loteId});
+    if (mounted) _checkDraft();
   }
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
     final state = ref.watch(pesagensProvider(widget.loteId));
-    final theme = Theme.of(context);
-
-    return _buildBody(state, theme);
+    final podeGravar = podeGravarNoLote(ref, widget.loteId, NivelEscrita.registro);
+    final lote = loteParaContexto(ref, widget.loteId);
+    final curva = CurvaPadrao.daLinhagem(lote?.linhagem);
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: kLarguraAbaPesagens),
+        child: _buildBody(state, podeGravar, lote?.dataAlojamento, curva),
+      ),
+    );
   }
 
-  Widget _buildDraftBanner(ThemeData theme, {bool withMargin = false}) {
+  Widget _buildDraftBanner(ThemeData theme) {
+    const estado = GranjexEstado.atencao;
+    final amostras = '$_draftItemCount ${_draftItemCount == 1 ? 'registro salvo' : 'registros salvos'}';
     return Card(
-      margin: withMargin
-          ? const EdgeInsets.fromLTRB(16, 12, 16, 0)
-          : const EdgeInsets.only(bottom: 8),
-      color: AppColors.warning.withAlpha(25),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: AppColors.warning.withAlpha(80)),
-      ),
-      child: InkWell(
-        onTap: _navigateToForm,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+      key: const Key('pesagens_rascunho'),
+      margin: const EdgeInsets.only(bottom: GranjexEspaco.md),
+      color: estado.fundo,
+      child: Padding(
+        padding: const EdgeInsets.all(GranjexEspaco.md),
+        child: Row(
+          children: [
+            Icon(Icons.edit_note, color: estado.cor, size: 28),
+            const SizedBox(width: GranjexEspaco.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.edit_note, color: AppColors.warning, size: 22),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Pesagem em andamento',
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+                  Text('Pesagem em andamento', style: theme.textTheme.titleSmall),
+                  Text(amostras, style: theme.textTheme.bodySmall),
                 ],
               ),
-              const SizedBox(height: 8),
-              Text(
-                '$_draftItemCount amostra${_draftItemCount != 1 ? 's' : ''} registrada${_draftItemCount != 1 ? 's' : ''}',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 10),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: _navigateToForm,
-                  child: const Text('Continuar Pesagem'),
-                ),
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(width: GranjexEspaco.sm),
+            FilledButton(
+              key: const Key('pesagens_continuar'),
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+              onPressed: _navigateToForm,
+              child: const Text('Continuar'),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildBody(PesagensState state, ThemeData theme) {
+  Widget _buildBody(PesagensState state, bool podeGravar, String? dataAlojamento, CurvaPadrao? curva) {
+    final theme = Theme.of(context);
     if (state.isLoading && state.pesagens.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.all(16),
-        child: SkeletonList(itemCount: 3),
-      );
+      return const Padding(padding: EdgeInsets.all(16), child: SkeletonList(itemCount: 3));
     }
-
     if (state.errorMessage != null && state.pesagens.isEmpty) {
       return AppErrorWidget(
         message: state.errorMessage!,
-        onRetry: () =>
-            ref.read(pesagensProvider(widget.loteId).notifier).fetch(),
+        onRetry: () => ref.read(pesagensProvider(widget.loteId).notifier).fetch(),
       );
     }
 
     if (state.pesagens.isEmpty) {
-      return Column(
+      return ListView(
+        padding: const EdgeInsets.all(GranjexEspaco.md),
         children: [
-          if (_draft != null) _buildDraftBanner(theme, withMargin: true),
-          Expanded(
-            child: EmptyState(
-              icon: Icons.monitor_weight_outlined,
-              titulo: 'Nenhuma pesagem registrada',
-              descricao: 'Adicione a primeira pesagem do lote.',
-              actionLabel: 'Nova Pesagem',
-              actionIcon: Icons.add,
-              onAction: _navigateToForm,
-            ),
+          if (_draft != null && podeGravar) _buildDraftBanner(theme),
+          EmptyState(
+            key: const Key('pesagens_vazio'),
+            icon: Icons.monitor_weight_outlined,
+            titulo: 'Nenhuma pesagem ainda',
+            descricao: podeGravar
+                ? 'Pese uma amostra de aves (30 é o recomendado) para acompanhar a curva '
+                    'de crescimento contra o padrão da linhagem.'
+                : 'Quando a equipe registrar pesagens, a curva de crescimento aparece aqui.',
+            actionLabel: podeGravar ? 'Nova pesagem' : null,
+            actionIcon: Icons.add,
+            onAction: podeGravar ? _navigateToForm : null,
           ),
         ],
       );
     }
 
-    final hasDraft = _draft != null;
-    final extraItemCount =
-        (hasDraft ? 1 : 0) + (state.isLoading ? 1 : 0);
+    final itens = [
+      for (final p in state.pesagens)
+        PesagemComPadrao.de(p, dataAlojamento: dataAlojamento, curva: curva),
+    ];
+    final cabecalho = <Widget>[
+      if (_draft != null && podeGravar) _buildDraftBanner(theme),
+      _CardCurva(itens: itens, curva: curva),
+      const SizedBox(height: GranjexEspaco.lg),
+      Padding(
+        padding: const EdgeInsets.only(bottom: GranjexEspaco.sm),
+        child: Text(
+          '${itens.length} ${itens.length == 1 ? 'pesagem' : 'pesagens'}',
+          style: theme.textTheme.titleMedium,
+        ),
+      ),
+    ];
 
     return RefreshIndicator(
       onRefresh: () async {
@@ -196,26 +231,20 @@ class _LotePesagensTabState extends ConsumerState<LotePesagensTab>
       },
       child: ListView.builder(
         controller: _scrollController,
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
-        itemCount: state.pesagens.length + extraItemCount,
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+        itemCount: cabecalho.length + itens.length + (state.isLoading ? 1 : 0),
         itemBuilder: (context, index) {
-          // Draft banner as first item
-          if (hasDraft && index == 0) {
-            return _buildDraftBanner(theme);
-          }
-
-          final pesagemIndex = hasDraft ? index - 1 : index;
-
-          if (pesagemIndex >= state.pesagens.length) {
+          if (index < cabecalho.length) return cabecalho[index];
+          final i = index - cabecalho.length;
+          if (i >= itens.length) {
             return const Padding(
               padding: EdgeInsets.symmetric(vertical: 16),
               child: Center(child: CircularProgressIndicator()),
             );
           }
-          final pesagem = state.pesagens[pesagemIndex];
-          return _PesagemCard(
-            pesagem: pesagem,
-            onTap: () => _showPesagemDetail(context, pesagem),
+          return PesagemLinha(
+            item: itens[i],
+            onTap: () => _showPesagemDetail(context, itens[i]),
           );
         },
       ),
@@ -223,99 +252,122 @@ class _LotePesagensTabState extends ConsumerState<LotePesagensTab>
   }
 }
 
-void _showPesagemDetail(BuildContext context, Pesagem pesagem) {
-  showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-    ),
-    builder: (_) => _PesagemDetailSheet(pesagem: pesagem),
-  );
-}
+class _CardCurva extends StatelessWidget {
+  const _CardCurva({required this.itens, required this.curva});
 
-// ── Card da lista ──────────────────────────────────────────────────────
-
-class _PesagemCard extends StatelessWidget {
-  const _PesagemCard({required this.pesagem, this.onTap});
-
-  final Pesagem pesagem;
-  final VoidCallback? onTap;
-
-  String _formatDate(String isoDate) {
-    try {
-      final date = DateTime.parse(isoDate);
-      final dia = date.day.toString().padLeft(2, '0');
-      final mes = date.month.toString().padLeft(2, '0');
-      final ano = date.year;
-      return '$dia/$mes/$ano';
-    } catch (_) {
-      return isoDate;
-    }
-  }
+  final List<PesagemComPadrao> itens;
+  final CurvaPadrao? curva;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-
+    final pontos = [
+      for (final i in itens)
+        if (i.idadeDias != null) (i.idadeDias!, i.pesagem.pesoMedio),
+    ];
+    final maxDia = pontos.fold<int>(0, (m, p) => p.$1 > m ? p.$1 : m);
     return Card(
-      margin: const EdgeInsets.only(bottom: 8),
+      key: const Key('pesagens_curva'),
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Curva de crescimento', style: theme.textTheme.titleLarge),
+            Text('Peso médio (g) por idade do lote', style: theme.textTheme.bodySmall),
+            const SizedBox(height: GranjexEspaco.md),
+            if (pontos.isEmpty)
+              Text(
+                'Sem a data de alojamento não dá para posicionar as pesagens por idade.',
+                style: theme.textTheme.bodyMedium,
+              )
+            else
+              GraficoCurvaPeso(
+                pontosReais: pontos,
+                curvaPadrao: curva?.diaria(maxDia + 3) ?? const [],
+                rotuloPadrao: curva?.rotulo,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Linha compacta da lista: data, idade, método, média e diferença ao padrão.
+class PesagemLinha extends StatelessWidget {
+  const PesagemLinha({super.key, required this.item, this.onTap});
+
+  final PesagemComPadrao item;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final p = item.pesagem;
+    final idade = item.idadeDias == null
+        ? null
+        : '${item.idadeDias} ${item.idadeDias == 1 ? 'dia' : 'dias'}';
+    final pct = item.diferencaPct;
+    final difG = item.diferencaG;
+    return Card(
+      key: Key('pesagem_linha_${p.id}'),
+      margin: const EdgeInsets.only(bottom: GranjexEspaco.sm),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Header: data + chevron
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    _formatDate(pesagem.data),
-                    style: theme.textTheme.titleSmall,
+        borderRadius: BorderRadius.circular(GranjexEspaco.raioMedio),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 64),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        [_dataBr(p.data), ?idade].join(' · '),
+                        style: theme.textTheme.titleSmall,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(item.metodoRotulo, style: theme.textTheme.bodySmall),
+                      if (item.aveAAve && (p.cvPct != null || p.uniformidadePct != null))
+                        Text(
+                          [
+                            if (p.uniformidadePct != null)
+                              'Uniformidade ${NumberUtils.formatPercentage(p.uniformidadePct!)}',
+                            if (p.cvPct != null) 'CV ${NumberUtils.formatPercentage(p.cvPct!)}',
+                          ].join(' · '),
+                          key: Key('pesagem_linha_${p.id}_uniformidade'),
+                          style: theme.textTheme.bodySmall,
+                        ),
+                    ],
                   ),
-                  Icon(
-                    Icons.chevron_right,
-                    color: AppColors.gray500,
-                    size: 20,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-
-              // Peso medio
-              Text(
-                'Peso medio: ${pesagem.pesoMedio.toStringAsFixed(0)} g',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
                 ),
-              ),
-              const SizedBox(height: 4),
-
-              // Detalhes
-              Wrap(
-                spacing: 16,
-                runSpacing: 4,
-                children: [
-                  Text(
-                    'Qtd: ${pesagem.quantidadeTotal}',
-                    style: theme.textTheme.bodySmall,
+                const SizedBox(width: GranjexEspaco.sm),
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        gramas(p.pesoMedio),
+                        style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      if (pct != null && difG != null)
+                        EstadoSelo(
+                          key: Key('pesagem_linha_${p.id}_desvio'),
+                          estado: estadoDe(nivelDesvio(pct)),
+                          texto: '${comSinal(difG, gramas)} (${comSinal(pct, (v) => NumberUtils.formatPercentage(v))})',
+                        )
+                      else
+                        Text('Sem padrão', style: theme.textTheme.bodySmall),
+                    ],
                   ),
-                  Text(
-                    'Peso total: ${pesagem.pesoTotal.toStringAsFixed(0)} g',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                  if (pesagem.items.isNotEmpty)
-                    Text(
-                      '${pesagem.items.length} amostra${pesagem.items.length != 1 ? 's' : ''}',
-                      style: theme.textTheme.bodySmall,
-                    ),
-                ],
-              ),
-            ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -323,258 +375,125 @@ class _PesagemCard extends StatelessWidget {
   }
 }
 
-// ── Bottom sheet de detalhe ─────────────────────────────────────────────
+void _showPesagemDetail(BuildContext context, PesagemComPadrao item) {
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (_) => _PesagemDetailSheet(item: item),
+  );
+}
 
 class _PesagemDetailSheet extends StatelessWidget {
-  const _PesagemDetailSheet({required this.pesagem});
+  const _PesagemDetailSheet({required this.item});
 
-  final Pesagem pesagem;
-
-  String _formatDate(String isoDate) {
-    try {
-      final date = DateTime.parse(isoDate);
-      final dia = date.day.toString().padLeft(2, '0');
-      final mes = date.month.toString().padLeft(2, '0');
-      final ano = date.year;
-      return '$dia/$mes/$ano';
-    } catch (_) {
-      return isoDate;
-    }
-  }
-
-  String _formatWeight(double grams) {
-    if (grams >= 1000) {
-      return '${(grams / 1000).toStringAsFixed(3).replaceAll('.', ',')} kg';
-    }
-    return '${grams.toStringAsFixed(0).replaceAll('.', ',')} g';
-  }
+  final PesagemComPadrao item;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final items = pesagem.items;
-
+    final p = item.pesagem;
+    final items = p.items;
+    final pesosAves = [
+      for (final i in items)
+        if (i.quantidade == 1) i.peso,
+    ];
+    final pct = item.diferencaPct;
     return DraggableScrollableSheet(
-      initialChildSize: 0.55,
+      initialChildSize: 0.6,
       minChildSize: 0.3,
-      maxChildSize: 0.85,
+      maxChildSize: 0.9,
       expand: false,
       builder: (context, scrollController) {
-        return ListView(
-          controller: scrollController,
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-          children: [
-            // ── Header ─────────────────────────────────────────────
-            Text(
-              _formatDate(pesagem.data),
-              style: theme.textTheme.titleMedium?.copyWith(
-                color: AppColors.textSecondary,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              _formatWeight(pesagem.pesoMedio),
-              style: theme.textTheme.headlineMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: AppColors.primary,
-              ),
-            ),
-            Text(
-              'peso medio',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: AppColors.textSecondary,
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // ── Summary chips ──────────────────────────────────────
-            Row(
+        return Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: ListView(
+              key: const Key('pesagem_detalhe'),
+              controller: scrollController,
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
               children: [
-                _SummaryChip(
-                  label: '${pesagem.quantidadeTotal} aves',
-                  icon: Icons.pets,
+                Text(
+                  [_dataBr(p.data), if (item.idadeDias != null) '${item.idadeDias} dias'].join(' · '),
+                  style: theme.textTheme.titleMedium,
                 ),
-                const SizedBox(width: 8),
-                _SummaryChip(
-                  label: '${pesagem.pesoTotal.toStringAsFixed(0)} g total',
-                  icon: Icons.scale,
-                ),
-                const SizedBox(width: 8),
-                _SummaryChip(
-                  label: '${items.length} amostra${items.length != 1 ? 's' : ''}',
-                  icon: Icons.list_alt,
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-
-            const Divider(),
-            const SizedBox(height: 12),
-
-            // ── Items list title ───────────────────────────────────
-            Text(
-              'Amostras',
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 8),
-
-            // ── Items or empty state ───────────────────────────────
-            if (items.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 24),
-                child: Center(
-                  child: Text(
-                    'Nenhuma amostra registrada',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
+                Text(item.metodoRotulo, style: theme.textTheme.bodySmall),
+                const SizedBox(height: GranjexEspaco.md),
+                Text('Peso médio', style: theme.textTheme.labelLarge),
+                Text(
+                  gramas(p.pesoMedio),
+                  style: theme.textTheme.headlineMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: GranjexCores.verdeCampo,
                   ),
                 ),
-              )
-            else
-              ...List.generate(items.length, (index) {
-                final item = items[index];
-                return _SampleCard(
-                  index: index + 1,
-                  item: item,
-                );
-              }),
-          ],
+                if (pct != null && item.diferencaG != null) ...[
+                  const SizedBox(height: GranjexEspaco.xs),
+                  Text('Padrão: ${gramas(item.padraoG!)}', style: theme.textTheme.bodyMedium),
+                  const SizedBox(height: GranjexEspaco.xs),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: EstadoSelo(
+                      estado: estadoDe(nivelDesvio(pct)),
+                      texto: '${comSinal(item.diferencaG!, gramas)} · ${rotuloDesvio(pct)}',
+                    ),
+                  ),
+                ],
+                const SizedBox(height: GranjexEspaco.md),
+                Wrap(
+                  spacing: GranjexEspaco.lg,
+                  runSpacing: GranjexEspaco.sm,
+                  children: [
+                    _Dado('Aves pesadas', NumberUtils.formatInt(p.quantidadeTotal)),
+                    _Dado('Peso total', NumberUtils.formatWeight(p.pesoTotal)),
+                    if (p.uniformidadePct != null)
+                      _Dado('Uniformidade', NumberUtils.formatPercentage(p.uniformidadePct!)),
+                    if (p.cvPct != null) _Dado('CV', NumberUtils.formatPercentage(p.cvPct!)),
+                  ],
+                ),
+                if (pesosAves.length >= 3) ...[
+                  const SizedBox(height: GranjexEspaco.lg),
+                  Text('Distribuição dos pesos', style: theme.textTheme.titleSmall),
+                  const SizedBox(height: GranjexEspaco.sm),
+                  PesagemHistograma(pesosG: pesosAves, mediaG: p.pesoMedio, padraoG: item.padraoG),
+                ],
+                if (items.isNotEmpty && !item.aveAAve) ...[
+                  const Divider(height: 32),
+                  Text('Grupos pesados', style: theme.textTheme.titleSmall),
+                  for (var i = 0; i < items.length; i++)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text('Grupo ${i + 1}: ${NumberUtils.formatInt(items[i].quantidade)} aves'),
+                      subtitle: Text('Total ${NumberUtils.formatWeight(items[i].peso)}'),
+                      trailing: Text('média ${gramas(items[i].pesoMedio)}',
+                          style: theme.textTheme.bodyMedium),
+                    ),
+                ],
+              ],
+            ),
+          ),
         );
       },
     );
   }
 }
 
-// ── Summary chip widget ─────────────────────────────────────────────────
-
-class _SummaryChip extends StatelessWidget {
-  const _SummaryChip({required this.label, required this.icon});
-
-  final String label;
-  final IconData icon;
+class _Dado extends StatelessWidget {
+  const _Dado(this.rotulo, this.valor);
+  final String rotulo;
+  final String valor;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-        decoration: BoxDecoration(
-          color: AppColors.primaryLight.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Column(
-          children: [
-            Icon(icon, size: 18, color: AppColors.primary),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: AppColors.textPrimary,
-                fontWeight: FontWeight.w500,
-              ),
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── Sample card widget ──────────────────────────────────────────────────
-
-class _SampleCard extends StatelessWidget {
-  const _SampleCard({required this.index, required this.item});
-
-  final int index;
-  final PesagemItem item;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      elevation: 0,
-      color: AppColors.gray100,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Amostra $index',
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                _SampleDetail(
-                  label: 'Quantidade',
-                  value: '${item.quantidade} aves',
-                ),
-                const SizedBox(width: 16),
-                _SampleDetail(
-                  label: 'Peso',
-                  value: '${item.peso.toStringAsFixed(0)} g',
-                ),
-                const SizedBox(width: 16),
-                _SampleDetail(
-                  label: 'Medio',
-                  value: '${item.pesoMedio.toStringAsFixed(0)} g',
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── Sample detail label+value ───────────────────────────────────────────
-
-class _SampleDetail extends StatelessWidget {
-  const _SampleDetail({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: AppColors.textSecondary,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            value,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(rotulo, style: theme.textTheme.labelMedium),
+        Text(valor, style: theme.textTheme.titleMedium),
+      ],
     );
   }
 }
