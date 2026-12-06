@@ -60,8 +60,8 @@ class _ConversaoNotifier extends StateNotifier<_ConversaoState> {
       state = const _ConversaoState(error: 'Sem conexao. Tente novamente.');
     } catch (e) {
       if (!mounted) return;
-      state = const _ConversaoState(
-          error: 'Erro ao carregar conversao alimentar.');
+      state = _ConversaoState(
+          error: mensagemAoCarregar(e, 'Erro ao carregar conversao alimentar.'));
     }
   }
 }

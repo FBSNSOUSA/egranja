@@ -142,3 +142,51 @@ Widget comModoLeitura({
     child: child,
   );
 }
+
+/// `true` quando todas as granjas do usuário o têm só como operador: ele registra
+/// o dia a dia, mas o servidor nega financeiro, relatórios e IA (`authz.ReadGestao`).
+bool soOperador(Iterable<String?> papeis) {
+  final lista = papeis.toList();
+  return lista.isNotEmpty && lista.every((p) => p == 'operador');
+}
+
+/// Papéis do usuário em cada granja (`permissao` de `GET /granjas`).
+final papeisNasGranjasProvider = FutureProvider.autoDispose<List<String?>>((ref) async {
+  ref.scopeToUser();
+  try {
+    final r = await ref.watch(apiClientProvider).apiGet<List<String?>>(
+          '/granjas',
+          fromJson: (json) => json is List ? [for (final g in json) g is Map ? g['permissao'] as String? : null] : <String?>[],
+        );
+    return r.data;
+  } catch (_) {
+    return const <String?>[]; // sem conexão: quem decide é o servidor
+  }
+});
+
+/// Tela de gestão (financeiro, relatórios, IA): o operador vê "sem acesso" em
+/// vez de uma tela que o servidor recusaria.
+class GestaoGuard extends ConsumerWidget {
+  const GestaoGuard({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return ref.watch(papeisNasGranjasProvider).when(
+          loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),
+          error: (_, _) => child,
+          data: (papeis) {
+            if (!soOperador(papeis)) return child;
+            return Scaffold(
+              appBar: AppBar(title: const Text('Sem acesso')),
+              body: const EmptyState(
+                icon: Icons.lock_outline,
+                titulo: 'Você não tem acesso a esta área',
+                descricao: 'Financeiro, relatórios e IA são da gestão da granja. Fale com o proprietário.',
+              ),
+            );
+          },
+        );
+  }
+}

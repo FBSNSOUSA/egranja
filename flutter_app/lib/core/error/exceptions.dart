@@ -96,3 +96,12 @@ String mensagemDoErro(Object? erro) {
 }
 
 final _textoTecnico = RegExp(r'DioException|SocketException|TypeError|Null check|XMLHttpRequest|ClientException|FormatException|StackTrace|status code', caseSensitive: false);
+
+/// Mensagem para falha ao carregar dados de um lote: acesso negado ou lote de
+/// outra conta (403/404) vira um aviso claro; o resto usa a [padrao] da tela.
+String mensagemAoCarregar(Object? erro, String padrao) {
+  if (erro is ServerException && (erro.statusCode == 403 || erro.statusCode == 404)) {
+    return 'Você não tem acesso a este lote.';
+  }
+  return padrao;
+}

@@ -66,7 +66,7 @@ class _PesagensNotifier extends StateNotifier<_PesagensState> {
       state = const _PesagensState(error: 'Sem conexao. Tente novamente.');
     } catch (e) {
       if (!mounted) return;
-      state = const _PesagensState(error: 'Erro ao carregar pesagens.');
+      state = _PesagensState(error: mensagemAoCarregar(e, 'Erro ao carregar pesagens.'));
     }
   }
 }

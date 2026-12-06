@@ -441,9 +441,9 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             name: RouteNames.financeiroResumo,
             pageBuilder: (context, state) => buildFadeSlideTransition(
               state: state,
-              child: FinanceiroResumoScreen(
+              child: GestaoGuard(child: FinanceiroResumoScreen(
                 loteId: state.uri.queryParameters['loteId'] ?? '',
-              ),
+              )),
             ),
           ),
           GoRoute(
@@ -451,9 +451,9 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             name: RouteNames.custos,
             pageBuilder: (context, state) => buildFadeSlideTransition(
               state: state,
-              child: CustosScreen(
+              child: GestaoGuard(child: CustosScreen(
                 loteId: state.uri.queryParameters['loteId'] ?? '',
-              ),
+              )),
             ),
           ),
           GoRoute(
@@ -491,7 +491,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             name: RouteNames.relatorios,
             pageBuilder: (context, state) => buildFadeSlideTransition(
               state: state,
-              child: const RelatoriosScreen(),
+              child: GestaoGuard(child: const RelatoriosScreen()),
             ),
           ),
           GoRoute(
@@ -499,7 +499,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             name: RouteNames.comparativoLotes,
             pageBuilder: (context, state) => buildFadeSlideTransition(
               state: state,
-              child: const ComparativoLotesScreen(),
+              child: GestaoGuard(child: const ComparativoLotesScreen()),
             ),
           ),
           GoRoute(
@@ -512,9 +512,9 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             name: RouteNames.relatorioPesagens,
             pageBuilder: (context, state) => buildFadeSlideTransition(
               state: state,
-              child: RelatorioPesagensScreen(
+              child: GestaoGuard(child: RelatorioPesagensScreen(
                 loteId: state.uri.queryParameters['loteId'] ?? '',
-              ),
+              )),
             ),
           ),
           GoRoute(
@@ -527,9 +527,9 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             name: RouteNames.relatorioMortalidade,
             pageBuilder: (context, state) => buildFadeSlideTransition(
               state: state,
-              child: RelatorioMortalidadeScreen(
+              child: GestaoGuard(child: RelatorioMortalidadeScreen(
                 loteId: state.uri.queryParameters['loteId'] ?? '',
-              ),
+              )),
             ),
           ),
           GoRoute(
@@ -542,9 +542,9 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             name: RouteNames.relatorioConversao,
             pageBuilder: (context, state) => buildFadeSlideTransition(
               state: state,
-              child: RelatorioConversaoScreen(
+              child: GestaoGuard(child: RelatorioConversaoScreen(
                 loteId: state.uri.queryParameters['loteId'] ?? '',
-              ),
+              )),
             ),
           ),
           GoRoute(
@@ -557,9 +557,9 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             name: RouteNames.relatorioConsumo,
             pageBuilder: (context, state) => buildFadeSlideTransition(
               state: state,
-              child: RelatorioConsumoScreen(
+              child: GestaoGuard(child: RelatorioConsumoScreen(
                 loteId: state.uri.queryParameters['loteId'] ?? '',
-              ),
+              )),
             ),
           ),
 
@@ -569,9 +569,9 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             name: RouteNames.iaAssistente,
             pageBuilder: (context, state) => buildFadeSlideTransition(
               state: state,
-              child: IAAssistenteScreen(
+              child: GestaoGuard(child: IAAssistenteScreen(
                 loteId: state.uri.queryParameters['loteId'] ?? '',
-              ),
+              )),
             ),
           ),
           GoRoute(
@@ -579,9 +579,9 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             name: RouteNames.iaAnalise,
             pageBuilder: (context, state) => buildFadeSlideTransition(
               state: state,
-              child: IAAnaliseScreen(
+              child: GestaoGuard(child: IAAnaliseScreen(
                 loteId: state.uri.queryParameters['loteId'] ?? '',
-              ),
+              )),
             ),
           ),
 
@@ -599,8 +599,12 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             name: RouteNames.whatsapp,
             pageBuilder: (context, state) => buildFadeSlideTransition(
               state: state,
-              child: WhatsappScreen(
+              child: EscritaGuard(
                 loteId: state.pathParameters['loteId'] ?? '',
+                nivel: NivelEscrita.escrita,
+                child: WhatsappScreen(
+                  loteId: state.pathParameters['loteId'] ?? '',
+                ),
               ),
             ),
           ),

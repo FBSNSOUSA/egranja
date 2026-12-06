@@ -3,6 +3,7 @@ import 'package:egranja_flutter/core/error/exceptions.dart';
 
 void main() {
   mensagemDoErroTests();
+  mensagemAoCarregarTests();
   group('Exceptions', () {
     group('ServerException', () {
       test('toString inclui code e message', () {
@@ -99,6 +100,19 @@ void mensagemDoErroTests() {
       expect(msg, isNot(contains('Null check')));
       expect(msg, isNot(contains('StateError')));
       expect(msg, 'Ocorreu um erro inesperado. Tente novamente.');
+    });
+  });
+}
+
+void mensagemAoCarregarTests() {
+  group('mensagemAoCarregar', () {
+    test('403 e 404 viram aviso de acesso', () {
+      expect(mensagemAoCarregar(ServerException(message: 'x', statusCode: 404), 'padrao'), 'Você não tem acesso a este lote.');
+      expect(mensagemAoCarregar(ServerException(message: 'x', statusCode: 403), 'padrao'), 'Você não tem acesso a este lote.');
+    });
+    test('outros erros mantem a mensagem da tela', () {
+      expect(mensagemAoCarregar(ServerException(message: 'x', statusCode: 500), 'padrao'), 'padrao');
+      expect(mensagemAoCarregar(Exception('x'), 'padrao'), 'padrao');
     });
   });
 }

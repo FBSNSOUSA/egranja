@@ -78,7 +78,7 @@ class _ConsumoNotifier extends StateNotifier<_ConsumoState> {
       state = const _ConsumoState(error: 'Sem conexao. Tente novamente.');
     } catch (e) {
       if (!mounted) return;
-      state = const _ConsumoState(error: 'Erro ao carregar consumo.');
+      state = _ConsumoState(error: mensagemAoCarregar(e, 'Erro ao carregar consumo.'));
     }
   }
 }

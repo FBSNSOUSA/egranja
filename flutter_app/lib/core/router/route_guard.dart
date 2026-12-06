@@ -23,7 +23,7 @@ class RouteGuard {
 
   /// Prefixos de rota permitidos só para alguns perfis.
   static const Map<String, Set<String>> restrictedPrefixes = {
-    '/produtores': {'tecnico', 'admin'},
+    '/produtores': {'tecnico'},
   };
 
   /// Retorna o destino do redirect, ou `null` para seguir.

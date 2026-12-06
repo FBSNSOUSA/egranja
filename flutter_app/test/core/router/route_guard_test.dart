@@ -10,6 +10,7 @@ import 'package:egranja_flutter/features/auth/presentation/providers/auth_provid
 
 const _produtor = User(id: 'p1', nome: 'Produtor', tipo: 'produtor');
 const _tecnico = User(id: 't1', nome: 'Tecnico', tipo: 'tecnico');
+const _admin = User(id: 'a1', nome: 'Admin', tipo: 'admin');
 
 String? _redirect(AuthState auth, String uriString) {
   final uri = Uri.parse(uriString);
@@ -87,6 +88,13 @@ void main() {
             const AuthState(status: AuthStatus.authenticated, user: _tecnico),
             '/produtores'),
         isNull,
+      );
+      // admin nao ve dados de granja: a tela dependeria de /tecnico/lotes (403)
+      expect(
+        _redirect(
+            const AuthState(status: AuthStatus.authenticated, user: _admin),
+            '/produtores'),
+        '/',
       );
     });
 

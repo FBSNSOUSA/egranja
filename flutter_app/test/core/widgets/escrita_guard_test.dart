@@ -6,6 +6,7 @@ import 'package:egranja_flutter/core/widgets/escrita_guard.dart';
 import 'package:egranja_flutter/features/operacional/presentation/widgets/op_widgets.dart';
 
 void main() {
+  gestaoGuardTests();
   group('papelPodeEscrever', () {
     test('dono e editor gravam em tudo', () {
       for (final p in ['proprietario', 'editor']) {
@@ -71,5 +72,39 @@ void main() {
     await tester.pumpWidget(botao(false));
     await tester.tap(find.text('Salvar'));
     expect(toques, 1);
+  });
+}
+
+void gestaoGuardTests() {
+  group('soOperador', () {
+    test('so quem e operador em todas as granjas', () {
+      expect(soOperador(['operador']), isTrue);
+      expect(soOperador(['operador', 'operador']), isTrue);
+      expect(soOperador(['operador', 'proprietario']), isFalse);
+      expect(soOperador(['editor']), isFalse);
+      expect(soOperador(const []), isFalse);
+      expect(soOperador([null]), isFalse);
+    });
+  });
+
+  group('GestaoGuard', () {
+    Future<void> abrir(WidgetTester t, List<String?> papeis) async {
+      await t.pumpWidget(ProviderScope(
+        overrides: [papeisNasGranjasProvider.overrideWith((ref) async => papeis)],
+        child: const MaterialApp(home: GestaoGuard(child: Text('conteudo'))),
+      ));
+      await t.pumpAndSettle();
+    }
+
+    testWidgets('operador ve sem acesso', (t) async {
+      await abrir(t, ['operador']);
+      expect(find.text('conteudo'), findsNothing);
+      expect(find.text('Você não tem acesso a esta área'), findsOneWidget);
+    });
+
+    testWidgets('proprietario ve a tela', (t) async {
+      await abrir(t, ['proprietario']);
+      expect(find.text('conteudo'), findsOneWidget);
+    });
   });
 }

@@ -64,7 +64,7 @@ class _MortalidadeNotifier extends StateNotifier<_MortalidadeState> {
       state = const _MortalidadeState(error: 'Sem conexao. Tente novamente.');
     } catch (e) {
       if (!mounted) return;
-      state = const _MortalidadeState(error: 'Erro ao carregar mortalidade.');
+      state = _MortalidadeState(error: mensagemAoCarregar(e, 'Erro ao carregar mortalidade.'));
     }
   }
 }
