@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:egranja_flutter/core/utils/number_utils.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -240,7 +241,7 @@ class _ConsumoCard extends StatelessWidget {
               style: theme.textTheme.bodyMedium,
             ),
             Text(
-              '${consumo.quantidadeKg.toStringAsFixed(1)} kg',
+              '${NumberUtils.formatDecimal(consumo.quantidadeKg, 1)} kg',
               style: theme.textTheme.bodyMedium?.copyWith(
                 fontWeight: FontWeight.w600,
               ),

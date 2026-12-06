@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:egranja_flutter/core/utils/number_utils.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -135,7 +136,7 @@ class _LoteDetailScreenState extends ConsumerState<LoteDetailScreen>
           ),
           _SummaryChip(
             label: 'Mort.',
-            value: '${indicadores.mortalidadePct.toStringAsFixed(1)}%',
+            value: '${NumberUtils.formatDecimal(indicadores.mortalidadePct, 1)}%',
             color: indicadores.mortalidadePct > 5
                 ? AppColors.dangerLight
                 : indicadores.mortalidadePct > 3

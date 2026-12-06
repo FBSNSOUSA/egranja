@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:egranja_flutter/core/utils/number_utils.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -386,7 +387,7 @@ class _GalpaoDetalheScreenState extends ConsumerState<GalpaoDetalheScreen> {
               children: [
                 if (lote.mortalidadePct != null) ...[
                   Text(
-                    'Mort.: ${lote.mortalidadePct!.toStringAsFixed(2)}%',
+                    'Mort.: ${NumberUtils.formatDecimal(lote.mortalidadePct!, 2)}%',
                     style: TextStyle(
                       color: lote.mortalidadePct! > 5
                           ? AppColors.danger
@@ -398,7 +399,7 @@ class _GalpaoDetalheScreenState extends ConsumerState<GalpaoDetalheScreen> {
                 ],
                 if (lote.pesoMedioFinal != null)
                   Text(
-                    'Peso: ${lote.pesoMedioFinal!.toStringAsFixed(3)} kg',
+                    'Peso: ${NumberUtils.formatDecimal(lote.pesoMedioFinal!, 3)} kg',
                     style: const TextStyle(fontSize: 12),
                   ),
               ],
