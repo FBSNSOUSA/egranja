@@ -25,9 +25,13 @@ class NotificacoesScreen extends StatelessWidget {
             color: Theme.of(context).colorScheme.surface,
             child: Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: TabBar(
-                    tabs: [
+                    // fundo claro: o tema do TabBar usa texto branco, pensado para a barra verde
+                    labelColor: Theme.of(context).colorScheme.primary,
+                    unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
+                    indicatorColor: Theme.of(context).colorScheme.primary,
+                    tabs: const [
                       Tab(key: Key('tab_central'), text: 'Notificações'),
                       Tab(key: Key('tab_alertas'), text: 'Alertas ativos'),
                     ],

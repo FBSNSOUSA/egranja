@@ -71,4 +71,10 @@ void main() {
       });
     });
   });
+
+  test('pluralizar usa o singular so para 1', () {
+    expect(NumberUtils.pluralizar(1, 'lote ativo', 'lotes ativos'), 'lote ativo');
+    expect(NumberUtils.pluralizar(0, 'lote ativo', 'lotes ativos'), 'lotes ativos');
+    expect(NumberUtils.pluralizar(2, 'lote ativo', 'lotes ativos'), 'lotes ativos');
+  });
 }

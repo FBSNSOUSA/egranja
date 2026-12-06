@@ -51,9 +51,13 @@ class PainelScreen extends ConsumerWidget {
         children: [
           Material(
             color: Theme.of(context).colorScheme.surface,
-            child: const TabBar(
-              key: Key('painel_tabs'),
-              tabs: [
+            child: TabBar(
+              key: const Key('painel_tabs'),
+              // fundo claro: o tema do TabBar usa texto branco, pensado para a barra verde
+              labelColor: Theme.of(context).colorScheme.primary,
+              unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
+              indicatorColor: Theme.of(context).colorScheme.primary,
+              tabs: const [
                 Tab(key: Key('painel_tab_resumo'), text: 'Resumo'),
                 Tab(key: Key('painel_tab_comparativo'), text: 'Comparativo'),
               ],
@@ -188,7 +192,7 @@ class _GranjaCard extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              '${PainelFmt.int_(g.totalGalpoes)} galpões · ${PainelFmt.int_(g.totalLotesAtivos)} lotes ativos · ${PainelFmt.int_(g.totalAvesVivas)} aves vivas',
+              '${PainelFmt.int_(g.totalGalpoes)} ${NumberUtils.pluralizar(g.totalGalpoes, 'galpão', 'galpões')} · ${PainelFmt.int_(g.totalLotesAtivos)} ${NumberUtils.pluralizar(g.totalLotesAtivos, 'lote ativo', 'lotes ativos')} · ${PainelFmt.int_(g.totalAvesVivas)} ${NumberUtils.pluralizar(g.totalAvesVivas, 'ave viva', 'aves vivas')}',
               style: const TextStyle(color: AppColors.textSecondary),
             ),
             const SizedBox(height: 8),

@@ -131,7 +131,7 @@ class _LoteDetailScreenState extends ConsumerState<LoteDetailScreen>
           ),
           _SummaryChip(
             label: 'Aves',
-            value: '${indicadores.avesVivas}',
+            value: NumberUtils.formatInt(indicadores.avesVivas),
             color: AppColors.white,
           ),
           _SummaryChip(

@@ -454,7 +454,7 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
                       key: const Key('pesagem_ave_adicionar'),
                       onPressed: _addAveRapida,
                       // o tema dos botoes e de largura infinita: dentro de um Row precisa de largura propria
-                      style: FilledButton.styleFrom(minimumSize: const Size(48, 56)),
+                      style: FilledButton.styleFrom(minimumSize: const Size(48, 56), padding: const EdgeInsets.symmetric(horizontal: 12)),
                       icon: const Icon(Icons.add),
                       label: const Text('Adicionar'),
                     ),

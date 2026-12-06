@@ -215,13 +215,13 @@ class _GalpaoDetalheScreenState extends ConsumerState<GalpaoDetalheScreen> {
             _infoRow(
               theme,
               'Latitude',
-              galpao.latitude.toStringAsFixed(6),
+              NumberUtils.formatDecimal(galpao.latitude, 6),
               Icons.gps_fixed,
             ),
             _infoRow(
               theme,
               'Longitude',
-              galpao.longitude.toStringAsFixed(6),
+              NumberUtils.formatDecimal(galpao.longitude, 6),
               Icons.gps_fixed,
             ),
             const SizedBox(height: 12),

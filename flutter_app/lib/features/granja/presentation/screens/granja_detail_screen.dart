@@ -1,3 +1,4 @@
+import 'package:egranja_flutter/core/utils/number_utils.dart';
 import 'package:egranja_flutter/core/error/exceptions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -187,7 +188,7 @@ class _GranjaDetailContent extends StatelessWidget {
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              '${granja.latitude!.toStringAsFixed(4)}, ${granja.longitude!.toStringAsFixed(4)}',
+                              '${NumberUtils.formatDecimal(granja.latitude!, 4)}, ${NumberUtils.formatDecimal(granja.longitude!, 4)}',
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: AppColors.gray600,
                               ),

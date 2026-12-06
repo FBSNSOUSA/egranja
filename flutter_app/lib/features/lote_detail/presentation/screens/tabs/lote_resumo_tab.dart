@@ -183,13 +183,16 @@ class _LoteResumoTabState extends ConsumerState<LoteResumoTab>
             100
         : 0.0;
 
-    return GridView.count(
-      crossAxisCount: 2,
+    // celas de altura fixa: em tela larga entram mais colunas em vez de cartoes enormes
+    return GridView(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 10,
-      crossAxisSpacing: 10,
-      childAspectRatio: 1.3,
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 320,
+        mainAxisExtent: 156,
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
+      ),
       children: [
         // -- Indicadores primarios (sempre visiveis) --
         IndicatorCard(

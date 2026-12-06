@@ -105,4 +105,7 @@ class NumberUtils {
     final formatter = NumberFormat(pattern.toString(), 'pt_BR');
     return formatter.format(value);
   }
+
+  /// "1 lote" / "2 lotes": usa o singular só quando a quantidade é 1.
+  static String pluralizar(int n, String singular, String plural) => n == 1 ? singular : plural;
 }
