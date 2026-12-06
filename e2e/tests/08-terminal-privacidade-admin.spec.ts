@@ -113,7 +113,7 @@ test.describe('Privacidade (LGPD)', () => {
 test.describe('Administração', () => {
   test('admin cadastra técnico e vincula a um produtor; produtor não acessa', async ({ entrar, seed }) => {
     const { api: admin } = await entrar('admin');
-    const email = `tec.${Date.now()}@egranja.dev`;
+    const email = `tec.${Date.now()}@granjex.dev`;
     const c = await admin.post('/admin/tecnicos', { nome: 'Tecnico E2E', email, telefone: '49999990010', senha: 'Tecnico@E2E2026' });
     expect(c.status, JSON.stringify(c.body)).toBe(201);
     const tecId = c.data.id as string;

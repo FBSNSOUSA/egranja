@@ -8,13 +8,13 @@ export type Perfil =
   | 'produtorA' | 'produtorB' | 'tecnico' | 'visualizadora' | 'admin' | 'operador' | 'veterinaria';
 
 export const CONTAS: Record<Perfil, { email: string; senha: string; nome: string }> = {
-  produtorA: { email: 'joao.produtor@egranja.dev', senha: 'Produtor1@Dev2026', nome: 'Joao Produtor' },
-  produtorB: { email: 'maria.produtora@egranja.dev', senha: 'Produtor2@Dev2026', nome: 'Maria Produtora' },
-  tecnico: { email: 'carlos.tecnico@egranja.dev', senha: 'Tecnico@Dev2026', nome: 'Carlos Tecnico' },
-  visualizadora: { email: 'ana.visualizadora@egranja.dev', senha: 'Visual@Dev2026', nome: 'Ana Visualizadora' },
-  admin: { email: 'admin@egranja.dev', senha: 'Admin@Dev2026', nome: 'Administradora eGranja' },
-  operador: { email: 'pedro.operador@egranja.dev', senha: 'Operador@Dev2026', nome: 'Pedro Operador' },
-  veterinaria: { email: 'vera.veterinaria@egranja.dev', senha: 'Vet@Dev2026', nome: 'Dra. Vera Veterinaria' },
+  produtorA: { email: 'joao.produtor@granjex.dev', senha: 'Produtor1@Dev2026', nome: 'Joao Produtor' },
+  produtorB: { email: 'maria.produtora@granjex.dev', senha: 'Produtor2@Dev2026', nome: 'Maria Produtora' },
+  tecnico: { email: 'carlos.tecnico@granjex.dev', senha: 'Tecnico@Dev2026', nome: 'Carlos Tecnico' },
+  visualizadora: { email: 'ana.visualizadora@granjex.dev', senha: 'Visual@Dev2026', nome: 'Ana Visualizadora' },
+  admin: { email: 'admin@granjex.dev', senha: 'Admin@Dev2026', nome: 'Administradora Granjex' },
+  operador: { email: 'pedro.operador@granjex.dev', senha: 'Operador@Dev2026', nome: 'Pedro Operador' },
+  veterinaria: { email: 'vera.veterinaria@granjex.dev', senha: 'Vet@Dev2026', nome: 'Dra. Vera Veterinaria' },
 };
 
 export const TERMINAL_CHAVE = 'dev-terminal-key-aviario1-0001';
@@ -107,7 +107,7 @@ export const AVISO_VERSAO = '2026-12-03';
 
 /** Cria uma conta de produtor so deste teste (nao mexe nas contas do seed). */
 export async function novoProdutor(prefixo = 'e2e'): Promise<{ api: Api; email: string; senha: string }> {
-  const email = `${prefixo}.${Date.now()}.${Math.floor(Math.random() * 1e4)}@egranja.dev`;
+  const email = `${prefixo}.${Date.now()}.${Math.floor(Math.random() * 1e4)}@granjex.dev`;
   const senha = 'Teste@E2E2026';
   const r = await fetch(`${API}/auth/register`, {
     method: 'POST', headers: { 'content-type': 'application/json' },

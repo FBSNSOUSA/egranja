@@ -41,13 +41,13 @@ type Conta struct {
 
 // Contas de desenvolvimento. NAO usar em nenhum outro ambiente.
 var (
-	Admin         = Conta{"admin", "Administradora eGranja", "admin@egranja.dev", "Admin@Dev2026", model.TipoAdmin}
-	Produtor1     = Conta{"produtor (A)", "Joao Produtor", "joao.produtor@egranja.dev", "Produtor1@Dev2026", model.TipoProdutor}
-	Produtor2     = Conta{"produtor (B)", "Maria Produtora", "maria.produtora@egranja.dev", "Produtor2@Dev2026", model.TipoProdutor}
-	Tecnico       = Conta{"tecnico vinculado ao produtor A", "Carlos Tecnico", "carlos.tecnico@egranja.dev", "Tecnico@Dev2026", model.TipoTecnico}
-	Visualizadora = Conta{"colaboradora visualizadora da granja do produtor A", "Ana Visualizadora", "ana.visualizadora@egranja.dev", "Visual@Dev2026", model.TipoProdutor}
-	Operador      = Conta{"operador da Granja Boa Vista (terminal com PIN)", "Pedro Operador", "pedro.operador@egranja.dev", "Operador@Dev2026", model.TipoProdutor}
-	Veterinaria   = Conta{"tecnica vinculada ao produtor A, com habilitacao de veterinario", "Dra. Vera Veterinaria", "vera.veterinaria@egranja.dev", "Vet@Dev2026", model.TipoTecnico}
+	Admin         = Conta{"admin", "Administradora Granjex", "admin@granjex.dev", "Admin@Dev2026", model.TipoAdmin}
+	Produtor1     = Conta{"produtor (A)", "Joao Produtor", "joao.produtor@granjex.dev", "Produtor1@Dev2026", model.TipoProdutor}
+	Produtor2     = Conta{"produtor (B)", "Maria Produtora", "maria.produtora@granjex.dev", "Produtor2@Dev2026", model.TipoProdutor}
+	Tecnico       = Conta{"tecnico vinculado ao produtor A", "Carlos Tecnico", "carlos.tecnico@granjex.dev", "Tecnico@Dev2026", model.TipoTecnico}
+	Visualizadora = Conta{"colaboradora visualizadora da granja do produtor A", "Ana Visualizadora", "ana.visualizadora@granjex.dev", "Visual@Dev2026", model.TipoProdutor}
+	Operador      = Conta{"operador da Granja Boa Vista (terminal com PIN)", "Pedro Operador", "pedro.operador@granjex.dev", "Operador@Dev2026", model.TipoProdutor}
+	Veterinaria   = Conta{"tecnica vinculada ao produtor A, com habilitacao de veterinario", "Dra. Vera Veterinaria", "vera.veterinaria@granjex.dev", "Vet@Dev2026", model.TipoTecnico}
 )
 
 // Terminal de desenvolvimento (tablet do Aviario 1). So para dev/E2E.

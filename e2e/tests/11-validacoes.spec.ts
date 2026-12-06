@@ -55,7 +55,7 @@ test.describe('Cadastro e login', () => {
     await app.foto('login-vazio');
     await mensagemPtBr(app, /informe|obrigat/i);
 
-    await app.digitar('Usuario', CONTAS.produtorA.email);
+    await app.digitar('E-mail', CONTAS.produtorA.email);
     await app.digitar('Senha', 'SenhaErrada@123');
     await app.tocar('Entrar', { esperar: 2500 });
     await app.foto('login-senha-errada');
@@ -67,7 +67,7 @@ test.describe('Cadastro e login', () => {
 
   test('cadastro: vazio, e-mail invalido, senhas diferentes e senha fraca nao criam conta', async ({ page }, info) => {
     const app = new App(page, info);
-    const email = `valida.${Date.now()}@egranja.dev`;
+    const email = `valida.${Date.now()}@granjex.dev`;
     await app.abrir('/register', 'Criar Conta');
     await app.tocar('Criar Conta', { esperar: 1200 });
     await app.foto('cadastro-vazio');
@@ -139,7 +139,7 @@ test.describe('Granja, galpao e lote', () => {
     await api.post('/galpaos', { granja_id: g.id, nome: 'Galpao L', capacidade: 30000 });
     const app = await App.comSessao(page, info, api);
     await app.abrir('/lotes/novo', 'Criar Lote');
-    await app.escolher('Galpao', /Galpao L/);
+    await app.escolher('Galpão', /Galpao L/);
     await app.digitar('Quantidade de Aves', '0');
     await app.digitar('Peso Inicial', 'abc');
     await app.tocar('Criar Lote', { esperar: 1500 });
@@ -233,10 +233,10 @@ test.describe('Registro diario', () => {
     await app.abrir(`/sanidade/medicamentos/novo?loteId=${lote.id}`, 'Salvar medicamento');
     await app.tocar('Salvar medicamento', { esperar: 1500 });
     await mensagemPtBr(app, /obrigat|informe/i);
-    await preencher(app, { Medicamento: 'Teste', Dosagem: '1 mg', 'Periodo de carencia': '-3' });
-    expect(await app.valorCampo('Periodo de carencia'), 'sinal de menos nao entra').not.toContain('-');
-    await app.digitar('Periodo de carencia', 'abc');
-    expect(await app.valorCampo('Periodo de carencia')).toBe('');
+    await preencher(app, { Medicamento: 'Teste', Dosagem: '1 mg', 'Período de carência': '-3' });
+    expect(await app.valorCampo('Período de carência'), 'sinal de menos nao entra').not.toContain('-');
+    await app.digitar('Período de carência', 'abc');
+    expect(await app.valorCampo('Período de carência')).toBe('');
     await app.foto('medicamento-carencia-formato');
     expect((await lista(api, `/lotes/${lote.id}/medicamentos`)).length).toBe(0);
   });
@@ -251,7 +251,7 @@ test.describe('Financeiro e operacional', () => {
     await app.tocar('Salvar custo', { esperar: 1200 });
     await mensagemPtBr(app, /obrigat|selecione/i);
     await app.escolher('Categoria de custo', /Energia/);
-    await app.digitar('Descricao', 'Custo de validacao');
+    await app.digitar('Descrição','Custo de validacao');
     await app.digitar('Valor', '0');
     await app.tocar('Salvar custo', { esperar: 1200 });
     await mensagemPtBr(app, /maior que zero/i);
@@ -435,7 +435,7 @@ test.describe('Rede: backend fora', () => {
     await page.route('**/api/v1/lotes/*/custos', (r) => (r.request().method() === 'POST' ? r.fulfill({ status: 500, contentType: 'application/json', body: '{"success":false,"error":{"code":"INTERNAL","message":"db exploded: pq: deadlock"}}' }) : r.continue()));
     await app.abrir(`/financeiro/custos/novo?loteId=${lote.id}`, 'Salvar custo');
     await app.escolher('Categoria de custo', /Energia/);
-    await app.digitar('Descricao', 'Custo com falha');
+    await app.digitar('Descrição','Custo com falha');
     await app.digitar('Valor', '10');
     await app.tocar('Salvar custo', { esperar: 3000 });
     await app.foto('rede-gravacao-500');
