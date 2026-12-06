@@ -282,7 +282,7 @@ class _FinanceiroResumoScreenState extends ConsumerState<FinanceiroResumoScreen>
           ],
 
           // -- Detalhamento por categoria ----------------------------------
-          Text('Detalhamento de Custos', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+          Text('Detalhamento de custos', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
           const SizedBox(height: 12),
           if (resumo.custosPorCategoria.isEmpty)
             const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('Nenhum custo registrado.'))
@@ -303,7 +303,7 @@ class _FinanceiroResumoScreenState extends ConsumerState<FinanceiroResumoScreen>
           FilledButton.icon(
             onPressed: () => context.pushNamed(RouteNames.custos, queryParameters: {'loteId': _selectedLoteId}),
             icon: const Icon(Icons.list_alt),
-            label: const Text('Gerenciar Custos'),
+            label: const Text('Gerenciar custos'),
             style: FilledButton.styleFrom(minimumSize: const Size(double.infinity, 48)),
           ),
           const SizedBox(height: 8),

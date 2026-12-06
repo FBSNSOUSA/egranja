@@ -150,6 +150,8 @@ for (const vp of VIEWPORTS) {
       await estavel(page);
       await foto(page, '10b-pesagem-por-lote-preenchida', vp.id);
       await app.tocar(/Balan[cç]a/, { esperar: 1000 }).catch(() => undefined);
+      // com um grupo preenchido, o app pede confirmação antes de descartar
+      await app.tocar(/Trocar e descartar/, { esperar: 1000 }).catch(() => undefined);
       await estavel(page);
       await foto(page, '11-pesagem-balanca', vp.id);
     });
