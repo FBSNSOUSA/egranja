@@ -132,8 +132,8 @@ test.describe('Registro diário completo', () => {
     await expect.poll(async () => ((await api.get(`/lotes/${lote.id}/water_consumptions`)).data as any[]).length, { timeout: 30_000 }).toBe(1);
 
     // detalhe do lote reflete o que foi lancado
-    await app.abrir(`/lotes/${lote.id}`, /Dias de Vida/);
-    await app.ver(/Mortes Hoje/);
+    await app.abrir(`/lotes/${lote.id}`, /dias de vida/i);
+    await app.ver(/Mortes hoje/i);
     await app.foto('detalhe-lote-depois-do-registro');
   });
 

@@ -3,8 +3,8 @@ import { test, expect } from '../support/fixtures';
 test.describe('Indicadores, gráficos, painel, predição e alertas (produtor A, dados do seed)', () => {
   test('detalhe do lote: indicadores zootécnicos e abas', async ({ entrar, seed }) => {
     const { app } = await entrar('produtorA');
-    await app.abrir(`/lotes/${seed.loteAtivoA.id}`, /Dias de Vida/);
-    for (const t of [/Aves Vivas/, /Mortalidade/, /Viabilidade/, /Peso Médio/, /Uniformidade/, /GPD/, /CA\b/, /IEP/, /Saldo Ração/, /Água do Dia/]) {
+    await app.abrir(`/lotes/${seed.loteAtivoA.id}`, /dias de vida/i);
+    for (const t of [/aves vivas/i, /Mortalidade acumulada/, /Viabilidade/, /Peso médio/i, /Uniformidade/, /GPD/, /CA\b/, /IEP/, /Saldo de ração/i, /Água do dia/i]) {
       await app.ver(t);
     }
     await app.foto('indicadores-resumo');
@@ -22,7 +22,7 @@ test.describe('Indicadores, gráficos, painel, predição e alertas (produtor A,
 
   test('pesagens do lote mostram gráfico de evolução e curva padrão', async ({ entrar, seed }) => {
     const { app } = await entrar('produtorA');
-    await app.abrir(`/lotes/${seed.loteAtivoA.id}`, /Dias de Vida/);
+    await app.abrir(`/lotes/${seed.loteAtivoA.id}`, /dias de vida/i);
     await app.tocar(/^Pesagens$/);
     await app.ver(/g\b/);
     await app.foto('grafico-pesagens');
@@ -89,7 +89,7 @@ test.describe('Indicadores, gráficos, painel, predição e alertas (produtor A,
   test('indicadores da API batem com o que o detalhe mostra (GPD, CA, IEP)', async ({ entrar, seed }) => {
     const { app } = await entrar('produtorA');
     const ind = (await seed.a.get(`/lotes/${seed.loteAtivoA.id}/indicadores`)).data;
-    await app.abrir(`/lotes/${seed.loteAtivoA.id}`, /Dias de Vida/);
+    await app.abrir(`/lotes/${seed.loteAtivoA.id}`, /dias de vida/i);
     const texto = await app.conteudo();
     const fmt = (n: number, d: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
     if (typeof ind.ca === 'number') expect(texto).toContain(fmt(ind.ca, 3));

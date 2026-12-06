@@ -113,8 +113,10 @@ test.describe('Tentativas de acesso indevido', () => {
 
   test('visualizadora lê, mas não consegue gravar (tela e API)', async ({ entrar, seed }) => {
     const { app, api: v } = await entrar('visualizadora');
-    await app.abrir(`/lotes/${seed.loteAtivoA.id}`, /Dias de Vida/);
+    await app.abrir(`/lotes/${seed.loteAtivoA.id}`, /dias de vida/i);
     await app.foto('visualizadora-le-o-lote');
+    // somente leitura: o resumo não oferece o registro do dia
+    expect(await app.temControle(/^Registrar /), 'sem botões de registro no detalhe').toBe(false);
     const antes = ((await seed.a.get(`/lotes/${seed.loteAtivoA.id}/mortalidades`)).data as any[]).length;
     // a tela nao oferece o formulario: mostra "somente leitura" em vez de um botao que o servidor recusaria
     await app.abrir(`/lotes/${seed.loteAtivoA.id}/mortalidade`, /Somente leitura/);
