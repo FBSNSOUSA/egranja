@@ -73,12 +73,12 @@ test.describe('Cadastro e login', () => {
     await app.foto('cadastro-vazio');
     await mensagemPtBr(app, /informe|obrigat/i);
 
-    await preencher(app, { 'Nome completo': 'Produtor Valida', Email: 'isto-nao-e-email', Telefone: '49999990000', Senha: 'Teste@E2E2026', 'Confirmar senha': 'Teste@E2E2026' });
+    await preencher(app, { 'Nome completo': 'Produtor Valida', 'E-mail': 'isto-nao-e-email', 'Celular com DDD': '49999990000', Senha: 'Teste@E2E2026', 'Confirmar senha': 'Teste@E2E2026' });
     await app.tocar('Criar Conta', { esperar: 1200 });
     await app.foto('cadastro-email-invalido');
     await mensagemPtBr(app, /email v[aá]lido|E-mail inv[aá]lido/i);
 
-    await app.digitar('Email', email);
+    await app.digitar('E-mail', email);
     await app.digitar('Confirmar senha', 'Outra@Senha2026');
     await app.tocar('Criar Conta', { esperar: 1200 });
     await app.foto('cadastro-senhas-diferentes');

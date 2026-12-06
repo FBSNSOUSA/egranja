@@ -22,6 +22,10 @@ class SyncRunResult {
   /// Mudanças recebidas no pull.
   final int pulled;
 
+  /// Operações seguradas pelo servidor por bloqueio de escrita da assinatura
+  /// (`blocked`/`ESCRITA_BLOQUEADA`): continuam guardadas no aparelho.
+  final int blocked;
+
   /// Erro que interrompeu o ciclo (sem rede, sessão expirada...).
   final Object? error;
 
@@ -30,6 +34,7 @@ class SyncRunResult {
     this.rejected = 0,
     this.retrying = 0,
     this.pulled = 0,
+    this.blocked = 0,
     this.error,
   });
 
@@ -37,7 +42,7 @@ class SyncRunResult {
 
   @override
   String toString() =>
-      'SyncRunResult(sent: $sent, rejected: $rejected, retrying: $retrying, pulled: $pulled, error: $error)';
+      'SyncRunResult(sent: $sent, rejected: $rejected, retrying: $retrying, pulled: $pulled, blocked: $blocked, error: $error)';
 }
 
 /// Motor do sync offline-first de um usuário (P2-B).
@@ -100,8 +105,13 @@ class SyncService {
     _debounce?.cancel();
   }
 
+  /// Espera antes de reenviar uma operação segurada por bloqueio de escrita.
+  /// Não é erro: o sync só para de insistir; [SyncNotifier.liberarBloqueadas]
+  /// libera na hora quando a assinatura é regularizada.
+  static const Duration blockedRetry = Duration(minutes: 30);
+
   Future<SyncRunResult> _run() async {
-    var sent = 0, rejected = 0, retrying = 0, pulled = 0;
+    var sent = 0, rejected = 0, retrying = 0, pulled = 0, blocked = 0;
     try {
       // Envia em rodadas até esvaziar o que está elegível agora.
       for (var round = 0; round < 20; round++) {
@@ -109,18 +119,25 @@ class SyncService {
         sent += r.sent;
         rejected += r.rejected;
         retrying += r.retrying;
+        blocked += r.blocked;
         if (r.error != null) {
-          return SyncRunResult(sent: sent, rejected: rejected, retrying: retrying, error: r.error);
+          return SyncRunResult(sent: sent, rejected: rejected, retrying: retrying, blocked: blocked, error: r.error);
         }
-        if (r.sent + r.rejected + r.retrying == 0 || r.retrying > 0) break;
+        if (r.sent + r.rejected + r.retrying + r.blocked == 0 || r.retrying > 0 || r.blocked > 0) break;
       }
       pulled = await _pullAll();
-      return SyncRunResult(sent: sent, rejected: rejected, retrying: retrying, pulled: pulled);
+      return SyncRunResult(sent: sent, rejected: rejected, retrying: retrying, pulled: pulled, blocked: blocked);
     } catch (e) {
       debugPrint('[SyncService] ciclo interrompido: $e');
-      return SyncRunResult(sent: sent, rejected: rejected, retrying: retrying, pulled: pulled, error: e);
+      return SyncRunResult(
+          sent: sent, rejected: rejected, retrying: retrying, pulled: pulled, blocked: blocked, error: e);
     }
   }
+
+  Future<void> _block(OutboxOp op, String? message) => store.retryOp(op.opId,
+      nextAttemptAt: _now().add(blockedRetry),
+      code: kCodigoEscritaBloqueada,
+      message: message ?? 'Registro guardado no aparelho: a assinatura está com escrita bloqueada.');
 
   /// Seleciona as operações elegíveis respeitando a ordem causal.
   @visibleForTesting
@@ -155,6 +172,13 @@ class SyncService {
       return SyncRunResult(error: e);
     } on ServerException catch (e) {
       final code = e.statusCode ?? 0;
+      if (e.code == kCodigoEscritaBloqueada || code == 402) {
+        // Assinatura com escrita bloqueada: nada é descartado nem vira erro.
+        for (final op in batch) {
+          await _block(op, e.message);
+        }
+        return SyncRunResult(blocked: batch.length);
+      }
       if (code >= 400 && code < 500 && code != 408 && code != 429) {
         // Envio inteiro recusado (contrato): não adianta repetir igual.
         for (final op in batch) {
@@ -170,7 +194,7 @@ class SyncService {
     }
 
     final byOp = {for (final r in results) r.opId: r};
-    var sent = 0, rejected = 0, retrying = 0;
+    var sent = 0, rejected = 0, retrying = 0, blocked = 0;
     for (final op in batch) {
       final r = byOp[op.opId];
       if (r == null) {
@@ -189,6 +213,9 @@ class SyncService {
           }
         }
         sent++;
+      } else if (r.isBlocked) {
+        await _block(op, r.errorMessage);
+        blocked++;
       } else if (r.status == 'rejected') {
         if (r.errorCode == 'REGISTRO_EXCLUIDO' || (op.action == 'delete' && r.errorCode == 'NOT_FOUND')) {
           // Excluído em outro aparelho (ou já inexistente): segue o servidor.
@@ -207,7 +234,13 @@ class SyncService {
         retrying++;
       }
     }
-    return SyncRunResult(sent: sent, rejected: rejected, retrying: retrying);
+    return SyncRunResult(sent: sent, rejected: rejected, retrying: retrying, blocked: blocked);
+  }
+
+  /// Libera as operações bloqueadas e tenta enviar de novo.
+  Future<SyncRunResult> releaseBlockedAndSync() async {
+    await store.releaseBlocked(userId);
+    return syncNow();
   }
 
   Future<void> _retryAll(List<OutboxOp> batch, Map<String, int> attempts, String code, String message) async {

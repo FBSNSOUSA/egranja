@@ -36,7 +36,8 @@ func TestAviso_PublicoEVersionado(t *testing.T) {
 func TestCadastro_ExigeAceiteDaVersaoVigente(t *testing.T) {
 	e := newEnv(t)
 	corpo := func(versao interface{}) map[string]interface{} {
-		m := map[string]interface{}{"nome": "Novo Produtor", "email": "novo@x.com", "telefone": "49999990000", "senha": "senha-forte-123"}
+		m := map[string]interface{}{"nome": "Novo Produtor", "email": "novo@x.com", "telefone": "49999990000", "senha": "senha-forte-123",
+			"aceite_termo_uso_versao": privacidade.VersaoTermoUso}
 		if versao != nil {
 			m["aceite_privacidade_versao"] = versao
 		}

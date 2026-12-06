@@ -82,7 +82,7 @@ func (s *AuthService) Login(ctx context.Context, req dto.LoginRequest, meta Sess
 		}
 		return nil, err
 	}
-	if !usuario.CheckPassword(req.Senha) {
+	if usuario.Situacao == model.SituacaoConvidado || !usuario.CheckPassword(req.Senha) {
 		s.guard.Failure(req.Login)
 		return nil, ErrInvalidCredentials
 	}
@@ -211,18 +211,36 @@ func (s *AuthService) Logout(ctx context.Context, userID uuid.UUID, refreshToken
 	return s.refreshRepo.RevokeFamily(ctx, rt.FamiliaID)
 }
 
-// Register cria uma conta publica. Sempre do tipo produtor (D10, SEC-001):
-// tecnicos sao criados pelo admin.
+// AbrirSessao abre uma sessao para um usuario ja autenticado por outro meio
+// (aceite de convite, D81).
+func (s *AuthService) AbrirSessao(ctx context.Context, u *model.Usuario, meta SessionMeta) (*dto.LoginResponse, error) {
+	access, refresh, err := s.openSession(ctx, u, uuid.New(), meta)
+	if err != nil {
+		return nil, err
+	}
+	return &dto.LoginResponse{
+		AccessToken: access, RefreshToken: refresh, TokenType: "Bearer",
+		ExpiresIn: int64(s.tokens.AccessTTL().Seconds()),
+		Usuario:   dto.UsuarioInfo{ID: u.ID, Nome: u.Nome, Tipo: u.Tipo},
+	}, nil
+}
+
+// Register cria uma conta publica de produtor ou de tecnico (D80: o tecnico
+// se cadastra sozinho). Admin nunca nasce pelo cadastro publico.
 func (s *AuthService) Register(req dto.RegisterRequest) (*dto.RegisterResponse, error) {
 	email := strings.ToLower(strings.TrimSpace(req.Email))
 	aceiteEm := time.Now().UTC()
 	versao := req.AceitePrivacidadeVersao
+	tipo := model.TipoProdutor
+	if req.Perfil == model.TipoTecnico {
+		tipo = model.TipoTecnico
+	}
 	usuario := &model.Usuario{
 		Login:           email,
 		Nome:            strings.TrimSpace(req.Nome),
 		Email:           email,
 		Telefone:        strings.TrimSpace(req.Telefone),
-		Tipo:            model.TipoProdutor,
+		Tipo:            tipo,
 		Ativo:           true,
 		TermosVersao:    &versao, // validada pelo handler contra a versao vigente (D60)
 		TermosAceitosEm: &aceiteEm,
@@ -255,6 +273,11 @@ func (s *AuthService) ForgotPassword(req dto.ForgotPasswordRequest) (*dto.Forgot
 			return resp, "", nil
 		}
 		return nil, "", err
+	}
+	if usuario.Situacao == model.SituacaoConvidado {
+		// D81: o convidado ativa a conta pelo convite (com aceite dos termos),
+		// nunca pela redefinicao de senha. Mesma resposta, sem enumeracao.
+		return resp, "", nil
 	}
 	raw, hash, err := auth.NewOpaqueToken()
 	if err != nil {
@@ -340,7 +363,8 @@ func (s *AuthService) UpdateProfile(userID uuid.UUID, req dto.UpdateProfileReque
 func profileOf(u *model.Usuario) *dto.ProfileResponse {
 	return &dto.ProfileResponse{
 		ID: u.ID, Nome: u.Nome, Email: u.Email, Telefone: u.Telefone,
-		FotoMidiaID: u.FotoMidiaID, Tipo: u.Tipo, Login: u.Login,
+		FotoMidiaID: u.FotoMidiaID, Tipo: u.Tipo, Login: u.Login, Situacao: u.Situacao,
+		Organizacoes: []dto.OrganizacaoResumo{},
 	}
 }
 

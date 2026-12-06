@@ -74,6 +74,7 @@ import '../../features/rastreabilidade/presentation/screens/trilha_auditoria_scr
 import '../../features/privacidade/presentation/screens/privacidade_screen.dart';
 import '../../features/privacidade/presentation/screens/meus_dados_screen.dart';
 import '../../features/operacional/operacional_routes.dart';
+import '../../features/conta/conta_routes.dart';
 import '../../features/terminal/terminal_routes.dart';
 import '../widgets/app_shell.dart';
 import '../widgets/splash_screen.dart';
@@ -170,6 +171,9 @@ final goRouterProvider = Provider<GoRouter>((ref) {
 
       // ── Modo terminal (L7): fora do shell, sem menu ──────────────────
       ...terminalRoutes(),
+
+      // ── Convite do técnico (público, fora do shell) ──────────────────
+      ...contaRoutesPublicas(),
 
       // ── App Shell (Scaffold + Drawer) ────────────────────────────────
       ShellRoute(
@@ -807,6 +811,9 @@ final goRouterProvider = Provider<GoRouter>((ref) {
 
           // ── Operacional (P3-D) ────────────────────────────────────────
           ...operacionalRoutes(),
+
+          // ── Conta, cobrança, cooperados e organizações ──────────────
+          ...contaRoutes(),
 
           // ── Produtores (visao tecnico) ────────────────────────────────
           GoRoute(

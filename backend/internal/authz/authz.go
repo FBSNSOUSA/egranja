@@ -7,7 +7,14 @@
 //	dono          le, escreve, conversa e administra
 //	editor        le, escreve e conversa       (granja_colaboradores)
 //	visualizador  so le                        (granja_colaboradores)
-//	tecnico       le e conversa                (tecnico_produtores, vinculado ao dono pelo admin)
+//	tecnico       le e conversa                (tecnico_produtores, acesso "leitura")
+//	tecnico gestor le, escreve, registra e conversa (tecnico_produtores, acesso
+//	              "gestao": cooperado criado pelo tecnico, D82). Enquanto o
+//	              produtor nao aceita o convite (situacao "convidado"), tambem
+//	              administra a granja.
+//
+// A escrita (Write e Registro) tambem depende da cobranca do dono (D88): com a
+// assinatura bloqueada, a escrita responde 402 e a leitura continua livre.
 //
 // Papeis acumulam: um tecnico vinculado que tambem e editor pode escrever.
 // O admin da plataforma (D10) administra usuarios e vinculos, mas nao recebe
@@ -88,6 +95,10 @@ type Decision struct {
 	Owner        bool
 	Colaborador  string // "", "editor" ou "visualizador"
 	TecnicoAtivo bool   // tecnico vinculado ao dono da granja
+	// TecnicoGestao: o vinculo do tecnico tem acesso de gestao (D82).
+	TecnicoGestao bool
+	// DonoConvidado: o dono ainda nao aceitou o convite do tecnico (D81).
+	DonoConvidado bool
 }
 
 // Can informa se a relacao permite a acao.
@@ -99,15 +110,15 @@ func (d Decision) Can(a Action) bool {
 	case Read:
 		return d.Colaborador != "" || d.TecnicoAtivo
 	case Write:
-		return d.Colaborador == PermEditor
+		return d.Colaborador == PermEditor || d.TecnicoGestao
 	case Chat:
 		return d.Colaborador == PermEditor || d.TecnicoAtivo
 	case Registro:
-		return d.Colaborador == PermEditor || d.Colaborador == PermOperador
+		return d.Colaborador == PermEditor || d.Colaborador == PermOperador || d.TecnicoGestao
 	case ReadGestao:
 		return d.TecnicoAtivo || (d.Colaborador != "" && d.Colaborador != PermOperador)
-	default: // Manage
-		return false
+	default: // Manage: so o dono; antes do aceite do convite, o tecnico gestor
+		return d.TecnicoGestao && d.DonoConvidado
 	}
 }
 
@@ -118,6 +129,8 @@ func (d Decision) Papel() string {
 		return "proprietario"
 	case d.Colaborador == PermEditor:
 		return PermEditor
+	case d.TecnicoGestao:
+		return "tecnico_gestor"
 	case d.TecnicoAtivo:
 		return "tecnico"
 	case d.Colaborador == PermVisualizador:
@@ -140,7 +153,8 @@ func (d Decision) check(a Action) error {
 
 // Authorizer resolve permissoes consultando o banco.
 type Authorizer struct {
-	db *gorm.DB
+	db  *gorm.DB
+	cob Cobranca
 }
 
 // New cria um Authorizer.
@@ -153,9 +167,10 @@ SELECT g.usuario_id,
        COALESCE((SELECT gc.permissao FROM granja_colaboradores gc
                   JOIN usuarios cu ON cu.id = gc.usuario_id AND cu.ativo
                  WHERE gc.granja_id = g.id AND gc.usuario_id = @user), '') AS permissao,
-       EXISTS (SELECT 1 FROM tecnico_produtores tp
+       COALESCE((SELECT tp.acesso FROM tecnico_produtores tp
                  JOIN usuarios t ON t.id = tp.tecnico_id AND t.ativo AND t.tipo = 'tecnico'
-                WHERE tp.tecnico_id = @user AND tp.produtor_id = g.usuario_id) AS tecnico
+                WHERE tp.tecnico_id = @user AND tp.produtor_id = g.usuario_id), '') AS tecnico_acesso,
+       (SELECT d.situacao FROM usuarios d WHERE d.id = g.usuario_id) AS dono_situacao
   FROM granjas g
  WHERE g.id = @granja`
 
@@ -163,9 +178,10 @@ SELECT g.usuario_id,
 // Granja inexistente devolve ErrNotFound.
 func (a *Authorizer) DecisionForGranja(ctx context.Context, userID, granjaID uuid.UUID) (Decision, error) {
 	var row struct {
-		UsuarioID uuid.UUID
-		Permissao string
-		Tecnico   bool
+		UsuarioID     uuid.UUID
+		Permissao     string
+		TecnicoAcesso string
+		DonoSituacao  string
 	}
 	res := a.db.WithContext(ctx).Raw(decisionSQL,
 		sql.Named("user", userID), sql.Named("granja", granjaID)).Scan(&row)
@@ -176,11 +192,13 @@ func (a *Authorizer) DecisionForGranja(ctx context.Context, userID, granjaID uui
 		return Decision{}, ErrNotFound
 	}
 	return Decision{
-		GranjaID:     granjaID,
-		OwnerID:      row.UsuarioID,
-		Owner:        row.UsuarioID == userID,
-		Colaborador:  row.Permissao,
-		TecnicoAtivo: row.Tecnico,
+		GranjaID:      granjaID,
+		OwnerID:       row.UsuarioID,
+		Owner:         row.UsuarioID == userID,
+		Colaborador:   row.Permissao,
+		TecnicoAtivo:  row.TecnicoAcesso != "",
+		TecnicoGestao: row.TecnicoAcesso == "gestao",
+		DonoConvidado: row.DonoSituacao == "convidado",
 	}, nil
 }
 
@@ -191,6 +209,9 @@ func (a *Authorizer) Granja(ctx context.Context, userID, granjaID uuid.UUID, act
 		return nil, d, err
 	}
 	if err := d.check(act); err != nil {
+		return nil, d, err
+	}
+	if err := a.verificarEscrita(ctx, d, act); err != nil {
 		return nil, d, err
 	}
 	// Token de terminal (preso a um galpao): na granja so le e registra.
@@ -220,6 +241,9 @@ func (a *Authorizer) Galpao(ctx context.Context, userID, galpaoID uuid.UUID, act
 	if err := d.check(act); err != nil {
 		return nil, d, err
 	}
+	if err := a.verificarEscrita(ctx, d, act); err != nil {
+		return nil, d, err
+	}
 	return &g, d, nil
 }
 
@@ -237,6 +261,9 @@ func (a *Authorizer) Lote(ctx context.Context, userID, loteID uuid.UUID, act Act
 		return nil, d, err
 	}
 	if err := d.check(act); err != nil {
+		return nil, d, err
+	}
+	if err := a.verificarEscrita(ctx, d, act); err != nil {
 		return nil, d, err
 	}
 	return &l, d, nil

@@ -26,6 +26,10 @@ func TestDecisionCan(t *testing.T) {
 		{"tecnico e visualizador", Decision{TecnicoAtivo: true, Colaborador: PermVisualizador}, true, false, true, false, "tecnico"},
 		{"tecnico e editor", Decision{TecnicoAtivo: true, Colaborador: PermEditor}, true, true, true, false, "editor"},
 		{"sem vinculo", Decision{}, false, false, false, false, ""},
+		// D82: tecnico gestor escreve; administra so antes do aceite do convite.
+		{"tecnico gestor (dono ativo)", Decision{TecnicoAtivo: true, TecnicoGestao: true}, true, true, true, false, "tecnico_gestor"},
+		{"tecnico gestor (dono convidado)", Decision{TecnicoAtivo: true, TecnicoGestao: true, DonoConvidado: true}, true, true, true, true, "tecnico_gestor"},
+		{"tecnico leitura com dono convidado", Decision{TecnicoAtivo: true, DonoConvidado: true}, true, false, true, false, "tecnico"},
 	}
 	for _, c := range cases {
 		t.Run(c.nome, func(t *testing.T) {
@@ -58,6 +62,35 @@ func TestDecisionOperador(t *testing.T) {
 	assert.True(t, Decision{TecnicoAtivo: true}.Can(ReadGestao))
 	assert.True(t, Decision{Colaborador: PermVisualizador}.Can(ReadGestao))
 	assert.False(t, Decision{}.Can(ReadGestao))
+}
+
+type cobFake struct{ bloqueia bool }
+
+func (c cobFake) VerificarEscrita(context.Context, uuid.UUID) error {
+	if c.bloqueia {
+		return &EscritaBloqueadaError{Situacao: "bloqueada", Mensagem: "x"}
+	}
+	return nil
+}
+func (cobFake) VerificarNovoGalpao(context.Context, uuid.UUID) error {
+	return &LimiteGalpoesError{Limite: 2, EmUso: 2}
+}
+
+// D88: a cobranca bloqueia so Write e Registro, e nunca em requisicao de leitura.
+func TestVerificarEscritaSoEscrita(t *testing.T) {
+	a := (&Authorizer{}).ComCobranca(cobFake{bloqueia: true})
+	ctx := context.Background()
+	d := Decision{Owner: true}
+	for _, act := range []Action{Read, ReadGestao, Chat, Manage} {
+		assert.NoError(t, a.verificarEscrita(ctx, d, act), act.String())
+	}
+	assert.ErrorIs(t, a.verificarEscrita(ctx, d, Write), ErrEscritaBloqueada)
+	assert.ErrorIs(t, a.verificarEscrita(ctx, d, Registro), ErrEscritaBloqueada)
+	assert.NoError(t, a.verificarEscrita(SomenteLeitura(ctx), d, Write), "GET que pede Write continua liberado")
+	assert.NoError(t, (&Authorizer{}).verificarEscrita(ctx, d, Write), "sem cobranca, libera")
+
+	livre := (&Authorizer{}).ComCobranca(cobFake{})
+	assert.ErrorIs(t, livre.VerificarNovoGalpao(ctx, uuid.New()), ErrLimiteGalpoes)
 }
 
 func TestEscopoGalpao(t *testing.T) {

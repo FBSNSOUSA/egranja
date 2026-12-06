@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/FBSNSOUSA/egranja/backend/internal/config"
-	"github.com/FBSNSOUSA/egranja/backend/internal/logging"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
 	"github.com/FBSNSOUSA/egranja/backend/internal/seed"
 	"github.com/FBSNSOUSA/egranja/backend/internal/testutil"
@@ -79,7 +78,7 @@ func newEnvWith(t *testing.T, opts []Option, mutate ...func(*config.Config)) *en
 	for _, m := range mutate {
 		m(cfg)
 	}
-	srv, err := New(cfg, db, logging.Discard(), opts...)
+	srv, err := New(cfg, db, testLogger(), opts...)
 	require.NoError(t, err)
 	t.Cleanup(srv.StopBackground)
 

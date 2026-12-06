@@ -95,6 +95,7 @@ func TestCadastroPublicoSoCriaProdutor(t *testing.T) {
 	res := e.do("POST", "/api/v1/auth/register", "", map[string]string{
 		"nome": "Falso Tecnico", "email": "Falso@X.com", "telefone": "49999990000",
 		"senha": "senha-forte-123", "tipo": "tecnico", "aceite_privacidade_versao": privacidade.VersaoAviso,
+		"aceite_termo_uso_versao": privacidade.VersaoTermoUso,
 	})
 	require.Equal(t, http.StatusCreated, res.Code, string(res.Body))
 	usuario := res.data(t)["usuario"].(map[string]interface{})
@@ -102,6 +103,7 @@ func TestCadastroPublicoSoCriaProdutor(t *testing.T) {
 
 	res = e.do("POST", "/api/v1/auth/register", "", map[string]string{
 		"nome": "Outro", "email": "falso@x.com", "telefone": "49999990000", "senha": "senha-forte-123", "aceite_privacidade_versao": privacidade.VersaoAviso,
+		"aceite_termo_uso_versao": privacidade.VersaoTermoUso,
 	})
 	assert.Equal(t, http.StatusConflict, res.Code, "e-mail unico sem diferenciar caixa")
 

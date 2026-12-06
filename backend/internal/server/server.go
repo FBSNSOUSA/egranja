@@ -12,8 +12,10 @@ import (
 	"github.com/FBSNSOUSA/egranja/backend/internal/ai"
 	"github.com/FBSNSOUSA/egranja/backend/internal/auth"
 	climaProvedor "github.com/FBSNSOUSA/egranja/backend/internal/clima"
+	"github.com/FBSNSOUSA/egranja/backend/internal/cobranca"
 	"github.com/FBSNSOUSA/egranja/backend/internal/config"
 	"github.com/FBSNSOUSA/egranja/backend/internal/consentimento"
+	"github.com/FBSNSOUSA/egranja/backend/internal/contas"
 	"github.com/FBSNSOUSA/egranja/backend/internal/database"
 	"github.com/FBSNSOUSA/egranja/backend/internal/iacampo"
 	"github.com/FBSNSOUSA/egranja/backend/internal/mapa"
@@ -70,6 +72,10 @@ type Server struct {
 	iaCampo    *iacampo.Service
 	iaCampoCfg iacampo.Config
 	iaCampoJob *periodic.Job
+
+	// Contas, cooperados, organizacoes e cobranca (contas.go)
+	cobranca *cobranca.Service
+	contas   *contas.Service
 }
 
 // deps sao as integracoes externas (substituiveis nos testes).
@@ -83,6 +89,7 @@ type deps struct {
 	notifSync bool
 	infer     iacampo.Inferencia // P3-B
 	inferSet  bool
+	gateway   cobranca.Gateway // contas e cobranca (contas.go)
 }
 
 // Option altera as dependencias externas do servidor.
@@ -254,7 +261,7 @@ func (s *Server) StartBackground() {
 
 	sqlDB, _ := s.db.DB()
 	s.scheduler = service.NewSchedulerService(sqlDB, s.logger)
-	for _, j := range append(append(s.jobsP2C(), s.jobsIntegracao()...), s.jobsMapa()...) {
+	for _, j := range append(append(append(s.jobsP2C(), s.jobsIntegracao()...), s.jobsMapa()...), s.jobsCobranca()...) {
 		if err := s.scheduler.Registrar(j); err != nil {
 			s.logger.Error("job nao agendado", slog.Any("error", err))
 		}

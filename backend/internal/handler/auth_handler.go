@@ -19,7 +19,21 @@ type AuthHandler struct {
 	validate    *validator.Validate
 	logger      *slog.Logger
 	resetMailer func(email, token string)
+	posCadastro func(c *gin.Context, usuario dto.UsuarioInfo, req dto.RegisterRequest) error
+	perfilExtra func(c *gin.Context, p *dto.ProfileResponse)
 }
+
+// WithContas liga o pacote de contas (D80, D83, D84): depois do cadastro
+// registra os aceites e inicia o teste do produtor; no perfil, acrescenta as
+// organizacoes do usuario.
+func (h *AuthHandler) WithContas(pos func(c *gin.Context, usuario dto.UsuarioInfo, req dto.RegisterRequest) error,
+	perfil func(c *gin.Context, p *dto.ProfileResponse)) *AuthHandler {
+	h.posCadastro, h.perfilExtra = pos, perfil
+	return h
+}
+
+// AuthService expoe o service (aceite de convite abre sessao, D81).
+func (h *AuthHandler) AuthService() *service.AuthService { return h.authService }
 
 // WithResetMailer define quem entrega o e-mail de redefinicao de senha (P2-C).
 func (h *AuthHandler) WithResetMailer(f func(email, token string)) *AuthHandler {
@@ -149,6 +163,12 @@ func (h *AuthHandler) Register(c *gin.Context) {
 			dto.ErrorDetail{Field: "aceite_privacidade_versao", Message: "Informe a versão vigente do aviso (GET /privacidade/aviso)."})
 		return
 	}
+	if req.AceiteTermoUsoVersao != privacidade.VersaoTermoUso {
+		dto.RespondError(c, http.StatusUnprocessableEntity, "TERMO_USO_NAO_ACEITO",
+			"É preciso ler e aceitar a versão vigente do termo de uso para criar a conta.",
+			dto.ErrorDetail{Field: "aceite_termo_uso_versao", Message: "Informe a versão vigente do termo (GET /termos/uso)."})
+		return
+	}
 	result, err := h.authService.Register(req)
 	if err != nil {
 		if errors.Is(err, service.ErrEmailAlreadyExists) {
@@ -158,6 +178,13 @@ func (h *AuthHandler) Register(c *gin.Context) {
 		h.logger.Error("erro no cadastro", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro interno ao processar registro.")
 		return
+	}
+	if h.posCadastro != nil {
+		if err := h.posCadastro(c, result.Usuario, req); err != nil {
+			// A conta existe; aceites e teste sao refeitos de forma tolerante
+			// (o teste vira "virtual" pela data de cadastro). So registra.
+			h.logger.Error("pos-cadastro incompleto", slog.String("user_id", result.Usuario.ID.String()), slog.Any("error", err))
+		}
 	}
 	dto.RespondSuccess(c, http.StatusCreated, result)
 }
@@ -237,6 +264,9 @@ func (h *AuthHandler) GetProfile(c *gin.Context) {
 		h.logger.Error("erro ao obter perfil", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro interno ao obter perfil.")
 		return
+	}
+	if h.perfilExtra != nil {
+		h.perfilExtra(c, result)
 	}
 	dto.RespondSuccess(c, http.StatusOK, result)
 }

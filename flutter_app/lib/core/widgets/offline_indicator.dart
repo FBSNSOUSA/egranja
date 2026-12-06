@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../di/providers.dart';
 import '../sync/pendencias_sheet.dart';
@@ -110,6 +111,18 @@ class OfflineIndicator extends ConsumerWidget {
             : '${syncState.rejectedCount} registros recusados pelo servidor',
         hint: 'Toque para revisar',
       );
+    } else if (syncState.escritaBloqueada) {
+      // Assinatura com escrita bloqueada: os registros ficam no aparelho.
+      bannerState = _BannerState(
+        visible: true,
+        color: AppColors.warning,
+        icon: Icons.lock_clock_outlined,
+        message: syncState.blockedCount == 1
+            ? '1 registro guardado no aparelho'
+            : '${syncState.blockedCount} registros guardados no aparelho',
+        hint: 'Serão enviados quando a assinatura for regularizada. Toque para ver seu plano.',
+        rota: '/conta/plano',
+      );
     } else if (syncState.pendingCount > 0) {
       bannerState = _BannerState(
         visible: true,
@@ -141,7 +154,9 @@ class OfflineIndicator extends ConsumerWidget {
           ? Material(
               color: s.color,
               child: InkWell(
-                onTap: syncState.unsentCount > 0 ? () => showPendenciasSheet(context) : null,
+                onTap: s.rota != null
+                    ? () => GoRouter.maybeOf(context)?.go(s.rota!)
+                    : (syncState.unsentCount > 0 ? () => showPendenciasSheet(context) : null),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -205,10 +220,14 @@ class _BannerState {
     this.corTexto = AppColors.white,
     this.discreto = false,
     this.progresso,
+    this.rota,
   });
 
   /// Cor do ícone e do texto sobre [color].
   final Color corTexto;
+
+  /// Rota aberta ao tocar (no lugar da folha de pendências).
+  final String? rota;
 
   final bool visible;
   final Color color;

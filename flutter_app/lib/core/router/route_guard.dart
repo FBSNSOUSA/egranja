@@ -18,12 +18,18 @@ class RouteGuard {
   /// inclusive durante a verificacao do boot), sem perder o token da query.
   static const redefinirSenha = '/redefinir-senha';
 
+  /// Link do convite enviado pelo técnico (`/convite/<token>`): abre sempre,
+  /// com ou sem sessão, para o produtor criar a senha e aceitar os termos.
+  static const convitePrefix = '/convite/';
+
   /// Rotas acessíveis sem login.
   static const publicRoutes = {'/login', '/register', '/forgot-password', '/terminal'};
 
   /// Prefixos de rota permitidos só para alguns perfis.
   static const Map<String, Set<String>> restrictedPrefixes = {
     '/produtores': {'tecnico'},
+    '/tecnico': {'tecnico'},
+    '/admin': {'admin'},
   };
 
   /// Retorna o destino do redirect, ou `null` para seguir.
@@ -35,7 +41,7 @@ class RouteGuard {
     required String location,
     required Uri uri,
   }) {
-    if (location == redefinirSenha) return null;
+    if (location == redefinirSenha || location.startsWith(convitePrefix)) return null;
     final isPublic = publicRoutes.contains(location);
     final isSplash = location == splash;
     final checking =

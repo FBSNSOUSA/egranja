@@ -102,6 +102,8 @@ type Config struct {
 
 	// Mapa de tempo (D50, P3-A): proxy de tiles e alerta de aproximacao.
 	Mapa MapaConfig
+	// Cobranca (D85, D98): Asaas (sandbox) ou gateway fake.
+	Cobranca CobrancaConfig
 
 	// URL publica do app (links de notificacao e de redefinicao de senha).
 	AppPublicURL string
@@ -228,6 +230,7 @@ func Load() *Config {
 		ClimaCacheTTL:    parseDuration("CLIMA_CACHE_TTL", 30*time.Minute),
 		ClimaGradeTTL:    parseDuration("CLIMA_GRADE_TTL", time.Hour),
 		Mapa:             loadMapa(),
+		Cobranca:         loadCobranca(),
 
 		AppPublicURL:     os.Getenv("APP_PUBLIC_URL"),
 		IoTRetencao:      parseDuration("IOT_RETENCAO", 180*24*time.Hour),

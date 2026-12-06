@@ -1,0 +1,15 @@
+DROP TABLE IF EXISTS gateway_eventos;
+DROP TABLE IF EXISTS faturas;
+DROP TABLE IF EXISTS patrocinios;
+DROP TABLE IF EXISTS assinaturas;
+DROP TABLE IF EXISTS cobranca_parametros;
+DROP TABLE IF EXISTS planos;
+DROP TABLE IF EXISTS organizacao_membros;
+DROP TABLE IF EXISTS organizacoes;
+DROP TABLE IF EXISTS convites;
+DROP TABLE IF EXISTS aceites_termos;
+ALTER TABLE tecnico_produtores DROP COLUMN IF EXISTS origem;
+ALTER TABLE tecnico_produtores DROP COLUMN IF EXISTS acesso;
+ALTER TABLE usuarios DROP COLUMN IF EXISTS criado_por;
+ALTER TABLE usuarios DROP COLUMN IF EXISTS cpf_cnpj;
+ALTER TABLE usuarios DROP COLUMN IF EXISTS situacao;

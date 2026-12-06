@@ -24,15 +24,19 @@ import (
 
 // Limites do protocolo.
 const (
-	SyncMaxOpsPorPush    = 200
-	SyncPullLimitPadrao  = 500
-	SyncPullLimitMaximo  = 1000
-	SyncActionUpsert     = "upsert"
-	SyncActionDelete     = "delete"
-	SyncStatusApplied    = "applied"
-	SyncStatusDuplicate  = "duplicate"
-	SyncStatusRejected   = "rejected"
-	SyncStatusError      = "error"
+	SyncMaxOpsPorPush   = 200
+	SyncPullLimitPadrao = 500
+	SyncPullLimitMaximo = 1000
+	SyncActionUpsert    = "upsert"
+	SyncActionDelete    = "delete"
+	SyncStatusApplied   = "applied"
+	SyncStatusDuplicate = "duplicate"
+	SyncStatusRejected  = "rejected"
+	SyncStatusError     = "error"
+	// SyncStatusBlocked (D97): a assinatura do dono bloqueou a escrita. O
+	// aparelho guarda a operacao (nao descarta) e reenvia quando a conta for
+	// regularizada; leitura e pull continuam normais.
+	SyncStatusBlocked    = "blocked"
 	syncResolucaoLWW     = "lww"
 	syncResolucaoMesmo   = "merge_mesmo_dia"
 	syncDateLayout       = "2006-01-02"
@@ -81,6 +85,8 @@ type SyncOpError struct {
 //	rejected   recusa permanente (validacao, permissao, registro excluido);
 //	           o aparelho nao deve reenviar
 //	error      falha transitoria do servidor; o aparelho reenvia com backoff
+//	blocked    escrita bloqueada pela cobranca (D97); o aparelho guarda e
+//	           reenvia depois da regularizacao
 type SyncOpResult struct {
 	OpID          uuid.UUID       `json:"op_id"`
 	Entity        string          `json:"entity"`
@@ -244,6 +250,13 @@ func (a *ApplyCtx) Record(id uuid.UUID) (json.RawMessage, error) {
 func (s *SyncService) applyOp(ctx context.Context, userID uuid.UUID, deviceID *uuid.UUID, op SyncOp) SyncOpResult {
 	res := SyncOpResult{OpID: op.OpID, Entity: op.Entity, ID: op.ID}
 	fail := func(err error) SyncOpResult {
+		var eb *authz.EscritaBloqueadaError
+		if errors.As(err, &eb) {
+			res.Status = SyncStatusBlocked
+			res.Error = &SyncOpError{Code: authz.CodeEscritaBloqueada, Message: eb.Mensagem,
+				Details: map[string]interface{}{"situacao": eb.Situacao}}
+			return res
+		}
 		var rj *opRejected
 		if errors.As(err, &rj) {
 			res.Status = SyncStatusRejected
@@ -501,6 +514,8 @@ func mapAuthzErr(err error) error {
 	switch {
 	case err == nil:
 		return nil
+	case errors.Is(err, authz.ErrEscritaBloqueada):
+		return err // fail() responde "blocked" (D97)
 	case errors.Is(err, authz.ErrNotFound):
 		return reject(syncCodeNotFound, "Registro pai nao encontrado.")
 	case errors.Is(err, authz.ErrForbidden):

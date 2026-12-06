@@ -122,4 +122,17 @@ class RouteNames {
   static const String registroVoz = 'registro-voz';
   static const String auditoriaSanitaria = 'auditoria-sanitaria';
   static const String terminaisAdmin = 'terminais-admin';
+
+  // ── Conta e cobrança ─────────────────────────────────────────────────
+  static const String aceitarConvite = 'aceitar-convite';
+  static const String meuPlano = 'meu-plano';
+  static const String faturaDetalhe = 'fatura-detalhe';
+  static const String cooperados = 'cooperados';
+  static const String novoCooperado = 'novo-cooperado';
+  static const String patrocinios = 'patrocinios';
+  static const String organizacao = 'organizacao';
+  static const String adminPlanos = 'admin-planos';
+  static const String adminAssinaturas = 'admin-assinaturas';
+  static const String adminOrganizacoes = 'admin-organizacoes';
+  static const String adminCobranca = 'admin-cobranca';
 }

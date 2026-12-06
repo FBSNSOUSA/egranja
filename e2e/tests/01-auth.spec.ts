@@ -3,6 +3,7 @@ import { App } from '../support/app';
 import { Api, CONTAS, mailpitLimpar, mailpitUltimo, Perfil } from '../support/api';
 
 const AVISO = '2026-12-03';
+const TERMO = '2026-12-06';
 
 async function loginPelaTela(app: App, email: string, senha: string) {
   await app.abrir('/login', 'Entrar');
@@ -63,15 +64,15 @@ test.describe('Autenticação', () => {
     const email = `novo.${Date.now()}@granjex.dev`;
     await app.abrir('/register', 'Crie sua conta');
     await app.digitar('Nome completo', 'Produtor Teste E2E');
-    await app.digitar('Email', email);
-    await app.digitar('Telefone', '49999990000');
+    await app.digitar('E-mail', email);
+    await app.digitar('Celular com DDD', '49999990000');
     await app.digitar('Senha', 'Teste@E2E2026');
     await app.digitar('Confirmar senha', 'Teste@E2E2026');
     await app.foto('cadastro-preenchido');
     await app.tocar('Criar Conta', { esperar: 1200 });
     // sem aceitar o aviso, nao cria
     expect((await Api.login(email, 'Teste@E2E2026').catch(() => null))).toBeNull();
-    await app.tocar(/Li e aceito o aviso/);
+    await app.tocar(/Li e aceito o Termo de Uso/);
     await app.tocar('Criar Conta', { esperar: 2500 });
     await app.foto('cadastro-enviado');
     const api = await Api.login(email, 'Teste@E2E2026');
@@ -84,7 +85,7 @@ test.describe('Autenticação', () => {
     const email = `adm${Date.now()}@granjex.dev`;
     const r = await fetch(`${process.env.BASE_URL || 'http://localhost:18000'}/api/v1/auth/register`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ nome: 'X Y', email, senha: 'Teste@E2E2026', tipo: 'admin', telefone: '49999990002', aceite_privacidade_versao: AVISO }),
+      body: JSON.stringify({ nome: 'X Y', email, senha: 'Teste@E2E2026', tipo: 'admin', telefone: '49999990002', aceite_privacidade_versao: AVISO, aceite_termo_uso_versao: TERMO }),
     });
     expect(r.status).toBeLessThan(300);
     const api = await Api.login(email, 'Teste@E2E2026');
@@ -98,7 +99,7 @@ test.describe('Autenticação', () => {
     const email = `reset.${Date.now()}@granjex.dev`;
     const reg = await fetch(`${process.env.BASE_URL || 'http://localhost:18000'}/api/v1/auth/register`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ nome: 'Reset Teste', email, senha: 'Antiga@E2E2026', telefone: '49999990001', aceite_privacidade_versao: AVISO }),
+      body: JSON.stringify({ nome: 'Reset Teste', email, senha: 'Antiga@E2E2026', telefone: '49999990001', aceite_privacidade_versao: AVISO, aceite_termo_uso_versao: TERMO }),
     });
     expect(reg.status).toBeLessThan(300);
     await mailpitLimpar();

@@ -9,7 +9,7 @@ class SyncOpResult {
   final String entity;
   final String id;
 
-  /// `applied`, `duplicate`, `rejected` ou `error`.
+  /// `applied`, `duplicate`, `rejected`, `blocked` ou `error`.
   final String status;
   final bool conflict;
   final Map<String, dynamic>? record;
@@ -28,6 +28,10 @@ class SyncOpResult {
   });
 
   bool get isDone => status == 'applied' || status == 'duplicate';
+
+  /// Escrita bloqueada pela assinatura (inadimplência): a operação fica
+  /// guardada no aparelho até a regularização (nunca descartada).
+  bool get isBlocked => status == 'blocked' || errorCode == 'ESCRITA_BLOQUEADA';
 
   factory SyncOpResult.fromJson(Map<String, dynamic> j) {
     final err = j['error'] as Map<String, dynamic>?;
