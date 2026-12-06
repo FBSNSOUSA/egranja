@@ -34,7 +34,7 @@ func Spec() ai.AdapterSpec {
 			ExigeChave:    true,
 			Presets: []ai.Preset{{
 				Nome: "Google Gemini", BaseURL: DefaultBaseURL, Externo: true,
-				ModelosSugeridos: []string{"gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro"},
+				ModelosSugeridos: []string{"gemini-3-flash-preview", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.1-pro-preview"},
 			}},
 		},
 		New: New,

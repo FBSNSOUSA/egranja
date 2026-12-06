@@ -51,7 +51,7 @@ func Bootstrap(ctx context.Context, r *Router, o BootstrapOptions, logger *slog.
 	if o.GeminiAPIKey != "" {
 		model := o.GeminiModel
 		if model == "" {
-			model = "gemini-2.5-flash"
+			model = "gemini-3-flash-preview"
 		}
 		key := o.GeminiAPIKey
 		v, err := admin.Create(ctx, uuid.Nil, ProviderInput{

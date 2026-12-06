@@ -228,7 +228,7 @@ func Load() *Config {
 		AIMaxCallsPerUserDay:  getEnvInt("AI_MAX_CALLS_PER_USER_DAY", 100),
 		AIAllowedPrivateHosts: getEnvList("AI_ALLOWED_PRIVATE_HOSTS"),
 		GeminiAPIKey:          getEnv("GEMINI_API_KEY", ""),
-		GeminiModel:           getEnv("GEMINI_MODEL", "gemini-2.5-flash"),
+		GeminiModel:           getEnv("GEMINI_MODEL", "gemini-3-flash-preview"),
 
 		WhatsAppEnabled:       getEnvBool("WHATSAPP_ENABLED", false),
 		WhatsAppGraphBaseURL:  getEnv("WHATSAPP_GRAPH_BASE_URL", "https://graph.facebook.com"),
