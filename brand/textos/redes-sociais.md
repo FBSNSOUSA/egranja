@@ -81,7 +81,7 @@ Granjex é o app de gestão da granja que funciona no galpão mesmo sem sinal. R
 
 - **Mensagem de saudação:** "Olá! Aqui é o Granjex. Me conta: você é produtor, técnico ou trabalha numa integradora? Assim eu já te mando o que interessa."
 - **Mensagem de ausência:** "Recebemos sua mensagem. Respondemos no próximo horário de atendimento. Se for sobre o app parado sem sinal, fique tranquilo: o que você anotou está salvo no aparelho."
-- **Respostas rápidas:** `/offline` (como funciona sem sinal), `/conta` (link de cadastro), `/tecnico` (como vincular o técnico), `/fechamento` (passo a passo do fechamento).
+- **Respostas rápidas:** `/semsinal` (como funciona sem sinal), `/conta` (link de cadastro), `/tecnico` (como vincular o técnico), `/fechamento` (passo a passo do fechamento).
 
 ## Pilares de conteúdo
 

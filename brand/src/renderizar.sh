@@ -83,6 +83,7 @@ if [ -n "${REVISAO:-}" ]; then
   magick $P/logo/granjex-empilhado.png -background white -flatten -resize 300x /revisao/empilhado.png
   magick -background white /revisao/horizontal.png /revisao/horizontal-neg.png /tmp/h120.png -gravity west -append /revisao/logos.png
   magick $P/icone/icone-1024.png -colorspace Gray -resize 240x /revisao/icone-cinza.png
+  for f in $B/manual/img/*.svg; do rw "$f" 900 /revisao/manual-$(basename "$f" .svg).png; done
   magick -background white /revisao/icone-ios.png /revisao/avatar-circulo.png /revisao/android-circulo.png -gravity center +append /revisao/apps.png
 fi
 echo "PNGs gerados em brand/png"

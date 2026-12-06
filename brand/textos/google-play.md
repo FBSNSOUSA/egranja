@@ -24,7 +24,7 @@ Contagem: **75** caracteres.
 Granjex é a gestão da sua granja na palma da mão, até sem internet. O primeiro módulo, Granjex Corte, é para quem cria frango de corte: produtor, técnico de campo e equipe do galpão.
 
 FUNCIONA SEM SINAL NO GALPÃO
-Tudo o que você anota fica gravado no aparelho. Quando o sinal volta, o app envia sozinho, sem duplicar registro. O primeiro acesso precisa de internet; depois, o dia a dia funciona offline.
+Tudo o que você anota fica gravado no aparelho. Quando o sinal volta, o app envia sozinho, sem duplicar registro. O primeiro acesso precisa de internet; depois, o dia a dia funciona sem sinal.
 
 REGISTRO DIÁRIO DO LOTE
 • Pesagem ave a ave ou em grupo, em gramas

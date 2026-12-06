@@ -90,6 +90,10 @@ function simbolo(t = 14) {
   GEOM.H = H;
   GEOM.beiral = tr([xParE + h, yTelhado(xParE + h) + h / Math.cos(Math.atan(incl))])[1];
   GEOM.t = t * esc;
+  GEOM.barraTopo = tr([0, topoParede])[1];
+  GEOM.beiralLarg = (xParE - h - minX) * esc;
+  GEOM.pico = tr(pico);
+  GEOM.incl = 24;
   return {
     corpo: poly(telhado.map(tr)) + poly(paredes.map(tr)),
     barra: poly(barra.map(tr)),
@@ -342,5 +346,46 @@ ${L.svg}
 <text x="80" y="1290" ${FI} font-weight="600" font-size="32" fill="${C.branco}">@granjex</text>
 <text x="1000" y="1290" text-anchor="end" ${FT} font-weight="700" font-size="34" fill="${C['ambar-campanula']}">Cada lote no ponto.</text>`;
   grava(APL, 'instagram-card.svg', svg(1080, 1350, c, 'Granjex - card Instagram'));
+}
+// ---------------------------------------------------------------------------
+// Diagramas do manual (construção e área de proteção)
+{
+  simbolo(T_PADRAO);
+  const MAN = join(raiz, 'manual', 'img');
+  mkdirSync(MAN, { recursive: true });
+  const t = GEOM.t;
+  const fonte = 'font-family="Inter, Arial, sans-serif"';
+  const cota = (x1, y1, x2, y2, txt, tx, ty, anc = 'start') =>
+    `<path d="M${n(x1)} ${n(y1)}L${n(x2)} ${n(y2)}" stroke="#B42318" stroke-width="0.5"/><text x="${n(tx)}" y="${n(ty)}" ${fonte} font-size="4.2" fill="#B42318" text-anchor="${anc}">${txt}</text>`;
+  const tracej = (y, x1, x2) => `<path d="M${n(x1)} ${n(y)}H${n(x2)}" stroke="#1D5FA6" stroke-width="0.4" stroke-dasharray="1.5 1"/>`;
+  // grade em módulos de 1 traço
+  let grade = '';
+  for (let x = 0; x <= 100.01; x += t / 2) grade += `M${n(x)} ${n(TOPO)}V100`;
+  for (let y = 100; y >= TOPO - 0.01; y -= t / 2) grade += `M0 ${n(y)}H100`;
+  const corpo = `<rect x="-30" y="${n(TOPO - 14)}" width="210" height="${n(H + 30)}" fill="#fff"/>
+<path d="${grade}" stroke="#D3DAD5" stroke-width="0.25" fill="none"/>
+${grupoSimbolo({ corpo: C['verde-campo'], barra: C['ambar-campanula'] }, { centrar: false }).replace('<g ', '<g opacity="0.92" ')}
+${tracej(GEOM.beiral, -4, 102)}${tracej(100, -4, 102)}${tracej(GEOM.barraTopo, 60, 102)}
+<text x="104" y="${n(GEOM.beiral - 1.5)}" ${fonte} font-size="4.2" fill="#1D5FA6">linha do beiral = topo das versais</text>
+<text x="104" y="98.5" ${fonte} font-size="4.2" fill="#1D5FA6">piso = linha de base do nome</text>
+<text x="104" y="${n(GEOM.barraTopo - 1.5)}" ${fonte} font-size="4.2" fill="#1D5FA6">barra âmbar: 1 traço de altura</text>
+${cota(GEOM.beiralLarg, 104, GEOM.beiralLarg + t, 104, '1 traço (t)', GEOM.beiralLarg, 109)}
+${cota(0, GEOM.beiral + 3, GEOM.beiralLarg, GEOM.beiral + 3, '', 0, 0)}
+<text x="-3" y="${n(GEOM.beiral + 4.5)}" text-anchor="end" ${fonte} font-size="4.2" fill="#B42318">beiral ≈ 1 t</text>
+<text x="${n(GEOM.pico[0] + 14)}" y="${n(TOPO - 2)}" ${fonte} font-size="4.2" fill="#B42318">caimento de 24°</text>
+<text x="-26" y="${n(TOPO + 4)}" ${fonte} font-size="3.6" fill="#525D56">grade: ½ traço</text>`;
+  writeFileSync(join(MAN, 'construcao.svg'), svg(206, H + 30, corpo, 'Granjex - construção do símbolo', TOPO - 14).replace('viewBox="0 ', 'viewBox="-30 '));
+
+  // Área de proteção: x = 2 traços em volta do logotipo horizontal
+  const xNome = 100 + GAP - MARGEM_BARLOW;
+  const nm = texto('GRANJEX', { cap: CAP, x: xNome, base: 100 });
+  const L = xNome + nm.largura;
+  const x = 2 * t;
+  const caixa = (cx, cy) => `<rect x="${n(cx)}" y="${n(cy)}" width="${n(x)}" height="${n(x)}" fill="#1D5FA6" opacity="0.18"/><text x="${n(cx + x / 2)}" y="${n(cy + x / 2 + 3)}" text-anchor="middle" ${fonte} font-size="8" fill="#1D5FA6">x</text>`;
+  const prot = `<rect x="${n(-x)}" y="${n(TOPO - x)}" width="${n(L + 2 * x)}" height="${n(H + 2 * x)}" fill="#fff" stroke="#1D5FA6" stroke-width="0.6" stroke-dasharray="3 2"/>
+${caixa(-x, TOPO - x)}${caixa(L, TOPO - x)}${caixa(-x, 100)}${caixa(L, 100)}
+${grupoSimbolo(VERSOES.cor, { centrar: false })}<path fill="${C['verde-mata']}" d="${nm.d}"/>`;
+  writeFileSync(join(MAN, 'protecao.svg'), svg(L + 2 * x + 2, H + 2 * x + 2, prot, 'Granjex - área de proteção', TOPO - x - 1).replace('viewBox="0 ', `viewBox="${n(-x - 1)} `));
+  console.log(`área de proteção: x = ${n(x)} (${n((x / H) * 100)}% da altura do símbolo)`);
 }
 console.log('SVGs gerados em brand/logo e brand/src/aplicacoes');
