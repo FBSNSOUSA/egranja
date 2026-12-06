@@ -319,10 +319,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       // Section headers (uppercase)
-      expect(find.text('TAREFAS DIARIAS'), findsOneWidget);
+      expect(find.text('TAREFAS DO DIA'), findsOneWidget);
       expect(find.text('MONITORAMENTO'), findsOneWidget);
       expect(find.text('SANIDADE'), findsOneWidget);
-      expect(find.text('ANALISE'), findsOneWidget);
+      expect(find.text('ANÁLISE'), findsOneWidget);
     });
 
     testWidgets('Notification icon navigates to alertas', (tester) async {

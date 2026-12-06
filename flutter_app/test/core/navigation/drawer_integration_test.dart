@@ -360,10 +360,10 @@ void main() {
         await _tapHamburgerIcon(tester);
 
         // Section headers (uppercase via .toUpperCase())
-        expect(find.text('TAREFAS DIARIAS'), findsOneWidget);
+        expect(find.text('TAREFAS DO DIA'), findsOneWidget);
         expect(find.text('MONITORAMENTO'), findsOneWidget);
         expect(find.text('SANIDADE'), findsOneWidget);
-        expect(find.text('ANALISE'), findsOneWidget);
+        expect(find.text('ANÁLISE'), findsOneWidget);
       },
     );
 
@@ -458,7 +458,7 @@ void main() {
         await _tapHamburgerIcon(tester);
 
         // Tecnico sees different section header
-        expect(find.text('PAINEL TECNICO'), findsOneWidget);
+        expect(find.text('PAINEL TÉCNICO'), findsOneWidget);
         // Tecnico sees "Produtores" menu item
         expect(find.text('Produtores'), findsOneWidget);
         // Tecnico should NOT see "Novo Lote" (only produtor sees that)
