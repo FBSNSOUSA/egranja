@@ -30,6 +30,20 @@ String fmtDataHora(dynamic iso) {
   return d == null ? iso.toString() : DateFormat('dd/MM/yyyy HH:mm').format(d.toLocal());
 }
 
+/// Data de evento da linha do tempo. Eventos de dia inteiro (alojamento,
+/// vacina, pesagem...) chegam como meia-noite UTC: mostrar em hora local dava o
+/// dia anterior às 21:00. Esses saem só com a data; os demais, com data e hora.
+String fmtDataEvento(dynamic iso) {
+  if (iso == null) return '-';
+  final d = DateTime.tryParse(iso.toString());
+  if (d == null) return iso.toString();
+  final u = d.toUtc();
+  if (u.hour == 0 && u.minute == 0 && u.second == 0 && u.millisecond == 0) {
+    return DateFormat('dd/MM/yyyy').format(u);
+  }
+  return DateFormat('dd/MM/yyyy HH:mm').format(d.toLocal());
+}
+
 String fmtMoeda(num? v) => v == null ? '-' : NumberUtils.formatCurrency(v.toDouble());
 
 String fmtDec(num? v, [int casas = 2]) => v == null ? '-' : NumberUtils.formatDecimal(v.toDouble(), casas);

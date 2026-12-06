@@ -98,7 +98,7 @@ class _LinhaDoTempoState extends ConsumerState<LinhaDoTempoConteudo> {
                       final ev = lista[i];
                       final tipo = kTiposLinhaDoTempo['${ev['tipo']}'];
                       return Semantics(
-                        label: '${tipo?.$1 ?? ev['tipo']}: ${ev['titulo']}, ${fmtDataHora(ev['ocorrido_em'])}',
+                        label: '${tipo?.$1 ?? ev['tipo']}: ${ev['titulo']}, ${fmtDataEvento(ev['ocorrido_em'])}',
                         child: Card(
                           key: Key('evento_${ev['ref_id']}'),
                           child: ListTile(
@@ -109,7 +109,7 @@ class _LinhaDoTempoState extends ConsumerState<LinhaDoTempoConteudo> {
                             ),
                             title: Text('${ev['titulo']}'),
                             subtitle: Text([
-                              fmtDataHora(ev['ocorrido_em']),
+                              fmtDataEvento(ev['ocorrido_em']),
                               if (ev['detalhe'] != null && '${ev['detalhe']}'.isNotEmpty) '${ev['detalhe']}',
                             ].join('\n')),
                             isThreeLine: ev['detalhe'] != null && '${ev['detalhe']}'.isNotEmpty,
