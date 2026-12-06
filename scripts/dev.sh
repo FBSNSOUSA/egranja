@@ -15,6 +15,7 @@
 #   sh scripts/dev.sh e2e           build web com E2E=true e roda a suite Playwright (e2e/)
 #   sh scripts/dev.sh config        valida o compose
 #   sh scripts/dev.sh ollama-pull   baixa um modelo no Ollama (MODEL=llama3.2:3b)
+#   sh scripts/dev.sh ia-gemini-primeiro  Gemini 1o na ordem de IA (depois do seed e da E2E)
 # =============================================================
 set -eu
 
@@ -167,6 +168,16 @@ cmd_e2e() {
   info "o flutter-web ficou com E2E=true (so liga a semantica e desliga animacoes)"
 }
 
+cmd_ia_gemini_primeiro() {
+  need_env
+  # Gemini 1o (mock em seguida) na ordem global de IA. A suite E2E espera o
+  # mock em 1o (respostas simuladas): rode isto depois dela, para uso manual.
+  cid=$(compose ps -q backend)
+  [ -n "$cid" ] || die "backend nao esta rodando"
+  docker run --rm --network "container:$cid" -v "$ROOT_DOCKER/scripts:/s:ro" \
+    -e API="http://localhost:8080" "$PLAYWRIGHT_IMAGE" node /s/ia-gemini-primeiro.mjs
+}
+
 cmd_ollama_pull() {
   need_env
   PROFILES="${PROFILES:-} ia-local"
@@ -174,7 +185,7 @@ cmd_ollama_pull() {
   compose exec ollama ollama pull "${MODEL:-llama3.2:3b}"
 }
 
-usage() { sed -n '3,19p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '3,18p' "$0" | sed 's/^# \{0,1\}//'; }
 
 c="${1:-help}"; [ $# -gt 0 ] && shift
 case "$c" in
@@ -190,6 +201,7 @@ case "$c" in
   test) cmd_test ;;
   e2e) cmd_e2e ;;
   ollama-pull) cmd_ollama_pull ;;
+  ia-gemini-primeiro) cmd_ia_gemini_primeiro ;;
   help|-h|--help) usage ;;
   *) usage; die "comando desconhecido: $c" ;;
 esac
