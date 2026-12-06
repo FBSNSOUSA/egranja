@@ -5,74 +5,105 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:egranja_flutter/core/database/app_database.dart';
 import 'package:egranja_flutter/core/di/providers.dart';
-import 'package:egranja_flutter/core/theme/app_colors.dart';
+import 'package:egranja_flutter/core/router/route_names.dart';
+import 'package:egranja_flutter/core/theme/granjex_tokens.dart';
 import 'package:egranja_flutter/core/utils/decimal_input.dart';
 import 'package:egranja_flutter/core/utils/number_utils.dart';
 import 'package:egranja_flutter/core/utils/validators.dart';
 import 'package:egranja_flutter/core/utils/whatsapp_utils.dart';
-import 'package:egranja_flutter/core/widgets/form_field_widget.dart';
 import 'package:egranja_flutter/core/widgets/date_picker_field.dart';
-import 'package:egranja_flutter/core/database/app_database.dart';
+import 'package:egranja_flutter/core/widgets/escrita_guard.dart';
+import 'package:egranja_flutter/core/widgets/form_field_widget.dart';
 import 'package:egranja_flutter/features/config/presentation/providers/whatsapp_config_provider.dart';
-import '../../widgets/ave_rapida_tile.dart';
-import '../../providers/pesagens_provider.dart';
+import 'package:egranja_flutter/features/lote_detail/domain/entities/lote.dart';
+import '../../providers/balanca_provider.dart';
 import '../../providers/lote_detail_provider.dart';
+import '../../providers/pesagens_provider.dart';
+import '../../widgets/ave_rapida_tile.dart';
+import '../../widgets/lote_contexto_header.dart';
+import '../../widgets/pesagem_painel.dart';
 
-/// Tela de nova pesagem com amostras dinamicas.
+/// Como a pesagem é feita. Um modo por vez (DOM-018: pesos em gramas).
+enum ModoPesagem {
+  aveAAve('Ave a ave', Icons.scale_outlined,
+      'Uma ave por vez. Dá média, CV e uniformidade.'),
+  porLote('Por lote', Icons.groups_outlined,
+      'Grupos de aves pesados juntos. Dá só o peso médio.'),
+  balanca('Balança', Icons.sensors,
+      'Leituras de hoje da balança automática do galpão.');
+
+  const ModoPesagem(this.rotulo, this.icone, this.ajuda);
+  final String rotulo;
+  final IconData icone;
+  final String ajuda;
+}
+
+/// Largura a partir da qual a tela usa duas colunas (entrada | painel).
+const kLarguraDuasColunas = 1000.0;
+
+/// Peso aceitável de uma ave (g): abaixo disso ou acima é quase sempre kg
+/// digitado no lugar de g.
+const _pesoMinimoG = 20.0;
+const _pesoMaximoG = 8000.0;
+
+/// Nova pesagem: ave a ave (padrão), por lote ou pela balança automática.
 ///
-/// Suporta auto-save local (draft) e retomada de pesagem em andamento.
-/// Permite adicionar multiplas amostras (quantidade + peso),
-/// calcula peso medio por amostra e total.
+/// Cabeçalho com o lote, a idade e o peso esperado pela curva; painel ao vivo
+/// com média, diferença para o padrão, uniformidade, CV e histograma.
+/// Rascunho salvo no aparelho a cada mudança e retomado ao voltar; o envio
+/// entra na fila de sync (funciona sem internet).
 class NovaPesagemScreen extends ConsumerStatefulWidget {
   const NovaPesagemScreen({super.key, required this.loteId});
 
   final String loteId;
 
   @override
-  ConsumerState<NovaPesagemScreen> createState() =>
-      _NovaPesagemScreenState();
+  ConsumerState<NovaPesagemScreen> createState() => _NovaPesagemScreenState();
 }
 
 class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
   final _formKey = GlobalKey<FormState>();
-  final List<_AmostraData> _amostras = [_AmostraData()];
+  ModoPesagem _modo = ModoPesagem.aveAAve;
+
+  /// Ave a ave: peso de cada ave em gramas.
+  final List<double> _aves = [];
+
+  /// Por lote: grupos (nº de aves + peso total do grupo).
+  final List<_GrupoData> _grupos = [_GrupoData()];
+
   final _aveController = TextEditingController();
   final _aveFocus = FocusNode();
   String? _aveErro;
+  String? _erroSalvar;
   DateTime _data = DateTime.now();
 
-  // ── Draft / auto-save state ─────────────────────────────────────────
+  // ── Rascunho (auto-save local) ───────────────────────────────────────
   int? _draftLocalId;
   bool _isDraft = false;
   bool _isSaved = false;
   Timer? _saveTimer;
 
-  // ── Computed ────────────────────────────────────────────────────────
-  double get _pesoMedioTotal {
-    int totalQtd = 0;
-    double totalPeso = 0;
-    for (final amostra in _amostras) {
-      final qtd = NumberUtils.parseInt(amostra.quantidadeController.text) ?? 0;
-      final peso = NumberUtils.parseDecimal(amostra.pesoController.text) ?? 0;
-      totalQtd += qtd;
-      totalPeso += peso;
-    }
-    if (totalQtd == 0) return 0;
-    return totalPeso / totalQtd;
-  }
+  bool get _temGrupos => _grupos.any((g) => g.quantidade > 0 || g.pesoG > 0);
 
-  /// Whether at least one sample has data worth saving.
-  bool get _hasData {
-    for (final a in _amostras) {
-      final qtd = NumberUtils.parseInt(a.quantidadeController.text) ?? 0;
-      final peso = NumberUtils.parseDecimal(a.pesoController.text) ?? 0;
-      if (qtd > 0 || peso > 0) return true;
-    }
-    return false;
-  }
+  bool get _hasData =>
+      _modo == ModoPesagem.porLote ? _temGrupos : _aves.isNotEmpty;
 
-  // ── Lifecycle ───────────────────────────────────────────────────────
+  List<(int, double)> get _gruposValores =>
+      [for (final g in _grupos) (g.quantidade, g.pesoG)];
+
+  /// Amostras no formato do provider: peso TOTAL da amostra em g.
+  List<({int quantidade, double pesoG})> get _amostras =>
+      _modo == ModoPesagem.porLote
+          ? [
+              for (final g in _grupos)
+                if (g.quantidade > 0 || g.pesoG > 0)
+                  (quantidade: g.quantidade, pesoG: g.pesoG)
+            ]
+          : [for (final p in _aves) (quantidade: 1, pesoG: p)];
+
+  // ── Ciclo de vida ────────────────────────────────────────────────────
 
   @override
   void initState() {
@@ -85,82 +116,81 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
     _saveTimer?.cancel();
     _aveController.dispose();
     _aveFocus.dispose();
-    for (final amostra in _amostras) {
-      amostra.dispose();
+    for (final g in _grupos) {
+      g.dispose();
     }
     super.dispose();
   }
 
-  // ── Draft load ──────────────────────────────────────────────────────
+  // ── Rascunho ─────────────────────────────────────────────────────────
 
   Future<void> _loadDraft() async {
     final dao = ref.read(pesagensDaoProvider);
     final draft = await dao.getDraft(widget.loteId, DateTime.now());
     if (draft == null || !mounted) return;
-
     final items = await dao.getItemsByPesagemId(draft.id.toString());
-
     if (!mounted) return;
 
     setState(() {
       _draftLocalId = draft.id;
       _isDraft = true;
       _data = draft.data;
-
-      // Replace default empty sample with draft items
-      for (final a in _amostras) {
-        a.dispose();
-      }
-      _amostras.clear();
-
-      if (items.isEmpty) {
-        _amostras.add(_AmostraData());
+      if (items.isEmpty) return;
+      // Todas com 1 ave: era ave a ave; senão, por lote.
+      if (items.every((i) => i.quantidade == 1)) {
+        _modo = ModoPesagem.aveAAve;
+        _aves
+          ..clear()
+          ..addAll([for (final i in items) if (i.peso > 0) i.peso]);
       } else {
-        for (final item in items) {
-          final amostra = _AmostraData(rapida: item.quantidade == 1);
-          if (item.quantidade > 0) {
-            amostra.quantidadeController.text = item.quantidade.toString();
-          }
-          if (item.peso > 0) {
-            amostra.pesoController.text = NumberUtils.formatInput(item.peso, maxDecimals: 1);
-          }
-          _amostras.add(amostra);
+        _modo = ModoPesagem.porLote;
+        for (final g in _grupos) {
+          g.dispose();
         }
+        _grupos
+          ..clear()
+          ..addAll([
+            for (final i in items)
+              _GrupoData()
+                ..quantidadeController.text =
+                    i.quantidade > 0 ? i.quantidade.toString() : ''
+                ..pesoController.text = i.peso > 0
+                    ? NumberUtils.formatGroupedInput(i.peso, maxDecimals: 1)
+                    : '',
+          ]);
       }
     });
   }
 
-  // ── Auto-save ───────────────────────────────────────────────────────
-
   void _scheduleSave() {
-    // Reset saved indicator
-    if (_isSaved) {
-      setState(() => _isSaved = false);
-    }
+    if (_isSaved) setState(() => _isSaved = false);
     _saveTimer?.cancel();
     _saveTimer = Timer(const Duration(milliseconds: 500), _saveToLocalDb);
   }
 
   Future<void> _saveToLocalDb() async {
-    if (!_hasData || !mounted) return;
-
+    if (!mounted) return;
     final dao = ref.read(pesagensDaoProvider);
+
+    // Sem dados: o rascunho antigo deixa de valer.
+    if (!_hasData) {
+      final id = _draftLocalId;
+      if (id != null) {
+        await dao.deleteDraftWithItems(id);
+        _draftLocalId = null;
+        if (mounted) setState(() => _isDraft = false);
+      }
+      return;
+    }
+
     final now = DateTime.now();
     final dateOnly = DateTime(_data.year, _data.month, _data.day);
-
-    // Compute totals
-    int totalQtd = 0;
-    double totalPeso = 0;
-    for (final a in _amostras) {
-      final qtd = NumberUtils.parseInt(a.quantidadeController.text) ?? 0;
-      final peso = NumberUtils.parseDecimal(a.pesoController.text) ?? 0;
-      totalQtd += qtd;
-      totalPeso += peso;
-    }
+    final amostras = _amostras;
+    final totalQtd = amostras.fold<int>(0, (s, a) => s + a.quantidade);
+    final totalPeso = amostras.fold<double>(0, (s, a) => s + a.pesoG);
     final pesoMedio = totalQtd > 0 ? totalPeso / totalQtd : 0.0;
 
     if (_draftLocalId != null) {
-      // Update existing draft
       await dao.updateById(
         _draftLocalId!,
         PesagensCompanion(
@@ -172,12 +202,9 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
           updatedAt: Value(now),
         ),
       );
-
-      // Delete existing items and re-insert
       await dao.deleteItemsByPesagemId(_draftLocalId.toString());
     } else {
-      // Insert new draft (serverId stays null = draft)
-      final id = await dao.insertRow(
+      _draftLocalId = await dao.insertRow(
         PesagensCompanion.insert(
           loteId: widget.loteId,
           data: dateOnly,
@@ -188,192 +215,280 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
           updatedAt: now,
         ),
       );
-      _draftLocalId = id;
     }
 
-    // Insert all current items
-    for (final a in _amostras) {
-      final qtd = NumberUtils.parseInt(a.quantidadeController.text) ?? 0;
-      final peso = NumberUtils.parseDecimal(a.pesoController.text) ?? 0;
-      final itemPesoMedio = qtd > 0 ? peso / qtd : 0.0;
-
+    for (final a in amostras) {
       await dao.insertItem(
         PesagemItemsCompanion.insert(
           pesagemId: _draftLocalId.toString(),
-          quantidade: qtd,
-          peso: peso,
-          pesoMedio: itemPesoMedio,
+          quantidade: a.quantidade,
+          peso: a.pesoG,
+          pesoMedio: a.quantidade > 0 ? a.pesoG / a.quantidade : 0.0,
           createdAt: now,
         ),
       );
     }
 
-    if (mounted) {
-      setState(() => _isSaved = true);
+    if (mounted) setState(() => _isSaved = true);
+  }
+
+  // ── Modo ─────────────────────────────────────────────────────────────
+
+  String _descricaoDados() {
+    if (_modo == ModoPesagem.porLote) {
+      final n = _grupos.where((g) => g.quantidade > 0 || g.pesoG > 0).length;
+      return n == 1 ? 'O grupo informado será descartado.' : 'Os $n grupos informados serão descartados.';
     }
+    final n = _aves.length;
+    return n == 1
+        ? 'A ave pesada será descartada.'
+        : 'As ${NumberUtils.formatInt(n)} aves pesadas serão descartadas.';
   }
 
-  // ── Actions ─────────────────────────────────────────────────────────
-
-  void _addAmostra() {
+  Future<void> _trocarModo(ModoPesagem novo) async {
+    if (novo == _modo) return;
+    if (_hasData) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          key: const Key('pesagem_trocar_modo_dialogo'),
+          title: Text('Trocar para "${novo.rotulo}"?'),
+          content: Text(
+              '${_descricaoDados()} A pesagem é feita em um modo por vez.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text('Continuar em "${_modo.rotulo}"'),
+            ),
+            FilledButton(
+              key: const Key('pesagem_trocar_modo_confirmar'),
+              style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Trocar e descartar'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+    }
     setState(() {
-      _amostras.add(_AmostraData());
+      _aves.clear();
+      for (final g in _grupos) {
+        g.dispose();
+      }
+      _grupos
+        ..clear()
+        ..add(_GrupoData());
+      _aveController.clear();
+      _aveErro = null;
+      _erroSalvar = null;
+      _modo = novo;
     });
     _scheduleSave();
   }
 
-  void _removeAmostra(int index) {
-    if (_amostras.length <= 1 && !_amostras[index].rapida) return;
-    setState(() {
-      _amostras[index].dispose();
-      _amostras.removeAt(index);
-      if (_amostras.isEmpty) _amostras.add(_AmostraData());
-    });
-    _scheduleSave();
+  // ── Ave a ave ────────────────────────────────────────────────────────
+
+  String? _validarPesoAve(double? peso) {
+    if (peso == null || peso <= 0) {
+      return 'Informe o peso da ave em gramas, ex.: 2350 ou 2350,5';
+    }
+    if (peso < _pesoMinimoG || peso > _pesoMaximoG) {
+      return 'Peso fora do esperado. Digite em gramas (ex.: 2350), não em kg.';
+    }
+    return null;
   }
 
-  /// Entrada rápida ave a ave (D24): digita o peso em gramas e toca em
-  /// "Adicionar ave" (ou no Enter do teclado); o foco volta ao campo.
+  /// Entrada rápida (D24): digita o peso em gramas e toca em "Adicionar"
+  /// (ou Enter); o campo limpa e o foco volta para a próxima ave.
   void _addAveRapida() {
     final peso = NumberUtils.parseDecimal(_aveController.text);
-    if (peso == null || peso <= 0) {
-      setState(() => _aveErro = 'Informe o peso da ave em gramas, ex.: 2350 ou 2350,5');
-      _aveFocus.requestFocus();
-      return;
-    }
-    if (peso < 20 || peso > 8000) {
-      setState(() => _aveErro = 'Peso fora do esperado. Digite em gramas (ex.: 2350), não em kg.');
+    final erro = _validarPesoAve(peso);
+    if (erro != null) {
+      setState(() => _aveErro = erro);
       _aveFocus.requestFocus();
       return;
     }
     setState(() {
       _aveErro = null;
-      // Troca a amostra vazia inicial pela primeira ave.
-      if (_amostras.length == 1 && !_amostras.first.rapida && !_hasData) {
-        _amostras.first.dispose();
-        _amostras.clear();
-      }
-      final a = _AmostraData(rapida: true);
-      a.quantidadeController.text = '1';
-      a.pesoController.text = NumberUtils.formatInput(peso, maxDecimals: 1);
-      _amostras.add(a);
+      _erroSalvar = null;
+      _aves.add(peso!);
       _aveController.clear();
     });
     _aveFocus.requestFocus();
     _scheduleSave();
   }
 
-  List<_AmostraData> get _aves => _amostras.where((a) => a.rapida).toList();
+  void _desfazerUltima() {
+    if (_aves.isEmpty) return;
+    setState(() => _aves.removeLast());
+    _scheduleSave();
+  }
+
+  void _removerAve(int index) {
+    setState(() => _aves.removeAt(index));
+    _scheduleSave();
+  }
+
+  Future<void> _editarAve(int index) async {
+    final novo = await showDialog<double>(
+      context: context,
+      builder: (_) => _EditarAveDialog(
+        posicao: index + 1,
+        pesoG: _aves[index],
+        validar: _validarPesoAve,
+      ),
+    );
+    if (novo == null || !mounted) return;
+    setState(() => _aves[index] = novo);
+    _scheduleSave();
+  }
+
+  /// Balança: cada leitura vira uma ave e a pesagem segue como ave a ave.
+  void _usarLeiturasBalanca(List<double> pesos) {
+    final validos = [
+      for (final p in pesos)
+        if (p >= _pesoMinimoG && p <= _pesoMaximoG) p
+    ];
+    final descartadas = pesos.length - validos.length;
+    setState(() {
+      _modo = ModoPesagem.aveAAve;
+      _aves
+        ..clear()
+        ..addAll(validos);
+      _erroSalvar = null;
+    });
+    _scheduleSave();
+    final n = validos.length;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      behavior: SnackBarBehavior.floating,
+      content: Text(
+        '${NumberUtils.formatInt(n)} ${n == 1 ? 'leitura da balança entrou' : 'leituras da balança entraram'} como aves. '
+        '${descartadas > 0 ? '${NumberUtils.formatInt(descartadas)} fora de 20 g a 8 kg ficaram de fora. ' : ''}'
+        'Confira e salve.',
+      ),
+    ));
+  }
+
+  // ── Por lote ─────────────────────────────────────────────────────────
+
+  void _addGrupo() {
+    setState(() => _grupos.add(_GrupoData()));
+    _scheduleSave();
+  }
+
+  void _removerGrupo(int index) {
+    setState(() {
+      _grupos[index].dispose();
+      _grupos.removeAt(index);
+      if (_grupos.isEmpty) _grupos.add(_GrupoData());
+    });
+    _scheduleSave();
+  }
+
+  // ── Salvar ───────────────────────────────────────────────────────────
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_modo == ModoPesagem.balanca) {
+      setState(() => _erroSalvar =
+          'Toque em "Usar estas leituras" para levar as pesagens da balança, ou pese ave a ave.');
+      return;
+    }
+    if (_modo == ModoPesagem.aveAAve && _aves.isEmpty) {
+      setState(() => _erroSalvar = 'Pese pelo menos uma ave antes de salvar.');
+      _aveFocus.requestFocus();
+      return;
+    }
+    if (!(_formKey.currentState?.validate() ?? true)) return;
+    if (_modo == ModoPesagem.porLote && !_temGrupos) {
+      setState(() => _erroSalvar = 'Informe pelo menos um grupo de aves.');
+      return;
+    }
+    setState(() => _erroSalvar = null);
 
     final dataFormatted =
         '${_data.year}-${_data.month.toString().padLeft(2, '0')}-${_data.day.toString().padLeft(2, '0')}';
-
-    final items = _amostras.map((a) {
-      return {
-        'quantidade':
-            NumberUtils.parseInt(a.quantidadeController.text) ?? 0,
-        'peso_g': (NumberUtils.parseDecimal(a.pesoController.text) ?? 0).round(),
-      };
-    }).toList();
+    final amostras = _amostras;
+    final items = [
+      for (final a in amostras)
+        {'quantidade': a.quantidade, 'peso_g': a.pesoG.round()}
+    ];
 
     final success = await ref
         .read(pesagensProvider(widget.loteId).notifier)
         .criar(data: dataFormatted, items: items);
 
     if (success && mounted) {
-      // Delete local draft after successful API submission
       if (_draftLocalId != null) {
-        final dao = ref.read(pesagensDaoProvider);
-        await dao.deleteDraftWithItems(_draftLocalId!);
+        await ref.read(pesagensDaoProvider).deleteDraftWithItems(_draftLocalId!);
         _draftLocalId = null;
       }
-
       if (!mounted) return;
-
-      // Invalidar cache de indicadores para recarregar
-      ref
-          .read(loteDetailProvider(widget.loteId).notifier)
-          .invalidateCache();
+      ref.read(loteDetailProvider(widget.loteId).notifier).invalidateCache();
 
       final message = ref.read(pesagensProvider(widget.loteId)).successMessage;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Row(
             children: [
-              const Icon(Icons.check_circle, color: AppColors.white, size: 20),
+              const Icon(Icons.check_circle, color: GranjexCores.branco, size: 20),
               const SizedBox(width: 8),
-              Expanded(
-                child: Text(message ?? 'Pesagem registrada com sucesso!'),
-              ),
+              Expanded(child: Text(message ?? 'Pesagem registrada.')),
             ],
           ),
-          backgroundColor: AppColors.success,
+          backgroundColor: GranjexCores.verdeCampo,
           behavior: SnackBarBehavior.floating,
           duration: const Duration(seconds: 2),
         ),
       );
 
-      // Oferecer compartilhamento via WhatsApp
+      // Oferecer o resumo pelo WhatsApp (se configurado).
       final whatsappPhone = ref.read(whatsappConfigProvider).phone;
       if (whatsappPhone.isNotEmpty && mounted) {
-        final loteDetail = ref.read(loteDetailProvider(widget.loteId));
-        final galpaoNome = loteDetail.lote?.galpaoNome ?? 'Galpao';
-        final dia = _data.day.toString().padLeft(2, '0');
-        final mes = _data.month.toString().padLeft(2, '0');
-        final ano = _data.year;
-        final dataDisplay = '$dia/$mes/$ano';
-
-        int totalAves = 0;
-        double totalPeso = 0;
-        for (final a in _amostras) {
-          totalAves += NumberUtils.parseInt(a.quantidadeController.text) ?? 0;
-          totalPeso += NumberUtils.parseDecimal(a.pesoController.text) ?? 0;
-        }
+        final lote = loteParaContexto(ref, widget.loteId);
+        final galpaoNome = (lote?.galpaoNome ?? '').isEmpty ? 'Galpão' : lote!.galpaoNome!;
+        final dataDisplay =
+            '${_data.day.toString().padLeft(2, '0')}/${_data.month.toString().padLeft(2, '0')}/${_data.year}';
+        final totalAves = amostras.fold<int>(0, (s, a) => s + a.quantidade);
+        final totalPeso = amostras.fold<double>(0, (s, a) => s + a.pesoG);
         final pesoMedio = totalAves > 0 ? totalPeso / totalAves : 0.0;
 
         final shouldShare = await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
-            title: const Text('Compartilhar via WhatsApp?'),
-            content: const Text(
-              'Deseja enviar o resumo da pesagem para o integrador via WhatsApp?',
-            ),
+            title: const Text('Enviar pelo WhatsApp?'),
+            content: const Text('Quer mandar o resumo da pesagem para o integrador?'),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Nao'),
+                child: const Text('Agora não'),
               ),
               FilledButton.icon(
+                style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
                 onPressed: () => Navigator.pop(ctx, true),
                 icon: const Icon(Icons.chat, size: 18),
-                label: const Text('Compartilhar'),
+                label: const Text('Enviar'),
               ),
             ],
           ),
         );
 
         if (shouldShare == true && mounted) {
-          final whatsappMessage = WhatsAppUtils.formatarPesagem(
-            galpaoNome: galpaoNome,
-            data: dataDisplay,
-            numAmostras: _amostras.length,
-            pesoMedio: pesoMedio,
-            totalAves: totalAves,
-          );
-
           final sent = await WhatsAppUtils.compartilhar(
             phone: whatsappPhone,
-            message: whatsappMessage,
+            message: WhatsAppUtils.formatarPesagem(
+              galpaoNome: galpaoNome,
+              data: dataDisplay,
+              numAmostras: amostras.length,
+              pesoMedio: pesoMedio,
+              totalAves: totalAves,
+            ),
           );
-
           if (!sent && mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
-                content: Text('Nao foi possivel abrir o WhatsApp.'),
-                backgroundColor: AppColors.warning,
+                content: Text('Não foi possível abrir o WhatsApp.'),
+                backgroundColor: GranjexCores.ambarQueimado,
                 behavior: SnackBarBehavior.floating,
               ),
             );
@@ -388,18 +503,16 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
         SnackBar(
           content: Row(
             children: [
-              const Icon(Icons.error_outline, color: AppColors.white, size: 20),
+              const Icon(Icons.error_outline, color: GranjexCores.branco, size: 20),
               const SizedBox(width: 8),
-              Expanded(
-                child: Text(error ?? 'Erro ao salvar pesagem.'),
-              ),
+              Expanded(child: Text(error ?? 'Não foi possível salvar a pesagem.')),
             ],
           ),
-          backgroundColor: AppColors.danger,
+          backgroundColor: GranjexCores.erro,
           behavior: SnackBarBehavior.floating,
           action: SnackBarAction(
-            label: 'Tentar novamente',
-            textColor: AppColors.white,
+            label: 'Tentar de novo',
+            textColor: GranjexCores.branco,
             onPressed: _submit,
           ),
         ),
@@ -407,256 +520,641 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
     }
   }
 
-  Widget _buildEntradaRapida(ThemeData theme) {
-    final aves = _aves;
-    var soma = 0.0;
-    for (final a in aves) {
-      soma += NumberUtils.parseDecimal(a.pesoController.text) ?? 0;
-    }
-    final media = aves.isEmpty ? 0.0 : soma / aves.length;
-    return Card(
-      key: const Key('pesagem_entrada_rapida'),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Pesagem ave a ave', style: theme.textTheme.titleSmall),
-            const SizedBox(height: 8),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: TextField(
-                    key: const Key('pesagem_ave_peso'),
-                    controller: _aveController,
-                    focusNode: _aveFocus,
-                    keyboardType: NumericInput.decimalKeyboard,
-                    inputFormatters: NumericInput.decimal(decimalDigits: 1),
-                    textInputAction: TextInputAction.done,
-                    onSubmitted: (_) => _addAveRapida(),
-                    decoration: InputDecoration(
-                      labelText: 'Peso da ave (g)',
-                      hintText: 'Ex.: 2350',
-                      suffixText: 'g',
-                      errorText: _aveErro,
-                      errorMaxLines: 3,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Semantics(
-                  button: true,
-                  label: 'Adicionar ave',
-                  child: SizedBox(
-                    height: 56,
-                    child: FilledButton.icon(
-                      key: const Key('pesagem_ave_adicionar'),
-                      onPressed: _addAveRapida,
-                      // o tema dos botoes e de largura infinita: dentro de um Row precisa de largura propria
-                      style: FilledButton.styleFrom(minimumSize: const Size(48, 56), padding: const EdgeInsets.symmetric(horizontal: 12)),
-                      icon: const Icon(Icons.add),
-                      label: const Text('Adicionar'),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                aves.isEmpty
-                    ? 'Nenhuma ave pesada ainda.'
-                    : '${NumberUtils.formatInt(aves.length)} ${aves.length == 1 ? 'ave pesada' : 'aves pesadas'} · média ${NumberUtils.formatDecimal(media, 0)} g',
-                key: const Key('pesagem_ave_resumo'),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // ── Build ───────────────────────────────────────────────────────────
+  // ── Construção ───────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(pesagensProvider(widget.loteId));
-    final theme = Theme.of(context);
+    final somenteLeitura = ModoLeitura.of(context);
+    final lote = loteParaContexto(ref, widget.loteId);
+    final ctx = ContextoPadrao.de(lote, _data);
+    final resumo = _modo == ModoPesagem.porLote
+        ? ResumoPesagem.grupos(_gruposValores, padraoG: ctx.padraoG)
+        : ResumoPesagem.aveAAve(_aves, padraoG: ctx.padraoG);
+    final semCurva = lote != null && ctx.curva == null;
 
-    return Form(
-      key: _formKey,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          // Auto-save indicator
-          if (_isSaved || _isDraft)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Row(
-                children: [
-                  if (_isDraft) ...[
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: AppColors.warning.withAlpha(30),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Text(
-                        'Rascunho',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: AppColors.warning,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
+    Widget painel({required bool compacto}) => PesagemPainel(
+          resumo: _modo == ModoPesagem.balanca ? ResumoPesagem.vazio : resumo,
+          pesosAves: _modo == ModoPesagem.aveAAve ? _aves : const [],
+          aveAAve: _modo != ModoPesagem.porLote,
+          compacto: compacto,
+          semCurva: semCurva,
+        );
+
+    final cabecalho = LoteContextoHeader(loteId: widget.loteId, data: _data);
+
+    final entrada = <Widget>[
+      if (somenteLeitura) ...[
+        const _AvisoSomenteLeitura(),
+        const SizedBox(height: GranjexEspaco.md),
+      ],
+      DatePickerField(
+        key: const Key('pesagem_data'),
+        label: 'Data da pesagem',
+        value: _data,
+        required: true,
+        disabled: somenteLeitura,
+        maximumDate: DateTime.now(),
+        onChange: (date) {
+          setState(() => _data = date);
+          _scheduleSave();
+        },
+      ),
+      const SizedBox(height: GranjexEspaco.lg),
+      _SeletorModo(
+        modo: _modo,
+        habilitado: !somenteLeitura,
+        onChanged: _trocarModo,
+      ),
+    ];
+
+    return LayoutBuilder(builder: (context, c) {
+      final largo = c.maxWidth >= kLarguraDuasColunas;
+      final conteudoModo = _conteudoModo(
+        largo: largo,
+        somenteLeitura: somenteLeitura,
+        painelCompacto: painel(compacto: true),
+        lote: lote,
+      );
+      final rodape = _Rodape(
+        salvando: state.isSaving,
+        habilitado: !somenteLeitura,
+        rotulo: _rotuloSalvar(resumo),
+        erro: _erroSalvar,
+        rascunho: _isDraft,
+        salvoNoAparelho: _isSaved,
+        onSalvar: _submit,
+      );
+
+      if (!largo) {
+        return Column(
+          children: [
+            Expanded(
+              child: Form(
+                key: _formKey,
+                child: ListView(
+                  padding: const EdgeInsets.all(GranjexEspaco.lg),
+                  children: [
+                    cabecalho,
+                    const SizedBox(height: GranjexEspaco.lg),
+                    ...entrada,
+                    const SizedBox(height: GranjexEspaco.lg),
+                    ...conteudoModo,
                   ],
-                  const Spacer(),
-                  if (_isSaved)
-                    const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.cloud_done_outlined, size: 18, color: AppColors.success),
-                        SizedBox(width: 4),
-                        Text(
-                          'Salvo',
-                          style: TextStyle(fontSize: 12, color: AppColors.success),
+                ),
+              ),
+            ),
+            rodape,
+          ],
+        );
+      }
+
+      return Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1200),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(GranjexEspaco.xl, GranjexEspaco.xl,
+                GranjexEspaco.xl, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                cabecalho,
+                const SizedBox(height: GranjexEspaco.lg),
+                Expanded(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Form(
+                          key: _formKey,
+                          child: ListView(
+                            padding: const EdgeInsets.only(bottom: GranjexEspaco.xl),
+                            children: [...entrada, const SizedBox(height: GranjexEspaco.lg), ...conteudoModo],
+                          ),
                         ),
-                      ],
-                    ),
-                ],
-              ),
-            ),
-
-          // Data
-          DatePickerField(
-            key: const Key('pesagem_data'),
-            label: 'Data',
-            value: _data,
-            required: true,
-            maximumDate: DateTime.now(),
-            onChange: (date) {
-              setState(() => _data = date);
-              _scheduleSave();
-            },
-          ),
-          const SizedBox(height: 16),
-
-          // Status do rascunho
-          if (_isDraft)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: AppColors.warning.withAlpha(25),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppColors.warning.withAlpha(80)),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.edit_note, color: AppColors.warning, size: 20),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Pesagem em andamento - ${_amostras.length} amostra${_amostras.length != 1 ? 's' : ''}',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: AppColors.warning,
-                        fontWeight: FontWeight.w600,
                       ),
-                    ),
+                      const SizedBox(width: GranjexEspaco.xl),
+                      SizedBox(
+                        width: 420,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Flexible(
+                              child: SingleChildScrollView(
+                                child: painel(compacto: false),
+                              ),
+                            ),
+                            const SizedBox(height: GranjexEspaco.md),
+                            rodape,
+                            const SizedBox(height: GranjexEspaco.xl),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          if (_isDraft) const SizedBox(height: 16),
+          ),
+        ),
+      );
+    });
+  }
 
-          // Entrada rapida ave a ave
-          _buildEntradaRapida(theme),
-          const SizedBox(height: 16),
+  String _rotuloSalvar(ResumoPesagem r) {
+    if (_modo == ModoPesagem.balanca || !r.temDados) return 'Salvar pesagem';
+    final n = NumberUtils.formatInt(r.aves);
+    return 'Salvar pesagem · $n ${r.aves == 1 ? 'ave' : 'aves'}';
+  }
 
-          // Amostras
-          for (int index = 0; index < _amostras.length; index++)
-            if (_amostras[index].rapida)
-              AveRapidaTile(
-                key: ValueKey('ave_${_amostras[index].hashCode}'),
-                posicao: _aves.indexOf(_amostras[index]) + 1,
-                pesoG: NumberUtils.parseDecimal(_amostras[index].pesoController.text) ?? 0,
-                onRemove: () => _removeAmostra(index),
-              )
-            else
-              _AmostraWidget(
-              key: ValueKey('amostra_${_amostras[index].hashCode}'),
-              index: index,
-              amostra: _amostras[index],
-              canRemove: _amostras.length > 1,
-              onRemove: () => _removeAmostra(index),
+  List<Widget> _conteudoModo({
+    required bool largo,
+    required bool somenteLeitura,
+    required Widget painelCompacto,
+    required Lote? lote,
+  }) {
+    switch (_modo) {
+      case ModoPesagem.aveAAve:
+        return [
+          _entradaAveAAve(somenteLeitura),
+          if (!largo) ...[
+            const SizedBox(height: GranjexEspaco.md),
+            painelCompacto,
+          ],
+          const SizedBox(height: GranjexEspaco.lg),
+          _listaAves(somenteLeitura),
+        ];
+      case ModoPesagem.porLote:
+        return [
+          if (!largo) ...[
+            painelCompacto,
+            const SizedBox(height: GranjexEspaco.lg),
+          ],
+          for (var i = 0; i < _grupos.length; i++)
+            _GrupoWidget(
+              key: ObjectKey(_grupos[i]),
+              index: i,
+              grupo: _grupos[i],
+              canRemove: _grupos.length > 1,
+              habilitado: !somenteLeitura,
+              onRemove: () => _removerGrupo(i),
               onChanged: () {
-                setState(() {});
+                setState(() => _erroSalvar = null);
                 _scheduleSave();
               },
             ),
-
-          const SizedBox(height: 8),
-
-          // Adicionar amostra
-          OutlinedButton.icon(
-            key: const Key('pesagem_adicionar_amostra'),
-            style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
-            onPressed: _addAmostra,
-            icon: const Icon(Icons.add),
-            label: const Text('Adicionar Amostra'),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              key: const Key('pesagem_adicionar_grupo'),
+              style: OutlinedButton.styleFrom(minimumSize: const Size(48, 56)),
+              onPressed: somenteLeitura ? null : _addGrupo,
+              icon: const Icon(Icons.add),
+              label: const Text('Adicionar grupo'),
+            ),
           ),
-          const SizedBox(height: 24),
+        ];
+      case ModoPesagem.balanca:
+        return [
+          _SecaoBalanca(
+            loteId: widget.loteId,
+            galpaoId: lote?.galpaoId,
+            dia: _data,
+            habilitado: !somenteLeitura,
+            onUsar: _usarLeiturasBalanca,
+            onPesarAveAAve: () => _trocarModo(ModoPesagem.aveAAve),
+          ),
+        ];
+    }
+  }
 
-          // Peso medio total
-          Card(
-            color: theme.colorScheme.primaryContainer.withAlpha(40),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Peso Medio Total',
-                    style: theme.textTheme.titleSmall,
+  Widget _entradaAveAAve(bool somenteLeitura) {
+    final theme = Theme.of(context);
+    final estiloPeso = theme.textTheme.displayMedium?.copyWith(
+      fontSize: 44,
+      color: theme.colorScheme.onSurface,
+      height: 1.1,
+    );
+    return Container(
+      key: const Key('pesagem_entrada_rapida'),
+      padding: const EdgeInsets.all(GranjexEspaco.lg),
+      decoration: BoxDecoration(
+        color: GranjexCores.verdeBroto,
+        borderRadius: BorderRadius.circular(GranjexEspaco.raioGrande),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: TextField(
+                  key: const Key('pesagem_ave_peso'),
+                  controller: _aveController,
+                  focusNode: _aveFocus,
+                  enabled: !somenteLeitura,
+                  keyboardType: NumericInput.decimalKeyboard,
+                  inputFormatters: NumericInput.decimal(decimalDigits: 1),
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => _addAveRapida(),
+                  style: estiloPeso,
+                  decoration: InputDecoration(
+                    labelText: 'Peso da ave (g)',
+                    floatingLabelBehavior: FloatingLabelBehavior.always,
+                    hintText: '2350',
+                    hintStyle: estiloPeso?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.45)),
+                    suffixText: 'g',
+                    suffixStyle: theme.textTheme.headlineSmall
+                        ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                    filled: true,
+                    fillColor: theme.colorScheme.surface,
+                    contentPadding: const EdgeInsets.fromLTRB(16, 18, 12, 12),
                   ),
-                  Text(
-                    '${NumberUtils.formatDecimal(_pesoMedioTotal, 0)} g',
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: theme.colorScheme.primary,
+                ),
+              ),
+              const SizedBox(width: GranjexEspaco.sm),
+              Semantics(
+                button: true,
+                label: 'Adicionar ave',
+                excludeSemantics: true,
+                child: SizedBox(
+                  height: 80,
+                  width: 112,
+                  child: FilledButton(
+                    key: const Key('pesagem_ave_adicionar'),
+                    onPressed: somenteLeitura ? null : _addAveRapida,
+                    // O tema dos botões tem largura infinita: dentro de um Row
+                    // precisa de largura própria.
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(96, 64),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                    child: const Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.add, size: 28),
+                        FittedBox(fit: BoxFit.scaleDown, child: Text('Adicionar')),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (_aveErro != null) ...[
+            const SizedBox(height: GranjexEspaco.sm),
+            Semantics(
+              liveRegion: true,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(GranjexEstado.critico.icone, size: 20, color: GranjexCores.erro),
+                  const SizedBox(width: GranjexEspaco.xs),
+                  Expanded(
+                    child: Text(
+                      _aveErro!,
+                      key: const Key('pesagem_ave_erro'),
+                      style: theme.textTheme.bodyMedium?.copyWith(color: GranjexCores.erro),
                     ),
                   ),
                 ],
               ),
             ),
-          ),
-          const SizedBox(height: 24),
+          ] else ...[
+            const SizedBox(height: GranjexEspaco.xs),
+            Text('Peso em gramas. Toque em Adicionar ou use o Enter.',
+                style: theme.textTheme.bodySmall),
+          ],
+        ],
+      ),
+    );
+  }
 
-          // Botao finalizar - grande para uso no campo
-          SizedBox(
-            width: double.infinity,
-            height: 52,
-            child: FilledButton.icon(
-              key: const Key('pesagem_salvar'),
-              onPressed: state.isSaving ? null : _submit,
-              icon: state.isSaving
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: AppColors.white,
-                      ),
-                    )
-                  : const Icon(Icons.save),
-              label: Text(
-                state.isSaving
-                    ? 'Enviando...'
-                    : 'Finalizar e Enviar Pesagem',
-                style: const TextStyle(fontSize: 16),
+  Widget _listaAves(bool somenteLeitura) {
+    final theme = Theme.of(context);
+    final n = _aves.length;
+    final media = n == 0 ? 0.0 : _aves.reduce((a, b) => a + b) / n;
+    final resumo = n == 0
+        ? 'Nenhuma ave pesada'
+        : '${NumberUtils.formatInt(n)} ${n == 1 ? 'ave pesada' : 'aves pesadas'} · média ${NumberUtils.formatDecimal(media, 0)} g';
+    FaixaAve faixa(double p) {
+      if (n < 2) return FaixaAve.dentro;
+      if (p < media * 0.9) return FaixaAve.abaixo;
+      if (p > media * 1.1) return FaixaAve.acima;
+      return FaixaAve.dentro;
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                liveRegion: true,
+                child: Text(resumo,
+                    key: const Key('pesagem_ave_resumo'),
+                    style: theme.textTheme.titleMedium),
               ),
+            ),
+            if (n > 0)
+              TextButton.icon(
+                key: const Key('pesagem_ave_desfazer'),
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: somenteLeitura ? null : _desfazerUltima,
+                icon: const Icon(Icons.undo),
+                label: const Text('Desfazer última'),
+              ),
+          ],
+        ),
+        if (n > 0) ...[
+          const SizedBox(height: GranjexEspaco.sm),
+          Wrap(
+            spacing: GranjexEspaco.sm,
+            runSpacing: GranjexEspaco.sm,
+            children: [
+              // Mais recente primeiro: a ave que acabou de entrar fica à vista.
+              for (var i = n - 1; i >= 0; i--)
+                AveRapidaTile(
+                  key: ValueKey('ave_$i'),
+                  posicao: i + 1,
+                  pesoG: _aves[i],
+                  faixa: faixa(_aves[i]),
+                  habilitado: !somenteLeitura,
+                  onEdit: () => _editarAve(i),
+                  onRemove: () => _removerAve(i),
+                ),
+            ],
+          ),
+          if (n >= 2) ...[
+            const SizedBox(height: GranjexEspaco.sm),
+            Text('Setas: aves fora da faixa de uniformidade (±10% da média). Toque no peso para corrigir.',
+                style: theme.textTheme.bodySmall),
+          ],
+        ],
+      ],
+    );
+  }
+}
+
+// ── Correção de uma ave ─────────────────────────────────────────────────
+
+class _EditarAveDialog extends StatefulWidget {
+  const _EditarAveDialog({
+    required this.posicao,
+    required this.pesoG,
+    required this.validar,
+  });
+
+  final int posicao;
+  final double pesoG;
+  final String? Function(double?) validar;
+
+  @override
+  State<_EditarAveDialog> createState() => _EditarAveDialogState();
+}
+
+class _EditarAveDialogState extends State<_EditarAveDialog> {
+  late final _controller = TextEditingController(
+      text: NumberUtils.formatInput(widget.pesoG, maxDecimals: 1));
+  String? _erro;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _confirmar() {
+    final p = NumberUtils.parseDecimal(_controller.text);
+    final e = widget.validar(p);
+    if (e != null) {
+      setState(() => _erro = e);
+      return;
+    }
+    Navigator.pop(context, p);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('Corrigir ave ${widget.posicao}'),
+      content: TextField(
+        key: const Key('pesagem_ave_editar_campo'),
+        controller: _controller,
+        autofocus: true,
+        keyboardType: NumericInput.decimalKeyboard,
+        inputFormatters: NumericInput.decimal(decimalDigits: 1),
+        textInputAction: TextInputAction.done,
+        onSubmitted: (_) => _confirmar(),
+        style: Theme.of(context).textTheme.headlineMedium,
+        decoration: InputDecoration(
+          labelText: 'Peso da ave (g)',
+          suffixText: 'g',
+          errorText: _erro,
+          errorMaxLines: 3,
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          key: const Key('pesagem_ave_editar_salvar'),
+          style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+          onPressed: _confirmar,
+          child: const Text('Salvar'),
+        ),
+      ],
+    );
+  }
+}
+
+// ── Seletor de modo ─────────────────────────────────────────────────────
+
+class _SeletorModo extends StatelessWidget {
+  const _SeletorModo({
+    required this.modo,
+    required this.habilitado,
+    required this.onChanged,
+  });
+
+  final ModoPesagem modo;
+  final bool habilitado;
+  final ValueChanged<ModoPesagem> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Como vai pesar?', style: theme.textTheme.titleMedium),
+        const SizedBox(height: GranjexEspaco.sm),
+        SegmentedButton<ModoPesagem>(
+          key: const Key('pesagem_modo'),
+          showSelectedIcon: false,
+          style: SegmentedButton.styleFrom(
+            minimumSize: const Size(48, 56),
+            textStyle: theme.textTheme.labelLarge,
+          ),
+          segments: [
+            for (final m in ModoPesagem.values)
+              ButtonSegment(
+                value: m,
+                icon: Icon(m.icone),
+                label: Text(m.rotulo, key: Key('pesagem_modo_${m.name}')),
+                tooltip: m == ModoPesagem.balanca ? 'Balança automática' : null,
+              ),
+          ],
+          selected: {modo},
+          onSelectionChanged:
+              habilitado ? (s) => onChanged(s.first) : null,
+        ),
+        const SizedBox(height: GranjexEspaco.xs),
+        Text(modo.ajuda,
+            key: const Key('pesagem_modo_ajuda'),
+            style: theme.textTheme.bodySmall),
+      ],
+    );
+  }
+}
+
+// ── Rodapé (salvar) ─────────────────────────────────────────────────────
+
+class _Rodape extends StatelessWidget {
+  const _Rodape({
+    required this.salvando,
+    required this.habilitado,
+    required this.rotulo,
+    required this.erro,
+    required this.rascunho,
+    required this.salvoNoAparelho,
+    required this.onSalvar,
+  });
+
+  final bool salvando;
+  final bool habilitado;
+  final String rotulo;
+  final String? erro;
+  final bool rascunho;
+  final bool salvoNoAparelho;
+  final VoidCallback onSalvar;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final status = salvoNoAparelho
+        ? 'Rascunho salvo no aparelho'
+        : (rascunho ? 'Pesagem de hoje retomada' : null);
+    return Material(
+      color: theme.colorScheme.surface,
+      elevation: 3,
+      shadowColor: GranjexCores.tinta.withValues(alpha: 0.2),
+      borderRadius: BorderRadius.circular(GranjexEspaco.raioGrande),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(GranjexEspaco.lg, GranjexEspaco.sm,
+              GranjexEspaco.lg, GranjexEspaco.md),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (erro != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: GranjexEspaco.sm),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Row(
+                      children: [
+                        Icon(GranjexEstado.atencao.icone,
+                            size: 20, color: GranjexEstado.atencao.cor),
+                        const SizedBox(width: GranjexEspaco.xs),
+                        Expanded(
+                          child: Text(erro!,
+                              key: const Key('pesagem_salvar_erro'),
+                              style: theme.textTheme.bodyMedium
+                                  ?.copyWith(color: GranjexEstado.atencao.cor)),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              else if (status != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: GranjexEspaco.xs),
+                  child: Row(
+                    children: [
+                      Icon(
+                          salvoNoAparelho
+                              ? Icons.save_outlined
+                              : Icons.history,
+                          size: 18,
+                          color: theme.colorScheme.onSurfaceVariant),
+                      const SizedBox(width: GranjexEspaco.xs),
+                      Expanded(child: Text(status,
+                          key: const Key('pesagem_rascunho_status'),
+                          style: theme.textTheme.bodySmall)),
+                    ],
+                  ),
+                ),
+              SizedBox(
+                height: 64,
+                child: FilledButton.icon(
+                  key: const Key('pesagem_salvar'),
+                  onPressed: (!habilitado || salvando) ? null : onSalvar,
+                  style: FilledButton.styleFrom(minimumSize: const Size(48, 64)),
+                  icon: salvando
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: GranjexCores.branco),
+                        )
+                      : const Icon(Icons.check),
+                  label: Text(
+                    !habilitado
+                        ? 'Somente leitura'
+                        : (salvando ? 'Salvando…' : rotulo),
+                    style: theme.textTheme.titleMedium
+                        ?.copyWith(color: null, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AvisoSomenteLeitura extends StatelessWidget {
+  const _AvisoSomenteLeitura();
+
+  @override
+  Widget build(BuildContext context) {
+    const e = GranjexEstado.info;
+    return Container(
+      key: const Key('pesagem_somente_leitura'),
+      padding: const EdgeInsets.all(GranjexEspaco.md),
+      decoration: BoxDecoration(
+        color: e.fundo,
+        borderRadius: BorderRadius.circular(GranjexEspaco.raioMedio),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.lock_outline, color: GranjexCores.info),
+          const SizedBox(width: GranjexEspaco.sm),
+          Expanded(
+            child: Text(
+              'Somente leitura: seu acesso não permite registrar pesagens.',
+              style: Theme.of(context).textTheme.bodyMedium,
             ),
           ),
         ],
@@ -665,22 +1163,15 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
   }
 }
 
-class _AmostraData {
-  _AmostraData({this.rapida = false});
+// ── Por lote ────────────────────────────────────────────────────────────
 
-  /// Ave pesada pela entrada rápida (quantidade 1, só o peso na lista).
-  final bool rapida;
-  final TextEditingController quantidadeController =
-      TextEditingController();
-  final TextEditingController pesoController = TextEditingController();
+class _GrupoData {
+  final quantidadeController = TextEditingController();
+  final pesoController = TextEditingController();
 
-  double get pesoMedio {
-    final qtd =
-        NumberUtils.parseInt(quantidadeController.text) ?? 0;
-    final peso = NumberUtils.parseDecimal(pesoController.text) ?? 0;
-    if (qtd == 0) return 0;
-    return peso / qtd;
-  }
+  int get quantidade => NumberUtils.parseInt(quantidadeController.text) ?? 0;
+  double get pesoG => NumberUtils.parseGrouped(pesoController.text) ?? 0;
+  double get mediaG => quantidade > 0 ? pesoG / quantidade : 0;
 
   void dispose() {
     quantidadeController.dispose();
@@ -688,106 +1179,349 @@ class _AmostraData {
   }
 }
 
-class _AmostraWidget extends StatelessWidget {
-  const _AmostraWidget({
+class _GrupoWidget extends StatelessWidget {
+  const _GrupoWidget({
     super.key,
     required this.index,
-    required this.amostra,
+    required this.grupo,
     required this.canRemove,
+    required this.habilitado,
     required this.onRemove,
     required this.onChanged,
   });
 
   final int index;
-  final _AmostraData amostra;
+  final _GrupoData grupo;
   final bool canRemove;
+  final bool habilitado;
   final VoidCallback onRemove;
   final VoidCallback onChanged;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Header com botao de remover
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Amostra ${index + 1}',
-                  style: theme.textTheme.titleSmall,
-                ),
-                if (canRemove)
-                  SizedBox(
-                    height: 48,
-                    child: TextButton.icon(
-                      onPressed: onRemove,
-                      icon: const Icon(Icons.delete_outline, size: 18),
-                      label: const Text('Remover'),
-                      style: TextButton.styleFrom(
-                        foregroundColor: AppColors.danger,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        visualDensity: VisualDensity.compact,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 8),
-
-            // Campos
-            Row(
+    final media = grupo.mediaG;
+    return Container(
+      margin: const EdgeInsets.only(bottom: GranjexEspaco.md),
+      padding: const EdgeInsets.fromLTRB(
+          GranjexEspaco.lg, GranjexEspaco.sm, GranjexEspaco.sm, GranjexEspaco.md),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(GranjexEspaco.raioMedio),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text('Grupo ${index + 1}',
+                    style: theme.textTheme.titleMedium),
+              ),
+              if (media > 0)
+                Text('Média ${NumberUtils.formatInt(media)} g',
+                    key: Key('pesagem_grupo_${index}_media'),
+                    style: theme.textTheme.titleSmall
+                        ?.copyWith(color: theme.colorScheme.primary)),
+              if (canRemove)
+                IconButton(
+                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                  tooltip: 'Remover grupo ${index + 1}',
+                  onPressed: habilitado ? onRemove : null,
+                  icon: const Icon(Icons.delete_outline),
+                  color: GranjexCores.erro,
+                )
+              else
+                const SizedBox(height: 48),
+            ],
+          ),
+          const SizedBox(height: GranjexEspaco.xs),
+          Padding(
+            padding: const EdgeInsets.only(right: GranjexEspaco.sm),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
+                  flex: 2,
                   child: FormFieldWidget(
-                    key: Key('pesagem_amostra_${index}_quantidade'),
-                    label: 'Quantidade',
-                    placeholder: 'Aves',
+                    key: Key('pesagem_grupo_${index}_quantidade'),
+                    label: 'Aves no grupo',
+                    placeholder: 'Ex.: 10',
                     keyboardType: NumericInput.integerKeyboard,
                     inputFormatters: NumericInput.integer(),
-                    controller: amostra.quantidadeController,
+                    controller: grupo.quantidadeController,
+                    disabled: !habilitado,
                     required: true,
                     onChanged: (_) => onChanged(),
-                    validator: Validators.integer(),
+                    validator: Validators.integer(max: 1000, unit: 'aves'),
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: GranjexEspaco.md),
                 Expanded(
+                  flex: 3,
                   child: FormFieldWidget(
-                    key: Key('pesagem_amostra_${index}_peso'),
-                    label: 'Peso Total',
-                    placeholder: 'Gramas',
+                    key: Key('pesagem_grupo_${index}_peso'),
+                    label: 'Peso total do grupo',
+                    placeholder: 'Ex.: 23.500',
                     keyboardType: NumericInput.decimalKeyboard,
-                    inputFormatters: NumericInput.decimal(decimalDigits: 1),
+                    inputFormatters: NumericInput.grouped(decimalDigits: 1),
                     suffix: 'g',
-                    controller: amostra.pesoController,
+                    controller: grupo.pesoController,
+                    disabled: !habilitado,
                     required: true,
                     onChanged: (_) => onChanged(),
-                    validator: Validators.decimal(unit: 'g'),
+                    validator: (v) {
+                      final base = Validators.decimal(grouped: true, unit: 'g')(v);
+                      if (base != null) return base;
+                      final m = grupo.mediaG;
+                      if (grupo.quantidade > 0 && (m < _pesoMinimoG || m > _pesoMaximoG)) {
+                        return 'Dá ${NumberUtils.formatInt(m)} g por ave: confira se o peso está em gramas';
+                      }
+                      return null;
+                    },
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 4),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
-            // Peso medio da amostra
-            Align(
-              alignment: Alignment.centerRight,
-              child: Text(
-                'Médio: ${NumberUtils.formatDecimal(amostra.pesoMedio, 0)} g',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.primary,
-                ),
-              ),
+// ── Balança automática ──────────────────────────────────────────────────
+
+class _SecaoBalanca extends ConsumerWidget {
+  const _SecaoBalanca({
+    required this.loteId,
+    required this.galpaoId,
+    required this.dia,
+    required this.habilitado,
+    required this.onUsar,
+    required this.onPesarAveAAve,
+  });
+
+  final String loteId;
+  final String? galpaoId;
+  final DateTime dia;
+  final bool habilitado;
+  final ValueChanged<List<double>> onUsar;
+  final VoidCallback onPesarAveAAve;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final g = galpaoId;
+    if (g == null || g.isEmpty) {
+      return const _CaixaInfo(
+        icone: Icons.hourglass_empty,
+        titulo: 'Carregando o galpão do lote…',
+      );
+    }
+    final p = (galpaoId: g, dia: DateTime(dia.year, dia.month, dia.day));
+    final consulta = ref.watch(leiturasBalancaProvider(p));
+    final dataTxt =
+        '${dia.day.toString().padLeft(2, '0')}/${dia.month.toString().padLeft(2, '0')}';
+
+    return consulta.when(
+      loading: () => const _CaixaInfo(
+        icone: Icons.sensors,
+        titulo: 'Buscando leituras da balança…',
+        carregando: true,
+      ),
+      error: (_, _) => _CaixaInfo(
+        icone: Icons.error_outline,
+        titulo: 'Não foi possível carregar as leituras da balança.',
+        acao: _botaoTentar(ref, p),
+      ),
+      data: (r) => switch (r) {
+        BalancaSemConexao() => _CaixaInfo(
+            icone: Icons.cloud_off,
+            titulo: 'Sem conexão',
+            texto:
+                'As leituras da balança chegam pelo servidor. Tente de novo quando houver sinal, ou pese ave a ave (funciona sem internet).',
+            acao: _botaoTentar(ref, p),
+          ),
+        BalancaErro(:final mensagem) => _CaixaInfo(
+            icone: Icons.error_outline,
+            titulo: mensagem,
+            acao: _botaoTentar(ref, p),
+          ),
+        BalancaOk(:final leituras) => !leituras.temBalanca
+            ? _semBalanca(context, ref)
+            : leituras.pesosG.isEmpty
+                ? _CaixaInfo(
+                    icone: Icons.scale_outlined,
+                    titulo: 'A balança não enviou pesagens em $dataTxt',
+                    texto: _textoStatus(leituras),
+                    acao: _botaoTentar(ref, p),
+                  )
+                : _comLeituras(theme, leituras, dataTxt),
+      },
+    );
+  }
+
+  Widget _botaoTentar(WidgetRef ref, BalancaDia p) => OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+        onPressed: () => ref.invalidate(leiturasBalancaProvider(p)),
+        icon: const Icon(Icons.refresh),
+        label: const Text('Tentar de novo'),
+      );
+
+  String _textoStatus(LeiturasBalanca l) {
+    final st = switch (l.status) {
+      'online' => 'conectada',
+      'offline' => 'sem comunicação',
+      _ => 'com estado desconhecido',
+    };
+    final u = l.ultimaLeituraEm;
+    final ult = u == null
+        ? ''
+        : ' Última leitura em ${u.day.toString().padLeft(2, '0')}/${u.month.toString().padLeft(2, '0')} às ${u.hour.toString().padLeft(2, '0')}:${u.minute.toString().padLeft(2, '0')}.';
+    return 'Balança $st.$ult Confira se ela está ligada e com aves passando.';
+  }
+
+  Widget _semBalanca(BuildContext context, WidgetRef ref) {
+    final papel = ref.watch(papelNoLoteProvider(loteId)).valueOrNull;
+    final podeCadastrar = papel != null &&
+        papel != kPapelSemAcesso &&
+        papelPodeEscrever(papel, NivelEscrita.escrita);
+    return _CaixaInfo(
+      key: const Key('pesagem_balanca_vazio'),
+      icone: Icons.scale_outlined,
+      titulo: 'Nenhuma balança automática neste galpão',
+      texto:
+          'Para pesar sem digitar, ligue a balança de piso (sensor de peso) ao gateway da granja e cadastre-a em Sensores IoT. '
+          'Cada ave que sobe na balança vira uma leitura. Enquanto isso, pese ave a ave.',
+      acao: Wrap(
+        spacing: GranjexEspaco.sm,
+        runSpacing: GranjexEspaco.sm,
+        children: [
+          FilledButton.icon(
+            key: const Key('pesagem_balanca_ave_a_ave'),
+            style: FilledButton.styleFrom(minimumSize: const Size(48, 52)),
+            onPressed: habilitado ? onPesarAveAAve : null,
+            icon: const Icon(Icons.scale_outlined),
+            label: const Text('Pesar ave a ave'),
+          ),
+          if (podeCadastrar)
+            OutlinedButton.icon(
+              key: const Key('pesagem_balanca_cadastrar'),
+              style: OutlinedButton.styleFrom(minimumSize: const Size(48, 52)),
+              onPressed: () => context.pushNamed(RouteNames.iotConfig),
+              icon: const Icon(Icons.settings_input_antenna),
+              label: const Text('Abrir Sensores IoT'),
             ),
+        ],
+      ),
+    );
+  }
+
+  Widget _comLeituras(ThemeData theme, LeiturasBalanca l, String dataTxt) {
+    String hora(DateTime d) =>
+        '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+    final n = l.pesosG.length;
+    final resumo = ResumoPesagem.aveAAve(l.pesosG);
+    return Container(
+      key: const Key('pesagem_balanca_leituras'),
+      padding: const EdgeInsets.all(GranjexEspaco.lg),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(GranjexEspaco.raioGrande),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            '${NumberUtils.formatInt(n)} ${n == 1 ? 'leitura' : 'leituras'} da balança em $dataTxt',
+            style: theme.textTheme.titleLarge,
+          ),
+          if (l.horarios.isNotEmpty)
+            Text('Das ${hora(l.horarios.first)} às ${hora(l.horarios.last)} · média ${gramas(resumo.mediaG)}',
+                style: theme.textTheme.bodyMedium),
+          if (l.truncado)
+            Text('Mostrando só as primeiras leituras do dia.',
+                style: theme.textTheme.bodySmall),
+          const SizedBox(height: GranjexEspaco.md),
+          if (n >= 2)
+            PesagemHistograma(
+              pesosG: l.pesosG,
+              mediaG: resumo.mediaG,
+              altura: 110,
+            ),
+          const SizedBox(height: GranjexEspaco.md),
+          SizedBox(
+            height: 64,
+            child: FilledButton.icon(
+              key: const Key('pesagem_balanca_usar'),
+              style: FilledButton.styleFrom(minimumSize: const Size(48, 64)),
+              onPressed: habilitado ? () => onUsar(l.pesosG) : null,
+              icon: const Icon(Icons.playlist_add_check),
+              label: const Text('Usar estas leituras'),
+            ),
+          ),
+          const SizedBox(height: GranjexEspaco.xs),
+          Text('Cada leitura entra como uma ave na pesagem ave a ave. Você confere antes de salvar.',
+              style: theme.textTheme.bodySmall),
+        ],
+      ),
+    );
+  }
+}
+
+class _CaixaInfo extends StatelessWidget {
+  const _CaixaInfo({
+    super.key,
+    required this.icone,
+    required this.titulo,
+    this.texto,
+    this.acao,
+    this.carregando = false,
+  });
+
+  final IconData icone;
+  final String titulo;
+  final String? texto;
+  final Widget? acao;
+  final bool carregando;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(GranjexEspaco.lg),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(GranjexEspaco.raioGrande),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icone, color: theme.colorScheme.primary, size: 28),
+              const SizedBox(width: GranjexEspaco.md),
+              Expanded(child: Text(titulo, style: theme.textTheme.titleMedium)),
+            ],
+          ),
+          if (carregando) ...[
+            const SizedBox(height: GranjexEspaco.md),
+            const LinearProgressIndicator(),
           ],
-        ),
+          if (texto != null) ...[
+            const SizedBox(height: GranjexEspaco.sm),
+            Text(texto!, style: theme.textTheme.bodyMedium),
+          ],
+          if (acao != null) ...[
+            const SizedBox(height: GranjexEspaco.md),
+            acao!,
+          ],
+        ],
       ),
     );
   }

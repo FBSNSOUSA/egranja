@@ -316,14 +316,13 @@ class _PainelMarca extends StatelessWidget {
         children: [
           // Símbolo grande, tom sobre tom, como no destaque da loja.
           const Positioned(
-            right: -60,
-            bottom: -40,
+            right: 32,
+            bottom: 40,
             child: Opacity(
-              opacity: 0.10,
+              opacity: 0.07,
               child: GranjexLogo(
-                tipo: GranjexLogoTipo.simbolo,
-                negativo: true,
-                altura: 380,
+                tipo: GranjexLogoTipo.simboloMonoBranco,
+                altura: 300,
               ),
             ),
           ),

@@ -30,6 +30,7 @@ class GranjexLogo extends StatelessWidget {
       GranjexLogoTipo.simboloPequeno => negativo
           ? GranjexMarca.simboloPequenoNegativo
           : GranjexMarca.simboloPequeno,
+      GranjexLogoTipo.simboloMonoBranco => GranjexMarca.simboloMonoBranco,
       GranjexLogoTipo.horizontal =>
         negativo ? GranjexMarca.horizontalNegativo : GranjexMarca.horizontal,
       GranjexLogoTipo.empilhado =>
@@ -51,7 +52,7 @@ class GranjexLogo extends StatelessWidget {
   }
 }
 
-enum GranjexLogoTipo { simbolo, simboloPequeno, horizontal, empilhado }
+enum GranjexLogoTipo { simbolo, simboloPequeno, simboloMonoBranco, horizontal, empilhado }
 
 /// Slogan e frase de apoio, na tipografia da marca.
 class GranjexSlogan extends StatelessWidget {

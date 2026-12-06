@@ -46,6 +46,8 @@ abstract final class GranjexMarca {
   static const simboloPequeno = 'assets/brand/granjex-simbolo-pequeno.svg';
   static const simboloPequenoNegativo =
       'assets/brand/granjex-simbolo-pequeno-negativo.svg';
+  static const simboloMonoBranco =
+      'assets/brand/granjex-simbolo-mono-branco.svg';
   static const horizontal = 'assets/brand/granjex-horizontal.svg';
   static const horizontalNegativo =
       'assets/brand/granjex-horizontal-negativo.svg';

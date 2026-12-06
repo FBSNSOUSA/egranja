@@ -40,9 +40,9 @@
       pointer-events: none;
       transition: opacity .25s ease;
     }
-    .abertura img { width: 96px; height: auto; }
-    .abertura .nome { font-size: 30px; font-weight: 700; letter-spacing: .06em; }
-    .abertura .slogan { font-size: 16px; opacity: .92; }
+    .abertura img { width: 170px; height: auto; }
+    .abertura .slogan { font-size: 17px; line-height: 1.5; text-align: center; padding: 0 24px; }
+    .abertura .slogan strong { font-size: 19px; }
     .abertura .barra { width: 120px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.2); overflow: hidden; }
     .abertura .barra::after {
       content: ''; display: block; width: 40%; height: 100%; background: #F2A51A; border-radius: 2px;
@@ -54,9 +54,8 @@
 </head>
 <body>
   <div id="loading" class="abertura" role="status" aria-label="Abrindo o Granjex">
-    <img src="icons/simbolo-negativo.svg" alt="">
-    <div class="nome">GRANJEX</div>
-    <div class="slogan">Funciona onde o sinal não chega.</div>
+    <img src="icons/empilhado-negativo.svg" alt="Granjex">
+    <div class="slogan"><strong>Funciona onde o sinal não chega.</strong><br>Sua granja sob controle.</div>
     <div class="barra"></div>
   </div>
   <script>

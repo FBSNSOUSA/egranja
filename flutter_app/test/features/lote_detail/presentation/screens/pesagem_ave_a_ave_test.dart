@@ -7,13 +7,17 @@ import 'package:go_router/go_router.dart';
 
 import 'package:egranja_flutter/core/database/app_database.dart';
 import 'package:egranja_flutter/core/database/local_store.dart';
+import 'package:egranja_flutter/core/di/providers.dart';
 import 'package:egranja_flutter/core/theme/app_theme.dart';
+import 'package:egranja_flutter/core/widgets/escrita_guard.dart';
+import 'package:egranja_flutter/features/lote_detail/presentation/providers/balanca_provider.dart';
 import 'package:egranja_flutter/features/lote_detail/presentation/screens/forms/nova_pesagem_screen.dart';
 
 import '../../../../helpers/offline_test_helpers.dart';
 
-/// Pesagem ave a ave (D24) pela entrada rápida: poucos toques, vírgula
-/// decimal, resumo ao vivo e envio como `pesos_g`.
+/// Nova pesagem (pacote Granjex): um modo por vez, entrada ave a ave grande,
+/// painel ao vivo com o padrão da curva, rascunho, fila de sync e modo
+/// somente leitura.
 void main() {
   late AppDatabase db;
   late LocalStore store;
@@ -24,14 +28,54 @@ void main() {
   });
   tearDown(() => db.close());
 
-  Future<void> pump(WidgetTester tester, {ThemeData? theme}) async {
+  /// Lote Cobb 500 alojado há 35 dias (padrão do dia 35: 2.348 g).
+  Future<void> gravarLote(WidgetTester tester, {String? linhagem = 'Cobb 500'}) async {
+    final hoje = DateTime.now();
+    final aloj = DateTime(hoje.year, hoje.month, hoje.day).subtract(const Duration(days: 35));
+    final iso =
+        '${aloj.year}-${aloj.month.toString().padLeft(2, '0')}-${aloj.day.toString().padLeft(2, '0')}';
+    await tester.runAsync(() async {
+      await store.applyServerRecord('u1', 'galpao', {'id': 'g-1', 'granja_id': 'gr-1', 'nome': 'Galpão 3'});
+      await store.applyServerRecord('u1', 'lote', {
+        'id': 'lote-1',
+        'galpao_id': 'g-1',
+        'data_alojamento': iso,
+        'quantidade': 20000,
+        'tipo': 'Misto',
+        'linhagem': ?linhagem,
+        'status': 'ativo',
+        'created_at': '2026-01-01T00:00:00Z',
+        'updated_at': '2026-01-01T00:00:00Z',
+      });
+    });
+  }
+
+  Future<void> pump(
+    WidgetTester tester, {
+    ThemeData? theme,
+    Size size = const Size(600, 2000),
+    bool somenteLeitura = false,
+    List<Override> extras = const [],
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final router = GoRouter(routes: [
       GoRoute(path: '/', builder: (_, _) => const Scaffold(body: Text('inicio'))),
-      GoRoute(path: '/form', builder: (_, _) => const Scaffold(body: NovaPesagemScreen(loteId: 'lote-1'))),
+      GoRoute(
+        path: '/form',
+        builder: (_, _) => Scaffold(
+          body: ModoLeitura(
+            somenteLeitura: somenteLeitura,
+            child: const NovaPesagemScreen(loteId: 'lote-1'),
+          ),
+        ),
+      ),
     ]);
     await tester.pumpWidget(ProviderScope(
-      overrides: offlineOverrides(store),
-      child: MaterialApp.router(routerConfig: router, theme: theme),
+      // Rascunho (DAO de pesagens) no mesmo banco em memória.
+      overrides: [...offlineOverrides(store), databaseProvider.overrideWithValue(db), ...extras],
+      child: MaterialApp.router(routerConfig: router, theme: theme ?? AppTheme.lightTheme),
     ));
     router.push('/form');
     await tester.pumpAndSettle();
@@ -48,26 +92,36 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('adiciona aves, mostra média pt-BR e remove uma', (tester) async {
+  testWidgets('adiciona aves, mostra média pt-BR, desfaz e remove', (tester) async {
     await pump(tester);
-    expect(find.text('Nenhuma ave pesada ainda.'), findsOneWidget);
+    expect(find.text('Nenhuma ave pesada'), findsOneWidget);
+    expect(find.text('Pese a primeira ave para ver média e uniformidade.'), findsOneWidget);
 
     await adicionar(tester, '2350,5');
     await adicionar(tester, '2400');
     await adicionar(tester, '2300');
 
     expect(find.text('3 aves pesadas · média 2.350 g'), findsOneWidget);
-    expect(find.text('Ave 1: 2.350,5 g'), findsOneWidget);
-    expect(find.text('Ave 2: 2.400 g'), findsOneWidget);
+    expect(find.bySemanticsLabel('Ave 1: 2.350,5 g'), findsOneWidget);
+    expect(find.bySemanticsLabel('Ave 2: 2.400 g'), findsOneWidget);
     expect(tester.widget<TextField>(find.byKey(const Key('pesagem_ave_peso'))).controller!.text, isEmpty,
         reason: 'campo limpo para a próxima ave');
-    // Alvos de toque.
-    expect(tester.getSize(find.byKey(const Key('pesagem_ave_adicionar'))).height, greaterThanOrEqualTo(48));
+    // Alvos de toque: 64 dp no principal, 48 dp nos secundários.
+    expect(tester.getSize(find.byKey(const Key('pesagem_ave_adicionar'))).height, greaterThanOrEqualTo(64));
+    expect(tester.getSize(find.byKey(const Key('pesagem_salvar'))).height, greaterThanOrEqualTo(64));
     expect(tester.getSize(find.byKey(const Key('pesagem_ave_remover_1'))).height, greaterThanOrEqualTo(48));
+    expect(tester.getSize(find.byKey(const Key('pesagem_ave_desfazer'))).height, greaterThanOrEqualTo(48));
+    // Campo grande (fonte de 40+).
+    final campo = tester.widget<TextField>(find.byKey(const Key('pesagem_ave_peso')));
+    expect(campo.style!.fontSize, greaterThanOrEqualTo(40));
 
     await tester.tap(find.byKey(const Key('pesagem_ave_remover_2')));
     await tester.pumpAndSettle();
     expect(find.textContaining('2 aves pesadas'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('pesagem_ave_desfazer')));
+    await tester.pumpAndSettle();
+    expect(find.text('1 ave pesada · média 2.351 g'), findsOneWidget);
     await finish(tester);
   });
 
@@ -75,7 +129,7 @@ void main() {
     await pump(tester);
     await adicionar(tester, '2,3');
     expect(find.textContaining('Digite em gramas'), findsOneWidget);
-    expect(find.text('Nenhuma ave pesada ainda.'), findsOneWidget);
+    expect(find.text('Nenhuma ave pesada'), findsOneWidget);
 
     await adicionar(tester, '');
     expect(find.textContaining('Informe o peso da ave'), findsOneWidget);
@@ -91,13 +145,29 @@ void main() {
     await finish(tester);
   });
 
+  testWidgets('tocar no peso corrige a ave', (tester) async {
+    await pump(tester);
+    await adicionar(tester, '2350');
+    await tester.tap(find.byKey(const Key('pesagem_ave_editar_1')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('pesagem_ave_editar_campo')), '2,4');
+    await tester.tap(find.byKey(const Key('pesagem_ave_editar_salvar')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Digite em gramas'), findsOneWidget, reason: 'mesma validação da entrada');
+    await tester.enterText(find.byKey(const Key('pesagem_ave_editar_campo')), '2410');
+    await tester.tap(find.byKey(const Key('pesagem_ave_editar_salvar')));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Ave 1: 2.410 g'), findsOneWidget);
+    await finish(tester);
+  });
+
   testWidgets('salvar envia pesos_g ave a ave para a fila', (tester) async {
     await pump(tester);
     await adicionar(tester, '2350');
     await adicionar(tester, '2400');
     await adicionar(tester, '2300');
 
-    await tester.ensureVisible(find.byKey(const Key('pesagem_salvar')));
+    expect(find.text('Salvar pesagem · 3 aves'), findsOneWidget);
     await tester.tap(find.byKey(const Key('pesagem_salvar')));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
     await tester.pumpAndSettle();
@@ -110,15 +180,202 @@ void main() {
     await finish(tester);
   });
 
-  testWidgets('com o tema do app o campo de peso e o botao Adicionar tem largura propria', (tester) async {
-    // O tema dos botoes tem largura minima infinita; sem largura propria o Row
-    // nao se resolve e o card inteiro some da tela.
-    await pump(tester, theme: AppTheme.lightTheme);
+  testWidgets('salvar sem aves avisa e não grava', (tester) async {
+    await pump(tester);
+    await tester.tap(find.byKey(const Key('pesagem_salvar')));
+    await tester.pumpAndSettle();
+    expect(find.text('Pese pelo menos uma ave antes de salvar.'), findsOneWidget);
+    expect(await tester.runAsync(() => store.outbox('u1')), isEmpty);
+    await finish(tester);
+  });
+
+  testWidgets('seletor: um modo por vez e troca com dados pede confirmação', (tester) async {
+    await pump(tester);
+    // Ave a ave é o padrão: só a entrada ave a ave aparece.
+    expect(find.byKey(const Key('pesagem_entrada_rapida')), findsOneWidget);
+    expect(find.byKey(const Key('pesagem_grupo_0_quantidade')), findsNothing);
+
+    // Sem dados: troca direto.
+    await tester.tap(find.byKey(const Key('pesagem_modo_porLote')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('pesagem_entrada_rapida')), findsNothing);
+    expect(find.byKey(const Key('pesagem_grupo_0_quantidade')), findsOneWidget);
+    expect(find.textContaining('só o peso médio'), findsOneWidget);
+
+    // Com dados: pede confirmação; cancelar mantém o grupo.
+    await tester.enterText(find.byKey(const Key('pesagem_grupo_0_quantidade')), '10');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('pesagem_modo_aveAAve')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('pesagem_trocar_modo_dialogo')), findsOneWidget);
+    await tester.tap(find.text('Continuar em "Por lote"'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('pesagem_grupo_0_quantidade')), findsOneWidget);
+
+    // Confirmar descarta e troca.
+    await tester.tap(find.byKey(const Key('pesagem_modo_aveAAve')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('pesagem_trocar_modo_confirmar')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('pesagem_entrada_rapida')), findsOneWidget);
+    expect(find.byKey(const Key('pesagem_grupo_0_quantidade')), findsNothing);
+    await finish(tester);
+  });
+
+  testWidgets('por lote: média por grupo e envio como grupo com milhar pt-BR', (tester) async {
+    await pump(tester);
+    await tester.tap(find.byKey(const Key('pesagem_modo_porLote')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('pesagem_grupo_0_quantidade')), '10');
+    await tester.enterText(find.byKey(const Key('pesagem_grupo_0_peso')), '23500');
+    await tester.pumpAndSettle();
+    expect(find.text('23.500'), findsOneWidget, reason: 'campo com milhar');
+    expect(find.text('Média 2.350 g'), findsOneWidget);
+    expect(find.byKey(const Key('pesagem_painel_media')), findsOneWidget);
+    expect(find.text('CV e uniformidade só na pesagem ave a ave.'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('pesagem_salvar')));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pumpAndSettle();
+    final ops = await tester.runAsync(() => store.outbox('u1'));
+    final p = jsonDecode(ops!.first.payloadJson!) as Map<String, dynamic>;
+    expect(p['metodo'], 'grupo');
+    expect(p['items'], [
+      {'quantidade': 10, 'peso_g': 23500}
+    ]);
+    await finish(tester);
+  });
+
+  Future<void> abrirBalanca(WidgetTester tester, ConsultaBalanca resposta, {String papel = 'proprietario'}) async {
+    await gravarLote(tester);
+    await pump(tester, extras: [
+      leiturasBalancaProvider.overrideWith((ref, p) async => resposta),
+      papelNoLoteProvider.overrideWith((ref, id) async => papel),
+    ]);
+    await tester.tap(find.byKey(const Key('pesagem_modo_balanca')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('pesagem_entrada_rapida')), findsNothing, reason: 'um modo por vez');
+  }
+
+  testWidgets('balança: sem conexão mostra estado claro e não salva', (tester) async {
+    await abrirBalanca(tester, const BalancaSemConexao());
+    expect(find.text('Sem conexão'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('pesagem_salvar')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Usar estas leituras'), findsOneWidget);
+    expect(await tester.runAsync(() => store.outbox('u1')), isEmpty);
+    await finish(tester);
+  });
+
+  testWidgets('balança: sem sensor explica como cadastrar e oferece ave a ave', (tester) async {
+    await abrirBalanca(tester, const BalancaOk(LeiturasBalanca(temBalanca: false)));
+    expect(find.byKey(const Key('pesagem_balanca_vazio')), findsOneWidget);
+    expect(find.text('Nenhuma balança automática neste galpão'), findsOneWidget);
+    expect(find.byKey(const Key('pesagem_balanca_cadastrar')), findsOneWidget, reason: 'dono pode abrir Sensores IoT');
+    await tester.tap(find.byKey(const Key('pesagem_balanca_ave_a_ave')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('pesagem_entrada_rapida')), findsOneWidget);
+    await finish(tester);
+  });
+
+  testWidgets('balança: operador não vê o atalho de cadastro', (tester) async {
+    await abrirBalanca(tester, const BalancaOk(LeiturasBalanca(temBalanca: false)), papel: 'operador');
+    expect(find.byKey(const Key('pesagem_balanca_vazio')), findsOneWidget);
+    expect(find.byKey(const Key('pesagem_balanca_cadastrar')), findsNothing);
+    await finish(tester);
+  });
+
+  testWidgets('balança: "Usar estas leituras" vira pesagem ave a ave', (tester) async {
+    final hoje = DateTime.now();
+    await abrirBalanca(
+      tester,
+      BalancaOk(LeiturasBalanca(
+        temBalanca: true,
+        status: 'online',
+        pesosG: const [2300, 2350, 2400, 5],
+        horarios: [for (var i = 0; i < 4; i++) DateTime(hoje.year, hoje.month, hoje.day, 7, i * 10)],
+      )),
+    );
+    expect(find.textContaining('4 leituras da balança'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('pesagem_balanca_usar')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('pesagem_entrada_rapida')), findsOneWidget);
+    expect(find.text('3 aves pesadas · média 2.350 g'), findsOneWidget, reason: 'leitura de 5 g descartada');
+    expect(find.textContaining('fora de 20 g a 8 kg'), findsOneWidget);
+    await finish(tester);
+  });
+
+  testWidgets('cabeçalho e painel comparam com o padrão da curva', (tester) async {
+    await gravarLote(tester);
+    await pump(tester);
+    expect(find.byKey(const Key('lote_contexto_header')), findsOneWidget);
+    expect(find.text('Galpão 3'), findsOneWidget);
+    expect(find.text('35'), findsOneWidget, reason: 'idade em dias');
+    expect(find.text('Cobb 500 · curva mista · a validar'), findsOneWidget);
+
+    await adicionar(tester, '2000');
+    await adicionar(tester, '2200');
+    await adicionar(tester, '2400');
+    // média 2.200 g; padrão do dia 35 = 2.348 g; −148 g (−6,3%) → atenção.
+    expect(find.text('2.200 g'), findsWidgets);
+    expect(find.textContaining('−148 g (−6,3%)'), findsOneWidget);
+    expect(find.text('Abaixo do padrão'), findsOneWidget);
+    expect(find.text('100%'), findsOneWidget, reason: 'uniformidade');
+    expect(find.text('9,1%'), findsOneWidget, reason: 'CV');
+    await finish(tester);
+  });
+
+  testWidgets('somente leitura: campos e salvar desabilitados', (tester) async {
+    await pump(tester, somenteLeitura: true);
+    expect(find.byKey(const Key('pesagem_somente_leitura')), findsOneWidget);
+    expect(tester.widget<TextField>(find.byKey(const Key('pesagem_ave_peso'))).enabled, isFalse);
+    expect(tester.widget<ButtonStyleButton>(find.byKey(const Key('pesagem_salvar'))).onPressed, isNull);
+    expect(find.text('Somente leitura'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('pesagem_salvar')), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(await tester.runAsync(() => store.outbox('u1')), isEmpty);
+    await finish(tester);
+  });
+
+  testWidgets('desktop: duas colunas com o painel à direita', (tester) async {
+    await pump(tester, size: const Size(1280, 900));
+    await adicionar(tester, '2350');
+    await adicionar(tester, '2400');
+    final entrada = tester.getRect(find.byKey(const Key('pesagem_entrada_rapida')));
+    final painel = tester.getRect(find.byKey(const Key('pesagem_painel')));
+    expect(painel.left, greaterThan(entrada.right), reason: 'painel na coluna da direita');
+    expect(find.byKey(const Key('pesagem_histograma')), findsOneWidget, reason: 'histograma sempre visível no desktop');
+    final header = tester.getRect(find.byKey(const Key('lote_contexto_header')));
+    expect(header.width, lessThanOrEqualTo(1200));
+    expect(tester.takeException(), isNull);
+    await finish(tester);
+  });
+
+  testWidgets('celular 390 px: uma coluna sem estouro', (tester) async {
+    await pump(tester, size: const Size(390, 844));
+    await adicionar(tester, '2350');
+    expect(tester.takeException(), isNull);
     final campo = tester.getSize(find.byKey(const Key('pesagem_ave_peso')));
     final botao = tester.getSize(find.byKey(const Key('pesagem_ave_adicionar')));
-    expect(campo.width, greaterThan(100));
-    expect(botao.width, lessThan(300));
-    expect(tester.takeException(), isNull);
+    expect(campo.width, greaterThan(150));
+    expect(botao.width, lessThan(200));
+    await finish(tester);
+  });
+
+  testWidgets('rascunho: retoma as aves da pesagem de hoje', (tester) async {
+    await pump(tester);
+    await adicionar(tester, '2350');
+    await adicionar(tester, '2410');
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 700)));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.pumpAndSettle();
+    await finish(tester);
+
+    await pump(tester);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.pumpAndSettle();
+    expect(find.text('2 aves pesadas · média 2.380 g'), findsOneWidget);
     await finish(tester);
   });
 }
