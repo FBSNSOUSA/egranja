@@ -19,9 +19,26 @@ const VIEWPORTS = [
   { id: 'desktop', width: 1280, height: 900 },
 ];
 
-async function foto(page: Page, nome: string, vp: string, inteira = false) {
+async function foto(page: Page, nome: string, vp: string) {
+  // tira o mouse de cima de botões (tooltip e realce de hover não entram no print)
+  const tam = page.viewportSize();
+  if (tam) await page.mouse.move(tam.width - 2, Math.round(tam.height * 0.6));
   await page.waitForTimeout(600);
-  await page.screenshot({ path: path.join(DIR!, `${nome}-${vp}.png`), fullPage: inteira });
+  await page.screenshot({ path: path.join(DIR!, `${nome}-${vp}.png`) });
+}
+
+/** O Flutter desenha só a janela: para ver o resto, rola com a roda do mouse. */
+async function rolada(page: Page, nome: string, vp: string, dy = 640) {
+  const tam = page.viewportSize();
+  if (tam) await page.mouse.move(Math.round(tam.width / 2), Math.round(tam.height * 0.6));
+  await page.mouse.wheel(0, dy);
+  await page.waitForTimeout(900);
+  await foto(page, nome, vp);
+}
+
+/** Espera a primeira sincronização do aparelho terminar. */
+async function semSincronizar(app: App) {
+  await app.naoVer(/Sincronizando dados|Carregando seus lotes/, 90_000).catch(() => undefined);
 }
 
 async function estavel(page: Page) {
@@ -32,6 +49,8 @@ async function estavel(page: Page) {
 for (const vp of VIEWPORTS) {
   test.describe(`telas Granjex ${vp.id}`, () => {
     test.skip(!DIR, 'defina TELAS_DIR para gerar as capturas');
+    // cada captura entra com a própria sessão: podem rodar em paralelo
+    test.describe.configure({ mode: 'parallel' });
     test.use({ viewport: { width: vp.width, height: vp.height } });
 
     test.beforeAll(() => { if (DIR) fs.mkdirSync(DIR, { recursive: true }); });
@@ -57,14 +76,15 @@ for (const vp of VIEWPORTS) {
       // primeiro quadro com a sincronização inicial (cache local vazio)
       await page.waitForTimeout(1200);
       await foto(page, '03-inicio-sincronizando', vp.id);
+      await semSincronizar(app);
       await estavel(page);
       await foto(page, '04-inicio-produtor', vp.id);
-      await foto(page, '04b-inicio-produtor-inteira', vp.id, true);
     });
 
     test(`painel do técnico (${vp.id})`, async ({ page }, info) => {
       const { app } = await App.como(page, info, 'tecnico');
       await app.abrir('/');
+      await semSincronizar(app);
       await estavel(page);
       await foto(page, '05-inicio-tecnico', vp.id);
     });
@@ -75,11 +95,24 @@ for (const vp of VIEWPORTS) {
       await app.abrir(`/lotes/${s.loteAtivoA.id}`);
       await estavel(page);
       await foto(page, '06-lote-resumo', vp.id);
-      await foto(page, '06b-lote-resumo-inteira', vp.id, true);
+      await rolada(page, '06b-lote-resumo-rolada', vp.id);
       await app.tocar(/^Pesagens/, { esperar: 1500 }).catch(() => undefined);
+      // a primeira carga do aparelho mostra "Recebendo dados do servidor…"
+      // (key pesagens_sincronizando); o print é da lista já completa
+      await app.naoVer(/Recebendo dados do servidor/, 60_000);
       await estavel(page);
       await foto(page, '07-lote-pesagens', vp.id);
-      await foto(page, '07b-lote-pesagens-inteira', vp.id, true);
+      await rolada(page, '07b-lote-pesagens-rolada', vp.id);
+      for (const [aba, nome] of [
+        [/^Mortalidade/, '07c-lote-aba-mortalidade'],
+        [/^Ração/, '07d-lote-aba-racao'],
+        [/^Água/, '07e-lote-aba-agua'],
+        [/^Linha do tempo/, '07f-lote-aba-linha-do-tempo'],
+      ] as const) {
+        await app.tocar(aba, { esperar: 1200 }).catch(() => undefined);
+        await estavel(page);
+        await foto(page, nome, vp.id);
+      }
     });
 
     test(`nova pesagem (${vp.id})`, async ({ page }, info) => {
@@ -101,7 +134,7 @@ for (const vp of VIEWPORTS) {
       }
       await estavel(page);
       await foto(page, '09-pesagem-ave-a-ave-com-aves', vp.id);
-      await foto(page, '09b-pesagem-ave-a-ave-inteira', vp.id, true);
+      await rolada(page, '09b-pesagem-ave-a-ave-rolada', vp.id);
     });
 
     test(`pesagem por lote e balança (${vp.id})`, async ({ page }, info) => {
@@ -112,6 +145,10 @@ for (const vp of VIEWPORTS) {
       await app.tocar(/Por lote/, { esperar: 1000 }).catch(() => undefined);
       await estavel(page);
       await foto(page, '10-pesagem-por-lote', vp.id);
+      await app.digitar('Aves no grupo', '10').catch(() => undefined);
+      await app.digitar('Peso total do grupo', '13.150').catch(() => undefined);
+      await estavel(page);
+      await foto(page, '10b-pesagem-por-lote-preenchida', vp.id);
       await app.tocar(/Balan[cç]a/, { esperar: 1000 }).catch(() => undefined);
       await estavel(page);
       await foto(page, '11-pesagem-balanca', vp.id);
@@ -151,6 +188,23 @@ for (const vp of VIEWPORTS) {
       }
       await page.waitForTimeout(500);
       await foto(page, '17-custo-valor-1234-56', vp.id);
+    });
+
+    test(`financeiro e clima (${vp.id})`, async ({ page }, info) => {
+      const { app } = await App.como(page, info, 'produtorA');
+      // o resumo escolhe o primeiro lote ativo assim que a lista chega do servidor
+      await app.abrir('/');
+      await semSincronizar(app);
+      for (const [rota, nome] of [
+        ['/financeiro', '18-financeiro-resumo'],
+        ['/financeiro/custos', '19-financeiro-custos'],
+        ['/clima', '20-clima'],
+      ] as const) {
+        await app.abrir(rota);
+        await estavel(page);
+        await foto(page, nome, vp.id);
+      }
+      await rolada(page, '20b-clima-rolada', vp.id);
     });
   });
 }
