@@ -1,6 +1,15 @@
 # Changelog
 
-Todas as mudanças relevantes do eGranja ficam neste arquivo. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto usa [Versionamento Semântico](https://semver.org/lang/pt-BR/).
+Todas as mudanças relevantes do Granjex ficam neste arquivo. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto usa [Versionamento Semântico](https://semver.org/lang/pt-BR/).
+
+## [Não lançado]
+
+### Alterado
+
+- O produto passa de **eGranja** para **Granjex**, plataforma de gestão de granjas; o módulo atual, de frango de corte, é o **Granjex Corte**. O nome novo aparece nos e-mails (assunto e remetente), nos PDFs, nas notificações, nos textos de WhatsApp, no aviso de privacidade e na documentação da API.
+- As contas de teste do ambiente de desenvolvimento passam de `@egranja.dev` para `@granjex.dev` (veja `docs/refatoracao/CREDENCIAIS_TESTE.md`); o remetente padrão de e-mail do exemplo de configuração passa a ser `nao-responda@granjex.dev`.
+- Mensagens de erro da API, e-mails e PDFs ganham a acentuação correta em português (por exemplo, "Linhagem sem curva de referência"). Códigos de erro e nomes de campos JSON não mudam.
+- Não mudam: módulo Go, binários, containers, volumes, banco, tópicos e variáveis de ambiente (identificadores internos continuam com o prefixo `egranja`).
 
 ## [2.0.0] - 2026-12-04
 

@@ -2,7 +2,7 @@
   "name": "egranja-e2e",
   "version": "1.0.0",
   "private": true,
-  "description": "Testes de uso humano do eGranja (Playwright sobre o Flutter web com E2E=true)",
+  "description": "Testes de uso humano do Granjex (Playwright sobre o Flutter web com E2E=true)",
   "scripts": {
     "test": "playwright test",
     "report": "playwright show-report"

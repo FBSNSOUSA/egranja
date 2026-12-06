@@ -1,4 +1,4 @@
-# eGranja
+# Granjex
 
 Plataforma de gestão de granjas avícolas de frango de corte. Conecta **produtores**, **técnicos** e **operadores de galpão** em torno do lote: registro diário (pesagem, mortalidade, ração, água, ambiência, checklist), indicadores zootécnicos, alertas, sanidade, financeiro, chat, clima, IoT e IA de apoio.
 

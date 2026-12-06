@@ -1,5 +1,5 @@
 # =============================================================
-# eGranja - Makefile da raiz  [OPS-013]
+# Granjex - Makefile da raiz  [OPS-013]
 # Toda a logica fica em scripts/dev.sh (POSIX sh + Docker), entao funciona
 # em Linux, macOS e Windows com Git Bash. Sem `make` instalado, rode
 # `sh scripts/dev.sh <alvo>` com o mesmo nome de alvo.

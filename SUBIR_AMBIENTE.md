@@ -1,4 +1,4 @@
-# eGranja — Subir o ambiente de desenvolvimento
+# Granjex — Subir o ambiente de desenvolvimento
 
 > Validado de ponta a ponta no P4: ambiente do zero (`reset` + `up` + `seed-dev`), testes Go, Flutter e
 > pytest, e a suíte Playwright de uso humano (`make e2e`).

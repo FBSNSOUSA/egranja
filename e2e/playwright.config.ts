@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test';
 
-// Testes de uso humano do eGranja: Playwright sobre o Flutter web buildado com
+// Testes de uso humano do Granjex: Playwright sobre o Flutter web buildado com
 // --dart-define=E2E=true (semantica ligada, animacoes desligadas).
 // BASE_URL: o app (padrao http://localhost:18000, a rede do container do flutter-web).
 export default defineConfig({
