@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import 'package:egranja_flutter/core/database/app_database.dart';
 import 'package:egranja_flutter/core/database/local_store.dart';
+import 'package:egranja_flutter/core/theme/app_theme.dart';
 import 'package:egranja_flutter/features/lote_detail/presentation/screens/forms/nova_pesagem_screen.dart';
 
 import '../../../../helpers/offline_test_helpers.dart';
@@ -23,14 +24,14 @@ void main() {
   });
   tearDown(() => db.close());
 
-  Future<void> pump(WidgetTester tester) async {
+  Future<void> pump(WidgetTester tester, {ThemeData? theme}) async {
     final router = GoRouter(routes: [
       GoRoute(path: '/', builder: (_, _) => const Scaffold(body: Text('inicio'))),
       GoRoute(path: '/form', builder: (_, _) => const Scaffold(body: NovaPesagemScreen(loteId: 'lote-1'))),
     ]);
     await tester.pumpWidget(ProviderScope(
       overrides: offlineOverrides(store),
-      child: MaterialApp.router(routerConfig: router),
+      child: MaterialApp.router(routerConfig: router, theme: theme),
     ));
     router.push('/form');
     await tester.pumpAndSettle();
@@ -106,6 +107,18 @@ void main() {
     final p = jsonDecode(ops!.first.payloadJson!) as Map<String, dynamic>;
     expect(p['pesos_g'], [2350, 2400, 2300]);
     expect(p['metodo'], 'ave_a_ave');
+    await finish(tester);
+  });
+
+  testWidgets('com o tema do app o campo de peso e o botao Adicionar tem largura propria', (tester) async {
+    // O tema dos botoes tem largura minima infinita; sem largura propria o Row
+    // nao se resolve e o card inteiro some da tela.
+    await pump(tester, theme: AppTheme.lightTheme);
+    final campo = tester.getSize(find.byKey(const Key('pesagem_ave_peso')));
+    final botao = tester.getSize(find.byKey(const Key('pesagem_ave_adicionar')));
+    expect(campo.width, greaterThan(100));
+    expect(botao.width, lessThan(300));
+    expect(tester.takeException(), isNull);
     await finish(tester);
   });
 }
