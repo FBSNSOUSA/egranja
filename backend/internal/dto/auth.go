@@ -37,8 +37,8 @@ type RefreshResponse struct {
 	ExpiresIn    int64  `json:"expires_in"`
 }
 
-// RegisterRequest e o cadastro publico. Cria sempre um produtor (D10, SEC-001):
-// o campo "tipo" nao existe mais e e ignorado se enviado.
+// RegisterRequest e o cadastro publico de produtor ou tecnico (D80). Admin
+// nunca nasce aqui; o campo "tipo" e ignorado se enviado.
 type RegisterRequest struct {
 	Nome     string `json:"nome" validate:"required,min=2,max=200" example:"Jose da Silva"`
 	Email    string `json:"email" validate:"required,email,max=200" example:"jose@exemplo.com"`
@@ -47,6 +47,12 @@ type RegisterRequest struct {
 	// AceitePrivacidadeVersao e a versao do aviso de privacidade lida e aceita
 	// (GET /privacidade/aviso). Obrigatoria e igual a versao vigente (D60).
 	AceitePrivacidadeVersao string `json:"aceite_privacidade_versao" validate:"required,max=30" example:"2026-12-03"`
+	// AceiteTermoUsoVersao e a versao do termo de uso aceita (GET /termos/uso, D83).
+	AceiteTermoUsoVersao string `json:"aceite_termo_uso_versao" validate:"required,max=30" example:"2026-12-06"`
+	// Perfil escolhido no cadastro: "produtor" (padrao) ou "tecnico".
+	Perfil string `json:"perfil" validate:"omitempty,oneof=produtor tecnico" example:"produtor"`
+	// PlanoID opcional: faixa do periodo de teste do produtor.
+	PlanoID *uuid.UUID `json:"plano_id,omitempty"`
 }
 
 // RegisterResponse representa a resposta de registro com dados do usuario criado.
@@ -80,6 +86,18 @@ type ProfileResponse struct {
 	Telefone string    `json:"telefone"`
 	// FotoMidiaID e a foto de perfil (GET /midias/:id da a URL pre-assinada).
 	FotoMidiaID *uuid.UUID `json:"foto_midia_id,omitempty"`
-	Tipo     string    `json:"tipo"`
-	Login    string    `json:"login"`
+	Tipo        string     `json:"tipo"`
+	Login       string     `json:"login"`
+	// Situacao: "ativo" ou "convidado" (D81).
+	Situacao string `json:"situacao"`
+	// Organizacoes de que o usuario e membro (D84).
+	Organizacoes []OrganizacaoResumo `json:"organizacoes"`
+}
+
+// OrganizacaoResumo e a organizacao no perfil do usuario (D84).
+type OrganizacaoResumo struct {
+	ID    uuid.UUID `json:"id"`
+	Nome  string    `json:"nome"`
+	Tipo  string    `json:"tipo"`
+	Papel string    `json:"papel"`
 }

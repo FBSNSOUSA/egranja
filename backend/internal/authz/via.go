@@ -60,7 +60,7 @@ func (a *Authorizer) ViaGranja(act Action, log *slog.Logger, query string) gin.H
 		if !ok {
 			return
 		}
-		g, d, err := a.Granja(c.Request.Context(), uid, granjaID, act)
+		g, d, err := a.Granja(reqCtx(c), uid, granjaID, act)
 		if err != nil {
 			Respond(c, err, log)
 			return
@@ -82,7 +82,7 @@ func (a *Authorizer) ViaGalpao(act Action, log *slog.Logger, query string) gin.H
 		if !ok {
 			return
 		}
-		g, d, err := a.Galpao(c.Request.Context(), uid, galpaoID, act)
+		g, d, err := a.Galpao(reqCtx(c), uid, galpaoID, act)
 		if err != nil {
 			Respond(c, err, log)
 			return
@@ -104,7 +104,7 @@ func (a *Authorizer) ViaLote(act Action, log *slog.Logger, query string) gin.Han
 		if !ok {
 			return
 		}
-		l, d, err := a.Lote(c.Request.Context(), uid, loteID, act)
+		l, d, err := a.Lote(reqCtx(c), uid, loteID, act)
 		if err != nil {
 			Respond(c, err, log)
 			return

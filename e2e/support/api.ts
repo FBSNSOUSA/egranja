@@ -104,6 +104,8 @@ export async function mailpitUltimo(para: string, timeoutMs = 30_000): Promise<{
 }
 
 export const AVISO_VERSAO = '2026-12-03';
+/** Versao vigente do termo de uso (D83, GET /termos/uso). */
+export const TERMO_USO_VERSAO = '2026-12-06';
 
 /** Cria uma conta de produtor so deste teste (nao mexe nas contas do seed). */
 export async function novoProdutor(prefixo = 'e2e'): Promise<{ api: Api; email: string; senha: string }> {
@@ -111,7 +113,7 @@ export async function novoProdutor(prefixo = 'e2e'): Promise<{ api: Api; email: 
   const senha = 'Teste@E2E2026';
   const r = await fetch(`${API}/auth/register`, {
     method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ nome: `Produtor ${prefixo}`, email, senha, telefone: '49999990000', aceite_privacidade_versao: AVISO_VERSAO }),
+    body: JSON.stringify({ nome: `Produtor ${prefixo}`, email, senha, telefone: '49999990000', aceite_privacidade_versao: AVISO_VERSAO, aceite_termo_uso_versao: TERMO_USO_VERSAO }),
   });
   if (!r.ok) throw new Error(`register: ${r.status} ${await r.text()}`);
   return { api: await Api.login(email, senha), email, senha };

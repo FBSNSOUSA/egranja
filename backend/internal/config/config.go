@@ -98,6 +98,8 @@ type Config struct {
 
 	// Mapa de tempo (D50, P3-A): proxy de tiles e alerta de aproximacao.
 	Mapa MapaConfig
+	// Cobranca (D85, D91): Asaas (sandbox) ou gateway fake.
+	Cobranca CobrancaConfig
 
 	// URL publica do app (links de notificacao e de redefinicao de senha).
 	AppPublicURL string
@@ -220,6 +222,7 @@ func Load() *Config {
 
 		OpenMeteoBaseURL: getEnv("OPEN_METEO_BASE_URL", "https://api.open-meteo.com"),
 		Mapa:             loadMapa(),
+		Cobranca:         loadCobranca(),
 
 		AppPublicURL:     os.Getenv("APP_PUBLIC_URL"),
 		IoTRetencao:      parseDuration("IOT_RETENCAO", 180*24*time.Hour),

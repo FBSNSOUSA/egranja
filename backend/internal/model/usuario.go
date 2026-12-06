@@ -20,6 +20,11 @@ type Usuario struct {
 	FotoMidiaID    *uuid.UUID `gorm:"type:uuid" json:"foto_midia_id,omitempty"` // foto de perfil (midia contexto perfil)
 	Tipo           string     `gorm:"type:varchar(20);not null;default:'produtor'" json:"tipo" validate:"required,oneof=admin produtor tecnico"`
 	Ativo          bool       `gorm:"not null;default:true" json:"ativo"`
+	// Situacao (D81): "ativo" ou "convidado" (cooperado criado pelo tecnico que
+	// ainda nao aceitou o convite; nao faz login).
+	Situacao       string     `gorm:"type:varchar(12);not null;default:ativo" json:"situacao"`
+	CpfCnpj        *string    `gorm:"type:varchar(14)" json:"-"`
+	CriadoPor      *uuid.UUID `gorm:"type:uuid" json:"-"`
 	ResetTokenHash string     `gorm:"type:varchar(64);column:reset_token_hash" json:"-"`
 	ResetTokenExp  *time.Time `gorm:"type:timestamptz" json:"-"`
 	// LGPD (D60, D61): versao do aviso aceito e data da anonimizacao.
@@ -40,6 +45,12 @@ const (
 	TipoAdmin    = "admin"
 	TipoProdutor = "produtor"
 	TipoTecnico  = "tecnico"
+)
+
+// Situacoes da conta (D81).
+const (
+	SituacaoAtivo     = "ativo"
+	SituacaoConvidado = "convidado"
 )
 
 func (Usuario) TableName() string {

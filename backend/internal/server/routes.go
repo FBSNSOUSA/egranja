@@ -54,6 +54,7 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	s.clima = service.NewClimaService(r.clima, cfg.OpenMeteoBaseURL, log)
 
 	az := authz.New(s.db)
+	s.buildCobranca(az) // D88: escrita depende da cobranca do dono (contas.go)
 	tickets := auth.NewTicketStore(auth.WSTicketTTL)
 
 	// ── Handlers ────────────────────────────────────────────────────────
@@ -186,7 +187,7 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 
 	// Listagens: o escopo vem dos repositorios (proprio + colaborado + vinculado).
 	p.GET("/granjas", granjaH.List)
-	p.POST("/granjas", granjaH.Create)
+	p.POST("/granjas", escritaPropria(az, log), granjaH.Create)
 	p.GET("/galpaos", galpaoH.List)
 	p.POST("/galpaos", galpaoH.Create) // authz no corpo (granja_id, Write)
 	p.GET("/lotes", loteH.List)
@@ -309,6 +310,7 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	p.DELETE("/notificacoes/push/assinatura", notifH.RevogarPush)
 
 	s.p3dRoutes(api, p, az, syncService, indicadoresService) // P3-D: lacunas do benchmark (p3d.go)
+	s.contasRoutes(api, p, adm, authH, authService)          // contas, cooperados, organizacoes e cobranca (contas.go)
 
 	return router
 }

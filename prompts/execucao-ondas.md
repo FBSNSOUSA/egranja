@@ -54,6 +54,7 @@
 | P3-B IA de campo | 000700–000799 | pg-p3b |
 | P3-C Requisitos pendentes e UX | 000800–000899 | pg-p3c |
 | P3-D Lacunas do benchmark | 000900–000999 | pg-p3d |
+| Contas, técnico com cooperados e cobrança | 001000–001099 | pg-cc |
 
 ## 4. Pacotes
 

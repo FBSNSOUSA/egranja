@@ -2,6 +2,7 @@ package cobranca
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -284,10 +285,16 @@ func (s *Service) carregarConta(ctx context.Context, db *gorm.DB, usuarioID uuid
 }
 
 func (s *Service) vencidaDesde(ctx context.Context, db *gorm.DB, assinaturaID uuid.UUID) (*time.Time, error) {
-	var v *time.Time
-	err := db.WithContext(ctx).Raw(`SELECT min(vencimento) FROM faturas WHERE assinatura_id = ? AND status = 'pendente' AND vencimento < ?`,
-		assinaturaID, s.Hoje()).Scan(&v).Error
-	return v, err
+	// Row().Scan: o Scan do gorm nao aceita NULL em *time.Time.
+	var v sql.NullTime
+	if err := db.WithContext(ctx).Raw(`SELECT min(vencimento) FROM faturas WHERE assinatura_id = ? AND status = 'pendente' AND vencimento < ?`,
+		assinaturaID, s.Hoje()).Row().Scan(&v); err != nil {
+		return nil, err
+	}
+	if !v.Valid {
+		return nil, nil
+	}
+	return &v.Time, nil
 }
 
 func (c *conta) entrada(hoje time.Time) Entrada {
@@ -896,7 +903,8 @@ func (s *Service) FaturasDoPagador(ctx context.Context, p Pagador) ([]Fatura, er
 	} else {
 		q = q.Where("a.usuario_id = ?", *p.UsuarioID)
 	}
-	if err := q.Order("faturas.competencia DESC, faturas.created_at DESC").Find(&fs).Error; err != nil {
+	// Canceladas (refeitas no upgrade/patrocinio) nao aparecem para o pagador.
+	if err := q.Where("faturas.status <> ?", FaturaCancelada).Order("faturas.competencia DESC, faturas.created_at DESC").Find(&fs).Error; err != nil {
 		return nil, err
 	}
 	nome := s.nomePagador(ctx, p)
@@ -988,5 +996,5 @@ func (s *Service) SegundaVia(ctx context.Context, f *Fatura) (*Fatura, error) {
 }
 
 func isUnique(err error) bool {
-	return err != nil && (strings.Contains(err.Error(), "23505") || strings.Contains(err.Error(), "duplicate key"))
+	return err != nil && (errors.Is(err, gorm.ErrDuplicatedKey) || strings.Contains(err.Error(), "23505") || strings.Contains(err.Error(), "duplicate key"))
 }

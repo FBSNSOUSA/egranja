@@ -158,8 +158,8 @@ func (s *Service) Patrocinar(ctx context.Context, p Pagador, ator uuid.UUID, pro
 			return err
 		}
 		q, arg := sqlElegiveis(p)
-		var ok []uuid.UUID
-		if err := tx.Raw(`SELECT id FROM usuarios WHERE id IN (?) AND id IN (`+q+`)`, produtores, arg).Scan(&ok).Error; err != nil {
+		ok, err := ScanIDs(tx.Raw(`SELECT id FROM usuarios WHERE id IN (?) AND id IN (`+q+`)`, produtores, arg))
+		if err != nil {
 			return err
 		}
 		if len(ok) != len(unicos(produtores)) {
@@ -355,14 +355,14 @@ func (s *Service) documentoPagador(ctx context.Context, tx *gorm.DB, p Pagador, 
 				return err
 			}
 		}
-		tx.Raw(`SELECT cpf_cnpj FROM organizacoes WHERE id = ?`, *p.OrganizacaoID).Scan(&atual)
+		_ = tx.Raw(`SELECT cpf_cnpj FROM organizacoes WHERE id = ?`, *p.OrganizacaoID).Row().Scan(&atual) // ausente: sem documento
 	} else {
 		if doc != "" {
 			if err := tx.Exec(`UPDATE usuarios SET cpf_cnpj = ? WHERE id = ?`, doc, *p.UsuarioID).Error; err != nil {
 				return err
 			}
 		}
-		tx.Raw(`SELECT cpf_cnpj FROM usuarios WHERE id = ?`, *p.UsuarioID).Scan(&atual)
+		_ = tx.Raw(`SELECT cpf_cnpj FROM usuarios WHERE id = ?`, *p.UsuarioID).Row().Scan(&atual)
 	}
 	if s.gw != nil && s.gw.RequerDocumento() && (atual == nil || *atual == "") {
 		return negocio(http.StatusUnprocessableEntity, "CPF_CNPJ_OBRIGATORIO", "Informe o CPF ou CNPJ de quem paga, exigido para boleto e nota fiscal.")

@@ -144,6 +144,11 @@ func (h *GalpaoHandler) Create(c *gin.Context) {
 		authz.Respond(c, err, h.logger)
 		return
 	}
+	// D89: a faixa de galpoes do plano do dono e aplicada no backend.
+	if err := h.az.VerificarNovoGalpao(c.Request.Context(), granja.UsuarioID); err != nil {
+		authz.Respond(c, err, h.logger)
+		return
+	}
 
 	galpao := model.Galpao{
 		UsuarioID:       granja.UsuarioID, // dono da granja

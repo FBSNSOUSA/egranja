@@ -116,10 +116,9 @@ func (s *Service) aposPagamento(ctx context.Context, f *Fatura) {
 		_ = s.db.WithContext(ctx).Model(&Fatura{}).Where("id = ?", f.ID).
 			Updates(map[string]interface{}{"nfse_status": st, "nfse_id": vazioNil(nid), "nfse_url": vazioNil(url)}).Error
 	}
-	var dest []uuid.UUID
-	s.db.WithContext(ctx).Raw(`SELECT a.usuario_id FROM assinaturas a WHERE a.id = ? AND a.usuario_id IS NOT NULL
+	dest, _ := ScanIDs(s.db.WithContext(ctx).Raw(`SELECT a.usuario_id FROM assinaturas a WHERE a.id = ? AND a.usuario_id IS NOT NULL
 		UNION SELECT m.usuario_id FROM assinaturas a JOIN organizacao_membros m ON m.organizacao_id = a.organizacao_id AND m.papel = 'gestor'
-		WHERE a.id = ?`, f.AssinaturaID, f.AssinaturaID).Scan(&dest)
+		WHERE a.id = ?`, f.AssinaturaID, f.AssinaturaID))
 	s.notificar(ctx, dest, "Pagamento confirmado", fmt.Sprintf("Recebemos o pagamento de %s. Obrigado!", Reais(f.ValorCentavos)))
 }
 
@@ -148,9 +147,9 @@ func (s *Service) SimularPagamento(ctx context.Context, faturaID uuid.UUID) erro
 // falharam no gateway. Roda todo dia.
 func (s *Service) Ciclo(ctx context.Context) (int, error) {
 	hoje := s.Hoje()
-	var ids []uuid.UUID
-	if err := s.db.WithContext(ctx).Raw(`SELECT id FROM assinaturas WHERE status = 'ativa' AND periodo_fim IS NOT NULL AND periodo_fim <= ?`,
-		hoje).Scan(&ids).Error; err != nil {
+	ids, err := ScanIDs(s.db.WithContext(ctx).Raw(`SELECT id FROM assinaturas WHERE status = 'ativa' AND periodo_fim IS NOT NULL AND periodo_fim <= ?`,
+		hoje))
+	if err != nil {
 		return 0, err
 	}
 	geradas := 0

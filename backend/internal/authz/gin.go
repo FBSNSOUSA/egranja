@@ -1,6 +1,7 @@
 package authz
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -21,7 +22,16 @@ const (
 
 // Respond traduz um erro de autorizacao para a resposta HTTP padrao.
 func Respond(c *gin.Context, err error, logger *slog.Logger) {
+	var eb *EscritaBloqueadaError
+	var el *LimiteGalpoesError
 	switch {
+	case errors.As(err, &eb):
+		c.AbortWithStatusJSON(http.StatusPaymentRequired, dto.NewError(CodeEscritaBloqueada, eb.Mensagem,
+			map[string]interface{}{"situacao": eb.Situacao, "rota": "/conta/plano"}))
+	case errors.As(err, &el):
+		c.AbortWithStatusJSON(http.StatusPaymentRequired, dto.NewError(CodeLimiteGalpoes, el.Mensagem,
+			map[string]interface{}{"limite": el.Limite, "em_uso": el.EmUso, "plano_atual": el.PlanoAtual,
+				"plano_sugerido": el.Sugerido, "rota": "/conta/plano"}))
 	case errors.Is(err, ErrNotFound):
 		dto.AbortError(c, http.StatusNotFound, dto.CodeNotFound, "Recurso nao encontrado.")
 	case errors.Is(err, ErrForbidden):
@@ -32,6 +42,21 @@ func Respond(c *gin.Context, err error, logger *slog.Logger) {
 		}
 		dto.AbortError(c, http.StatusInternalServerError, dto.CodeInternal, "Erro ao verificar permissao.")
 	}
+}
+
+// Codigos de erro da cobranca (D88, D89).
+const (
+	CodeEscritaBloqueada = "ESCRITA_BLOQUEADA"
+	CodeLimiteGalpoes    = "LIMITE_GALPOES"
+)
+
+// reqCtx devolve o contexto da requisicao, marcado como leitura em GET/HEAD.
+func reqCtx(c *gin.Context) context.Context {
+	ctx := c.Request.Context()
+	if c.Request.Method == http.MethodGet || c.Request.Method == http.MethodHead {
+		ctx = SomenteLeitura(ctx)
+	}
+	return ctx
 }
 
 func paramUUID(c *gin.Context, name string) (uuid.UUID, bool) {
@@ -62,7 +87,7 @@ func (a *Authorizer) LoteParam(act Action, logger *slog.Logger) gin.HandlerFunc 
 		if !ok {
 			return
 		}
-		lote, d, err := a.Lote(c.Request.Context(), uid, id, act)
+		lote, d, err := a.Lote(reqCtx(c), uid, id, act)
 		if err != nil {
 			Respond(c, err, logger)
 			return
@@ -84,7 +109,7 @@ func (a *Authorizer) GalpaoParam(act Action, logger *slog.Logger) gin.HandlerFun
 		if !ok {
 			return
 		}
-		g, d, err := a.Galpao(c.Request.Context(), uid, id, act)
+		g, d, err := a.Galpao(reqCtx(c), uid, id, act)
 		if err != nil {
 			Respond(c, err, logger)
 			return
@@ -106,7 +131,7 @@ func (a *Authorizer) GranjaParam(act Action, logger *slog.Logger) gin.HandlerFun
 		if !ok {
 			return
 		}
-		g, d, err := a.Granja(c.Request.Context(), uid, id, act)
+		g, d, err := a.Granja(reqCtx(c), uid, id, act)
 		if err != nil {
 			Respond(c, err, logger)
 			return
