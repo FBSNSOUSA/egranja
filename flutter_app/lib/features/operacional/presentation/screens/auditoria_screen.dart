@@ -50,7 +50,7 @@ class _AuditoriaState extends ConsumerState<AuditoriaConteudo> {
       if (!arq.pareceSerPdf) {
         throw const FormatException('O arquivo recebido não é um PDF.');
       }
-      await ref.read(compartilharAuditoriaProvider)(arq, texto: 'Auditoria sanitária - eGranja');
+      await ref.read(compartilharAuditoriaProvider)(arq, texto: 'Auditoria sanitária - Granjex');
     } catch (e) {
       if (mounted) mostrarSnack(context, e is FormatException ? e.message : mensagemErro(e), erro: true);
     } finally {

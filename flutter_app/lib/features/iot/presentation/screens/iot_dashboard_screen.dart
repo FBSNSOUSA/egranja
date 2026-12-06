@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import 'package:egranja_flutter/core/router/route_names.dart';
 import 'package:egranja_flutter/core/theme/app_colors.dart';
+import 'package:egranja_flutter/core/utils/number_utils.dart';
 import 'package:egranja_flutter/core/widgets/empty_state.dart';
 import 'package:egranja_flutter/core/widgets/error_widget.dart';
 import 'package:egranja_flutter/core/widgets/loading_skeleton.dart';
@@ -55,7 +56,7 @@ const _sensorConfigs = <String, _SensorConfig>{
   ),
   'pressao': _SensorConfig(
     icon: Icons.speed,
-    label: 'Pressao',
+    label: 'Pressão',
     unit: 'Pa',
   ),
 };
@@ -138,12 +139,12 @@ class _IoTDashboardScreenState extends ConsumerState<IoTDashboardScreen> {
             children: [
               IconButton(
                 icon: const Icon(Icons.settings_outlined),
-                tooltip: 'Configuracao',
+                tooltip: 'Configuração',
                 onPressed: () => context.pushNamed(RouteNames.iotConfig),
               ),
               IconButton(
                 icon: const Icon(Icons.history),
-                tooltip: 'Historico',
+                tooltip: 'Histórico',
                 onPressed: _selectedGalpaoId != null &&
                         _selectedGalpaoId!.isNotEmpty
                     ? () => context.pushNamed(
@@ -213,7 +214,7 @@ class _IoTDashboardScreenState extends ConsumerState<IoTDashboardScreen> {
           return DropdownMenu<String>(
             initialSelection: currentValue,
             expandedInsets: EdgeInsets.zero,
-            label: const Text('Galpao'),
+            label: const Text('Galpão'),
             inputDecorationTheme: const InputDecorationTheme(
               border: OutlineInputBorder(),
               contentPadding:
@@ -231,7 +232,7 @@ class _IoTDashboardScreenState extends ConsumerState<IoTDashboardScreen> {
         },
         loading: () => const LinearProgressIndicator(),
         error: (e, _) => Text(
-          'Erro ao carregar galpoes',
+          'Erro ao carregar galpões',
           style: theme.textTheme.bodyMedium?.copyWith(
             color: AppColors.danger,
           ),
@@ -245,8 +246,8 @@ class _IoTDashboardScreenState extends ConsumerState<IoTDashboardScreen> {
     if (_selectedGalpaoId == null || _selectedGalpaoId!.isEmpty) {
       return const EmptyState(
         icon: Icons.sensors,
-        titulo: 'Selecione um galpao',
-        descricao: 'Escolha um galpao para visualizar os sensores IoT.',
+        titulo: 'Selecione um galpão',
+        descricao: 'Escolha um galpão para visualizar os sensores IoT.',
       );
     }
 
@@ -276,7 +277,7 @@ class _IoTDashboardScreenState extends ConsumerState<IoTDashboardScreen> {
         icon: Icons.sensors_off,
         titulo: 'Nenhum sensor encontrado',
         descricao:
-            'Este galpao nao possui sensores IoT configurados.',
+            'Este galpão não possui sensores IoT configurados.',
       );
     }
 
@@ -446,7 +447,7 @@ class _SensorCard extends StatelessWidget {
                     textBaseline: TextBaseline.alphabetic,
                     children: [
                       Text(
-                        sensor.valor.toStringAsFixed(1),
+                        NumberUtils.formatDecimal(sensor.valor, 1),
                         style: theme.textTheme.headlineMedium?.copyWith(
                           fontWeight: FontWeight.w800,
                           color: statusColor,
@@ -519,9 +520,9 @@ class _SensorCard extends StatelessWidget {
   String _getStatusLabel(String status) {
     switch (status) {
       case 'atencao':
-        return 'Atencao';
+        return 'Atenção';
       case 'critico':
-        return 'Critico';
+        return 'Crítico';
       case 'normal':
       default:
         return 'Normal';

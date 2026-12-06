@@ -39,23 +39,23 @@ class AppDateUtils {
     if (diff.inSeconds < 60) return 'agora';
     if (diff.inMinutes < 60) {
       final m = diff.inMinutes;
-      return 'ha $m ${m == 1 ? 'minuto' : 'minutos'}';
+      return 'há $m ${m == 1 ? 'minuto' : 'minutos'}';
     }
     if (diff.inHours < 24) {
       final h = diff.inHours;
-      return 'ha $h ${h == 1 ? 'hora' : 'horas'}';
+      return 'há $h ${h == 1 ? 'hora' : 'horas'}';
     }
     if (diff.inDays < 7) {
       final d = diff.inDays;
-      return 'ha $d ${d == 1 ? 'dia' : 'dias'}';
+      return 'há $d ${d == 1 ? 'dia' : 'dias'}';
     }
     if (diff.inDays < 30) {
       final w = diff.inDays ~/ 7;
-      return 'ha $w ${w == 1 ? 'semana' : 'semanas'}';
+      return 'há $w ${w == 1 ? 'semana' : 'semanas'}';
     }
     if (diff.inDays < 365) {
       final months = diff.inDays ~/ 30;
-      return 'ha $months ${months == 1 ? 'mes' : 'meses'}';
+      return 'há $months ${months == 1 ? 'mês' : 'meses'}';
     }
 
     return formatDate(date);

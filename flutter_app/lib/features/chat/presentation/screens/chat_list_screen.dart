@@ -44,11 +44,11 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen> {
       case 'foto':
         return 'Foto enviada';
       case 'audio':
-        return 'Audio enviado';
+        return 'Áudio enviado';
       case 'solicitacao':
-        return 'Solicitacao formal';
+        return 'Solicitação formal';
       case 'visita':
-        return 'Visita tecnica';
+        return 'Visita técnica';
       default:
         return conversa.ultimaMensagem ?? '';
     }
@@ -115,7 +115,7 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen> {
                 ),
                 ButtonSegment<bool>(
                   value: true,
-                  label: Text('Com pendencias'),
+                  label: Text('Com pendências'),
                 ),
               ],
               selected: {_filtrarPendencias},
@@ -175,8 +175,8 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen> {
         icon: Icons.chat_outlined,
         titulo: 'Nenhuma conversa',
         descricao: _filtrarPendencias
-            ? 'Nenhuma conversa com pendencias no momento.'
-            : 'Suas conversas com o tecnico aparecerao aqui.',
+            ? 'Nenhuma conversa com pendências no momento.'
+            : 'Suas conversas com o técnico aparecerão aqui.',
       );
     }
 

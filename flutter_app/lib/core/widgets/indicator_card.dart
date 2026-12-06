@@ -60,7 +60,7 @@ class IndicatorCard extends StatelessWidget {
 
     return Semantics(
       label: '$label: $valor${subtitulo != null ? ', $subtitulo' : ''}'
-          '${trend != null ? ', tendencia ${trend == TrendDirection.up ? 'subindo' : trend == TrendDirection.down ? 'descendo' : 'estavel'}' : ''}',
+          '${trend != null ? ', tendência ${trend == TrendDirection.up ? 'subindo' : trend == TrendDirection.down ? 'descendo' : 'estável'}' : ''}',
       child: Card(
         clipBehavior: Clip.antiAlias,
         child: Column(

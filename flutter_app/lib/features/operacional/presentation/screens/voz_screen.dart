@@ -95,7 +95,7 @@ Future<bool> garantirConsentimentosVoz(BuildContext context, WidgetRef ref) asyn
       key: const Key('dialog_consentimento_voz'),
       title: const Text('Registro por voz'),
       content: const Text(
-        'Para transformar sua fala em registros, o eGranja grava o áudio e o envia a um provedor de IA, '
+        'Para transformar sua fala em registros, o Granjex grava o áudio e o envia a um provedor de IA, '
         'que pode ficar fora do Brasil. Nada é salvo sem a sua confirmação. '
         'Você pode revogar quando quiser em Privacidade.',
       ),

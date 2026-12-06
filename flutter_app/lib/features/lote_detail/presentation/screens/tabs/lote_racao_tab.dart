@@ -68,9 +68,9 @@ class _LoteRacaoTabState extends ConsumerState<LoteRacaoTab>
     if (state.recebimentos.isEmpty && state.consumos.isEmpty) {
       return EmptyState(
         icon: Icons.restaurant_outlined,
-        titulo: 'Nenhum registro de racao',
+        titulo: 'Nenhum registro de ração',
         descricao:
-            'Adicione recebimentos e consumos de racao para este lote.',
+            'Adicione recebimentos e consumos de ração para este lote.',
         actionLabel: 'Novo Recebimento',
         actionIcon: Icons.add,
         onAction: () {
@@ -107,7 +107,7 @@ class _LoteRacaoTabState extends ConsumerState<LoteRacaoTab>
             // ── Consumo Diario ───────────────────────────────────
             if (state.consumos.isNotEmpty) ...[
               Text(
-                'Consumo Diario',
+                'Consumo Diário',
                 style: theme.textTheme.titleSmall,
               ),
               const SizedBox(height: 8),
@@ -169,7 +169,7 @@ class _RecebimentoCard extends StatelessWidget {
                   style: theme.textTheme.titleSmall,
                 ),
                 Text(
-                  '${recebimento.quantidadeKg.toStringAsFixed(0)} kg',
+                  '${NumberUtils.formatDecimal(recebimento.quantidadeKg, 0)} kg',
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),

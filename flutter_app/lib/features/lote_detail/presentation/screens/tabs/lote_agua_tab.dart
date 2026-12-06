@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:egranja_flutter/core/router/route_names.dart';
+import 'package:egranja_flutter/core/utils/number_utils.dart';
 import 'package:egranja_flutter/core/widgets/empty_state.dart';
 import 'package:egranja_flutter/core/widgets/loading_skeleton.dart';
 import 'package:egranja_flutter/core/widgets/error_widget.dart';
@@ -79,8 +80,8 @@ class _LoteAguaTabState extends ConsumerState<LoteAguaTab>
     if (state.consumos.isEmpty) {
       return EmptyState(
         icon: Icons.water_drop_outlined,
-        titulo: 'Nenhum consumo de agua registrado',
-        descricao: 'Registre o consumo diario de agua do lote.',
+        titulo: 'Nenhum consumo de água registrado',
+        descricao: 'Registre o consumo diário de água do lote.',
         actionLabel: 'Novo Consumo',
         actionIcon: Icons.add,
         onAction: () {
@@ -147,7 +148,7 @@ class _ConsumoAguaCard extends StatelessWidget {
               style: theme.textTheme.titleSmall,
             ),
             Text(
-              '${consumo.quantidadeLitros.toStringAsFixed(0)} L',
+              '${NumberUtils.formatDecimal(consumo.quantidadeLitros, 0)} L',
               style: theme.textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.w700,
               ),

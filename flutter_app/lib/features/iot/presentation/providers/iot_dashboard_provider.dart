@@ -185,7 +185,7 @@ class IoTDashboardNotifier extends StateNotifier<IoTDashboardState> {
       state = state.copyWith(sensores: sensores, ultimaLeitura: response.data.ultimaLeitura, isLoading: false, errorMessage: null);
     } on NetworkException {
       if (!mounted) return;
-      state = state.copyWith(isLoading: false, errorMessage: 'Sem conexao. Verifique sua internet e tente novamente.');
+      state = state.copyWith(isLoading: false, errorMessage: 'Sem conexão. Verifique sua internet e tente novamente.');
     } catch (e) {
       debugPrint('[IoTDashboardNotifier] Erro ao buscar sensores: $e');
       if (!mounted) return;

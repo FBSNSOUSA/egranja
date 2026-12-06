@@ -31,14 +31,14 @@ class ChecklistRepositoryImpl implements ChecklistRepository {
   /// 9. Equipamentos (aquecedores, ventiladores, nebulizadores)
   static const _itensPadrao = [
     {'descricao': 'Verificar mortalidade (recolher aves mortas)', 'completado': false},
-    {'descricao': 'Verificar temperatura e umidade do galpao', 'completado': false},
-    {'descricao': 'Verificar disponibilidade de agua (nipples/bebedouros)', 'completado': false},
-    {'descricao': 'Verificar comedouros e nivel de racao', 'completado': false},
-    {'descricao': 'Verificar ventilacao e cortinas', 'completado': false},
+    {'descricao': 'Verificar temperatura e umidade do galpão', 'completado': false},
+    {'descricao': 'Verificar disponibilidade de água (nipples/bebedouros)', 'completado': false},
+    {'descricao': 'Verificar comedouros e nível de ração', 'completado': false},
+    {'descricao': 'Verificar ventilação e cortinas', 'completado': false},
     {'descricao': 'Observar comportamento das aves', 'completado': false},
-    {'descricao': 'Verificar cama (umidade, compactacao)', 'completado': false},
-    {'descricao': 'Registrar consumo de agua e racao', 'completado': false},
-    {'descricao': 'Verificar iluminacao (programa de luz)', 'completado': false},
+    {'descricao': 'Verificar cama (umidade, compactação)', 'completado': false},
+    {'descricao': 'Registrar consumo de água e ração', 'completado': false},
+    {'descricao': 'Verificar iluminação (programa de luz)', 'completado': false},
     {'descricao': 'Inspecionar equipamentos (aquecedores, ventiladores, nebulizadores)', 'completado': false},
   ];
 

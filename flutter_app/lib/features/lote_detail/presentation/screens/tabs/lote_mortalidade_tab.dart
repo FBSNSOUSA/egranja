@@ -81,7 +81,7 @@ class _LoteMortalidadeTabState extends ConsumerState<LoteMortalidadeTab>
       return EmptyState(
         icon: Icons.warning_amber_outlined,
         titulo: 'Nenhuma mortalidade registrada',
-        descricao: 'Registre a mortalidade diaria do lote.',
+        descricao: 'Registre a mortalidade diária do lote.',
         actionLabel: 'Nova Mortalidade',
         actionIcon: Icons.add,
         onAction: () {

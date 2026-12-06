@@ -76,7 +76,7 @@ class CondicaoAtual {
 
   static String _descricaoFromPrecip(int probPrecip, double precipMm) {
     if (precipMm > 5) return 'Chuva';
-    if (probPrecip > 60) return 'Chuva provavel';
+    if (probPrecip > 60) return 'Chuva provável';
     if (probPrecip > 30) return 'Parcialmente nublado';
     return 'Tempo bom';
   }

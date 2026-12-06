@@ -126,7 +126,7 @@ void main() {
 
       verify(() => api.aceitar('2026-12-03')).called(1);
       expect(find.byKey(const Key('privacidade_aceitar')), findsNothing, reason: 'o status foi recarregado');
-      expect(find.textContaining('aceito (versao 2026-12-03)'), findsOneWidget);
+      expect(find.textContaining('aceito (versão 2026-12-03)'), findsOneWidget);
     });
 
     testWidgets('alternar um consentimento grava e revoga na API', (tester) async {

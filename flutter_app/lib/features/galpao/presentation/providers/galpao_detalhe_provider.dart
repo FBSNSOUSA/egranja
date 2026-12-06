@@ -76,7 +76,7 @@ class GalpaoDetalheNotifier extends StateNotifier<GalpaoDetalheState> {
       if (galpao == null) {
         state = state.copyWith(
           isLoading: false,
-          errorMessage: 'Galpao nao encontrado.',
+          errorMessage: 'Galpão não encontrado.',
         );
         return;
       }
@@ -89,14 +89,14 @@ class GalpaoDetalheNotifier extends StateNotifier<GalpaoDetalheState> {
       if (!mounted) return;
       state = state.copyWith(
         isLoading: false,
-        errorMessage: 'Sem conexao. Tente novamente.',
+        errorMessage: 'Sem conexão. Tente novamente.',
       );
     } catch (e) {
       debugPrint('[GalpaoDetalheNotifier] Erro ao buscar detalhe: $e');
       if (!mounted) return;
       state = state.copyWith(
         isLoading: false,
-        errorMessage: 'Erro ao carregar detalhes do galpao.',
+        errorMessage: 'Erro ao carregar detalhes do galpão.',
       );
     }
   }
