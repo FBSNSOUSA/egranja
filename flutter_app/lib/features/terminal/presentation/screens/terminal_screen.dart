@@ -85,7 +85,7 @@ class _TerminalState extends ConsumerState<TerminalScreen> {
       ),
       body: chave.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('$e')),
+        error: (e, _) => Center(child: Text(mensagemDoErro(e))),
         data: (c) => c == null ? _Configurar(controller: _chave, erro: _erro, onSalvar: _guardarChave) : _Operadores(chave: c, onEscolher: (op) => _entrar(c, op)),
       ),
     );

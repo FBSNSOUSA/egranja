@@ -1,3 +1,4 @@
+import 'package:egranja_flutter/core/error/exceptions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -72,7 +73,7 @@ class _GranjaFormScreenState extends ConsumerState<GranjaFormScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Erro ao carregar dados: $e'),
+          content: Text('Erro ao carregar dados: ${mensagemDoErro(e)}'),
           backgroundColor: AppColors.danger,
         ),
       );
@@ -193,7 +194,7 @@ class _GranjaFormScreenState extends ConsumerState<GranjaFormScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Erro: $e'),
+          content: Text('Erro: ${mensagemDoErro(e)}'),
           backgroundColor: AppColors.danger,
         ),
       );

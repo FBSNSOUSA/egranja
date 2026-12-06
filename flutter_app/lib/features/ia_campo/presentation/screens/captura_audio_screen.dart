@@ -1,3 +1,4 @@
+import 'package:egranja_flutter/core/error/exceptions.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -123,7 +124,7 @@ class _CapturaAudioScreenState extends ConsumerState<CapturaAudioScreen> {
       messenger.showSnackBar(SnackBar(content: Text(c.aviso ?? 'Áudio enviado. Se houver voz, o trecho será descartado.')));
       if (mounted) Navigator.of(context).maybePop();
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('Não foi possível enviar: $e')));
+      messenger.showSnackBar(SnackBar(content: Text('Não foi possível enviar: ${mensagemDoErro(e)}')));
     } finally {
       if (mounted) setState(() => _enviando = false);
     }

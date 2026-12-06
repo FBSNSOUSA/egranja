@@ -1,3 +1,4 @@
+import 'package:egranja_flutter/core/error/exceptions.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -91,7 +92,7 @@ class _CapturaFotoScreenState extends ConsumerState<CapturaFotoScreen> {
       messenger.showSnackBar(SnackBar(content: Text(c.aviso ?? 'Foto enviada. A análise aparece em instantes ($seloBeta).')));
       if (mounted) Navigator.of(context).maybePop();
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('Não foi possível enviar: $e')));
+      messenger.showSnackBar(SnackBar(content: Text('Não foi possível enviar: ${mensagemDoErro(e)}')));
     } finally {
       if (mounted) setState(() => _enviando = false);
     }

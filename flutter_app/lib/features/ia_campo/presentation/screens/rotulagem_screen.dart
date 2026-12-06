@@ -1,3 +1,4 @@
+import 'package:egranja_flutter/core/error/exceptions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -21,7 +22,7 @@ class RotulagemScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('Rotular capturas (Beta)')),
       body: fila.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Não foi possível carregar a fila.\n$e', textAlign: TextAlign.center)),
+        error: (e, _) => Center(child: Text('Não foi possível carregar a fila.\n${mensagemDoErro(e)}', textAlign: TextAlign.center)),
         data: (f) => f.itens.isEmpty
             ? const Center(child: Text('Nada para rotular agora.', key: Key('fila_vazia')))
             : ListView(
@@ -64,7 +65,7 @@ class _ItemRotulo extends ConsumerWidget {
       ref.invalidate(iaCampoResumoProvider(loteId));
       messenger.showSnackBar(const SnackBar(content: Text('Rótulo registrado. Obrigado!')));
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('Não foi possível salvar: $e')));
+      messenger.showSnackBar(SnackBar(content: Text('Não foi possível salvar: ${mensagemDoErro(e)}')));
     }
   }
 

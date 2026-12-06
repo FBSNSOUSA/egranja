@@ -1,3 +1,4 @@
+import 'package:egranja_flutter/core/error/exceptions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -29,7 +30,7 @@ class GranjaDetailScreen extends ConsumerWidget {
     return granjaAsync.when(
       loading: () => const SkeletonList(itemCount: 4),
       error: (error, _) => ew.AppErrorWidget(
-        message: error.toString(),
+        message: mensagemDoErro(error),
         onRetry: () => ref.invalidate(granjaDetailProvider(granjaId)),
       ),
       data: (granja) => _GranjaDetailContent(granja: granja),

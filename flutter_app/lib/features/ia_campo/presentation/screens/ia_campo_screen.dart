@@ -1,3 +1,4 @@
+import 'package:egranja_flutter/core/error/exceptions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -35,7 +36,7 @@ class IACampoScreen extends ConsumerWidget {
         error: (e, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
-            child: Text('Não foi possível carregar a IA de campo.\n$e', textAlign: TextAlign.center),
+            child: Text('Não foi possível carregar a IA de campo.\n${mensagemDoErro(e)}', textAlign: TextAlign.center),
           ),
         ),
         data: (r) => RefreshIndicator(

@@ -77,3 +77,15 @@ class AuthException implements Exception {
 /// o usuário precisa saber disso. [SYNC-001, UX-002]
 const String kMsgNaoSalvoSemConexao =
     'Sem conexão: o registro NÃO foi salvo. Tente novamente quando houver sinal.';
+
+/// Texto amigável (pt-BR) para qualquer erro mostrado ao usuário.
+///
+/// Nunca devolve `toString()` cru de exceção (DioException, TypeError, etc.):
+/// exceções do app trazem [message]; as demais viram uma frase genérica.
+String mensagemDoErro(Object? erro) {
+  if (erro is ServerException) return erro.message;
+  if (erro is NetworkException) return erro.message;
+  if (erro is AuthException) return erro.message;
+  if (erro is CacheException) return erro.message;
+  return 'Ocorreu um erro inesperado. Tente novamente.';
+}

@@ -1,3 +1,4 @@
+import 'package:egranja_flutter/core/error/exceptions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -69,7 +70,7 @@ class _GalpaoFormScreenState extends ConsumerState<GalpaoFormScreen> {
       context.pop();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Não foi possível criar o galpão: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Não foi possível criar o galpão: ${mensagemDoErro(e)}')));
     } finally {
       if (mounted) setState(() => _salvando = false);
     }

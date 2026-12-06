@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:egranja_flutter/core/error/exceptions.dart';
 
 void main() {
+  mensagemDoErroTests();
   group('Exceptions', () {
     group('ServerException', () {
       test('toString inclui code e message', () {
@@ -77,6 +78,22 @@ void main() {
         expect(exception.code, 'AUTH_ERROR');
         expect(exception.message, contains('autenticação'));
       });
+    });
+  });
+}
+
+void mensagemDoErroTests() {
+  group('mensagemDoErro', () {
+    test('usa a mensagem das excecoes do app', () {
+      expect(mensagemDoErro(const ServerException(message: 'Sem permissão.')), 'Sem permissão.');
+      expect(mensagemDoErro(const NetworkException()), contains('Sem conexão'));
+    });
+
+    test('nunca expoe o texto tecnico de excecoes desconhecidas', () {
+      final msg = mensagemDoErro(StateError('Null check operator used on a null value'));
+      expect(msg, isNot(contains('Null check')));
+      expect(msg, isNot(contains('StateError')));
+      expect(msg, 'Ocorreu um erro inesperado. Tente novamente.');
     });
   });
 }

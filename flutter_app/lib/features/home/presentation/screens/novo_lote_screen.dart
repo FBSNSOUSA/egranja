@@ -1,3 +1,4 @@
+import 'package:egranja_flutter/core/error/exceptions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -122,14 +123,7 @@ class _NovoLoteScreenState extends ConsumerState<NovoLoteScreen> {
     }
   }
 
-  String _extractErrorMessage(Object error) {
-    final msg = error.toString();
-    // Remove prefixos comuns de excecao
-    if (msg.contains(': ')) {
-      return msg.substring(msg.indexOf(': ') + 2);
-    }
-    return msg;
-  }
+  String _extractErrorMessage(Object error) => mensagemDoErro(error);
 
   @override
   Widget build(BuildContext context) {

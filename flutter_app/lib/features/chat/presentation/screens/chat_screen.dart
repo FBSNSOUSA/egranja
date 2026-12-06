@@ -1,3 +1,4 @@
+import 'package:egranja_flutter/core/error/exceptions.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart' show Uint8List;
@@ -231,7 +232,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Erro ao acessar ${source == ImageSource.camera ? 'camera' : 'galeria'}: $e'),
+            content: Text('Erro ao acessar ${source == ImageSource.camera ? 'camera' : 'galeria'}: ${mensagemDoErro(e)}'),
             backgroundColor: AppColors.danger,
           ),
         );
@@ -338,7 +339,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Erro ao iniciar gravacao: $e'),
+            content: Text('Erro ao iniciar gravacao: ${mensagemDoErro(e)}'),
             backgroundColor: AppColors.danger,
           ),
         );
@@ -371,7 +372,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         setState(() => _isRecording = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Erro ao parar gravacao: $e'),
+            content: Text('Erro ao parar gravacao: ${mensagemDoErro(e)}'),
             backgroundColor: AppColors.danger,
           ),
         );

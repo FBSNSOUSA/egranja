@@ -1,3 +1,4 @@
+import 'package:egranja_flutter/core/error/exceptions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -65,7 +66,7 @@ class TerminalRegistroScreen extends ConsumerWidget {
       ),
       body: ctx.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('$e')),
+        error: (e, _) => Center(child: Text(mensagemDoErro(e))),
         data: (c) => c == null
             ? const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('Sem dados deste galpão no aparelho. Conecte à internet uma vez.')))
             : _Painel(contexto: c),

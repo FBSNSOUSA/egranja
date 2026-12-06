@@ -1,3 +1,4 @@
+import 'package:egranja_flutter/core/error/exceptions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -21,7 +22,7 @@ class IACampoConfigScreen extends ConsumerWidget {
         await ref.read(iaCampoApiProvider).salvarConfig(granjaId, novo);
         ref.invalidate(iaCampoConfigProvider(granjaId));
       } catch (e) {
-        messenger.showSnackBar(SnackBar(content: Text('Não foi possível salvar (só o proprietário altera): $e')));
+        messenger.showSnackBar(SnackBar(content: Text('Não foi possível salvar (só o proprietário altera): ${mensagemDoErro(e)}')));
       }
     }
 
@@ -29,7 +30,7 @@ class IACampoConfigScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('IA de campo (Beta)')),
       body: cfg.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Não foi possível carregar.\n$e', textAlign: TextAlign.center)),
+        error: (e, _) => Center(child: Text('Não foi possível carregar.\n${mensagemDoErro(e)}', textAlign: TextAlign.center)),
         data: (c) => ListView(
           padding: const EdgeInsets.all(16),
           children: [
