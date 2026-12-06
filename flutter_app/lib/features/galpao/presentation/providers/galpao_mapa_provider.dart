@@ -87,7 +87,7 @@ class GalpaoMapaNotifier extends StateNotifier<GalpaoMapaState> {
       if (!mounted) return;
       state = state.copyWith(
         isLoading: false,
-        errorMessage: 'Sem conexao. Tente novamente.',
+        errorMessage: 'Sem conexão. Tente novamente.',
       );
     } catch (e) {
       debugPrint('[GalpaoMapaNotifier] Erro ao buscar mapa: $e');
@@ -110,7 +110,7 @@ class GalpaoMapaNotifier extends StateNotifier<GalpaoMapaState> {
       galpoes: [
         const GalpaoMapa(
           id: 'mock-g1',
-          nome: 'Galpao 1',
+          nome: 'Galpão 1',
           latitude: -23.5505,
           longitude: -46.6333,
           orientacaoGraus: 45,
@@ -131,7 +131,7 @@ class GalpaoMapaNotifier extends StateNotifier<GalpaoMapaState> {
         ),
         const GalpaoMapa(
           id: 'mock-g2',
-          nome: 'Galpao 2',
+          nome: 'Galpão 2',
           latitude: -23.5510,
           longitude: -46.6340,
           orientacaoGraus: 45,
@@ -152,7 +152,7 @@ class GalpaoMapaNotifier extends StateNotifier<GalpaoMapaState> {
         ),
         const GalpaoMapa(
           id: 'mock-g3',
-          nome: 'Galpao 3',
+          nome: 'Galpão 3',
           latitude: -23.5515,
           longitude: -46.6335,
           orientacaoGraus: 90,
@@ -163,7 +163,7 @@ class GalpaoMapaNotifier extends StateNotifier<GalpaoMapaState> {
         ),
         const GalpaoMapa(
           id: 'mock-g4',
-          nome: 'Galpao 4',
+          nome: 'Galpão 4',
           latitude: -23.5508,
           longitude: -46.6345,
           orientacaoGraus: 45,

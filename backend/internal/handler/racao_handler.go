@@ -47,7 +47,7 @@ func NewRacaoHandler(feedRepo *repository.FeedRepository, loteRepo *repository.L
 func (h *RacaoHandler) ListReceipts(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
@@ -61,7 +61,7 @@ func (h *RacaoHandler) ListReceipts(c *gin.Context) {
 	receipts, total, err := h.feedRepo.FindReceiptsByLote(lote.ID, page, perPage)
 	if err != nil {
 		h.logger.Error("Erro ao listar recebimentos de racao", slog.Any("error", err))
-		dto.RespondInternalError(c, "Erro ao listar recebimentos de racao.")
+		dto.RespondInternalError(c, "Erro ao listar recebimentos de ração.")
 		return
 	}
 
@@ -102,7 +102,7 @@ func (h *RacaoHandler) ListReceipts(c *gin.Context) {
 func (h *RacaoHandler) CreateReceipt(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
@@ -113,7 +113,7 @@ func (h *RacaoHandler) CreateReceipt(c *gin.Context) {
 
 	var req dto.CreateFeedReceiptRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Corpo da requisicao invalido.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Corpo da requisição inválido.")
 		return
 	}
 
@@ -130,13 +130,13 @@ func (h *RacaoHandler) CreateReceipt(c *gin.Context) {
 			dto.RespondValidationError(c, details)
 			return
 		}
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Erro de validacao.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Erro de validação.")
 		return
 	}
 
 	dataRecebimento, err := time.Parse("2006-01-02", req.DataRecebimento)
 	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Data invalida. Use formato YYYY-MM-DD.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Data inválida. Use formato YYYY-MM-DD.")
 		return
 	}
 	if req.Origem == "sobra_final" {
@@ -163,7 +163,7 @@ func (h *RacaoHandler) CreateReceipt(c *gin.Context) {
 
 	if err := h.feedRepo.CreateReceipt(&receipt); err != nil {
 		h.logger.Error("Erro ao registrar recebimento de racao", slog.Any("error", err))
-		dto.RespondInternalError(c, "Erro ao registrar recebimento de racao.")
+		dto.RespondInternalError(c, "Erro ao registrar recebimento de ração.")
 		return
 	}
 
@@ -194,7 +194,7 @@ func (h *RacaoHandler) CreateReceipt(c *gin.Context) {
 func (h *RacaoHandler) ListConsumptions(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
@@ -208,7 +208,7 @@ func (h *RacaoHandler) ListConsumptions(c *gin.Context) {
 	consumptions, total, err := h.feedRepo.FindConsumptionsByLote(lote.ID, page, perPage)
 	if err != nil {
 		h.logger.Error("Erro ao listar consumos de racao", slog.Any("error", err))
-		dto.RespondInternalError(c, "Erro ao listar consumos de racao.")
+		dto.RespondInternalError(c, "Erro ao listar consumos de ração.")
 		return
 	}
 
@@ -241,7 +241,7 @@ func (h *RacaoHandler) ListConsumptions(c *gin.Context) {
 func (h *RacaoHandler) CreateConsumption(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
@@ -252,7 +252,7 @@ func (h *RacaoHandler) CreateConsumption(c *gin.Context) {
 
 	var req dto.CreateFeedConsumptionRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Corpo da requisicao invalido.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Corpo da requisição inválido.")
 		return
 	}
 
@@ -269,13 +269,13 @@ func (h *RacaoHandler) CreateConsumption(c *gin.Context) {
 			dto.RespondValidationError(c, details)
 			return
 		}
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Erro de validacao.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Erro de validação.")
 		return
 	}
 
 	data, err := time.Parse("2006-01-02", req.Data)
 	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Data invalida. Use formato YYYY-MM-DD.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Data inválida. Use formato YYYY-MM-DD.")
 		return
 	}
 	if !validarRegistro(c, h.dominio, lote, data, h.logger) {
@@ -290,7 +290,7 @@ func (h *RacaoHandler) CreateConsumption(c *gin.Context) {
 
 	if err := h.feedRepo.CreateConsumption(&consumption); err != nil {
 		h.logger.Error("Erro ao registrar consumo de racao", slog.Any("error", err))
-		dto.RespondInternalError(c, "Erro ao registrar consumo de racao.")
+		dto.RespondInternalError(c, "Erro ao registrar consumo de ração.")
 		return
 	}
 
@@ -317,7 +317,7 @@ func (h *RacaoHandler) CreateConsumption(c *gin.Context) {
 func (h *RacaoHandler) Saldo(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
@@ -327,14 +327,14 @@ func (h *RacaoHandler) Saldo(c *gin.Context) {
 	}
 
 	if h.dominio == nil {
-		dto.RespondInternalError(c, "Servico de indicadores indisponivel.")
+		dto.RespondInternalError(c, "Serviço de indicadores indisponível.")
 		return
 	}
 	// D28 / DOM-009: dias de estoque pelo consumo medio dos ultimos 3 dias.
 	ind, err := h.dominio.Calcular(lote)
 	if err != nil {
 		h.logger.Error("Erro ao calcular saldo de racao", slog.Any("error", err))
-		dto.RespondInternalError(c, "Erro ao calcular saldo de racao.")
+		dto.RespondInternalError(c, "Erro ao calcular saldo de ração.")
 		return
 	}
 	val := func(p *float64) float64 {

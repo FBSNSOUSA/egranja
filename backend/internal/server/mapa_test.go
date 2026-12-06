@@ -40,6 +40,7 @@ func upstreamsMapa(t *testing.T) (tiles *httptest.Server, gibsHits *atomic.Int32
 func newMapaEnv(t *testing.T) (*env, *atomic.Int32) {
 	tiles, gibsHits, om := upstreamsMapa(t)
 	e := newEnv(t, func(c *config.Config) {
+		c.ClimaProvedor = "openmeteo" // upstream falso do teste
 		c.OpenMeteoBaseURL = om.URL
 		c.Mapa = config.MapaConfig{
 			BaseTileURL: tiles.URL + "/osm/{z}/{x}/{y}.png", BaseMaxZoom: 19,

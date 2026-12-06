@@ -210,7 +210,7 @@ func (a *Admin) apply(in ProviderInput, p *Provider) error {
 	}
 	spec, ok := a.router.reg.Get(in.TipoAdaptador)
 	if !ok {
-		f["tipo_adaptador"] = "Tipo de adaptador invalido ou indisponivel neste ambiente."
+		f["tipo_adaptador"] = "Tipo de adaptador inválido ou indisponível neste ambiente."
 	}
 	if in.Modelo == "" || len(in.Modelo) > 120 {
 		f["modelo"] = "Informe o modelo (ate 120 caracteres)."
@@ -222,7 +222,7 @@ func (a *Admin) apply(in ProviderInput, p *Provider) error {
 	}
 	if ok {
 		if spec.Info.ExigeBaseURL && base == nil {
-			f["base_url"] = "URL base obrigatoria para este adaptador."
+			f["base_url"] = "URL base obrigatória para este adaptador."
 		}
 		if base != nil && in.TipoAdaptador != "mock" {
 			if err := a.guard.ValidateBaseURL(*base); err != nil {
@@ -236,7 +236,7 @@ func (a *Admin) apply(in ProviderInput, p *Provider) error {
 		cap, valid := ParseCapability(c)
 		switch {
 		case !valid:
-			f["capacidades"] = "Capacidade invalida: " + c
+			f["capacidades"] = "Capacidade inválida: " + c
 		case ok && !spec.Info.Supports(cap):
 			f["capacidades"] = fmt.Sprintf("O adaptador %s nao suporta %s.", in.TipoAdaptador, c)
 		case !seen[c]:
@@ -259,11 +259,11 @@ func (a *Admin) apply(in ProviderInput, p *Provider) error {
 		maxTok = *in.MaxTokens
 	}
 	if maxTok < 1 || maxTok > 128000 {
-		f["max_tokens"] = "Maximo de tokens entre 1 e 128000."
+		f["max_tokens"] = "Máximo de tokens entre 1 e 128000."
 	}
 	for campo, v := range map[string]*float64{"preco_entrada_por_mtok": in.PrecoEntradaPorMTok, "preco_saida_por_mtok": in.PrecoSaidaPorMTok, "limite_custo_mensal": in.LimiteCustoMensal} {
 		if v != nil && *v < 0 {
-			f[campo] = "Valor nao pode ser negativo."
+			f[campo] = "Valor não pode ser negativo."
 		}
 	}
 	moeda := "USD"
@@ -271,7 +271,7 @@ func (a *Admin) apply(in ProviderInput, p *Provider) error {
 		moeda = strings.ToUpper(strings.TrimSpace(*in.Moeda))
 	}
 	if len(moeda) != 3 {
-		f["moeda"] = "Use o codigo de 3 letras (USD, BRL)."
+		f["moeda"] = "Use o código de 3 letras (USD, BRL)."
 	}
 	if in.APIKey != nil && len(*in.APIKey) > 500 {
 		f["api_key"] = "Chave longa demais."

@@ -51,7 +51,8 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	s.buildIA(indicadoresService)                                     // P2-D: registro de provedores de IA (ia.go)
 	s.buildWhatsapp(indicadoresService, pdf)                          // P2-D: WhatsApp (whatsapp.go)
 	s.buildIACampo()                                                  // P3-B: IA de campo (iacampo.go)
-	s.clima = service.NewClimaService(r.clima, cfg.OpenMeteoBaseURL, log)
+	s.climaProv = novoProvedorClima(cfg, log)
+	s.clima = service.NewClimaServiceComProvedor(r.clima, s.climaProv, cfg.ClimaCacheTTL, log)
 
 	az := authz.New(s.db)
 	s.buildCobranca(az) // D88: escrita depende da cobranca do dono (contas.go)
@@ -212,6 +213,7 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	// Galpao
 	p.GET("/galpoes/:id/iot/readings", galpaoR, iotH.ListReadings)
 	p.GET("/galpoes/:id/iot/latest", galpaoR, iotH.Latest)
+	p.GET("/galpoes/:id/iot/balanca", galpaoR, iotH.Balanca) // pesagem automatica (Granjex)
 	p.GET("/galpoes/:id/iot/historico", galpaoR, iotH.Historico)
 	p.GET("/galpoes/:id/iot/status", galpaoR, iotGwH.Status)
 	p.GET("/galpoes/:id/iot/gateways", galpaoR, iotGwH.ListarGateways)

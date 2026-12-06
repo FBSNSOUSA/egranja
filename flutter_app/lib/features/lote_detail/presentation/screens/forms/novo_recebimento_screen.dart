@@ -2,29 +2,28 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:egranja_flutter/core/theme/app_colors.dart';
+import 'package:egranja_flutter/core/theme/granjex_tokens.dart';
 import 'package:egranja_flutter/core/utils/decimal_input.dart';
 import 'package:egranja_flutter/core/utils/number_utils.dart';
 import 'package:egranja_flutter/core/utils/validators.dart';
-import 'package:egranja_flutter/core/widgets/form_field_widget.dart';
 import 'package:egranja_flutter/core/widgets/date_picker_field.dart';
 import 'package:egranja_flutter/core/widgets/dropdown_field.dart';
-import '../../providers/racao_provider.dart';
+import 'package:egranja_flutter/core/widgets/form_field_widget.dart';
 import '../../providers/lote_detail_provider.dart';
+import '../../providers/racao_provider.dart';
+import '../../widgets/registro_form_layout.dart';
 
-/// Tela de registro de novo recebimento de racao.
+/// Registro do recebimento de ração (kg, com milhar pt-BR: "12.000").
 class NovoRecebimentoScreen extends ConsumerStatefulWidget {
   const NovoRecebimentoScreen({super.key, required this.loteId});
 
   final String loteId;
 
   @override
-  ConsumerState<NovoRecebimentoScreen> createState() =>
-      _NovoRecebimentoScreenState();
+  ConsumerState<NovoRecebimentoScreen> createState() => _NovoRecebimentoScreenState();
 }
 
-class _NovoRecebimentoScreenState
-    extends ConsumerState<NovoRecebimentoScreen> {
+class _NovoRecebimentoScreenState extends ConsumerState<NovoRecebimentoScreen> {
   final _formKey = GlobalKey<FormState>();
   final _quantidadeController = TextEditingController();
   final _fornecedorController = TextEditingController();
@@ -32,97 +31,53 @@ class _NovoRecebimentoScreenState
   DateTime _dataRecebimento = DateTime.now();
   String? _tipoRacao;
   String? _origem;
+  String? _erroTipo;
+  String? _erroOrigem;
 
-  /// Fases de racao na avicultura de corte (nomenclatura padrao do setor).
+  /// Fases de ração na avicultura de corte (nomenclatura do setor). O valor
+  /// enviado à API não muda; só o rótulo tem acento.
   static const _tiposRacao = [
-    DropdownOption(value: 'Pre-inicial', label: 'Pre-inicial (1-7 dias)'),
-    DropdownOption(value: 'Inicial', label: 'Inicial (8-21 dias)'),
-    DropdownOption(value: 'Crescimento', label: 'Crescimento (22-35 dias)'),
-    DropdownOption(value: 'Final', label: 'Final (36-42 dias)'),
+    DropdownOption(value: 'Pre-inicial', label: 'Pré-inicial (1 a 7 dias)'),
+    DropdownOption(value: 'Inicial', label: 'Inicial (8 a 21 dias)'),
+    DropdownOption(value: 'Crescimento', label: 'Crescimento (22 a 35 dias)'),
+    DropdownOption(value: 'Final', label: 'Final (36 a 42 dias)'),
     DropdownOption(value: 'Abate', label: 'Abate (retirada)'),
   ];
 
   static const _origens = [
     DropdownOption(value: 'compra', label: 'Compra'),
-    DropdownOption(
-        value: 'remanescente_anterior', label: 'Remanescente anterior'),
+    DropdownOption(value: 'remanescente_anterior', label: 'Sobra do lote anterior'),
     DropdownOption(value: 'sobra_final', label: 'Sobra final'),
   ];
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
-    if (_tipoRacao == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Selecione o tipo de racao.')),
-      );
-      return;
-    }
-    if (_origem == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Selecione a origem.')),
-      );
-      return;
-    }
+    final valido = _formKey.currentState!.validate();
+    setState(() {
+      _erroTipo = _tipoRacao == null ? 'Selecione o tipo de ração.' : null;
+      _erroOrigem = _origem == null ? 'Selecione a origem.' : null;
+    });
+    if (!valido || _tipoRacao == null || _origem == null) return;
 
-    final dataFormatted =
-        '${_dataRecebimento.year}-${_dataRecebimento.month.toString().padLeft(2, '0')}-${_dataRecebimento.day.toString().padLeft(2, '0')}';
-
-    final success = await ref
-        .read(racaoProvider(widget.loteId).notifier)
-        .criarRecebimento(
-          dataRecebimento: dataFormatted,
-          quantidadeKg: NumberUtils.parseDecimal(_quantidadeController.text)!,
+    String? opcional(TextEditingController c) => c.text.trim().isNotEmpty ? c.text.trim() : null;
+    final success = await ref.read(racaoProvider(widget.loteId).notifier).criarRecebimento(
+          dataRecebimento: dataIso(_dataRecebimento),
+          quantidadeKg: NumberUtils.parseGrouped(_quantidadeController.text)!,
           tipoRacao: _tipoRacao!,
-          fornecedor: _fornecedorController.text.isNotEmpty
-              ? _fornecedorController.text
-              : null,
-          loteRacao: _loteRacaoController.text.isNotEmpty
-              ? _loteRacaoController.text
-              : null,
+          fornecedor: opcional(_fornecedorController),
+          loteRacao: opcional(_loteRacaoController),
           origem: _origem!,
         );
 
-    if (success && mounted) {
-      ref
-          .read(loteDetailProvider(widget.loteId).notifier)
-          .invalidateCache();
-
-      final message =
-          ref.read(racaoProvider(widget.loteId)).successMessage;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              const Icon(Icons.check_circle, color: AppColors.white, size: 20),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(message ?? 'Recebimento registrado com sucesso!'),
-              ),
-            ],
-          ),
-          backgroundColor: AppColors.success,
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 2),
-        ),
-      );
+    if (!mounted) return;
+    if (success) {
+      ref.read(loteDetailProvider(widget.loteId).notifier).invalidateCache();
+      mostrarSucessoRegistro(context,
+          ref.read(racaoProvider(widget.loteId)).successMessage ?? 'Recebimento de ração registrado.');
       context.pop();
-    } else if (mounted) {
-      final error = ref.read(racaoProvider(widget.loteId)).errorMessage;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              const Icon(Icons.error_outline, color: AppColors.white, size: 20),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(error ?? 'Erro ao salvar recebimento.'),
-              ),
-            ],
-          ),
-          backgroundColor: AppColors.danger,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+    } else {
+      mostrarErroRegistro(
+          context, ref.read(racaoProvider(widget.loteId)).errorMessage ?? 'Não foi possível salvar o recebimento.',
+          tentarDeNovo: _submit);
     }
   }
 
@@ -134,102 +89,93 @@ class _NovoRecebimentoScreenState
     super.dispose();
   }
 
+  Widget _erro(String? texto, String chave) => texto == null
+      ? const SizedBox.shrink()
+      : Padding(
+          padding: const EdgeInsets.only(top: GranjexEspaco.xs, left: GranjexEspaco.md),
+          child: Text(texto,
+              key: Key(chave),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: GranjexCores.erro)),
+        );
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(racaoProvider(widget.loteId));
 
-    return Form(
-      key: _formKey,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          DatePickerField(
-            key: const Key('recebimento_data'),
-            label: 'Data do Recebimento',
-            value: _dataRecebimento,
-            required: true,
-            maximumDate: DateTime.now(),
-            onChange: (date) =>
-                setState(() => _dataRecebimento = date),
-          ),
-          const SizedBox(height: 16),
-
-          FormFieldWidget(
-            key: const Key('recebimento_quantidade'),
-            label: 'Quantidade',
-            placeholder: 'Quantidade em kg',
-            keyboardType: NumericInput.decimalKeyboard,
-            inputFormatters: NumericInput.decimal(decimalDigits: 2),
-            suffix: 'kg',
-            controller: _quantidadeController,
-            required: true,
-            validator: Validators.decimal(),
-          ),
-          const SizedBox(height: 16),
-
-          DropdownField(
-            key: const Key('recebimento_tipo_racao'),
-            label: 'Tipo de Racao',
-            value: _tipoRacao,
-            options: _tiposRacao,
-            required: true,
-            placeholder: 'Selecione a fase da racao',
-            onSelect: (option) =>
-                setState(() => _tipoRacao = option.value),
-          ),
-          const SizedBox(height: 16),
-
-          FormFieldWidget(
-            key: const Key('recebimento_fornecedor'),
-            label: 'Fornecedor',
-            placeholder: 'Nome do fornecedor (opcional)',
-            controller: _fornecedorController,
-          ),
-          const SizedBox(height: 16),
-
-          FormFieldWidget(
-            key: const Key('recebimento_lote_racao'),
-            label: 'Lote da Racao',
-            placeholder: 'Numero do lote (opcional)',
-            controller: _loteRacaoController,
-          ),
-          const SizedBox(height: 16),
-
-          DropdownField(
-            key: const Key('recebimento_origem'),
-            label: 'Origem',
-            value: _origem,
-            options: _origens,
-            required: true,
-            placeholder: 'Selecione a origem',
-            onSelect: (option) =>
-                setState(() => _origem = option.value),
-          ),
-          const SizedBox(height: 24),
-
-          SizedBox(
-            width: double.infinity,
-            height: 52,
-            child: FilledButton.icon(
-              key: const Key('recebimento_salvar'),
-              onPressed: state.isSaving ? null : _submit,
-              icon: state.isSaving
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: AppColors.white,
-                      ),
-                    )
-                  : const Icon(Icons.save),
-              label: Text(
-                state.isSaving ? 'Salvando...' : 'Salvar Recebimento',
-                style: const TextStyle(fontSize: 16),
-              ),
-            ),
-          ),
-        ],
+    return RegistroFormLayout(
+      formKey: _formKey,
+      loteId: widget.loteId,
+      data: _dataRecebimento,
+      campos: [
+        DatePickerField(
+          key: const Key('recebimento_data'),
+          label: 'Data do recebimento',
+          value: _dataRecebimento,
+          required: true,
+          maximumDate: DateTime.now(),
+          onChange: (date) => setState(() => _dataRecebimento = date),
+        ),
+        kEspacoCampos,
+        FormFieldWidget(
+          key: const Key('recebimento_quantidade'),
+          label: 'Quantidade recebida',
+          placeholder: 'Ex.: 12.000',
+          helperText: 'Peso da nota ou do romaneio da ração, em quilos.',
+          keyboardType: NumericInput.decimalKeyboard,
+          inputFormatters: NumericInput.grouped(decimalDigits: 2),
+          suffix: 'kg',
+          controller: _quantidadeController,
+          required: true,
+          validator: Validators.decimal(grouped: true, unit: 'kg'),
+        ),
+        kEspacoCampos,
+        DropdownField(
+          key: const Key('recebimento_tipo_racao'),
+          label: 'Tipo de ração',
+          value: _tipoRacao,
+          options: _tiposRacao,
+          required: true,
+          placeholder: 'Selecione a fase da ração',
+          onSelect: (option) => setState(() {
+            _tipoRacao = option.value;
+            _erroTipo = null;
+          }),
+        ),
+        _erro(_erroTipo, 'recebimento_tipo_erro'),
+        kEspacoCampos,
+        DropdownField(
+          key: const Key('recebimento_origem'),
+          label: 'Origem',
+          value: _origem,
+          options: _origens,
+          required: true,
+          placeholder: 'Selecione a origem',
+          onSelect: (option) => setState(() {
+            _origem = option.value;
+            _erroOrigem = null;
+          }),
+        ),
+        _erro(_erroOrigem, 'recebimento_origem_erro'),
+        kEspacoCampos,
+        FormFieldWidget(
+          key: const Key('recebimento_fornecedor'),
+          label: 'Fornecedor (opcional)',
+          placeholder: 'Ex.: fábrica da integradora',
+          controller: _fornecedorController,
+        ),
+        kEspacoCampos,
+        FormFieldWidget(
+          key: const Key('recebimento_lote_racao'),
+          label: 'Lote da ração (opcional)',
+          placeholder: 'Número impresso no saco ou na nota',
+          controller: _loteRacaoController,
+        ),
+      ],
+      botao: BotaoSalvarRegistro(
+        key: const Key('recebimento_salvar'),
+        rotulo: 'Salvar recebimento',
+        salvando: state.isSaving,
+        onPressed: _submit,
       ),
     );
   }

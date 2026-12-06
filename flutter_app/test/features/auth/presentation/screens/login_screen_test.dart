@@ -36,26 +36,27 @@ void main() {
   });
 
   group('LoginScreen', () {
-    testWidgets('renderiza logo "eGranja"', (tester) async {
+    testWidgets('renderiza logotipo Granjex', (tester) async {
       await tester.pumpWidget(buildLoginScreen(mockRepo: mockRepo));
       await tester.pumpAndSettle();
 
-      expect(find.text('eGranja'), findsOneWidget);
+      expect(find.bySemanticsLabel('Granjex'), findsWidgets);
     });
 
-    testWidgets('renderiza subtitulo', (tester) async {
+    testWidgets('renderiza slogan e frase de apoio', (tester) async {
       await tester.pumpWidget(buildLoginScreen(mockRepo: mockRepo));
       await tester.pumpAndSettle();
 
-      expect(find.text('Gestao completa de aviarios'), findsOneWidget);
+      expect(find.text('Funciona onde o sinal não chega.'), findsOneWidget);
+      expect(find.text('Sua granja sob controle.'), findsOneWidget);
     });
 
     testWidgets('renderiza campo de usuario', (tester) async {
       await tester.pumpWidget(buildLoginScreen(mockRepo: mockRepo));
       await tester.pumpAndSettle();
 
-      expect(find.text('Usuario'), findsOneWidget);
-      expect(find.text('Digite seu usuario'), findsOneWidget);
+      expect(find.text('E-mail'), findsOneWidget);
+      expect(find.text('seu@email.com.br'), findsOneWidget);
     });
 
     testWidgets('renderiza campo de senha', (tester) async {
@@ -77,7 +78,7 @@ void main() {
       await tester.pumpWidget(buildLoginScreen(mockRepo: mockRepo));
       await tester.pumpAndSettle();
 
-      expect(find.text('eGranja v1.0.0'), findsOneWidget);
+      expect(find.text('Granjex Corte · versão 1.0.0'), findsOneWidget);
     });
 
     testWidgets('renderiza icone de usuario no campo login', (tester) async {
@@ -100,10 +101,11 @@ void main() {
       await tester.pumpAndSettle();
 
       // Tap no botao Entrar sem preencher campos
-      await tester.tap(find.text('Entrar'));
+      await tester.ensureVisible(find.byKey(const Key('login_entrar')));
+      await tester.tap(find.byKey(const Key('login_entrar')));
       await tester.pumpAndSettle();
 
-      expect(find.text('Informe seu usuario'), findsOneWidget);
+      expect(find.text('Informe seu e-mail'), findsOneWidget);
     });
 
     testWidgets('exibe erro de validacao ao submeter senha vazia',
@@ -113,11 +115,12 @@ void main() {
 
       // Preencher apenas usuario
       await tester.enterText(
-        find.widgetWithText(TextFormField, 'Usuario'),
+        find.widgetWithText(TextFormField, 'E-mail'),
         'admin',
       );
 
-      await tester.tap(find.text('Entrar'));
+      await tester.ensureVisible(find.byKey(const Key('login_entrar')));
+      await tester.tap(find.byKey(const Key('login_entrar')));
       await tester.pumpAndSettle();
 
       expect(find.text('Informe sua senha'), findsOneWidget);
@@ -141,7 +144,7 @@ void main() {
 
       // Preencher campos
       await tester.enterText(
-        find.widgetWithText(TextFormField, 'Usuario'),
+        find.widgetWithText(TextFormField, 'E-mail'),
         'admin',
       );
       await tester.enterText(
@@ -150,7 +153,8 @@ void main() {
       );
 
       // Submeter
-      await tester.tap(find.text('Entrar'));
+      await tester.ensureVisible(find.byKey(const Key('login_entrar')));
+      await tester.tap(find.byKey(const Key('login_entrar')));
       await tester.pump();
 
       verify(() => mockRepo.login('admin', 'senha123')).called(1);
@@ -168,7 +172,7 @@ void main() {
 
       // Preencher campos
       await tester.enterText(
-        find.widgetWithText(TextFormField, 'Usuario'),
+        find.widgetWithText(TextFormField, 'E-mail'),
         'admin',
       );
       await tester.enterText(
@@ -177,7 +181,8 @@ void main() {
       );
 
       // Submeter
-      await tester.tap(find.text('Entrar'));
+      await tester.ensureVisible(find.byKey(const Key('login_entrar')));
+      await tester.tap(find.byKey(const Key('login_entrar')));
       await tester.pump();
 
       // Deve exibir indicador de loading
@@ -208,7 +213,7 @@ void main() {
 
       // Preencher campos
       await tester.enterText(
-        find.widgetWithText(TextFormField, 'Usuario'),
+        find.widgetWithText(TextFormField, 'E-mail'),
         'admin',
       );
       await tester.enterText(
@@ -217,7 +222,8 @@ void main() {
       );
 
       // Submeter
-      await tester.tap(find.text('Entrar'));
+      await tester.ensureVisible(find.byKey(const Key('login_entrar')));
+      await tester.tap(find.byKey(const Key('login_entrar')));
       await tester.pumpAndSettle();
 
       // A mensagem de erro deve aparecer na tela (e/ou como SnackBar)

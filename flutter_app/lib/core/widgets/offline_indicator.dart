@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,15 +9,62 @@ import '../sync/pendencias_sheet.dart';
 import '../sync/sync_state.dart';
 import '../theme/app_colors.dart';
 
-/// Banner indicador de estado de conectividade e sincronizacao.
-///
-/// Observa via Riverpod os providers de conectividade e sincronizacao
-/// para exibir/ocultar automaticamente um banner colorido:
-/// - Laranja: dispositivo offline
-/// - Azul: sincronizando ou com operacoes pendentes
-/// - Oculto: online sem operacoes pendentes
-///
-/// Portado do componente React Native `OfflineIndicator.tsx`.
+/// Progresso do ciclo de sincronização em andamento: [atual] de [total]
+/// registros da fila.
+@immutable
+class ProgressoSync {
+  const ProgressoSync(this.atual, this.total);
+  final int atual;
+  final int total;
+
+  @override
+  bool operator ==(Object other) => other is ProgressoSync && other.atual == atual && other.total == total;
+
+  @override
+  int get hashCode => Object.hash(atual, total);
+}
+
+/// Guarda o tamanho da fila no início do ciclo para mostrar "3 de 8"
+/// enquanto a fila esvazia (a contagem vem do aparelho, em tempo real).
+class _ProgressoNotifier extends StateNotifier<ProgressoSync?> {
+  _ProgressoNotifier() : super(null);
+  int _total = 0;
+
+  void atualizar(SyncState s) {
+    if (!s.isSyncing) {
+      _total = 0;
+      state = null;
+      return;
+    }
+    if (s.pendingCount > _total) _total = s.pendingCount;
+    // Com um registro só, "1 de 1" não ajuda: só a mensagem.
+    if (_total < 2) {
+      state = null;
+      return;
+    }
+    final enviados = _total - s.pendingCount;
+    state = ProgressoSync(math.min(enviados + 1, _total), _total);
+  }
+}
+
+/// Progresso do envio da fila (`null` quando não está enviando ou há só 1).
+final progressoSyncProvider = StateNotifierProvider<_ProgressoNotifier, ProgressoSync?>((ref) {
+  final n = _ProgressoNotifier();
+  ref.listen<SyncState>(syncProvider, (_, s) => n.atualizar(s), fireImmediately: true);
+  return n;
+});
+
+/// "Sincronizando dados…" ou "Sincronizando dados… 3 de 8".
+String textoSincronizando(ProgressoSync? p) =>
+    p == null ? 'Sincronizando dados…' : 'Sincronizando dados… ${p.atual} de ${p.total}';
+
+/// Banner de conectividade e sincronização, observando os providers de
+/// conectividade e sync:
+/// - âmbar: sem internet (o que for anotado fica no aparelho);
+/// - faixa azul discreta: sincronizando, com progresso quando há fila;
+/// - vermelho: registros recusados pelo servidor;
+/// - azul: registros aguardando envio;
+/// - oculto: online e sem nada na fila.
 class OfflineIndicator extends ConsumerWidget {
   const OfflineIndicator({super.key});
 
@@ -23,14 +72,10 @@ class OfflineIndicator extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final connectivityAsync = ref.watch(connectivityProvider);
     final syncState = ref.watch(syncProvider);
+    final progresso = ref.watch(progressoSyncProvider);
 
-    final isOnline = connectivityAsync.when(
-      data: (online) => online,
-      loading: () => true,
-      error: (_, _) => true,
-    );
+    final isOnline = connectivityAsync.when(data: (online) => online, loading: () => true, error: (_, _) => true);
 
-    // Determinar estado visual
     final _BannerState bannerState;
 
     if (!isOnline) {
@@ -48,8 +93,10 @@ class OfflineIndicator extends ConsumerWidget {
         visible: true,
         color: AppColors.syncing,
         icon: Icons.sync_outlined,
-        message: 'Sincronizando dados…',
+        message: textoSincronizando(progresso),
         hint: null,
+        discreto: true,
+        progresso: progresso == null ? null : (progresso.atual - 1) / progresso.total,
       );
     } else if (syncState.rejectedCount > 0) {
       bannerState = _BannerState(
@@ -65,7 +112,7 @@ class OfflineIndicator extends ConsumerWidget {
       // Assinatura com escrita bloqueada: os registros ficam no aparelho.
       bannerState = _BannerState(
         visible: true,
-        color: const Color(0xFF8F4A00), // âmbar queimado (contraste AA com branco)
+        color: AppColors.warning,
         icon: Icons.lock_clock_outlined,
         message: syncState.blockedCount == 1
             ? '1 registro guardado no aparelho'
@@ -84,7 +131,7 @@ class OfflineIndicator extends ConsumerWidget {
         hint: syncState.syncError ?? 'Toque para ver ou enviar agora',
       );
     } else {
-      bannerState = _BannerState(
+      bannerState = const _BannerState(
         visible: false,
         color: Colors.transparent,
         icon: Icons.check,
@@ -93,60 +140,64 @@ class OfflineIndicator extends ConsumerWidget {
       );
     }
 
+    final s = bannerState;
     return AnimatedContainer(
       duration: const Duration(milliseconds: 300),
       curve: Curves.easeInOut,
-      height: bannerState.visible ? null : 0,
+      height: s.visible ? null : 0,
       clipBehavior: Clip.antiAlias,
       decoration: const BoxDecoration(),
-      child: bannerState.visible
+      child: s.visible
           ? Material(
-              color: bannerState.color,
+              color: s.color,
               child: InkWell(
-                onTap: bannerState.rota != null
-                    ? () => GoRouter.maybeOf(context)?.go(bannerState.rota!)
-                    : (syncState.unsentCount > 0
-                        ? () => showPendenciasSheet(context)
-                        : null),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        bannerState.icon,
-                        color: AppColors.white,
-                        size: 20,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              bannerState.message,
-                              style: const TextStyle(
-                                color: AppColors.white,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
+                onTap: s.rota != null
+                    ? () => GoRouter.maybeOf(context)?.go(s.rota!)
+                    : (syncState.unsentCount > 0 ? () => showPendenciasSheet(context) : null),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 16, vertical: s.discreto ? 6 : 8),
+                      child: Row(
+                        children: [
+                          Icon(s.icon, color: AppColors.white, size: s.discreto ? 18 : 20),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Semantics(
+                              liveRegion: true,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    s.message,
+                                    style: TextStyle(
+                                      color: AppColors.white,
+                                      fontSize: s.discreto ? 15 : 16,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  if (s.hint != null)
+                                    Text(s.hint!, style: const TextStyle(color: AppColors.white, fontSize: 14)),
+                                ],
                               ),
                             ),
-                            if (bannerState.hint != null)
-                              Text(
-                                bannerState.hint!,
-                                style: const TextStyle(
-                                  color: AppColors.white,
-                                  fontSize: 14,
-                                ),
-                              ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                    // Barra fina de progresso do envio (só com fila de 2 ou mais).
+                    if (s.progresso != null)
+                      LinearProgressIndicator(
+                        key: const Key('sync_progresso'),
+                        value: s.progresso,
+                        minHeight: 3,
+                        color: AppColors.white,
+                        backgroundColor: AppColors.white.withValues(alpha: 0.3),
+                      ),
+                  ],
                 ),
               ),
             )
@@ -163,8 +214,13 @@ class _BannerState {
     required this.icon,
     required this.message,
     required this.hint,
+    this.discreto = false,
+    this.progresso,
     this.rota,
   });
+
+  /// Rota aberta ao tocar (no lugar da folha de pendências).
+  final String? rota;
 
   final bool visible;
   final Color color;
@@ -172,6 +228,9 @@ class _BannerState {
   final String message;
   final String? hint;
 
-  /// Rota aberta ao tocar (no lugar da folha de pendências).
-  final String? rota;
+  /// Faixa mais baixa (sincronização de rotina não deve gritar).
+  final bool discreto;
+
+  /// 0..1 do envio da fila.
+  final double? progresso;
 }

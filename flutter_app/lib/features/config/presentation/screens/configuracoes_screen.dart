@@ -59,8 +59,8 @@ class _ConfiguracoesScreenState extends ConsumerState<ConfiguracoesScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
-              'Nao foi possivel sincronizar os dados. '
-              'Verifique sua conexao.',
+              'Não foi possível sincronizar os dados. '
+              'Verifique sua conexão.',
             ),
             behavior: SnackBarBehavior.floating,
           ),
@@ -89,7 +89,7 @@ class _ConfiguracoesScreenState extends ConsumerState<ConfiguracoesScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Configure o numero do integrador para compartilhar '
+            'Configure o número do integrador para compartilhar '
             'resumos de pesagem, mortalidade e checklist via WhatsApp.',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: AppColors.textSecondary,
@@ -100,7 +100,7 @@ class _ConfiguracoesScreenState extends ConsumerState<ConfiguracoesScreen> {
             controller: _whatsappController,
             keyboardType: TextInputType.phone,
             decoration: InputDecoration(
-              labelText: 'Numero do integrador',
+              labelText: 'Número do integrador',
               hintText: '5511999998888',
               helperText: 'Formato internacional sem + (ex: 5511999998888)',
               prefixIcon: const Icon(Icons.phone),
@@ -134,7 +134,7 @@ class _ConfiguracoesScreenState extends ConsumerState<ConfiguracoesScreen> {
                           .salvarNumero(_whatsappController.text.trim());
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
-                          content: Text('Numero do integrador salvo!'),
+                          content: Text('Número do integrador salvo!'),
                           behavior: SnackBarBehavior.floating,
                           duration: Duration(seconds: 2),
                         ),
@@ -151,7 +151,7 @@ class _ConfiguracoesScreenState extends ConsumerState<ConfiguracoesScreen> {
                     )
                   : const Icon(Icons.save),
               label: Text(
-                whatsappState.isSaving ? 'Salvando...' : 'Salvar numero',
+                whatsappState.isSaving ? 'Salvando...' : 'Salvar número',
               ),
             ),
           ),
@@ -164,7 +164,7 @@ class _ConfiguracoesScreenState extends ConsumerState<ConfiguracoesScreen> {
   Widget build(BuildContext context) {
     final authState = ref.watch(authNotifierProvider);
     final user = authState.user;
-    final tipoConta = user?.tipo == 'tecnico' ? 'Tecnico' : 'Produtor';
+    final tipoConta = user?.tipo == 'tecnico' ? 'Técnico' : 'Produtor';
 
     // Contagem real da fila offline (pendentes + recusados). [UX-002]
     final syncState = ref.watch(syncProvider);
@@ -202,7 +202,7 @@ class _ConfiguracoesScreenState extends ConsumerState<ConfiguracoesScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            user?.nome ?? 'Usuario',
+                            user?.nome ?? 'Usuário',
                             style: Theme.of(context)
                                 .textTheme
                                 .titleMedium
@@ -235,11 +235,11 @@ class _ConfiguracoesScreenState extends ConsumerState<ConfiguracoesScreen> {
                 // Info rows
                 _InfoRow(
                   label: 'Email',
-                  valor: user?.login ?? 'Nao informado',
+                  valor: user?.login ?? 'Não informado',
                 ),
                 _InfoRow(
                   label: 'Telefone',
-                  valor: 'Nao informado',
+                  valor: 'Não informado',
                 ),
                 _InfoRow(
                   label: 'Tipo de conta',
@@ -254,12 +254,12 @@ class _ConfiguracoesScreenState extends ConsumerState<ConfiguracoesScreen> {
           // ── Secao 2: Notificacoes ────────────────────────────────────
           _SecaoCard(
             icon: Icons.notifications,
-            titulo: 'Notificacoes',
+            titulo: 'Notificações',
             child: ListTile(
               key: const Key('config_preferencias_notificacao'),
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.tune),
-              title: const Text('Preferencias de notificacao'),
+              title: const Text('Preferências de notificação'),
               subtitle: const Text(
                   'Escolha o que chega por push (ntfy) e por e-mail. A central do app recebe tudo.'),
               trailing: const Icon(Icons.chevron_right),
@@ -286,7 +286,7 @@ class _ConfiguracoesScreenState extends ConsumerState<ConfiguracoesScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'Operacoes pendentes',
+                        'Operações pendentes',
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                               color: AppColors.textSecondary,
                             ),
@@ -335,7 +335,7 @@ class _ConfiguracoesScreenState extends ConsumerState<ConfiguracoesScreen> {
                           )
                         : const Icon(Icons.sync),
                     label: Text(
-                      _isSyncing ? 'Sincronizando...' : 'Forcar sincronizacao',
+                      _isSyncing ? 'Sincronizando...' : 'Forçar sincronização',
                     ),
                   ),
                 ),
@@ -352,7 +352,7 @@ class _ConfiguracoesScreenState extends ConsumerState<ConfiguracoesScreen> {
             child: Column(
               children: [
                 const _InfoRow(
-                  label: 'Versao do app',
+                  label: 'Versão do app',
                   valor: '1.0.0',
                 ),
                 const Divider(height: 16),

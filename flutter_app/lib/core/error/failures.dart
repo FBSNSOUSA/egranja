@@ -36,10 +36,10 @@ class CacheFailure extends Failure {
 
 /// Falha causada por ausencia de conexao de rede.
 class NetworkFailure extends Failure {
-  const NetworkFailure([super.message = 'Sem conexao com a internet.']);
+  const NetworkFailure([super.message = 'Sem conexão com a internet.']);
 }
 
 /// Falha causada por erro de autenticacao.
 class AuthFailure extends Failure {
-  const AuthFailure([super.message = 'Erro de autenticacao.']);
+  const AuthFailure([super.message = 'Erro de autenticação.']);
 }

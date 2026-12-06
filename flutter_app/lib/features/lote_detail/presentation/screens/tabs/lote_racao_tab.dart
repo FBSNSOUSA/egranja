@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 
 import 'package:egranja_flutter/core/router/route_names.dart';
 import 'package:egranja_flutter/core/widgets/empty_state.dart';
+import 'package:egranja_flutter/core/widgets/escrita_guard.dart';
+import 'package:egranja_flutter/features/lote_detail/presentation/utils/permissao_lote.dart';
 import 'package:egranja_flutter/core/widgets/loading_skeleton.dart';
 import 'package:egranja_flutter/core/widgets/error_widget.dart';
 import 'package:egranja_flutter/features/lote_detail/domain/entities/racao.dart';
@@ -66,14 +68,18 @@ class _LoteRacaoTabState extends ConsumerState<LoteRacaoTab>
     }
 
     if (state.recebimentos.isEmpty && state.consumos.isEmpty) {
+      // Somente leitura (técnico, visualizador): sem botão que o servidor recusaria.
+      final pode = podeGravarNoLote(ref, widget.loteId, NivelEscrita.registro);
       return EmptyState(
         icon: Icons.restaurant_outlined,
-        titulo: 'Nenhum registro de racao',
+        titulo: 'Nenhum registro de ração',
         descricao:
-            'Adicione recebimentos e consumos de racao para este lote.',
-        actionLabel: 'Novo Recebimento',
-        actionIcon: Icons.add,
-        onAction: () {
+            'Adicione recebimentos e consumos de ração para este lote.',
+        actionLabel: pode ? 'Novo Recebimento' : null,
+        actionIcon: pode ? Icons.add : null,
+        onAction: !pode
+            ? null
+            : () {
           context.pushNamed(
             RouteNames.novoRecebimento,
             pathParameters: {'loteId': widget.loteId},
@@ -107,7 +113,7 @@ class _LoteRacaoTabState extends ConsumerState<LoteRacaoTab>
             // ── Consumo Diario ───────────────────────────────────
             if (state.consumos.isNotEmpty) ...[
               Text(
-                'Consumo Diario',
+                'Consumo Diário',
                 style: theme.textTheme.titleSmall,
               ),
               const SizedBox(height: 8),
@@ -169,7 +175,7 @@ class _RecebimentoCard extends StatelessWidget {
                   style: theme.textTheme.titleSmall,
                 ),
                 Text(
-                  '${recebimento.quantidadeKg.toStringAsFixed(0)} kg',
+                  '${NumberUtils.formatDecimal(recebimento.quantidadeKg, 0)} kg',
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),

@@ -3,8 +3,8 @@ import { test, expect } from '../support/fixtures';
 test.describe('Indicadores, gráficos, painel, predição e alertas (produtor A, dados do seed)', () => {
   test('detalhe do lote: indicadores zootécnicos e abas', async ({ entrar, seed }) => {
     const { app } = await entrar('produtorA');
-    await app.abrir(`/lotes/${seed.loteAtivoA.id}`, /Dias de Vida/);
-    for (const t of [/Aves Vivas/, /Mortalidade/, /Viabilidade/, /Peso Médio/, /Uniformidade/, /GPD/, /CA\b/, /IEP/, /Saldo Ração/, /Água do Dia/]) {
+    await app.abrir(`/lotes/${seed.loteAtivoA.id}`, /dias de vida/i);
+    for (const t of [/aves vivas/i, /Mortalidade acumulada/, /Viabilidade/, /Peso médio/i, /Uniformidade/, /GPD/, /CA\b/, /IEP/, /Saldo de ração/i, /Água do dia/i]) {
       await app.ver(t);
     }
     await app.foto('indicadores-resumo');
@@ -15,20 +15,20 @@ test.describe('Indicadores, gráficos, painel, predição e alertas (produtor A,
     expect(texto).toContain('24.625');
 
     for (const aba of ['Pesagens', 'Mortalidade', 'Racao', 'Agua', 'Linha do tempo', 'Resumo']) {
-      await app.tocar(new RegExp(`^${aba}$`));
+      await app.tocar(new RegExp(`^${aba.replace('Racao', 'Ra[cç][aã]o').replace('Agua', '[AÁ]gua')}$`));
       await app.foto(`aba-${aba}`);
     }
   });
 
   test('pesagens do lote mostram gráfico de evolução e curva padrão', async ({ entrar, seed }) => {
     const { app } = await entrar('produtorA');
-    await app.abrir(`/lotes/${seed.loteAtivoA.id}`, /Dias de Vida/);
+    await app.abrir(`/lotes/${seed.loteAtivoA.id}`, /dias de vida/i);
     await app.tocar(/^Pesagens$/);
     await app.ver(/g\b/);
     await app.foto('grafico-pesagens');
     await app.tocar(/^Mortalidade$/);
     await app.foto('grafico-mortalidade');
-    await app.tocar(/^Racao$/);
+    await app.tocar(/^Ra[cç][aã]o$/);
     await app.foto('grafico-racao');
   });
 
@@ -45,14 +45,14 @@ test.describe('Indicadores, gráficos, painel, predição e alertas (produtor A,
 
   test('relatórios: comparativo de lotes, pesagens, mortalidade, conversão e consumo', async ({ entrar }) => {
     const { app } = await entrar('produtorA');
-    await app.abrir('/relatorios', /Tipos de Relatorio/);
+    await app.abrir('/relatorios', /Tipos de Relat[oó]rio/);
     await app.foto('relatorios');
-    for (const rel of [/Relatorio de Pesagens/, /Relatorio de Mortalidade/, /Conversao Alimentar/, /Relatorio de Consumo/]) {
+    for (const rel of [/Relat[oó]rio de pesagens/i, /Relat[oó]rio de mortalidade/i, /Convers[aã]o alimentar/i, /Relat[oó]rio de consumo/i]) {
       await app.tocar(rel, { esperar: 2500 });
       await app.naoVer(/Erro ao carregar/);
       await app.foto(`relatorio-${String(rel).replace(/[^a-z]/gi, '')}`);
       await app.voltar();
-      await app.ver(/Tipos de Relatorio/);
+      await app.ver(/Tipos de Relat[oó]rio/);
     }
     await app.abrir('/relatorios/comparativo', /Selecione os Lotes/);
     await app.tocar(/Cobb 500/);
@@ -66,7 +66,7 @@ test.describe('Indicadores, gráficos, painel, predição e alertas (produtor A,
     const { app } = await entrar('produtorA');
     await app.abrir('/ia/analise', /Lote|Selecione/);
     await app.foto('analise-ia-inicio');
-    await app.escolher('Lote', /Aviario 1/);
+    await app.escolher('Lote', /Avi[aá]rio 1/);
     await app.tocar(/Gerar analise/, { esperar: 5000 });
     await app.ver(/Resposta simulada pelo provedor mock/, 60_000);
     await app.foto('analise-resposta-do-mock');
@@ -89,7 +89,7 @@ test.describe('Indicadores, gráficos, painel, predição e alertas (produtor A,
   test('indicadores da API batem com o que o detalhe mostra (GPD, CA, IEP)', async ({ entrar, seed }) => {
     const { app } = await entrar('produtorA');
     const ind = (await seed.a.get(`/lotes/${seed.loteAtivoA.id}/indicadores`)).data;
-    await app.abrir(`/lotes/${seed.loteAtivoA.id}`, /Dias de Vida/);
+    await app.abrir(`/lotes/${seed.loteAtivoA.id}`, /dias de vida/i);
     const texto = await app.conteudo();
     const fmt = (n: number, d: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
     if (typeof ind.ca === 'number') expect(texto).toContain(fmt(ind.ca, 3));

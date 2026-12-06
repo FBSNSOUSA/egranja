@@ -373,6 +373,55 @@ class LocalStore {
     });
   }
 
+  /// Aplica uma página do pull numa transação só ([record] nulo = tombstone),
+  /// com as mesmas regras de [applyServerRecord] e [applyTombstone].
+  ///
+  /// Uma transação por registro avisava as telas a cada registro: cada
+  /// `watch` relia a tabela inteira (e decodificava o JSON) a cada um, custo
+  /// quadrático no 1º acesso, que no navegador (SQLite em WASM) passava de 30 s
+  /// para poucas centenas de registros. Assim o aviso sai uma vez por página.
+  Future<void> applyServerPage(String user, List<({String entity, String id, Map<String, dynamic>? record})> changes) {
+    if (changes.isEmpty) return Future.value();
+    return db.transaction(() async {
+      final pendentes = {for (final o in await outbox(user)) '${o.entity}\u0000${o.entityId}'};
+      for (final c in changes) {
+        final rec = c.record;
+        if (rec == null) {
+          await _deleteRecord(user, c.entity, c.id);
+          if (pendentes.contains('${c.entity}\u0000${c.id}')) {
+            await (db.delete(
+              db.syncOutbox,
+            )..where((t) => t.usuarioId.equals(user) & t.entity.equals(c.entity) & t.entityId.equals(c.id))).go();
+          }
+          continue;
+        }
+        final id = rec['id'] as String;
+        final version = rec['updated_at'] as String?;
+        if (pendentes.contains('${c.entity}\u0000$id') && await get(user, c.entity, id) != null) {
+          // Edição local pendente: os dados locais (mais novos) ficam.
+          await (db.update(db.localRecords)
+                ..where((t) => t.usuarioId.equals(user) & t.entity.equals(c.entity) & t.id.equals(id)))
+              .write(LocalRecordsCompanion(serverVersion: Value(version)));
+          continue;
+        }
+        await db
+            .into(db.localRecords)
+            .insertOnConflictUpdate(
+              LocalRecordsCompanion.insert(
+                usuarioId: user,
+                entity: c.entity,
+                id: id,
+                parentId: Value(syncParentIdOf(c.entity, rec)),
+                dataJson: jsonEncode(rec),
+                serverVersion: Value(version),
+                syncStatus: const Value(LocalSyncStatus.synced),
+                updatedAtLocal: _now(),
+              ),
+            );
+      }
+    });
+  }
+
   /// Aplica um tombstone: o registro some do aparelho, com as operações
   /// locais sobre ele (o servidor recusaria: registro excluído).
   Future<void> applyTombstone(String user, String entity, String id) {

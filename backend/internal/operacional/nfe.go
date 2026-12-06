@@ -225,7 +225,7 @@ func (a *API) notaDuplicada(c *gin.Context, granjaID uuid.UUID, chave string) bo
 		return true
 	}
 	if n > 0 {
-		dto.RespondErrorDetails(c, http.StatusConflict, codigoNFDuplicada, "Esta nota fiscal ja foi importada.", map[string]interface{}{"chave": chave})
+		dto.RespondErrorDetails(c, http.StatusConflict, codigoNFDuplicada, "Esta nota fiscal já foi importada.", map[string]interface{}{"chave": chave})
 		return true
 	}
 	return false

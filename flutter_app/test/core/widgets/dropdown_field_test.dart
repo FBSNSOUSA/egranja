@@ -110,7 +110,7 @@ void main() {
 
       final semantics = tester.widgetList<Semantics>(find.byType(Semantics));
       final fieldSemantics = semantics.where(
-        (s) => s.properties.label == 'Galpao, campo de selecao',
+        (s) => s.properties.label == 'Galpao, campo de seleção',
       );
       expect(fieldSemantics, isNotEmpty);
     });

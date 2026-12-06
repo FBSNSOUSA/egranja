@@ -53,7 +53,7 @@ class TipoConsentimento {
       case iaExterna:
         return 'IA externa';
       case audioImagem:
-        return 'Audio e imagem';
+        return 'Áudio e imagem';
       case whatsapp:
         return 'WhatsApp';
     }

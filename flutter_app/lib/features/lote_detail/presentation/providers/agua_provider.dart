@@ -95,7 +95,7 @@ class AguaNotifier extends StateNotifier<AguaState> {
     } catch (e) {
       debugPrint('[AguaNotifier] Erro ao ler consumos de agua: $e');
       if (!mounted) return;
-      state = state.copyWith(isLoading: false, errorMessage: 'Erro ao carregar consumo de agua.');
+      state = state.copyWith(isLoading: false, errorMessage: 'Erro ao carregar consumo de água.');
     }
   }
 
@@ -127,7 +127,7 @@ class AguaNotifier extends StateNotifier<AguaState> {
     } catch (e) {
       debugPrint('[AguaNotifier] Erro ao salvar consumo de agua: $e');
       if (!mounted) return false;
-      state = state.copyWith(isSaving: false, errorMessage: 'Erro ao salvar consumo de agua. Tente novamente.');
+      state = state.copyWith(isSaving: false, errorMessage: 'Erro ao salvar consumo de água. Tente novamente.');
       return false;
     }
   }

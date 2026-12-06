@@ -40,8 +40,8 @@ func (h *FotoHandler) validar(c *gin.Context, req FotoRequest, alvo service.Alvo
 	switch {
 	case errors.Is(err, service.ErrMidiaReferencia):
 		dto.RespondError(c, http.StatusUnprocessableEntity, dto.CodeValidation,
-			"A foto precisa ser uma midia ativa enviada com o contexto "+contexto+".",
-			dto.ErrorDetail{Field: "midia_id", Message: "midia invalida"})
+			"A foto precisa ser uma mídia ativa enviada com o contexto "+contexto+".",
+			dto.ErrorDetail{Field: "midia_id", Message: "mídia inválida"})
 		return false
 	case err != nil:
 		h.logger.Error("erro ao validar a foto", slog.Any("error", err))
@@ -66,7 +66,7 @@ func (h *FotoHandler) FotoPerfil(c *gin.Context) {
 	}
 	var req FotoRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Corpo da requisicao invalido.")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Corpo da requisição inválido.")
 		return
 	}
 	if !h.validar(c, req, service.AlvoMidia{}, uid, service.ContextoPerfil) {
@@ -101,7 +101,7 @@ func (h *FotoHandler) FotoGranja(c *gin.Context) {
 	}
 	var req FotoRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Corpo da requisicao invalido.")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Corpo da requisição inválido.")
 		return
 	}
 	if !h.validar(c, req, service.AlvoMidia{GranjaID: &granja.ID}, uid, service.ContextoGranja) {

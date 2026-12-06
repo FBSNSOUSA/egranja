@@ -275,7 +275,7 @@ func (s *SyncService) applyOp(ctx context.Context, userID uuid.UUID, deviceID *u
 		}
 		s.logger.Error("sync: erro ao aplicar operacao", slog.String("entity", op.Entity), slog.Any("error", err))
 		res.Status = SyncStatusError
-		res.Error = &SyncOpError{Code: syncCodeInternal, Message: "Erro temporario no servidor. A operacao sera reenviada."}
+		res.Error = &SyncOpError{Code: syncCodeInternal, Message: "Erro temporario no servidor. A operação será reenviada."}
 		return res
 	}
 
@@ -453,7 +453,7 @@ func (s *SyncService) duplicate(ctx context.Context, userID uuid.UUID, op SyncOp
 	if prev.UsuarioID != userID {
 		// op_id de outro usuario: nao revela nada sobre a operacao alheia.
 		res.Status = SyncStatusRejected
-		res.Error = &SyncOpError{Code: "OP_ID_REUTILIZADO", Message: "op_id ja usado. Gere um novo UUID para a operacao."}
+		res.Error = &SyncOpError{Code: "OP_ID_REUTILIZADO", Message: "op_id já usado. Gere um novo UUID para a operação."}
 		return res
 	}
 	res.Status = SyncStatusDuplicate

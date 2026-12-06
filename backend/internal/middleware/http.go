@@ -116,7 +116,7 @@ func BodyLimit(defaultMax int64, overrides map[string]int64) gin.HandlerFunc {
 			maxBytes = v
 		}
 		if c.Request.ContentLength > maxBytes {
-			dto.AbortError(c, http.StatusRequestEntityTooLarge, dto.CodePayloadTooLarge, "Corpo da requisicao excede o limite permitido.")
+			dto.AbortError(c, http.StatusRequestEntityTooLarge, dto.CodePayloadTooLarge, "Corpo da requisição excede o limite permitido.")
 			return
 		}
 		if c.Request.Body != nil {
@@ -129,13 +129,13 @@ func BodyLimit(defaultMax int64, overrides map[string]int64) gin.HandlerFunc {
 // NotFound responde rotas inexistentes no formato padrao.
 func NotFound() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		dto.RespondError(c, http.StatusNotFound, dto.CodeNotFound, "Rota nao encontrada.")
+		dto.RespondError(c, http.StatusNotFound, dto.CodeNotFound, "Rota não encontrada.")
 	}
 }
 
 // MethodNotAllowed responde metodos nao suportados no formato padrao.
 func MethodNotAllowed() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		dto.RespondError(c, http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED", "Metodo nao permitido para esta rota.")
+		dto.RespondError(c, http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED", "Método não permitido para esta rota.")
 	}
 }

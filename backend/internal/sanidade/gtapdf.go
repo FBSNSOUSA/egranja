@@ -104,13 +104,13 @@ func GTAPDF(g GTA, galpao, linhagem string) []byte {
 		}
 		return *p
 	}
-	num := "(sem numero)"
+	num := "(sem número)"
 	if g.Numero != nil && *g.Numero != "" {
 		num = *g.Numero
 	}
 	linhas := []string{
-		"Numero da GTA: " + num,
-		"Emissao: " + g.DataEmissao.Format("02/01/2006"),
+		"Número da GTA: " + num,
+		"Emissão: " + g.DataEmissao.Format("02/01/2006"),
 		"",
 		"Origem: " + g.Origem,
 		"Destino: " + g.Destino,
@@ -118,16 +118,16 @@ func GTAPDF(g GTA, galpao, linhagem string) []byte {
 		"Especie: " + g.Especie,
 		fmt.Sprintf("Quantidade de aves: %d", g.Quantidade),
 		"Data prevista de abate: " + g.DataAbate.Format("02/01/2006"),
-		"Certificado sanitario: " + opt(g.CertificadoSanitario),
+		"Certificado sanitário: " + opt(g.CertificadoSanitario),
 		"",
-		"Galpao: " + galpao,
+		"Galpão: " + galpao,
 		"Linhagem: " + opt(&linhagem),
 	}
 	if g.JustificativaCarencia != nil && *g.JustificativaCarencia != "" {
-		linhas = append(linhas, "", "ATENCAO: emitida com medicamento em carencia. Justificativa registrada:", *g.JustificativaCarencia)
+		linhas = append(linhas, "", "ATENÇÃO: emitida com medicamento em carência. Justificativa registrada:", *g.JustificativaCarencia)
 	}
 	linhas = append(linhas, "",
-		"Documento de controle interno do eGranja com os dados para a emissao da GTA.",
-		"A GTA oficial e emitida pelo orgao de defesa sanitaria animal.")
+		"Documento de controle interno do Granjex com os dados para a emissão da GTA.",
+		"A GTA oficial é emitida pelo órgão de defesa sanitária animal.")
 	return PDFTexto("GTA - Guia de Transito Animal (dados)", linhas)
 }

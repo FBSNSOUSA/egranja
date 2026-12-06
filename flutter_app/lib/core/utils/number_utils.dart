@@ -49,6 +49,38 @@ class NumberUtils {
     return null;
   }
 
+  /// Lê um valor com milhar pt-BR, no formato que os campos de
+  /// `NumericInput.grouped`/`NumericInput.money` mostram: o ponto é milhar e
+  /// a vírgula é decimal ("1.234,56" → 1234.56; "1.234" → 1234;
+  /// "12,5" → 12.5). Um único ponto sem milhar antes e com no máximo duas
+  /// casas depois é decimal, como o campo mostra quem digita ponto
+  /// ("1500.75" → 1500.75; "12.5" → 12.5; mas "1.500" → 1500). Devolve
+  /// `null` fora desses formatos.
+  static double? parseGrouped(String? input) {
+    if (input == null) return null;
+    final s = input
+        .replaceAll(RegExp(r'[\s ]'), '')
+        .replaceAll(r'R$', '');
+    if (s.isEmpty) return null;
+    final ponto = RegExp(r'^-?(\d+)\.(\d{0,2})$').firstMatch(s);
+    if (ponto != null) {
+      return double.tryParse('${s.startsWith('-') ? '-' : ''}'
+          '${ponto.group(1)}.${ponto.group(2)!.isEmpty ? '0' : ponto.group(2)}');
+    }
+    final ok = RegExp(r'^-?(\d{1,3}(\.\d{3})+|\d+)(,\d*)?$').hasMatch(s) ||
+        RegExp(r'^-?,\d+$').hasMatch(s);
+    if (!ok) return null;
+    return double.tryParse(s.replaceAll('.', '').replaceAll(',', '.'));
+  }
+
+  /// Valor para preencher um campo de `NumericInput.grouped`: milhar com
+  /// ponto e vírgula decimal, sem zeros à direita (1234.5 → "1.234,5").
+  static String formatGroupedInput(num? value, {int maxDecimals = 2}) {
+    if (value == null) return '';
+    final pattern = maxDecimals > 0 ? '#,##0.${'#' * maxDecimals}' : '#,##0';
+    return NumberFormat(pattern, 'pt_BR').format(value);
+  }
+
   /// Lê um inteiro não negativo digitado em pt-BR ("29500" ou "29.500").
   static int? parseInt(String? input) {
     if (input == null) return null;

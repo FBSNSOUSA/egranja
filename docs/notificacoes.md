@@ -1,4 +1,4 @@
-# Notificacoes do eGranja (D42)
+# Notificacoes do Granjex (D42)
 
 Toda notificacao a um usuario passa por um unico service, `internal/notificacao`.
 Nenhum pacote fala direto com ntfy, SMTP ou WebSocket para avisar alguem.
@@ -71,7 +71,7 @@ Regras:
 ## Push com ntfy em deny-all
 
 O ntfy sobe com `NTFY_AUTH_DEFAULT_ACCESS=deny-all`. So o usuario publicador do
-backend (`NTFY_USER`, papel admin) publica. Para cada usuario do eGranja o backend:
+backend (`NTFY_USER`, papel admin) publica. Para cada usuario do Granjex o backend:
 
 1. cria um topico impossivel de adivinhar (`egr-<22 caracteres>`), estavel;
 2. cria um usuario ntfy `egr-u-<id>` com permissao **so-leitura** nesse topico;

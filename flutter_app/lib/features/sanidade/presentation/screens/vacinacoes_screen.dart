@@ -87,7 +87,7 @@ class _VacinacoesScreenState extends ConsumerState<VacinacoesScreen> {
                       icon: Icons.vaccines_outlined,
                       titulo: 'Selecione um lote',
                       descricao:
-                          'Acesse um lote para visualizar e registrar vacinacoes.',
+                          'Acesse um lote para visualizar e registrar vacinações.',
                     )
                   : _buildContent(theme),
             ),
@@ -100,7 +100,7 @@ class _VacinacoesScreenState extends ConsumerState<VacinacoesScreen> {
             child: FABMenu(
               actions: [
                 FABAction(
-                  label: 'Nova vacinacao',
+                  label: 'Nova vacinação',
                   icon: Icons.add,
                   onPress: () => context.pushNamed(
                     RouteNames.novaVacinacao,
@@ -166,10 +166,10 @@ class _VacinacoesScreenState extends ConsumerState<VacinacoesScreen> {
                   height: MediaQuery.sizeOf(context).height * 0.5,
                   child: EmptyState(
                     icon: Icons.vaccines_outlined,
-                    titulo: 'Nenhuma vacinacao registrada',
+                    titulo: 'Nenhuma vacinação registrada',
                     descricao:
-                        'Registre as vacinacoes do lote para manter o historico sanitario.',
-                    actionLabel: 'Registrar vacinacao',
+                        'Registre as vacinações do lote para manter o histórico sanitário.',
+                    actionLabel: 'Registrar vacinação',
                     actionIcon: Icons.add,
                     onAction: () => context.pushNamed(
                       RouteNames.novaVacinacao,
@@ -260,7 +260,7 @@ class _VacinacaoCard extends StatelessWidget {
             if (vacinacao.responsavel != null &&
                 vacinacao.responsavel!.isNotEmpty)
               _DetailRow(
-                label: 'Responsavel',
+                label: 'Responsável',
                 value: vacinacao.responsavel!,
               ),
             if (vacinacao.observacao != null &&

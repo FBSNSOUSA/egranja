@@ -35,18 +35,18 @@ class _NovaVacinacaoScreenState extends ConsumerState<NovaVacinacaoScreen> {
     DropdownOption(value: 'Gumboro', label: 'Gumboro (IBD)'),
     DropdownOption(value: 'Newcastle', label: 'Newcastle (ND)'),
     DropdownOption(value: 'Bronquite Infecciosa', label: 'Bronquite Infecciosa (IB)'),
-    DropdownOption(value: 'Bouba Aviaria', label: 'Bouba Aviaria'),
-    DropdownOption(value: 'Influenza Aviaria', label: 'Influenza Aviaria'),
+    DropdownOption(value: 'Bouba Aviaria', label: 'Bouba aviária'),
+    DropdownOption(value: 'Influenza Aviaria', label: 'Influenza aviária'),
     DropdownOption(value: 'Coccidiose', label: 'Coccidiose'),
-    DropdownOption(value: 'Reovirus', label: 'Reovirus'),
+    DropdownOption(value: 'Reovirus', label: 'Reovírus'),
     DropdownOption(value: 'Outra', label: 'Outra (especificar)'),
   ];
 
   /// Vias de administracao padrao para vacinas avicolas.
   static const _viasAdministracao = [
-    DropdownOption(value: 'Agua de bebida', label: 'Agua de bebida'),
+    DropdownOption(value: 'Agua de bebida', label: 'Água de bebida'),
     DropdownOption(value: 'Spray ocular', label: 'Spray ocular (gota no olho)'),
-    DropdownOption(value: 'Subcutanea', label: 'Subcutanea'),
+    DropdownOption(value: 'Subcutanea', label: 'Subcutânea'),
     DropdownOption(value: 'Intramuscular', label: 'Intramuscular'),
     DropdownOption(value: 'Spray', label: 'Spray (nebulizacao)'),
     DropdownOption(value: 'Membrana alar', label: 'Membrana alar'),
@@ -131,7 +131,7 @@ class _NovaVacinacaoScreenState extends ConsumerState<NovaVacinacaoScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           DatePickerField(
-            label: 'Data de aplicacao',
+            label: 'Data de aplicação',
             value: _data,
             required: true,
             maximumDate: DateTime.now(),
@@ -168,7 +168,7 @@ class _NovaVacinacaoScreenState extends ConsumerState<NovaVacinacaoScreen> {
 
           FormFieldWidget(
             label: 'Lote do produto',
-            placeholder: 'Numero do lote da vacina (opcional)',
+            placeholder: 'Número do lote da vacina (opcional)',
             controller: _loteProdutoController,
           ),
           const SizedBox(height: 16),
@@ -184,15 +184,15 @@ class _NovaVacinacaoScreenState extends ConsumerState<NovaVacinacaoScreen> {
           const SizedBox(height: 16),
 
           FormFieldWidget(
-            label: 'Responsavel',
-            placeholder: 'Nome do responsavel pela vacinacao',
+            label: 'Responsável',
+            placeholder: 'Nome do responsável pela vacinação',
             controller: _responsavelController,
           ),
           const SizedBox(height: 16),
 
           FormFieldWidget(
-            label: 'Observacao',
-            placeholder: 'Observacoes adicionais (opcional)',
+            label: 'Observação',
+            placeholder: 'Observações adicionais (opcional)',
             controller: _observacaoController,
             multiline: true,
             numberOfLines: 3,
@@ -212,7 +212,7 @@ class _NovaVacinacaoScreenState extends ConsumerState<NovaVacinacaoScreen> {
                         color: AppColors.white,
                       ),
                     )
-                  : const Text('Salvar vacinacao'),
+                  : const Text('Salvar vacinação'),
             ),
           ),
         ],

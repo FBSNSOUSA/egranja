@@ -181,8 +181,8 @@ func (s *Service) NotificarVisitante48h(ctx context.Context, granjaID uuid.UUID,
 	g := granjaID
 	return s.notif.Notificar(ctx, Notificacao{
 		UsuarioIDs: dest, Tipo: NotifVisitante48h,
-		Titulo:   "Visitante sem vazio sanitario",
-		Mensagem: fmt.Sprintf("Um visitante entrou com cerca de %.0f h desde o contato com outras aves (minimo: %d h).", horas, JanelaVazioSanitario),
+		Titulo:   "Visitante sem vazio sanitário",
+		Mensagem: fmt.Sprintf("Um visitante entrou com cerca de %.0f h desde o contato com outras aves (mínimo: %d h).", horas, JanelaVazioSanitario),
 		GranjaID: &g,
 	})
 }

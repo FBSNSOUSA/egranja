@@ -276,13 +276,13 @@ func (a *API) causasVoz() []CausaVoz {
 func (a *API) erroIA(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, ai.ErrLimiteDiario):
-		dto.RespondError(c, http.StatusTooManyRequests, "IA_LIMITE_DIARIO", "Limite diario de consultas a IA atingido. Tente novamente amanha.")
+		dto.RespondError(c, http.StatusTooManyRequests, "IA_LIMITE_DIARIO", "Limite diário de consultas a IA atingido. Tente novamente amanhã.")
 	case errors.Is(err, ai.ErrConsentimentoNecessario):
-		dto.RespondError(c, http.StatusPreconditionRequired, "CONSENTIMENTO_NECESSARIO", "E preciso aceitar o envio de dados a provedores de IA externos (Privacidade).")
+		dto.RespondError(c, http.StatusPreconditionRequired, "CONSENTIMENTO_NECESSARIO", "É preciso aceitar o envio de dados a provedores de IA externos (Privacidade).")
 	case errors.Is(err, ai.ErrSafety), errors.Is(err, ai.ErrBadRequest):
 		dto.RespondError(c, http.StatusUnprocessableEntity, "IA_RECUSOU", "O provedor de IA recusou o pedido. Digite os valores manualmente.")
 	case errors.Is(err, ai.ErrSemProvedor), errors.Is(err, ai.ErrUnavailable), errors.Is(err, ai.ErrTimeout):
-		dto.RespondError(c, http.StatusServiceUnavailable, "IA_INDISPONIVEL", "O registro por voz esta indisponivel no momento. Digite os valores manualmente.")
+		dto.RespondError(c, http.StatusServiceUnavailable, "IA_INDISPONIVEL", "O registro por voz está indisponível no momento. Digite os valores manualmente.")
 	default:
 		a.responderErro(c, err)
 	}
@@ -297,7 +297,7 @@ func (a *API) Voz(c *gin.Context) {
 		return
 	}
 	if a.IA == nil || a.Consent == nil {
-		dto.RespondError(c, http.StatusServiceUnavailable, "IA_INDISPONIVEL", "O registro por voz nao esta configurado.")
+		dto.RespondError(c, http.StatusServiceUnavailable, "IA_INDISPONIVEL", "O registro por voz não está configurado.")
 		return
 	}
 	uid := usuario(c)

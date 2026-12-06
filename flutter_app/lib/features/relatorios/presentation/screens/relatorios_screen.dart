@@ -80,7 +80,7 @@ class _RelatoriosScreenState extends ConsumerState<RelatoriosScreen> {
 
     if (state.lotes.isEmpty) {
       return const Center(
-        child: Text('Nenhum lote disponivel.'),
+        child: Text('Nenhum lote disponível.'),
       );
     }
 
@@ -120,7 +120,7 @@ class _RelatoriosScreenState extends ConsumerState<RelatoriosScreen> {
 
           // ── Cards de Relatorio ─────────────────────────────────
           Text(
-            'Tipos de Relatorio',
+            'Tipos de Relatório',
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w700,
             ),
@@ -129,7 +129,7 @@ class _RelatoriosScreenState extends ConsumerState<RelatoriosScreen> {
 
           _ReportCard(
             icon: Icons.description_outlined,
-            title: 'Relatorio de Fechamento',
+            title: 'Relatório de Fechamento',
             description: 'Gera PDF completo com todos os indicadores do lote.',
             isLoading: state.loadingReport == 'fechamento',
             onTap: () => _onGerarRelatorio('fechamento'),
@@ -138,9 +138,9 @@ class _RelatoriosScreenState extends ConsumerState<RelatoriosScreen> {
 
           _ReportCard(
             icon: Icons.monitor_weight_outlined,
-            title: 'Relatorio de Pesagens',
+            title: 'Relatório de Pesagens',
             description:
-                'Historico de peso do lote com grafico de evolucao.',
+                'Histórico de peso do lote com gráfico de evolução.',
             isLoading: false,
             onTap: state.selectedLoteId != null
                 ? () => context.pushNamed(
@@ -153,9 +153,9 @@ class _RelatoriosScreenState extends ConsumerState<RelatoriosScreen> {
 
           _ReportCard(
             icon: Icons.trending_down,
-            title: 'Relatorio de Mortalidade',
+            title: 'Relatório de Mortalidade',
             description:
-                'Taxas de mortalidade por periodo com grafico acumulado.',
+                'Taxas de mortalidade por período com gráfico acumulado.',
             isLoading: false,
             onTap: state.selectedLoteId != null
                 ? () => context.pushNamed(
@@ -168,9 +168,9 @@ class _RelatoriosScreenState extends ConsumerState<RelatoriosScreen> {
 
           _ReportCard(
             icon: Icons.swap_vert,
-            title: 'Conversao Alimentar',
+            title: 'Conversão Alimentar',
             description:
-                'ICA (conversao alimentar) e ganho de peso diario (GPD).',
+                'ICA (conversão alimentar) e ganho de peso diário (GPD).',
             isLoading: false,
             onTap: state.selectedLoteId != null
                 ? () => context.pushNamed(
@@ -183,9 +183,9 @@ class _RelatoriosScreenState extends ConsumerState<RelatoriosScreen> {
 
           _ReportCard(
             icon: Icons.water_drop_outlined,
-            title: 'Relatorio de Consumo',
+            title: 'Relatório de Consumo',
             description:
-                'Consumo diario de racao e agua com graficos.',
+                'Consumo diário de ração e água com gráficos.',
             isLoading: false,
             onTap: state.selectedLoteId != null
                 ? () => context.pushNamed(
@@ -218,7 +218,7 @@ class _RelatoriosScreenState extends ConsumerState<RelatoriosScreen> {
 
           _ReportCard(
             icon: Icons.attach_money,
-            title: 'Relatorio Financeiro',
+            title: 'Relatório Financeiro',
             description:
                 'PDF detalhado com custos, receitas e margem do lote.',
             isLoading: state.loadingReport == 'financeiro',

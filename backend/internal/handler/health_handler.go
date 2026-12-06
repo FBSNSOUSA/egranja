@@ -98,7 +98,7 @@ func (h *HealthHandler) Ready(c *gin.Context) {
 }
 
 func (h *HealthHandler) notReady(c *gin.Context, resp ReadyResponse) {
-	dto.RespondErrorDetails(c, http.StatusServiceUnavailable, dto.CodeUnavailable, "Servico indisponivel.",
+	dto.RespondErrorDetails(c, http.StatusServiceUnavailable, dto.CodeUnavailable, "Serviço indisponível.",
 		map[string]interface{}{
 			"status":           resp.Status,
 			"database":         resp.Database,

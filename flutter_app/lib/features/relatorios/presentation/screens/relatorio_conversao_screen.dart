@@ -57,11 +57,11 @@ class _ConversaoNotifier extends StateNotifier<_ConversaoState> {
       state = _ConversaoState(dados: response.data);
     } on NetworkException {
       if (!mounted) return;
-      state = const _ConversaoState(error: 'Sem conexao. Tente novamente.');
+      state = const _ConversaoState(error: 'Sem conexão. Tente novamente.');
     } catch (e) {
       if (!mounted) return;
       state = _ConversaoState(
-          error: mensagemAoCarregar(e, 'Erro ao carregar conversao alimentar.'));
+          error: mensagemAoCarregar(e, 'Erro ao carregar conversão alimentar.'));
     }
   }
 }
@@ -116,7 +116,7 @@ class _RelatorioConversaoScreenState
     final dados = state.dados;
     if (dados == null || dados.isEmpty) {
       return const Center(
-        child: Text('Sem dados disponiveis para conversao alimentar.'),
+        child: Text('Sem dados disponíveis para conversão alimentar.'),
       );
     }
 
@@ -148,8 +148,8 @@ class _RelatorioConversaoScreenState
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'ICA (Indice de Conversao Alimentar) = Racao consumida (kg) / Ganho de peso (kg). '
-                      'Quanto menor o ICA, melhor a eficiencia alimentar.',
+                      'ICA (Índice de Conversão Alimentar) = Ração consumida (kg) / Ganho de peso (kg). '
+                      'Quanto menor o ICA, melhor a eficiência alimentar.',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: AppColors.info,
                       ),
@@ -166,7 +166,7 @@ class _RelatorioConversaoScreenState
             theme: theme,
             title: 'ICA',
             value: ica != null ? NumberUtils.formatDecimal(ica, 3) : '-',
-            subtitle: 'Indice de Conversao Alimentar',
+            subtitle: 'Índice de Conversão Alimentar',
             icon: Icons.swap_vert,
             color: ica != null
                 ? (ica < 1.7
@@ -185,7 +185,7 @@ class _RelatorioConversaoScreenState
             value: gpd != null
                 ? '${NumberUtils.formatDecimal(gpd, 1)} g/dia'
                 : '-',
-            subtitle: 'Ganho de Peso Diario',
+            subtitle: 'Ganho de Peso Diário',
             icon: Icons.trending_up,
             color: gpd != null
                 ? (gpd > 60
@@ -199,7 +199,7 @@ class _RelatorioConversaoScreenState
 
           // Detalhes
           Text(
-            'Detalhes do Calculo',
+            'Detalhes do Cálculo',
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w700,
             ),
@@ -214,7 +214,7 @@ class _RelatorioConversaoScreenState
           ),
           _buildDetailRow(
             theme,
-            'Peso medio atual',
+            'Peso médio atual',
             pesoMedio != null ? NumberUtils.formatWeight(pesoMedio) : '-',
           ),
           _buildDetailRow(
@@ -224,7 +224,7 @@ class _RelatorioConversaoScreenState
           ),
           _buildDetailRow(
             theme,
-            'Consumo total racao',
+            'Consumo total ração',
             '${NumberUtils.formatDecimal(consumoKg, 1)} kg',
           ),
         ],

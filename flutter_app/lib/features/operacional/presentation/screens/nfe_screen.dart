@@ -190,7 +190,7 @@ class RevisarNotaScreen extends ConsumerStatefulWidget {
 class _RevisarState extends ConsumerState<RevisarNotaScreen> {
   late final _numero = TextEditingController(text: '${widget.nota['numero'] ?? ''}');
   late final _valor = TextEditingController(
-      text: widget.nota['valor_total'] == null ? '' : NumberUtils.formatInput(numDe(widget.nota['valor_total']), maxDecimals: 2));
+      text: widget.nota['valor_total'] == null ? '' : NumberUtils.formatGroupedInput(numDe(widget.nota['valor_total']), maxDecimals: 2));
   String _vinculo = 'nenhum';
   String _categoria = 'insumos';
   String? _lote;
@@ -208,7 +208,7 @@ class _RevisarState extends ConsumerState<RevisarNotaScreen> {
       ((widget.nota['itens'] as List?) ?? const []).map((e) => (e as Map).cast<String, dynamic>()).toList();
 
   Future<void> _confirmar() async {
-    final valor = NumberUtils.parseDecimal(_valor.text);
+    final valor = NumberUtils.parseGrouped(_valor.text);
     final comPeso = [for (var i = 0; i < _itens.length; i++) if (_itens[i]['peso_kg'] != null) i];
     final item = comPeso.contains(_item) || comPeso.isEmpty ? _item : comPeso.first;
     final corpo = <String, dynamic>{
@@ -260,7 +260,7 @@ class _RevisarState extends ConsumerState<RevisarNotaScreen> {
               suffix: 'R\$',
               controller: _valor,
               keyboardType: NumericInput.decimalKeyboard,
-              inputFormatters: NumericInput.decimal(decimalDigits: 2),
+              inputFormatters: NumericInput.money(),
             ),
           ]),
         ),

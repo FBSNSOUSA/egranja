@@ -26,7 +26,7 @@ func (e *env) login(email, senha string) resp {
 func TestLoginRefreshLogout_D12(t *testing.T) {
 	e := newEnv(t)
 
-	res := e.login("JOAO.PRODUTOR@egranja.dev", seed.Produtor1.Senha) // login sem diferenciar caixa
+	res := e.login("JOAO.PRODUTOR@granjex.dev", seed.Produtor1.Senha) // login sem diferenciar caixa
 	require.Equal(t, http.StatusOK, res.Code, string(res.Body))
 	d := res.data(t)
 	access, refresh1 := d["access_token"].(string), d["refresh_token"].(string)
@@ -77,7 +77,7 @@ func TestLogoutTodasAsSessoes(t *testing.T) {
 
 func TestLoginInvalidoEBloqueioPorConta(t *testing.T) {
 	e := newEnv(t)
-	res := e.login("ninguem@egranja.dev", "qualquer")
+	res := e.login("ninguem@granjex.dev", "qualquer")
 	assert.Equal(t, http.StatusUnauthorized, res.Code)
 	assert.Equal(t, "INVALID_CREDENTIALS", res.errCode(t))
 
@@ -146,7 +146,7 @@ func TestAdminTecnicosEVinculo(t *testing.T) {
 	assert.Equal(t, http.StatusForbidden, e.do("GET", "/api/v1/admin/tecnicos", atorTec, nil).Code)
 
 	res := e.do("POST", "/api/v1/admin/tecnicos", atorAdmin, map[string]string{
-		"nome": "Bruna Tecnica", "email": "bruna@egranja.dev", "telefone": "49999990009", "senha": "Bruna@Dev2026",
+		"nome": "Bruna Tecnica", "email": "bruna@granjex.dev", "telefone": "49999990009", "senha": "Bruna@Dev2026",
 	})
 	require.Equal(t, http.StatusCreated, res.Code, string(res.Body))
 	tecID := res.data(t)["id"].(string)
@@ -156,7 +156,7 @@ func TestAdminTecnicosEVinculo(t *testing.T) {
 	require.Equal(t, http.StatusOK, res.Code)
 	assert.EqualValues(t, 4, res.json(t)["meta"].(map[string]interface{})["total"], "Carlos, Vera, solto e Bruna")
 
-	login := e.login("bruna@egranja.dev", "Bruna@Dev2026").data(t)
+	login := e.login("bruna@granjex.dev", "Bruna@Dev2026").data(t)
 	bruna := login["access_token"].(string)
 	loteB := "/api/v1/lotes/" + s(e.seed.LoteAtivoB)
 	assert.Equal(t, http.StatusNotFound, e.doBearer("GET", loteB, bruna, nil).Code, "sem vinculo")
@@ -178,7 +178,7 @@ func TestAdminTecnicosEVinculo(t *testing.T) {
 
 	// Desativar: login falha e as sessoes sao revogadas.
 	assert.Equal(t, http.StatusNoContent, e.do("DELETE", "/api/v1/admin/tecnicos/"+tecID, atorAdmin, nil).Code)
-	assert.Equal(t, http.StatusUnauthorized, e.login("bruna@egranja.dev", "Bruna@Dev2026").Code)
+	assert.Equal(t, http.StatusUnauthorized, e.login("bruna@granjex.dev", "Bruna@Dev2026").Code)
 	assert.Equal(t, http.StatusUnauthorized, e.do("POST", "/api/v1/auth/refresh", "", map[string]interface{}{"refresh_token": login["refresh_token"]}).Code)
 
 	// Produtor nao e tratado como tecnico.

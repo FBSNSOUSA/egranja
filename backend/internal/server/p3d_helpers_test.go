@@ -17,7 +17,7 @@ const atorOperador = "operadorA" // colaborador "operador" da granja A (P3-D)
 // addOperador cria um usuario operador da granja A e o token dele.
 func (e *env) addOperador() uuid.UUID {
 	e.t.Helper()
-	u := model.Usuario{Login: "operador.a@egranja.dev", Email: "operador.a@egranja.dev", Nome: "Operador A", Tipo: model.TipoProdutor, Ativo: true}
+	u := model.Usuario{Login: "operador.a@granjex.dev", Email: "operador.a@granjex.dev", Nome: "Operador A", Tipo: model.TipoProdutor, Ativo: true}
 	require.NoError(e.t, u.SetPassword("Operador@Dev2026", bcrypt.MinCost))
 	require.NoError(e.t, e.db.Create(&u).Error)
 	require.NoError(e.t, e.db.Create(&model.GranjaColaborador{GranjaID: e.seed.GranjaA, UsuarioID: u.ID,

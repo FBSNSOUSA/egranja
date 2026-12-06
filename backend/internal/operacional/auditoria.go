@@ -274,7 +274,7 @@ func sp(s *string) string {
 func RenderizarAuditoriaPDF(a *Auditoria) ([]byte, error) {
 	pdf := fpdf.New("P", "mm", "A4", "")
 	pdf.SetTitle(a.Titulo, true)
-	pdf.SetAuthor("eGranja", true)
+	pdf.SetAuthor("Granjex", true)
 	pdf.SetMargins(15, 15, 15)
 	pdf.SetAutoPageBreak(true, 15)
 	tr := pdf.UnicodeTranslatorFromDescriptor("")
@@ -286,7 +286,7 @@ func RenderizarAuditoriaPDF(a *Auditoria) ([]byte, error) {
 	pdf.SetTextColor(90, 90, 90)
 	pdf.CellFormat(0, 5, tr(fmt.Sprintf("Granja: %s - gerado em %s (UTC) - período dos registros da granja: %s a %s",
 		a.Granja, a.GeradoEm.Format("02/01/2006 15:04"), dmy(a.De), dmy(a.Ate))), "", 1, "L", false, 0, "")
-	pdf.MultiCell(0, 4.5, tr("Documento de apoio: reúne apenas o que foi registrado no eGranja. Não atesta conformidade sanitária; os limiares de cloro, vazio e pragas estão a validar pelo veterinário."), "", "L", false)
+	pdf.MultiCell(0, 4.5, tr("Documento de apoio: reúne apenas o que foi registrado no Granjex. Não atesta conformidade sanitária; os limiares de cloro, vazio e pragas estão a validar pelo veterinário."), "", "L", false)
 	pdf.SetTextColor(0, 0, 0)
 
 	secao := func(nome string) {

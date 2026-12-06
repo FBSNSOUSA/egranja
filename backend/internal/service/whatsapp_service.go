@@ -802,7 +802,7 @@ func (s *WhatsappService) enviarUm(ctx context.Context, tx *gorm.DB, o *model.Wh
 
 func (s *WhatsappService) subirPDF(ctx context.Context, o *model.WhatsappOutbox, filename string) (string, error) {
 	if s.pdf == nil || o.LoteID == nil {
-		return "", &whatsapp.GraphError{Code: 131053, Message: "pdf indisponivel"}
+		return "", &whatsapp.GraphError{Code: 131053, Message: "pdf indisponível"}
 	}
 	data, err := s.pdf.PDFFechamento(ctx, *o.LoteID)
 	if err != nil {
@@ -877,8 +877,8 @@ func (s *WhatsappService) tratarErro(tx *gorm.DB, o *model.WhatsappOutbox, r *mo
 				nome = *r.Nome
 			}
 			if aerr := s.avisos.EnviarParaLote(context.Background(), r.LoteID, uuid.Nil, notificacao.Mensagem{
-				Tipo: notificacao.TipoWhatsApp, Titulo: "WhatsApp nao entregue",
-				Corpo: "O WhatsApp nao conseguiu entregar a mensagem para " + nome + ". Confira o numero na tela de WhatsApp do lote.",
+				Tipo: notificacao.TipoWhatsApp, Titulo: "WhatsApp não entregue",
+				Corpo: "O WhatsApp não conseguiu entregar a mensagem para " + nome + ". Confira o número na tela de WhatsApp do lote.",
 				Dados: map[string]interface{}{"lote_id": r.LoteID.String(), "recipient_id": r.ID.String(), "rota": "/lotes/" + r.LoteID.String() + "/whatsapp"},
 			}); aerr != nil {
 				s.logger.Warn("whatsapp: aviso de nao entregavel falhou", slog.Any("error", aerr))
@@ -1005,7 +1005,7 @@ func (s *WhatsappService) tratarInbound(ctx context.Context, m whatsapp.Inbound)
 	var acao, resposta string
 	switch {
 	case whatsapp.EhOptOut(texto):
-		acao, resposta = "optout", "Pronto: você não vai mais receber mensagens do eGranja neste número. Para voltar a receber, responda ACEITAR."
+		acao, resposta = "optout", "Pronto: você não vai mais receber mensagens do Granjex neste número. Para voltar a receber, responda ACEITAR."
 		err = s.repo.DB().WithContext(ctx).Model(&model.WhatsappRecipient{}).Where("numero = ? OR wa_id = ?", m.From, m.From).
 			Update("opt_out_em", agora).Error
 	case whatsapp.EhOptIn(texto):
@@ -1013,7 +1013,7 @@ func (s *WhatsappService) tratarInbound(ctx context.Context, m whatsapp.Inbound)
 		if m.Button != nil || m.Interactive != nil {
 			origem = "template_optin"
 		}
-		acao, resposta = "optin", "Obrigado! Você vai receber os relatórios do eGranja por aqui. Para parar, responda SAIR."
+		acao, resposta = "optin", "Obrigado! Você vai receber os relatórios do Granjex por aqui. Para parar, responda SAIR."
 		err = s.repo.DB().WithContext(ctx).Model(&model.WhatsappRecipient{}).Where("numero = ? OR wa_id = ?", m.From, m.From).
 			Updates(map[string]interface{}{"consentimento_em": agora, "consentimento_origem": origem, "opt_out_em": nil}).Error
 	default:

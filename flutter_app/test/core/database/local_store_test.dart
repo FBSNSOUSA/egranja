@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -204,5 +205,43 @@ void main() {
   test('id do aparelho e estavel', () async {
     final a = await store.deviceId();
     expect(await store.deviceId(), a);
+  });
+
+  group('página do pull numa transação só', () {
+    test('aplica registros e tombstones e mantém a edição local pendente', () async {
+      await save('m1', 9); // edição local ainda não enviada
+      await store.applyServerRecord('u1', 'mortalidade', {...mort('m2', 2), 'updated_at': 'v1'});
+      await store.applyServerPage('u1', [
+        (entity: 'mortalidade', id: 'm1', record: {...mort('m1', 1), 'updated_at': 'v2'}),
+        (entity: 'mortalidade', id: 'm2', record: null),
+        (entity: 'mortalidade', id: 'm3', record: {...mort('m3', 4), 'updated_at': 'v1'}),
+      ]);
+      final m1 = await store.get('u1', 'mortalidade', 'm1');
+      expect(m1!.data['quantidade'], 9, reason: 'o dado local (mais novo) fica');
+      expect(m1.isPending, isTrue);
+      expect(await store.get('u1', 'mortalidade', 'm2'), isNull);
+      expect((await store.get('u1', 'mortalidade', 'm3'))!.data['quantidade'], 4);
+    });
+
+    test('tombstone de registro pendente remove também a operação', () async {
+      await save('m1', 9);
+      await store.applyServerPage('u1', [(entity: 'mortalidade', id: 'm1', record: null)]);
+      expect(await store.get('u1', 'mortalidade', 'm1'), isNull);
+      expect(await store.outbox('u1'), isEmpty);
+    });
+
+    test('as telas que observam são avisadas uma vez por página, não por registro', () async {
+      var avisos = 0;
+      final sub = store.watch('u1', 'mortalidade').listen((_) => avisos++);
+      await Future<void>.delayed(Duration.zero);
+      final inicial = avisos;
+      await store.applyServerPage('u1', [
+        for (var i = 0; i < 50; i++) (entity: 'mortalidade', id: 'm$i', record: {...mort('m$i', i), 'updated_at': 'v'}),
+      ]);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(avisos - inicial, lessThanOrEqualTo(1));
+      expect(await store.list('u1', 'mortalidade'), hasLength(50));
+      unawaited(sub.cancel());
+    });
   });
 }

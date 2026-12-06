@@ -111,7 +111,7 @@ class VisitantesNotifier extends StateNotifier<VisitantesState> {
       if (!mounted) return;
       state = state.copyWith(
         isLoading: false,
-        errorMessage: 'Sem conexao. Tente novamente.',
+        errorMessage: 'Sem conexão. Tente novamente.',
       );
     } catch (e) {
       debugPrint('[VisitantesNotifier] Erro ao buscar visitantes: $e');
@@ -235,7 +235,7 @@ class VisitantesNotifier extends StateNotifier<VisitantesState> {
       if (!mounted) return false;
       state = state.copyWith(
         isSaving: false,
-        successMessage: 'Saida registrada com sucesso!',
+        successMessage: 'Saída registrada com sucesso!',
       );
       await fetch();
       return true;
@@ -244,7 +244,7 @@ class VisitantesNotifier extends StateNotifier<VisitantesState> {
       if (!mounted) return false;
       state = state.copyWith(
         isSaving: false,
-        errorMessage: 'Erro ao registrar saida. Tente novamente.',
+        errorMessage: 'Erro ao registrar saída. Tente novamente.',
       );
       return false;
     }

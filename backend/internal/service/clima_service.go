@@ -5,14 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"net/http"
-	"strings"
+	"net/url"
 	"sync"
 	"time"
 
 	"log/slog"
 
+	"github.com/FBSNSOUSA/egranja/backend/internal/clima"
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
@@ -85,8 +84,9 @@ type openMeteoResponse struct {
 	Daily     openMeteoDailyResponse  `json:"daily"`
 }
 
-// ClimaCacheTTL e a idade maxima de uma previsao servida sem nova consulta (INT-011).
-const ClimaCacheTTL = 3 * time.Hour
+// ClimaCacheTTL e o padrao da idade maxima de uma previsao servida sem nova
+// consulta (INT-011); configuravel por CLIMA_CACHE_TTL.
+const ClimaCacheTTL = 30 * time.Minute
 
 // ClimaCacheMax e a idade maxima de uma previsao antiga servida quando a
 // Open-Meteo falha (marcada stale; o app mostra "dados de HH:MM", MET-001).
@@ -97,34 +97,39 @@ type climaCacheItem struct {
 	em       time.Time
 }
 
-// ClimaService gerencia a consulta de previsao do tempo via Open-Meteo.
+// ClimaService gerencia a consulta de previsao do tempo por um clima.Provedor
+// (Open-Meteo ou fixture), com cache por celula de ~0,1 grau.
 type ClimaService struct {
-	httpClient *http.Client
-	climaRepo  *repository.ClimaRepository
-	logger     *slog.Logger
-	baseURL    string
-	now        func() time.Time
+	prov      clima.Provedor
+	climaRepo *repository.ClimaRepository
+	logger    *slog.Logger
+	ttl       time.Duration
+	now       func() time.Time
 
 	mu    sync.Mutex
 	cache map[string]climaCacheItem
 	sf    map[string]*sync.Mutex // single-flight por celula
 }
 
-// NewClimaService cria o servico. baseURL vem de OPEN_METEO_BASE_URL (D44).
+// NewClimaService cria o servico com o provedor Open-Meteo. baseURL vem de
+// OPEN_METEO_BASE_URL (D44); vazio usa a API publica.
 func NewClimaService(climaRepo *repository.ClimaRepository, baseURL string, logger *slog.Logger) *ClimaService {
-	if baseURL == "" {
-		baseURL = "https://api.open-meteo.com"
+	return NewClimaServiceComProvedor(climaRepo, clima.NovoOpenMeteo(clima.Config{BaseURL: baseURL}), ClimaCacheTTL, logger)
+}
+
+// NewClimaServiceComProvedor cria o servico com um provedor e TTL de cache explicitos.
+func NewClimaServiceComProvedor(climaRepo *repository.ClimaRepository, prov clima.Provedor, ttl time.Duration, logger *slog.Logger) *ClimaService {
+	if ttl <= 0 {
+		ttl = ClimaCacheTTL
 	}
 	return &ClimaService{
-		httpClient: &http.Client{Timeout: 10 * time.Second},
-		climaRepo:  climaRepo,
-		logger:     logger,
-		baseURL:    strings.TrimRight(baseURL, "/"),
-		now:        time.Now,
-		cache:      map[string]climaCacheItem{},
-		sf:         map[string]*sync.Mutex{},
+		prov: prov, climaRepo: climaRepo, logger: logger, ttl: ttl, now: time.Now,
+		cache: map[string]climaCacheItem{}, sf: map[string]*sync.Mutex{},
 	}
 }
+
+// Fonte e a atribuicao do provedor, para a tela.
+func (s *ClimaService) Fonte() string { return s.prov.Fonte() }
 
 // ErrClimaIndisponivel indica que nao ha previsao real (nem em cache) para servir.
 var ErrClimaIndisponivel = errors.New("previsao do tempo indisponivel")
@@ -136,9 +141,10 @@ type PrevisaoCache struct {
 	Stale        bool // a consulta falhou e o dado e antigo
 }
 
-// celula arredonda a coordenada (~1 km) para compartilhar o cache entre galpoes vizinhos.
+// celula arredonda a coordenada (~0,1 grau, ~11 km) e prefixa o tipo de
+// consulta, para compartilhar o cache entre granjas e galpoes vizinhos.
 func celula(lat, lon float64) string {
-	return fmt.Sprintf("%.2f,%.2f", lat, lon)
+	return fmt.Sprintf("previsao:%.1f,%.1f", lat, lon)
 }
 
 // Previsao devolve a previsao com cache e degradacao honesta: nunca inventa
@@ -158,12 +164,12 @@ func (s *ClimaService) Previsao(ctx context.Context, lat, lon float64) (*Previsa
 	s.mu.Lock()
 	item, temCache := s.cache[k]
 	s.mu.Unlock()
-	if temCache && s.now().Sub(item.em) < ClimaCacheTTL {
+	if temCache && s.now().Sub(item.em) < s.ttl {
 		return &PrevisaoCache{Previsao: item.previsao, AtualizadoEm: item.em}, nil
 	}
 	p, err := s.BuscarPrevisao(ctx, lat, lon)
 	if err != nil {
-		s.logger.Warn("falha ao consultar a Open-Meteo", slog.Any("error", err))
+		s.logger.Warn("falha ao consultar o provedor de clima", slog.Any("error", err))
 		if temCache && s.now().Sub(item.em) < ClimaCacheMax {
 			return &PrevisaoCache{Previsao: item.previsao, AtualizadoEm: item.em, Stale: true}, nil
 		}
@@ -178,32 +184,20 @@ func (s *ClimaService) Previsao(ctx context.Context, lat, lon float64) (*Previsa
 
 // BuscarPrevisao busca a previsao do tempo na API Open-Meteo (sem cache).
 func (s *ClimaService) BuscarPrevisao(ctx context.Context, lat, lon float64) (*PrevisaoTempo, error) {
-	url := fmt.Sprintf(
-		"%s/v1/forecast?latitude=%.4f&longitude=%.4f"+
-			"&hourly=temperature_2m,relative_humidity_2m,precipitation_probability,precipitation,wind_speed_10m,wind_direction_10m"+
-			"&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max"+
-			"&timezone=America/Sao_Paulo&forecast_days=7",
-		s.baseURL, lat, lon,
-	)
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return nil, fmt.Errorf("erro ao criar requisicao: %w", err)
-	}
-
-	resp, err := s.httpClient.Do(req)
+	q := url.Values{}
+	q.Set("latitude", fmt.Sprintf("%.4f", lat))
+	q.Set("longitude", fmt.Sprintf("%.4f", lon))
+	q.Set("hourly", "temperature_2m,relative_humidity_2m,precipitation_probability,precipitation,wind_speed_10m,wind_direction_10m")
+	q.Set("daily", "temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max")
+	q.Set("timezone", "America/Sao_Paulo")
+	q.Set("forecast_days", "7")
+	corpo, err := s.prov.Consultar(ctx, q)
 	if err != nil {
 		return nil, fmt.Errorf("erro ao buscar previsao do tempo: %w", err)
 	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(io.LimitReader(resp.Body, 512)) // INT-017
-		return nil, fmt.Errorf("API Open-Meteo retornou status %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
-	}
 
 	var omResp openMeteoResponse
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&omResp); err != nil {
+	if err := json.Unmarshal(corpo, &omResp); err != nil {
 		return nil, fmt.Errorf("erro ao decodificar resposta Open-Meteo: %w", err)
 	}
 
@@ -285,7 +279,7 @@ func (s *ClimaService) SalvarPrevisao(granjaID uuid.UUID, previsao *PrevisaoTemp
 			TemperaturaMax:     &d.TemperaturaMax,
 			PrecipitacaoMM:     &d.PrecipitacaoMM,
 			VentoVelocidadeKmh: &d.VentoMaxKmh,
-			Provedor:           "open-meteo",
+			Provedor:           s.prov.Nome(),
 		}
 
 		if err := s.climaRepo.Upsert(p); err != nil {

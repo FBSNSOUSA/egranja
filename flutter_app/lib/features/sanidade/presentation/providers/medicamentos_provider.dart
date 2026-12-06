@@ -89,7 +89,7 @@ class MedicamentosNotifier extends StateNotifier<MedicamentosState> {
       if (!mounted) return;
       state = state.copyWith(
         isLoading: false,
-        errorMessage: 'Sem conexao. Tente novamente.',
+        errorMessage: 'Sem conexão. Tente novamente.',
       );
     } catch (e) {
       debugPrint('[MedicamentosNotifier] Erro ao buscar medicamentos: $e');

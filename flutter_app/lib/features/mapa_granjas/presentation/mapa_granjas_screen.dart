@@ -115,7 +115,7 @@ class _MapaState extends ConsumerState<_Mapa> {
                     TileLayer(
                       urlTemplate: kMapTileUrl,
                       tileProvider: _tiles,
-                      userAgentPackageName: 'br.com.egranja.app',
+                      userAgentPackageName: 'br.com.granjex.app',
                     ),
                 MarkerLayer(markers: [
                   for (final g in d.granjas)

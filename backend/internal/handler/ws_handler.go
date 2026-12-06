@@ -78,7 +78,7 @@ func NewWSHandler(
 func (h *WSHandler) IssueTicket(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 	tipo, _ := middleware.GetUserTipoFromContext(c)
@@ -95,11 +95,11 @@ func (h *WSHandler) IssueTicket(c *gin.Context) {
 func (h *WSHandler) consumir(c *gin.Context) (auth.Ticket, bool) {
 	t, ok := h.tickets.Consume(c.Query("ticket"))
 	if !ok {
-		dto.RespondError(c, http.StatusUnauthorized, dto.CodeTokenInvalid, "Ticket de WebSocket invalido ou expirado.")
+		dto.RespondError(c, http.StatusUnauthorized, dto.CodeTokenInvalid, "Ticket de WebSocket inválido ou expirado.")
 		return t, false
 	}
 	if h.hub.UserConnCount(t.UserID.String()) >= MaxWSConnsPerUser {
-		dto.RespondError(c, http.StatusTooManyRequests, "TOO_MANY_CONNECTIONS", "Muitas conexoes abertas para este usuario.")
+		dto.RespondError(c, http.StatusTooManyRequests, "TOO_MANY_CONNECTIONS", "Muitas conexoes abertas para este usuário.")
 		return t, false
 	}
 	return t, true
@@ -134,7 +134,7 @@ func (h *WSHandler) HandleWebSocket(c *gin.Context) {
 	}
 	loteID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "ID do lote invalido.")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "ID do lote inválido.")
 		return
 	}
 	// SEC-001 / GO-002: tecnico so entra se vinculado ao dono (authz central).
@@ -174,7 +174,7 @@ func (h *WSHandler) HandleGalpao(c *gin.Context) {
 	}
 	galpaoID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "ID do galpao invalido.")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "ID do galpão inválido.")
 		return
 	}
 	if _, _, err := h.az.Galpao(c.Request.Context(), t.UserID, galpaoID, authz.Read); err != nil {
@@ -199,14 +199,14 @@ func (h *WSHandler) handleIncomingMessage(client *ws.Client, data json.RawMessag
 	}
 	var req dto.CreateMensagemRequest
 	if err := json.Unmarshal(data, &req); err != nil {
-		h.enviarErro(client, "BAD_REQUEST", "Mensagem invalida.")
+		h.enviarErro(client, "BAD_REQUEST", "Mensagem inválida.")
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	// Visualizador le, mas nao escreve; acesso revogado durante a conexao tambem bloqueia.
 	if _, _, err := h.az.Lote(ctx, userID, loteID, authz.Chat); err != nil {
-		h.enviarErro(client, dto.CodeForbidden, "Voce nao pode enviar mensagens neste lote.")
+		h.enviarErro(client, dto.CodeForbidden, "Você não pode enviar mensagens neste lote.")
 		return
 	}
 	if _, err := h.chat.CriarMensagem(ctx, userID, loteID, req); err != nil {

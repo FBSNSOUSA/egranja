@@ -80,14 +80,14 @@ func novoUpstream(t *testing.T, ct string) *upstream {
 
 func TestProxy_MissDepoisHitComUserAgent(t *testing.T) {
 	up := novoUpstream(t, "image/png")
-	p := NovoProxy(novoCacheT(t, 1<<20, ""), "eGranja-teste/1", time.Second)
+	p := NovoProxy(novoCacheT(t, 1<<20, ""), "Granjex-teste/1", time.Second)
 	url := URLBase(up.srv.URL+"/{z}/{x}/{y}.png", 3, 2, 1)
 
 	e, o, err := p.Buscar(context.Background(), "base/3/2/1", url, time.Hour)
 	require.NoError(t, err)
 	require.Equal(t, OrigemMiss, o)
 	require.Equal(t, "PNG:/3/2/1.png", string(e.Corpo))
-	require.Equal(t, "eGranja-teste/1", up.ua.Load())
+	require.Equal(t, "Granjex-teste/1", up.ua.Load())
 
 	_, o, err = p.Buscar(context.Background(), "base/3/2/1", url, time.Hour)
 	require.NoError(t, err)

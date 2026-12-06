@@ -57,7 +57,7 @@ void main() {
     await pump(tester, const NovoConsumoScreen(loteId: 'lote-1'));
 
     await tester.enterText(field('Quantidade'), '12,5');
-    await tester.tap(find.text('Salvar Consumo'));
+    await tester.tap(find.text('Salvar consumo'));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pumpAndSettle();
 
@@ -73,12 +73,12 @@ void main() {
     await finish(tester);
   });
 
-  testWidgets('consumo de agua: ponto digitado vira virgula e 1500,75 L', (tester) async {
+  testWidgets('consumo de agua: milhar pt-BR, 1500,75 vira 1.500,75 L', (tester) async {
     await pump(tester, const NovoConsumoAguaScreen(loteId: 'lote-1'));
 
-    await tester.enterText(field('Quantidade'), '1500.75');
+    await tester.enterText(field('Quantidade'), '1500,75');
     final text = tester.widget<TextField>(field('Quantidade')).controller!.text;
-    expect(text, '1500,75');
+    expect(text, '1.500,75', reason: 'o campo reagrupa o milhar enquanto a pessoa digita');
 
     await tester.tap(find.textContaining('Salvar'));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
@@ -88,12 +88,36 @@ void main() {
     await finish(tester);
   });
 
+  testWidgets('consumo de racao com milhar: "1.450,5" kg nao vira 1,45', (tester) async {
+    await pump(tester, const NovoConsumoScreen(loteId: 'lote-1'));
+    await tester.enterText(field('Quantidade'), '1.450,5');
+    expect(tester.widget<TextField>(field('Quantidade')).controller!.text, '1.450,5');
+    await tester.tap(find.text('Salvar consumo'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    expect((await payloads(tester)).single['quantidade_kg'], 1450.5);
+    await finish(tester);
+  });
+
+  testWidgets('no desktop o formulario fica centralizado (ate 640 px) com o cabecalho do lote', (tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pump(tester, const NovoConsumoAguaScreen(loteId: 'lote-1'));
+    final header = tester.getRect(find.byKey(const Key('lote_contexto_header')));
+    final campo = tester.getRect(find.byKey(const Key('agua_quantidade')));
+    expect(header.width, lessThanOrEqualTo(640));
+    expect(campo.width, lessThanOrEqualTo(640));
+    expect((campo.center.dx - 640).abs(), lessThan(2), reason: 'centralizado');
+    await finish(tester);
+  });
+
   testWidgets('formato estrangeiro (1,234.5) nao e gravado', (tester) async {
     await pump(tester, const NovoConsumoScreen(loteId: 'lote-1'));
 
     // O formatador impede o segundo separador; o texto fica "1,234".
     await tester.enterText(field('Quantidade'), '1,234.5');
-    await tester.tap(find.text('Salvar Consumo'));
+    await tester.tap(find.text('Salvar consumo'));
     await tester.pumpAndSettle();
 
     expect(await payloads(tester), isEmpty);

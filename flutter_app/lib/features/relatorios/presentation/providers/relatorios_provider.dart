@@ -113,7 +113,7 @@ class RelatoriosNotifier extends StateNotifier<RelatoriosState> {
       if (!mounted) return;
       state = state.copyWith(
         isLoading: false,
-        errorMessage: 'Sem conexao. Tente novamente.',
+        errorMessage: 'Sem conexão. Tente novamente.',
       );
     } catch (e) {
       debugPrint('[RelatoriosNotifier] Erro ao buscar lotes: $e');
@@ -188,20 +188,20 @@ class RelatoriosNotifier extends StateNotifier<RelatoriosState> {
         successMessage:
             tipo == 'fechamento' || tipo == 'csv'
                 ? 'Arquivo pronto para compartilhar.'
-                : 'Relatorio de $tipo gerado com sucesso!',
+                : 'Relatório de $tipo gerado com sucesso!',
       );
     } on NetworkException {
       if (!mounted) return;
       state = state.copyWith(
         clearLoadingReport: true,
-        errorMessage: 'Sem conexao. Tente novamente.',
+        errorMessage: 'Sem conexão. Tente novamente.',
       );
     } catch (e) {
       debugPrint('[RelatoriosNotifier] Erro ao gerar relatorio: $e');
       if (!mounted) return;
       state = state.copyWith(
         clearLoadingReport: true,
-        errorMessage: 'Erro ao gerar relatorio. Tente novamente.',
+        errorMessage: 'Erro ao gerar relatório. Tente novamente.',
       );
     }
   }
@@ -252,7 +252,7 @@ class RelatoriosNotifier extends StateNotifier<RelatoriosState> {
       if (!mounted) return;
       state = state.copyWith(
         isLoading: false,
-        errorMessage: 'Sem conexao. Tente novamente.',
+        errorMessage: 'Sem conexão. Tente novamente.',
       );
     } catch (e) {
       debugPrint('[RelatoriosNotifier] Erro ao buscar comparativo: $e');

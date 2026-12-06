@@ -47,7 +47,7 @@ func (h *IoTGatewayHandler) ReceberDados(c *gin.Context) {
 	gw, err := h.iot.AutenticarGateway(c.Request.Context(), key)
 	if err != nil {
 		if errors.Is(err, service.ErrGatewayNaoExiste) {
-			dto.RespondError(c, http.StatusUnauthorized, dto.CodeUnauthorized, "API key invalida ou gateway desativado.")
+			dto.RespondError(c, http.StatusUnauthorized, dto.CodeUnauthorized, "API key inválida ou gateway desativado.")
 			return
 		}
 		h.logger.Error("erro ao autenticar gateway", slog.Any("error", err))
@@ -56,17 +56,17 @@ func (h *IoTGatewayHandler) ReceberDados(c *gin.Context) {
 	}
 	galpaoID, err := uuid.Parse(c.Param("id"))
 	if err != nil || galpaoID != gw.GalpaoID {
-		dto.RespondError(c, http.StatusForbidden, dto.CodeForbidden, "Este gateway nao pode enviar dados para este galpao.")
+		dto.RespondError(c, http.StatusForbidden, dto.CodeForbidden, "Este gateway não pode enviar dados para este galpão.")
 		return
 	}
 	raw, err := io.ReadAll(io.LimitReader(c.Request.Body, 16<<10))
 	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Corpo invalido.")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Corpo inválido.")
 		return
 	}
 	var p service.SensorPayload
 	if err := json.Unmarshal(raw, &p); err != nil {
-		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "JSON invalido.")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "JSON inválido.")
 		return
 	}
 	res, err := h.iot.Ingerir(c.Request.Context(), gw.GalpaoID, &gw.ID, p)
@@ -125,7 +125,7 @@ func (h *IoTGatewayHandler) ListarGateways(c *gin.Context) {
 func (h *IoTGatewayHandler) CriarGateway(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 	g, err := galpaoAutorizado(c, userID)
@@ -136,7 +136,7 @@ func (h *IoTGatewayHandler) CriarGateway(c *gin.Context) {
 		Nome string `json:"nome"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Corpo invalido.")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Corpo inválido.")
 		return
 	}
 	cred, err := h.iot.CriarGateway(c.Request.Context(), g.ID, req.Nome, userID, h.topicPrefix)
@@ -164,13 +164,13 @@ func (h *IoTGatewayHandler) RotacionarChave(c *gin.Context) {
 	}
 	gid, err := uuid.Parse(c.Param("gid"))
 	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "ID do gateway invalido.")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "ID do gateway inválido.")
 		return
 	}
 	key, err := h.iot.RotacionarChave(c.Request.Context(), g.ID, gid)
 	if err != nil {
 		if errors.Is(err, service.ErrGatewayNaoExiste) {
-			dto.RespondNotFound(c, "Gateway nao encontrado.")
+			dto.RespondNotFound(c, "Gateway não encontrado.")
 			return
 		}
 		dto.RespondInternalError(c, "Erro ao rotacionar a chave.")
@@ -191,12 +191,12 @@ func (h *IoTGatewayHandler) RevogarGateway(c *gin.Context) {
 	}
 	gid, err := uuid.Parse(c.Param("gid"))
 	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "ID do gateway invalido.")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "ID do gateway inválido.")
 		return
 	}
 	if err := h.iot.RevogarGateway(c.Request.Context(), g.ID, gid); err != nil {
 		if errors.Is(err, service.ErrGatewayNaoExiste) {
-			dto.RespondNotFound(c, "Gateway nao encontrado.")
+			dto.RespondNotFound(c, "Gateway não encontrado.")
 			return
 		}
 		dto.RespondInternalError(c, "Erro ao revogar o gateway.")
@@ -219,7 +219,7 @@ func (h *IoTGatewayHandler) ConfigurarSensor(c *gin.Context) {
 		IntervaloEsperadoS int `json:"intervalo_esperado_s"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Corpo invalido.")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Corpo inválido.")
 		return
 	}
 	sn, err := h.iot.ConfigurarSensor(c.Request.Context(), g.ID, c.Param("tipo"), req.IntervaloEsperadoS)

@@ -1,5 +1,5 @@
 # =============================================================
-# eGranja Backend - Makefile
+# Granjex Backend - Makefile
 # =============================================================
 
 .PHONY: run build test lint migrate migrate-down migrate-version seed swagger docker-up docker-down clean help

@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_colors.dart';
+import '../theme/granjex_tokens.dart';
 import '../utils/number_utils.dart';
+import 'grade_responsiva.dart';
 
-/// Dados necessarios para renderizar um [LoteCard].
+/// Dados necessários para renderizar um [LoteCard].
 ///
-/// Campos opcionais correspondem a dados que o backend pode ou nao
+/// Campos opcionais correspondem a dados que o backend pode ou não
 /// retornar no endpoint de listagem de lotes.
 class LoteCardData {
   const LoteCardData({
@@ -19,12 +20,15 @@ class LoteCardData {
     this.diasDeVida,
     this.avesVivas,
     this.ultimoPesoMedio,
+    this.pesoPadraoG,
     this.status = 'ativo',
   });
 
   final String id;
   final String galpaoNome;
   final DateTime dataAlojamento;
+
+  /// Sexo do lote ('Femea', 'Macho', 'Misto').
   final String tipo;
   final String linhagem;
   final int quantidadeOriginal;
@@ -41,16 +45,17 @@ class LoteCardData {
   /// Quando nulo, calcula a partir de quantidadeOriginal - mortalidadeAcumulada.
   final int? avesVivas;
 
-  /// Ultimo peso medio registrado em gramas (campo `ultimo_peso_medio`).
+  /// Último peso médio registrado em gramas (campo `ultimo_peso_medio`).
   final double? ultimoPesoMedio;
 
+  /// Peso padrão da linhagem na idade da pesagem, quando o servidor envia.
+  final double? pesoPadraoG;
+
   /// Dias de vida efetivo: usa o valor do backend ou calcula localmente.
-  int get diasDeVidaEfetivo =>
-      diasDeVida ?? DateTime.now().difference(dataAlojamento).inDays;
+  int get diasDeVidaEfetivo => diasDeVida ?? DateTime.now().difference(dataAlojamento).inDays;
 
   /// Aves vivas efetivo: usa o valor do backend ou calcula localmente.
-  int get avesVivasEfetivo =>
-      avesVivas ?? (quantidadeOriginal - mortalidadeAcumulada);
+  int get avesVivasEfetivo => avesVivas ?? (quantidadeOriginal - mortalidadeAcumulada);
 
   /// Mortalidade percentual acumulada.
   double get mortalidadePct {
@@ -58,10 +63,10 @@ class LoteCardData {
     return (mortalidadeAcumulada / quantidadeOriginal) * 100;
   }
 
-  /// Se o lote esta ativo.
+  /// Se o lote está ativo.
   bool get isAtivo => status == 'ativo';
 
-  /// Mortalidade esta em nivel critico (>3% acumulada ou media diaria >0.1%).
+  /// Mortalidade em nível crítico (>3% acumulada ou média diária >0,1%).
   bool get mortalidadeCritica {
     final pct = mortalidadePct;
     if (pct > 3.0) return true;
@@ -69,118 +74,276 @@ class LoteCardData {
     if (dias > 0 && (pct / dias) > 0.1) return true;
     return false;
   }
+
+  /// Desvio do peso em relação ao padrão (%), quando há os dois.
+  double? get desvioPesoPct {
+    final p = pesoPadraoG;
+    final real = ultimoPesoMedio;
+    if (p == null || p <= 0 || real == null) return null;
+    return (real / p - 1) * 100;
+  }
+
+  /// Estado do lote na lista: mortalidade acumulada acima de 5% é crítica,
+  /// acima de 3% pede atenção; peso mais de 10% abaixo do padrão é crítico,
+  /// de 5% a 10% pede atenção. Finalizado: sem julgamento (`null`).
+  GranjexEstado? get estado {
+    if (!isAtivo) return null;
+    final m = mortalidadePct;
+    final d = desvioPesoPct;
+    if (m > 5 || (d != null && d < -10)) return GranjexEstado.critico;
+    if (m > 3 || (d != null && d < -5)) return GranjexEstado.atencao;
+    return GranjexEstado.ok;
+  }
 }
 
-/// Card de resumo de lote.
-///
-/// Exibe informacoes principais do lote: galpao, dias de vida,
-/// indicadores de peso e mortalidade, e badge de status.
-/// Otimizado para leitura rapida no campo com hierarquia visual clara,
-/// cores semanticas para mortalidade e touch targets grandes (48dp+).
-///
-/// Portado do componente React Native `LoteCard.tsx`.
+String _sexo(String tipo) => switch (tipo.toLowerCase()) {
+  'femea' || 'fêmea' => 'Fêmea',
+  'macho' => 'Macho',
+  'misto' => 'Misto',
+  _ => tipo,
+};
+
+/// Texto curto do selo no cartão (cabe numa linha ao lado do galpão).
+String seloCurto(GranjexEstado e) => switch (e) {
+  GranjexEstado.ok => 'No esperado',
+  _ => e.rotulo,
+};
+
+String _dataBr(DateTime d) => '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+
+/// Cartão compacto de lote para a tela inicial: galpão e estado, linhagem,
+/// sexo e alojamento, e os quatro números que o técnico olha primeiro
+/// (idade, aves vivas, mortalidade acumulada e peso médio). Estado sempre
+/// com ícone e texto.
 class LoteCard extends StatelessWidget {
-  const LoteCard({
-    super.key,
-    required this.data,
-    this.onTap,
-    this.onPesagem,
-    this.onMortalidade,
-  });
+  const LoteCard({super.key, required this.data, this.onTap, this.onPesagem, this.onMortalidade});
 
   /// Dados do lote a exibir.
   final LoteCardData data;
 
-  /// Callback ao tocar no card.
+  /// Toque no cartão (abre o detalhe).
   final VoidCallback? onTap;
 
-  /// Atalho para registrar pesagem diretamente do card.
+  /// Atalho para registrar pesagem (nulo = sem botão).
   final VoidCallback? onPesagem;
 
-  /// Atalho para registrar mortalidade diretamente do card.
+  /// Atalho para registrar mortalidade (nulo = sem botão).
   final VoidCallback? onMortalidade;
-
-  /// Cor semantica da mortalidade para destaque visual.
-  Color _getMortalidadeColor() {
-    final pct = data.mortalidadePct;
-    if (pct > 5) return AppColors.danger;
-    if (pct > 3) return AppColors.warning;
-    return AppColors.success;
-  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final estado = data.estado;
+    final alerta = estado == GranjexEstado.atencao || estado == GranjexEstado.critico;
+    final detalhes = [
+      if (data.linhagem.isNotEmpty && data.linhagem != 'N/A') data.linhagem,
+      if (data.tipo.isNotEmpty) _sexo(data.tipo),
+      'alojado em ${_dataBr(data.dataAlojamento)}',
+    ].join(' · ');
+
+    final peso = data.ultimoPesoMedio;
+    final desvio = data.desvioPesoPct;
 
     return Semantics(
-      label: 'Lote ${data.galpaoNome}, ${data.diasDeVidaEfetivo} dias, '
+      label:
+          'Lote ${data.galpaoNome}, ${data.diasDeVidaEfetivo} dias, '
           '${data.avesVivasEfetivo} aves vivas, '
-          'mortalidade ${NumberUtils.formatDecimal(data.mortalidadePct, 1)} por cento',
+          'mortalidade ${NumberUtils.formatDecimal(data.mortalidadePct, 1)} por cento'
+          '${estado != null ? ', ${estado.rotulo}' : ', finalizado'}',
       button: true,
       child: Hero(
         tag: 'lote_${data.id}',
         child: Material(
           type: MaterialType.transparency,
           child: Card(
+            margin: EdgeInsets.zero,
             clipBehavior: Clip.antiAlias,
-            elevation: data.isAtivo ? 2 : 0.5,
-            child: Stack(
-              children: [
-                // Left accent bar showing mortality status
-                Positioned(
-                  left: 0,
-                  top: 0,
-                  bottom: 0,
-                  child: Container(
-                    width: 4,
-                    color: data.isAtivo
-                        ? _getMortalidadeColor()
-                        : AppColors.gray400,
-                  ),
-                ),
-                InkWell(
-                  onTap: onTap,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 16, 16, 16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(GranjexEspaco.raioGrande),
+              side: BorderSide(color: alerta ? estado!.cor : GranjexCores.linha, width: alerta ? 1.5 : 1),
+            ),
+            child: InkWell(
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.all(GranjexEspaco.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        _buildHeader(context, theme),
-                        const SizedBox(height: 4),
-                        _buildAlojamento(theme),
-                        const Divider(height: 20),
-                        _buildIndicatorsRow(theme),
-                        // Quick action buttons for active lotes
-                        if (data.isAtivo &&
-                            (onPesagem != null || onMortalidade != null))
-                          _buildQuickActions(theme),
+                        Expanded(
+                          child: Text(
+                            data.galpaoNome,
+                            style: theme.textTheme.titleLarge,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: GranjexEspaco.sm),
+                        // Selo curto sempre numa linha; o nome do galpão cede
+                        // (reticências) se faltar espaço.
+                        if (estado != null)
+                          EstadoSelo(estado: estado, compacto: true, texto: seloCurto(estado))
+                        else
+                          const _SeloFinalizado(),
                       ],
                     ),
+                    const SizedBox(height: 2),
+                    Text(detalhes, style: theme.textTheme.bodySmall),
+                    const SizedBox(height: GranjexEspaco.md),
+                    // Números em 2 x 2: rótulos inteiros mesmo no celular (390)
+                    // e na coluna estreita da grade do desktop.
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: _Numero(valor: '${data.diasDeVidaEfetivo}', rotulo: 'dias de vida'),
+                        ),
+                        Expanded(
+                          child: _Numero(valor: NumberUtils.formatInt(data.avesVivasEfetivo), rotulo: 'aves vivas'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: GranjexEspaco.sm),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: _Numero(
+                            valor: NumberUtils.formatPercentage(data.mortalidadePct, decimals: 2),
+                            rotulo: 'mortalidade',
+                            cor: data.mortalidadePct > 3 ? estado?.cor : null,
+                          ),
+                        ),
+                        Expanded(
+                          child: _Numero(
+                            valor: peso != null ? NumberUtils.formatWeight(peso) : '–',
+                            rotulo: 'peso médio',
+                            dica: desvio != null
+                                ? '${desvio >= 0 ? '+' : ''}${NumberUtils.formatDecimal(desvio, 1)}% do padrão'
+                                : (peso == null ? 'sem pesagem' : null),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (data.isAtivo && (onPesagem != null || onMortalidade != null)) ...[
+                      const SizedBox(height: GranjexEspaco.md),
+                      Row(
+                        children: [
+                          if (onPesagem != null)
+                            Expanded(
+                              child: _Atalho(
+                                icone: Icons.monitor_weight_outlined,
+                                rotulo: 'Pesagem',
+                                semantica: 'Registrar pesagem',
+                                onTap: onPesagem!,
+                              ),
+                            ),
+                          if (onPesagem != null && onMortalidade != null) const SizedBox(width: GranjexEspaco.sm),
+                          if (onMortalidade != null)
+                            Expanded(
+                              child: _Atalho(
+                                icone: Icons.heart_broken_outlined,
+                                rotulo: 'Mortalidade',
+                                semantica: 'Registrar mortalidade',
+                                onTap: onMortalidade!,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Numero extends StatelessWidget {
+  const _Numero({required this.valor, required this.rotulo, this.cor, this.dica});
+
+  final String valor;
+  final String rotulo;
+  final Color? cor;
+  final String? dica;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(right: GranjexEspaco.xs),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              valor,
+              maxLines: 1,
+              style: TextStyle(
+                fontFamily: GranjexFontes.titulo,
+                fontFamilyFallback: GranjexFontes.fallback,
+                fontSize: 22,
+                height: 1.15,
+                fontWeight: FontWeight.w700,
+                color: cor ?? GranjexCores.tinta,
+              ),
+            ),
+          ),
+          Text(rotulo, style: theme.textTheme.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+          if (dica != null)
+            Text(
+              dica!,
+              style: theme.textTheme.bodySmall?.copyWith(fontSize: 13),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Atalho extends StatelessWidget {
+  const _Atalho({required this.icone, required this.rotulo, required this.semantica, required this.onTap});
+
+  final IconData icone;
+  final String rotulo;
+  final String semantica;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: semantica,
+      excludeSemantics: true,
+      child: Material(
+        color: GranjexCores.verdeBroto,
+        borderRadius: BorderRadius.circular(GranjexEspaco.raioMedio),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(GranjexEspaco.raioMedio),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icone, size: 20, color: GranjexCores.verdeCampo),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    rotulo,
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(color: GranjexCores.verdeMata),
                   ),
                 ),
-                // Status badge for finished lotes
-                if (!data.isAtivo)
-                  Positioned(
-                    top: 8,
-                    right: 8,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.gray200,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        'Finalizado',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: AppColors.gray600,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
               ],
             ),
           ),
@@ -188,295 +351,27 @@ class LoteCard extends StatelessWidget {
       ),
     );
   }
+}
 
-  Widget _buildHeader(BuildContext context, ThemeData theme) {
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                data.galpaoNome,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 4),
-              Wrap(
-                spacing: 6,
-                children: [
-                  _Chip(label: data.tipo),
-                  _Chip(label: data.linhagem),
-                ],
-              ),
-            ],
-          ),
-        ),
-        // Dias de vida - numero grande e proeminente
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            color: data.isAtivo
-                ? theme.colorScheme.primaryContainer.withAlpha(80)
-                : AppColors.gray100,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Text(
-                '${data.diasDeVidaEfetivo}',
-                style: theme.textTheme.headlineMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: data.isAtivo
-                      ? theme.colorScheme.primary
-                      : AppColors.gray600,
-                ),
-              ),
-              Text(
-                'dias',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: data.isAtivo
-                      ? theme.colorScheme.primary
-                      : AppColors.gray500,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
+class _SeloFinalizado extends StatelessWidget {
+  const _SeloFinalizado();
 
-  Widget _buildAlojamento(ThemeData theme) {
-    final dia = data.dataAlojamento.day.toString().padLeft(2, '0');
-    final mes = data.dataAlojamento.month.toString().padLeft(2, '0');
-    final ano = data.dataAlojamento.year;
-
-    return Row(
-      children: [
-        Icon(
-          Icons.event_outlined,
-          size: 14,
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
-        const SizedBox(width: 4),
-        Text(
-          'Alojamento: $dia/$mes/$ano',
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildIndicatorsRow(ThemeData theme) {
-    return Row(
-      children: [
-        // Aves vivas / alojadas
-        Expanded(
-          child: _IndicatorItem(
-            icon: Icons.pets,
-            label: 'Aves vivas',
-            value: _formatNumber(data.avesVivasEfetivo),
-            subtitle: 'de ${_formatNumber(data.quantidadeOriginal)}',
-            theme: theme,
-          ),
-        ),
-        // Mortalidade % - color coded (indicador critico na avicultura)
-        Expanded(
-          child: _IndicatorItem(
-            icon: data.mortalidadeCritica
-                ? Icons.error_outline
-                : Icons.warning_amber,
-            label: 'Mort. %',
-            value: NumberUtils.formatPercentage(data.mortalidadePct, decimals: 2),
-            subtitle: '${_formatNumber(data.mortalidadeAcumulada)} mortes',
-            theme: theme,
-            valueColor: _getMortalidadeColor(),
-          ),
-        ),
-        // Ultimo peso medio (fundamental para acompanhar o lote)
-        Expanded(
-          child: _IndicatorItem(
-            icon: Icons.monitor_weight_outlined,
-            label: 'Peso medio',
-            value: data.ultimoPesoMedio != null
-                ? '${NumberUtils.formatDecimal(data.ultimoPesoMedio!, 0)} g'
-                : '--',
-            theme: theme,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildQuickActions(ThemeData theme) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 12),
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEEF1EC),
+        borderRadius: BorderRadius.circular(GranjexEspaco.raioPequeno),
+      ),
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          if (onPesagem != null)
-            Expanded(
-              child: _QuickActionButton(
-                icon: Icons.monitor_weight_outlined,
-                label: 'Pesagem',
-                onTap: onPesagem!,
-                theme: theme,
-              ),
-            ),
-          if (onPesagem != null && onMortalidade != null)
-            const SizedBox(width: 8),
-          if (onMortalidade != null)
-            Expanded(
-              child: _QuickActionButton(
-                icon: Icons.warning_amber_rounded,
-                label: 'Mortalidade',
-                onTap: onMortalidade!,
-                theme: theme,
-                isDestructive: true,
-              ),
-            ),
+          const Icon(Icons.flag_outlined, size: 16, color: GranjexCores.cinzaTexto),
+          const SizedBox(width: GranjexEspaco.xs),
+          Text('Finalizado', style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600)),
         ],
       ),
-    );
-  }
-
-  /// Inteiro com separador de milhar pt-BR ("29.500"). Nada de "29.5k",
-  /// que em pt-BR se le como 29,5 mil ou 295 mil. [UX-003]
-  String _formatNumber(int value) => NumberUtils.formatInt(value);
-}
-
-class _Chip extends StatelessWidget {
-  const _Chip({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Chip(
-      label: Text(label),
-      visualDensity: VisualDensity.compact,
-      padding: EdgeInsets.zero,
-      labelPadding: const EdgeInsets.symmetric(horizontal: 6),
-      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-    );
-  }
-}
-
-class _QuickActionButton extends StatelessWidget {
-  const _QuickActionButton({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    required this.theme,
-    this.isDestructive = false,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final ThemeData theme;
-  final bool isDestructive;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = isDestructive ? AppColors.danger : theme.colorScheme.primary;
-
-    return Material(
-      color: color.withAlpha(20),
-      borderRadius: BorderRadius.circular(8),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(8),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 18, color: color),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: color,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _IndicatorItem extends StatelessWidget {
-  const _IndicatorItem({
-    required this.label,
-    required this.value,
-    required this.theme,
-    this.icon,
-    this.valueColor,
-    this.subtitle,
-  });
-
-  final String label;
-  final String value;
-  final ThemeData theme;
-  final IconData? icon;
-  final Color? valueColor;
-  final String? subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[
-              Icon(icon, size: 14, color: valueColor ?? theme.colorScheme.onSurfaceVariant),
-              const SizedBox(width: 4),
-            ],
-            Flexible(
-              child: Text(
-                label,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        Text(
-          value,
-          style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w700,
-            color: valueColor,
-          ),
-        ),
-        if (subtitle != null) ...[
-          const SizedBox(height: 2),
-          Text(
-            subtitle!,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-              fontSize: 11,
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ],
-      ],
     );
   }
 }

@@ -257,13 +257,10 @@ class SyncService {
     for (var page = 0; page < 1000; page++) {
       final p = await api.pull(cursor);
       granjas ??= p.granjas;
-      for (final c in p.changes) {
-        if (c.deleted || c.record == null) {
-          await store.applyTombstone(userId, c.entity, c.id);
-        } else {
-          await store.applyServerRecord(userId, c.entity, c.record!);
-        }
-      }
+      // A página inteira numa transação: as telas são avisadas uma vez.
+      await store.applyServerPage(userId, [
+        for (final c in p.changes) (entity: c.entity, id: c.id, record: c.deleted ? null : c.record),
+      ]);
       total += p.changes.length;
       if (p.cursor.isNotEmpty) {
         cursor = p.cursor;

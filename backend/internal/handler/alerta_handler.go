@@ -48,7 +48,7 @@ func NewAlertaHandler(
 func (h *AlertaHandler) ListByLote(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
@@ -87,7 +87,7 @@ func (h *AlertaHandler) Historico(c *gin.Context) {
 	regs, total, err := h.alertaService.Historico(lote.ID, page, pageSize)
 	if err != nil {
 		h.logger.Error("Erro ao listar historico de alertas", slog.Any("error", err))
-		dto.RespondInternalError(c, "Erro ao listar o historico de alertas.")
+		dto.RespondInternalError(c, "Erro ao listar o histórico de alertas.")
 		return
 	}
 	dto.RespondSuccessWithPagination(c, regs, dto.NewPaginationMeta(page, pageSize, total))
@@ -104,7 +104,7 @@ func (h *AlertaHandler) Historico(c *gin.Context) {
 func (h *AlertaHandler) ListAll(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 

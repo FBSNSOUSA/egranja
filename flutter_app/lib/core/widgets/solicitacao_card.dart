@@ -132,7 +132,7 @@ class SolicitacaoCard extends StatelessWidget {
                     Row(
                       children: [
                         Text(
-                          'Solicitacao',
+                          'Solicitação',
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),

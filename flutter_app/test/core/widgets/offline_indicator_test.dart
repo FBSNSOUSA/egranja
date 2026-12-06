@@ -11,6 +11,8 @@ class _FixedSync extends SyncNotifier {
   _FixedSync(SyncState s) : super(null) {
     state = s;
   }
+
+  void definir(SyncState s) => state = s;
 }
 
 /// Banner de conectividade e fila: mostra a contagem real de pendências e
@@ -68,5 +70,40 @@ void main() {
     await pump(tester, online: true, sync: const SyncState(pendingCount: 1, rejectedCount: 2));
     expect(find.text('2 registros recusados pelo servidor'), findsOneWidget);
     expect(find.text('Toque para revisar'), findsOneWidget);
+  });
+
+  testWidgets('sincronizando com fila: progresso "x de y" e barra fina', (tester) async {
+    final sync = _FixedSync(const SyncState(isSyncing: true, pendingCount: 8));
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        connectivityProvider.overrideWith((ref) => Stream.value(true)),
+        syncProvider.overrideWith((ref) => sync),
+      ],
+      child: const MaterialApp(home: Scaffold(body: OfflineIndicator())),
+    ));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Sincronizando dados… 1 de 8'), findsOneWidget);
+    expect(find.byKey(const Key('sync_progresso')), findsOneWidget);
+
+    // a fila esvazia enquanto envia: o total do ciclo fica
+    sync.definir(const SyncState(isSyncing: true, pendingCount: 6));
+    await tester.pump();
+    expect(find.text('Sincronizando dados… 3 de 8'), findsOneWidget);
+
+    // terminou sem pendência: a faixa some
+    sync.definir(const SyncState());
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.textContaining('Sincronizando'), findsNothing);
+
+    // novo ciclo recomeça a contagem
+    sync.definir(const SyncState(isSyncing: true, pendingCount: 2));
+    await tester.pump();
+    expect(find.text('Sincronizando dados… 1 de 2'), findsOneWidget);
+  });
+
+  test('texto do progresso', () {
+    expect(textoSincronizando(null), 'Sincronizando dados…');
+    expect(textoSincronizando(const ProgressoSync(3, 8)), 'Sincronizando dados… 3 de 8');
   });
 }

@@ -1,12 +1,17 @@
 {
-    "name": "egranja_flutter",
-    "short_name": "egranja_flutter",
+    "name": "Granjex",
+    "short_name": "Granjex",
+    "id": "/",
     "start_url": ".",
+    "scope": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "lang": "pt-BR",
+    "dir": "ltr",
+    "background_color": "#1B6E3A",
+    "theme_color": "#1B6E3A",
+    "description": "Granjex: gestão de granja no celular, até sem internet. Funciona onde o sinal não chega.",
+    "categories": ["business", "productivity"],
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {

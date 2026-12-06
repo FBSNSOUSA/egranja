@@ -21,6 +21,9 @@ class Lote {
   final int? avesVivas;
   final double? ultimoPesoMedio;
 
+  /// Peso padrão da linhagem na idade da última pesagem (g), quando há curva.
+  final double? pesoPadraoG;
+
   // Timestamps
   final String createdAt;
   final String updatedAt;
@@ -41,6 +44,7 @@ class Lote {
     this.diasDeVida,
     this.avesVivas,
     this.ultimoPesoMedio,
+    this.pesoPadraoG,
     required this.createdAt,
     required this.updatedAt,
   });

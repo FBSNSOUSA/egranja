@@ -87,7 +87,7 @@ class _ComparativoLotesScreenState
         ),
         const SizedBox(height: 4),
         Text(
-          'Selecione um lote para comparar com os demais do mesmo galpao.',
+          'Selecione um lote para comparar com os demais do mesmo galpão.',
           style: theme.textTheme.bodySmall?.copyWith(
             color: AppColors.textSecondary,
           ),
@@ -231,7 +231,7 @@ class _ComparativoTable extends StatelessWidget {
         higherIsBetter: false,
       ),
       _IndicatorDef(
-        label: 'Peso Medio',
+        label: 'Peso Médio',
         getValue: (c) => c.pesoMedio ?? 0.0,
         format: (v) => v > 0 ? NumberUtils.formatWeight(v) : '-',
         higherIsBetter: true,
@@ -426,7 +426,7 @@ class _IepChart extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Evolucao do IEP',
+              'Evolução do IEP',
               style: theme.textTheme.titleSmall,
             ),
             const SizedBox(height: 16),
@@ -526,7 +526,7 @@ class _IepChart extends StatelessWidget {
                               ? comparativos[idx].loteLabel
                               : '';
                           return LineTooltipItem(
-                            '$nome\nIEP: ${spot.y.toStringAsFixed(0)}',
+                            '$nome\nIEP: ${NumberUtils.formatDecimal(spot.y, 0)}',
                             const TextStyle(
                               color: AppColors.white,
                               fontWeight: FontWeight.w600,

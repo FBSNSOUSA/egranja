@@ -13,8 +13,8 @@ import (
 // tradutor converte os acentos do texto em UTF-8.
 func RenderizarFechamentoPDF(d *FechamentoData) ([]byte, error) {
 	pdf := fpdf.New("P", "mm", "A4", "")
-	pdf.SetTitle("Relatorio de fechamento de lote", true)
-	pdf.SetAuthor("eGranja", true)
+	pdf.SetTitle("Relatório de fechamento de lote", true)
+	pdf.SetAuthor("Granjex", true)
 	pdf.SetMargins(15, 15, 15)
 	pdf.SetAutoPageBreak(true, 15)
 	tr := pdf.UnicodeTranslatorFromDescriptor("")
@@ -28,7 +28,7 @@ func RenderizarFechamentoPDF(d *FechamentoData) ([]byte, error) {
 	pdf.CellFormat(0, 9, tr(titulo), "", 1, "L", false, 0, "")
 	pdf.SetFont("Helvetica", "", 9)
 	pdf.SetTextColor(90, 90, 90)
-	pdf.CellFormat(0, 5, tr("eGranja - gerado em "+d.GeradoEm.Format("02/01/2006 15:04")+" (UTC)"), "", 1, "L", false, 0, "")
+	pdf.CellFormat(0, 5, tr("Granjex - gerado em "+d.GeradoEm.Format("02/01/2006 15:04")+" (UTC)"), "", 1, "L", false, 0, "")
 	pdf.SetTextColor(0, 0, 0)
 	pdf.Ln(3)
 

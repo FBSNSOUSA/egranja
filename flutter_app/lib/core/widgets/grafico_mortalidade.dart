@@ -31,8 +31,8 @@ class GraficoMortalidade extends StatelessWidget {
 
     return Semantics(
       label: _hasData
-          ? 'Grafico de mortalidade, mostrando ${mortalidadeDiaria.length} pontos de dados'
-          : 'Grafico de mortalidade, sem dados',
+          ? 'Gráfico de mortalidade, mostrando ${mortalidadeDiaria.length} pontos de dados'
+          : 'Gráfico de mortalidade, sem dados',
       child: Card(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
@@ -260,7 +260,7 @@ class GraficoMortalidade extends StatelessWidget {
       children: [
         _LegendItem(
           color: AppColors.danger.withAlpha(180),
-          label: 'Mort. diaria',
+          label: 'Mort. diária',
           isBar: true,
         ),
         const SizedBox(width: 20),

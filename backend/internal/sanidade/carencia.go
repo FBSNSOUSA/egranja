@@ -1,4 +1,4 @@
-// Package sanidade reune as regras de sanidade do eGranja: carencia de
+// Package sanidade reune as regras de sanidade do Granjex: carencia de
 // medicamentos (D26, DOM-013), GTA, biosseguridade, visitantes e lembretes de
 // vacina (REQ-006).
 package sanidade

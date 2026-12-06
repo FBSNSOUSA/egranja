@@ -35,7 +35,7 @@ func main() {
 	res, err := seed.Run(ctx, db, seed.Options{})
 	switch {
 	case errors.Is(err, seed.ErrJaAplicado):
-		fmt.Println("seed principal ja aplicado")
+		fmt.Println("seed principal já aplicado")
 	case err != nil:
 		fmt.Fprintln(os.Stderr, "erro no seed:", err)
 		os.Exit(1)
@@ -47,7 +47,7 @@ func main() {
 		fmt.Printf("lote ativo de exemplo: %s (%d dias)\n", res.LoteAtivoA, res.DiasLoteAtivo)
 	}
 
-	// Contas, cooperados e cobranca (D80..D93): roda tambem em banco com o
+	// Contas, cooperados e cobranca (D80..D89, D97..D100): roda tambem em banco com o
 	// seed principal ja aplicado.
 	if _, err := seed.RunContas(ctx, db, seed.Options{}); err != nil {
 		if errors.Is(err, seed.ErrContasJaAplicadas) {

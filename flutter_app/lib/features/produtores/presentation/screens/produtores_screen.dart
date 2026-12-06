@@ -104,7 +104,7 @@ class _ProdutoresScreenState extends ConsumerState<ProdutoresScreen> {
       child: TextField(
         controller: _searchController,
         decoration: InputDecoration(
-          hintText: 'Buscar por galpao...',
+          hintText: 'Buscar por galpão...',
           prefixIcon: const Icon(Icons.search, size: 20),
           isDense: true,
           contentPadding:
@@ -143,7 +143,7 @@ class _ProdutoresScreenState extends ConsumerState<ProdutoresScreen> {
       return const EmptyState(
         icon: Icons.people_outlined,
         titulo: 'Nenhum produtor vinculado',
-        descricao: 'Nao ha produtores vinculados a sua conta.',
+        descricao: 'Não há produtores vinculados a sua conta.',
       );
     }
 

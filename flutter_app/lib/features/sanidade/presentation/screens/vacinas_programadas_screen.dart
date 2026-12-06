@@ -83,7 +83,7 @@ class VacinasProgramadasConteudo extends ConsumerWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'Voce recebe um lembrete na vespera e no dia de cada vacina pendente.',
+            'Você recebe um lembrete na véspera e no dia de cada vacina pendente.',
             style: Theme.of(context)
                 .textTheme
                 .bodySmall

@@ -241,7 +241,7 @@ class _EditarPerfilScreenState extends ConsumerState<EditarPerfilScreen> {
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(authNotifierProvider).user;
-    final tipoConta = user?.tipo == 'tecnico' ? 'Tecnico' : 'Produtor';
+    final tipoConta = user?.tipo == 'tecnico' ? 'Técnico' : 'Produtor';
 
     if (_isLoadingProfile) {
       return const Center(child: CircularProgressIndicator());
@@ -387,7 +387,7 @@ class _EditarPerfilScreenState extends ConsumerState<EditarPerfilScreen> {
                     return 'Informe seu nome';
                   }
                   if (value.trim().length < 2) {
-                    return 'Nome deve ter no minimo 2 caracteres';
+                    return 'Nome deve ter no mínimo 2 caracteres';
                   }
                   return null;
                 },
@@ -415,7 +415,7 @@ class _EditarPerfilScreenState extends ConsumerState<EditarPerfilScreen> {
                     r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$',
                   );
                   if (!emailRegex.hasMatch(value.trim())) {
-                    return 'Informe um email valido';
+                    return 'Informe um email válido';
                   }
                   return null;
                 },
@@ -437,7 +437,7 @@ class _EditarPerfilScreenState extends ConsumerState<EditarPerfilScreen> {
                 validator: (value) {
                   if (value != null && value.trim().isNotEmpty) {
                     if (value.trim().length < 8) {
-                      return 'Telefone deve ter no minimo 8 digitos';
+                      return 'Telefone deve ter no mínimo 8 dígitos';
                     }
                   }
                   return null;

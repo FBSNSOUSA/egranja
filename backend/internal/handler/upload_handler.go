@@ -58,7 +58,7 @@ func acaoDoContexto(contexto string) authz.Action {
 func (h *UploadHandler) autorizarAlvo(c *gin.Context, userID uuid.UUID, loteRaw, granjaRaw, contexto string) (service.AlvoMidia, bool) {
 	if !service.ContextoValido(contexto) {
 		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest,
-			"Contexto invalido (use chat, mortalidade, checklist, ia_campo, granja, biosseguranca ou perfil).")
+			"Contexto inválido (use chat, mortalidade, checklist, ia_campo, granja, biossegurança ou perfil).")
 		return service.AlvoMidia{}, false
 	}
 	ctx := c.Request.Context()
@@ -68,7 +68,7 @@ func (h *UploadHandler) autorizarAlvo(c *gin.Context, userID uuid.UUID, loteRaw,
 	case service.ContextoDeGranja(contexto):
 		granjaID, err := uuid.Parse(granjaRaw)
 		if err != nil {
-			dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Informe o granja_id da midia.")
+			dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Informe o granja_id da mídia.")
 			return service.AlvoMidia{}, false
 		}
 		if _, _, err := h.az.Granja(ctx, userID, granjaID, authz.Write); err != nil {
@@ -79,7 +79,7 @@ func (h *UploadHandler) autorizarAlvo(c *gin.Context, userID uuid.UUID, loteRaw,
 	}
 	loteID, err := uuid.Parse(loteRaw)
 	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Informe o lote_id da midia.")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Informe o lote_id da mídia.")
 		return service.AlvoMidia{}, false
 	}
 	if _, _, err := h.az.Lote(ctx, userID, loteID, acaoDoContexto(contexto)); err != nil {
@@ -119,20 +119,20 @@ func (h *UploadHandler) responder(c *gin.Context, status int, m *model.Midia) {
 func (h *UploadHandler) erroMidia(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, service.ErrStorageOff):
-		dto.RespondError(c, http.StatusNotImplemented, "STORAGE_INDISPONIVEL", "Envio de midia indisponivel: storage nao configurado.")
+		dto.RespondError(c, http.StatusNotImplemented, "STORAGE_INDISPONIVEL", "Envio de mídia indisponível: storage não configurado.")
 	case errors.Is(err, service.ErrMidiaTipo), errors.Is(err, service.ErrMidiaVazia):
 		dto.RespondError(c, http.StatusUnsupportedMediaType, "INVALID_FILE", err.Error())
 	case errors.Is(err, service.ErrMidiaTamanho):
 		dto.RespondError(c, http.StatusRequestEntityTooLarge, "FILE_TOO_LARGE", "Arquivo maior que o permitido (8 MB).")
 	case errors.Is(err, service.ErrMidiaNaoExiste):
-		dto.RespondNotFound(c, "Midia nao encontrada.")
+		dto.RespondNotFound(c, "Mídia não encontrada.")
 	case errors.Is(err, service.ErrMidiaNaoEnviada):
-		dto.RespondError(c, http.StatusConflict, "UPLOAD_PENDENTE", "O arquivo ainda nao foi enviado ao storage.")
+		dto.RespondError(c, http.StatusConflict, "UPLOAD_PENDENTE", "O arquivo ainda não foi enviado ao storage.")
 	case errors.Is(err, service.ErrMidiaPendente):
-		dto.RespondError(c, http.StatusConflict, "UPLOAD_PENDENTE", "Midia ainda nao confirmada.")
+		dto.RespondError(c, http.StatusConflict, "UPLOAD_PENDENTE", "Mídia ainda não confirmada.")
 	default:
 		h.logger.Error("erro de midia", slog.Any("error", err))
-		dto.RespondInternalError(c, "Erro ao processar a midia.")
+		dto.RespondInternalError(c, "Erro ao processar a mídia.")
 	}
 }
 
@@ -148,7 +148,7 @@ func (h *UploadHandler) erroMidia(c *gin.Context, err error) {
 func (h *UploadHandler) Upload(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 	contexto := c.DefaultPostForm("contexto", service.ContextoChat)
@@ -158,7 +158,7 @@ func (h *UploadHandler) Upload(c *gin.Context) {
 	}
 	file, header, err := c.Request.FormFile("file")
 	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Arquivo nao encontrado no request. Use o campo 'file'.")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Arquivo não encontrado no request. Use o campo 'file'.")
 		return
 	}
 	defer file.Close()
@@ -189,12 +189,12 @@ type presignRequest struct {
 func (h *UploadHandler) Presign(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 	var req presignRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Corpo da requisicao invalido.")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Corpo da requisição inválido.")
 		return
 	}
 	if req.Contexto == "" {
@@ -228,12 +228,12 @@ func (h *UploadHandler) Presign(c *gin.Context) {
 func (h *UploadHandler) Confirmar(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 	id, err := uuid.Parse(c.Param("id"))
 	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "ID da midia invalido.")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "ID da mídia inválido.")
 		return
 	}
 	// So quem preparou confirma; e ainda precisa poder escrever no lote.
@@ -263,12 +263,12 @@ func (h *UploadHandler) Confirmar(c *gin.Context) {
 func (h *UploadHandler) Get(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 	id, err := uuid.Parse(c.Param("id"))
 	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "ID da midia invalido.")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "ID da mídia inválido.")
 		return
 	}
 	m, err := h.az.Midia(c.Request.Context(), userID, id, authz.Read)

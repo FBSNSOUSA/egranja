@@ -58,6 +58,8 @@ func testConfig() *config.Config {
 		LoginLockout:      15 * time.Minute,
 		CORSOrigins:       []string{"https://app.egranja.test"},
 		LogFormat:         "json",
+		// Testes nao dependem da Open-Meteo publica (cota diaria por IP).
+		ClimaProvedor: "fixture",
 	}
 }
 
@@ -81,7 +83,7 @@ func newEnvWith(t *testing.T, opts []Option, mutate ...func(*config.Config)) *en
 	t.Cleanup(srv.StopBackground)
 
 	// Tecnico sem vinculo com ninguem.
-	tx := model.Usuario{Login: "tecnico.solto@egranja.dev", Email: "tecnico.solto@egranja.dev", Nome: "Tecnico Solto", Tipo: model.TipoTecnico, Ativo: true}
+	tx := model.Usuario{Login: "tecnico.solto@granjex.dev", Email: "tecnico.solto@granjex.dev", Nome: "Tecnico Solto", Tipo: model.TipoTecnico, Ativo: true}
 	require.NoError(t, tx.SetPassword("Solto@Dev2026", bcrypt.MinCost))
 	require.NoError(t, db.Create(&tx).Error)
 

@@ -52,13 +52,13 @@ func NewColaboradorHandler(
 func (h *ColaboradorHandler) List(c *gin.Context) {
 	_, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
 	granjaID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "ID invalido.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "ID inválido.")
 		return
 	}
 
@@ -66,7 +66,7 @@ func (h *ColaboradorHandler) List(c *gin.Context) {
 	granja, err := h.granjaRepo.FindByID(granjaID)
 	if err != nil {
 		if errors.Is(err, repository.ErrGranjaNotFound) {
-			dto.RespondNotFound(c, "Granja nao encontrada.")
+			dto.RespondNotFound(c, "Granja não encontrada.")
 			return
 		}
 		h.logger.Error("Erro ao buscar granja", slog.Any("error", err))
@@ -75,7 +75,7 @@ func (h *ColaboradorHandler) List(c *gin.Context) {
 	}
 
 	if !granjaGerenciavel(c, granja) {
-		dto.RespondForbidden(c, "Apenas o proprietario pode gerenciar colaboradores.")
+		dto.RespondForbidden(c, "Apenas o proprietário pode gerenciar colaboradores.")
 		return
 	}
 
@@ -115,13 +115,13 @@ func (h *ColaboradorHandler) List(c *gin.Context) {
 func (h *ColaboradorHandler) Add(c *gin.Context) {
 	userID, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
 	granjaID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "ID invalido.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "ID inválido.")
 		return
 	}
 
@@ -129,7 +129,7 @@ func (h *ColaboradorHandler) Add(c *gin.Context) {
 	granja, err := h.granjaRepo.FindByID(granjaID)
 	if err != nil {
 		if errors.Is(err, repository.ErrGranjaNotFound) {
-			dto.RespondNotFound(c, "Granja nao encontrada.")
+			dto.RespondNotFound(c, "Granja não encontrada.")
 			return
 		}
 		h.logger.Error("Erro ao buscar granja", slog.Any("error", err))
@@ -138,13 +138,13 @@ func (h *ColaboradorHandler) Add(c *gin.Context) {
 	}
 
 	if !granjaGerenciavel(c, granja) {
-		dto.RespondForbidden(c, "Apenas o proprietario pode adicionar colaboradores.")
+		dto.RespondForbidden(c, "Apenas o proprietário pode adicionar colaboradores.")
 		return
 	}
 
 	var req dto.AddColaboradorRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Corpo da requisicao invalido.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Corpo da requisição inválido.")
 		return
 	}
 
@@ -161,20 +161,20 @@ func (h *ColaboradorHandler) Add(c *gin.Context) {
 			dto.RespondValidationError(c, details)
 			return
 		}
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Erro de validacao.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Erro de validação.")
 		return
 	}
 
 	// Nao pode adicionar a si mesmo
 	if req.UsuarioID == userID {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Voce ja e proprietario desta granja.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Você já é proprietário desta granja.")
 		return
 	}
 
 	// Verificar se o usuario convidado existe
 	convidado, err := h.usuarioRepo.FindByID(req.UsuarioID)
 	if err != nil {
-		dto.RespondNotFound(c, "Usuario convidado nao encontrado.")
+		dto.RespondNotFound(c, "Usuário convidado não encontrado.")
 		return
 	}
 
@@ -187,7 +187,7 @@ func (h *ColaboradorHandler) Add(c *gin.Context) {
 
 	if err := h.colaboradorRepo.Create(&colab); err != nil {
 		if errors.Is(err, repository.ErrColaboradorDuplicado) {
-			dto.RespondError(c, http.StatusConflict, "CONFLICT", "Este usuario ja e colaborador desta granja.")
+			dto.RespondError(c, http.StatusConflict, "CONFLICT", "Este usuário já é colaborador desta granja.")
 			return
 		}
 		h.logger.Error("Erro ao adicionar colaborador", slog.Any("error", err))
@@ -220,19 +220,19 @@ func (h *ColaboradorHandler) Add(c *gin.Context) {
 func (h *ColaboradorHandler) Remove(c *gin.Context) {
 	_, ok := middleware.GetUserIDFromContext(c)
 	if !ok {
-		dto.RespondUnauthorized(c, "Usuario nao autenticado.")
+		dto.RespondUnauthorized(c, "Usuário não autenticado.")
 		return
 	}
 
 	granjaID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "ID da granja invalido.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "ID da granja inválido.")
 		return
 	}
 
 	colaboradorUID, err := uuid.Parse(c.Param("uid"))
 	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "ID do colaborador invalido.")
+		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "ID do colaborador inválido.")
 		return
 	}
 
@@ -240,7 +240,7 @@ func (h *ColaboradorHandler) Remove(c *gin.Context) {
 	granja, err := h.granjaRepo.FindByID(granjaID)
 	if err != nil {
 		if errors.Is(err, repository.ErrGranjaNotFound) {
-			dto.RespondNotFound(c, "Granja nao encontrada.")
+			dto.RespondNotFound(c, "Granja não encontrada.")
 			return
 		}
 		h.logger.Error("Erro ao buscar granja", slog.Any("error", err))
@@ -249,13 +249,13 @@ func (h *ColaboradorHandler) Remove(c *gin.Context) {
 	}
 
 	if !granjaGerenciavel(c, granja) {
-		dto.RespondForbidden(c, "Apenas o proprietario pode remover colaboradores.")
+		dto.RespondForbidden(c, "Apenas o proprietário pode remover colaboradores.")
 		return
 	}
 
 	if err := h.colaboradorRepo.Delete(granjaID, colaboradorUID); err != nil {
 		if errors.Is(err, repository.ErrColaboradorNotFound) {
-			dto.RespondNotFound(c, "Colaborador nao encontrado nesta granja.")
+			dto.RespondNotFound(c, "Colaborador não encontrado nesta granja.")
 			return
 		}
 		h.logger.Error("Erro ao remover colaborador", slog.Any("error", err))

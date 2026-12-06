@@ -39,7 +39,7 @@ func (h *IACampoHandler) falha(c *gin.Context, err error) {
 func iaCampoParamID(c *gin.Context, nome string) (uuid.UUID, bool) {
 	id, err := uuid.Parse(c.Param(nome))
 	if err != nil {
-		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "ID invalido.")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "ID inválido.")
 		return uuid.Nil, false
 	}
 	return id, true
@@ -48,7 +48,7 @@ func iaCampoParamID(c *gin.Context, nome string) (uuid.UUID, bool) {
 func iaCampoTipo(c *gin.Context) (string, bool) {
 	t := c.Query("tipo")
 	if t != "" && !iacampo.TipoValido(t) {
-		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Tipo invalido (use cama, peso ou som).")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Tipo inválido (use cama, peso ou som).")
 		return "", false
 	}
 	return t, true
@@ -87,7 +87,7 @@ func (h *IACampoHandler) PutConfig(c *gin.Context) {
 	}
 	var in iacampo.EntradaConfig
 	if err := c.ShouldBindJSON(&in); err != nil {
-		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Corpo invalido.")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Corpo inválido.")
 		return
 	}
 	cfg, err := h.svc.SalvarConfig(c.Request.Context(), g.ID, uid, in)
@@ -124,7 +124,7 @@ func (h *IACampoHandler) CriarCaptura(c *gin.Context) {
 	}
 	var in iacampo.NovaCaptura
 	if err := c.ShouldBindJSON(&in); err != nil {
-		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Corpo invalido.")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Corpo inválido.")
 		return
 	}
 	ctx := c.Request.Context()
@@ -194,7 +194,7 @@ func (h *IACampoHandler) Rotular(c *gin.Context) {
 	}
 	var in iacampo.NovoRotulo
 	if err := c.ShouldBindJSON(&in); err != nil {
-		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Corpo invalido.")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Corpo inválido.")
 		return
 	}
 	ctx := c.Request.Context()
@@ -274,7 +274,7 @@ func (h *IACampoHandler) FeedbackAlerta(c *gin.Context) {
 		Estado string `json:"estado"`
 	}
 	if err := c.ShouldBindJSON(&in); err != nil {
-		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Corpo invalido.")
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "Corpo inválido.")
 		return
 	}
 	a, err := h.svc.FeedbackAlerta(c.Request.Context(), uid, l.ID, aid, in.Estado)

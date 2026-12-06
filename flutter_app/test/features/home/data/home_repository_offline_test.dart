@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +7,7 @@ import 'package:egranja_flutter/core/database/app_database.dart';
 import 'package:egranja_flutter/core/database/local_store.dart';
 import 'package:egranja_flutter/features/home/data/models/novo_lote_payload.dart';
 import 'package:egranja_flutter/features/home/data/repositories/home_repository_impl.dart';
+import 'package:egranja_flutter/features/lote_detail/domain/curva_padrao.dart';
 import 'package:egranja_flutter/features/lote_detail/presentation/providers/mortalidade_provider.dart';
 
 import '../../../helpers/offline_test_helpers.dart';
@@ -66,6 +68,39 @@ void main() {
     await store.applyServerRecord('u1', 'galpao', {'id': 'P0', 'granja_id': 'G1', 'nome': 'Aviário A', 'updated_at': 'v'});
     final g = await repo.fetchGalpaos();
     expect(g.map((e) => e.nome), ['Aviário A', 'Galpão 1']);
+  });
+
+  test('aparelho vazio: devolve em esperaSync e o sync segue em segundo plano', () async {
+    final sync = Completer<void>();
+    final r = HomeRepositoryImpl(
+      repo: testRepo(store),
+      sync: () => sync.future,
+      esperaSync: const Duration(milliseconds: 50),
+    );
+    final relogio = Stopwatch()..start();
+    final (lotes, _) = await r.fetchLotesAtivos();
+    expect(lotes, isEmpty);
+    expect(relogio.elapsed, lessThan(const Duration(seconds: 2)), reason: 'não espera o sync inteiro');
+    expect(sync.isCompleted, isFalse);
+    sync.complete();
+  });
+
+  test('peso médio da última pesagem (peso_medio_g) e padrão da linhagem no resumo', () async {
+    await store.applyServerRecord('u1', 'lote', {
+      'id': 'L1', 'galpao_id': 'P1', 'status': 'ativo', 'data_alojamento': '2026-11-01',
+      'quantidade': 1000, 'tipo': 'Misto', 'linhagem': 'Cobb 500', 'peso_inicial_g': 42,
+      'updated_at': 'v', 'created_at': 'c',
+    });
+    await store.applyServerRecord('u1', 'pesagem', {
+      'id': 'W1', 'lote_id': 'L1', 'data': '2026-11-15', 'peso_medio_g': 400, 'updated_at': 'v',
+    });
+    await store.applyServerRecord('u1', 'pesagem', {
+      'id': 'W2', 'lote_id': 'L1', 'data': '2026-11-22', 'peso_medio_g': 980, 'updated_at': 'v',
+    });
+    final (lotes, _) = await repo.fetchLotesAtivos();
+    final l = lotes.single;
+    expect(l.ultimoPesoMedio, 980, reason: 'pesagem mais recente');
+    expect(l.pesoPadraoG, closeTo(CurvaPadrao.daLinhagem('Cobb 500')!.pesoNoDia(21)!, 0.001));
   });
 
   test('lotes finalizados nao aparecem entre os ativos', () async {

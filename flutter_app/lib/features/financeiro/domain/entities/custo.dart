@@ -63,15 +63,15 @@ class Custo {
   static String categoriaLabel(String categoria) {
     const labels = {
       'pintinhos': 'Pintinhos (DOC)',
-      'racao': 'Racao',
-      'mao_de_obra': 'Mao de obra',
+      'racao': 'Ração',
+      'mao_de_obra': 'Mão de obra',
       'energia': 'Energia',
       'aquecimento': 'Aquecimento (gas/lenha)',
       'sanidade': 'Sanidade (vacinas/medicamentos)',
       'cama': 'Cama (maravalha)',
-      'manutencao': 'Manutencao',
-      'depreciacao': 'Depreciacao',
-      'agua': 'Agua',
+      'manutencao': 'Manutenção',
+      'depreciacao': 'Depreciação',
+      'agua': 'Água',
       'outros': 'Outros',
     };
     return labels[categoria] ?? categoria;
