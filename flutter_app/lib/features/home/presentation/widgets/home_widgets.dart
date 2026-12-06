@@ -180,7 +180,7 @@ class ResumoDoDia extends ConsumerWidget {
         _NumeroDoDia(
           key: const Key('resumo_para_enviar'),
           valor: paraEnviar,
-          rotulo: paraEnviar == 0 ? 'tudo enviado' : 'para enviar',
+          rotulo: 'para enviar',
           icone: paraEnviar == 0 ? Icons.cloud_done_outlined : Icons.cloud_upload_outlined,
           estado: sync.rejectedCount > 0 ? GranjexEstado.critico : (paraEnviar > 0 ? GranjexEstado.info : null),
           onTap: paraEnviar > 0 ? () => showPendenciasSheet(context) : null,
@@ -278,7 +278,12 @@ class CarregandoInicio extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final sync = ref.watch(syncProvider);
     final progresso = ref.watch(progressoSyncProvider);
-    final mensagem = sync.isSyncing ? textoSincronizando(progresso) : 'Carregando seus lotes…';
+    // A faixa do topo já diz "Sincronizando dados…"; aqui, o que a pessoa espera.
+    final mensagem = sync.isSyncing && sync.lastSync == null
+        ? 'Carregando seus lotes do servidor…'
+        : sync.isSyncing
+            ? textoSincronizando(progresso)
+            : 'Carregando seus lotes…';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,

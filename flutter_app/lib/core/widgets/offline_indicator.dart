@@ -7,6 +7,7 @@ import '../di/providers.dart';
 import '../sync/pendencias_sheet.dart';
 import '../sync/sync_state.dart';
 import '../theme/app_colors.dart';
+import '../theme/granjex_tokens.dart';
 
 /// Progresso do ciclo de sincronização em andamento: [atual] de [total]
 /// registros da fila.
@@ -60,7 +61,7 @@ String textoSincronizando(ProgressoSync? p) =>
 /// Banner de conectividade e sincronização, observando os providers de
 /// conectividade e sync:
 /// - âmbar: sem internet (o que for anotado fica no aparelho);
-/// - faixa azul discreta: sincronizando, com progresso quando há fila;
+/// - faixa verde-clara discreta: sincronizando, com progresso quando há fila;
 /// - vermelho: registros recusados pelo servidor;
 /// - azul: registros aguardando envio;
 /// - oculto: online e sem nada na fila.
@@ -90,7 +91,9 @@ class OfflineIndicator extends ConsumerWidget {
     } else if (syncState.isSyncing) {
       bannerState = _BannerState(
         visible: true,
-        color: AppColors.syncing,
+        // sincronização de rotina: faixa clara da marca, sem gritar
+        color: GranjexCores.verdeBroto,
+        corTexto: GranjexCores.verdeMata,
         icon: Icons.sync_outlined,
         message: textoSincronizando(progresso),
         hint: null,
@@ -147,7 +150,7 @@ class OfflineIndicator extends ConsumerWidget {
                       padding: EdgeInsets.symmetric(horizontal: 16, vertical: s.discreto ? 6 : 8),
                       child: Row(
                         children: [
-                          Icon(s.icon, color: AppColors.white, size: s.discreto ? 18 : 20),
+                          Icon(s.icon, color: s.corTexto, size: s.discreto ? 18 : 20),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Semantics(
@@ -159,13 +162,13 @@ class OfflineIndicator extends ConsumerWidget {
                                   Text(
                                     s.message,
                                     style: TextStyle(
-                                      color: AppColors.white,
+                                      color: s.corTexto,
                                       fontSize: s.discreto ? 15 : 16,
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
                                   if (s.hint != null)
-                                    Text(s.hint!, style: const TextStyle(color: AppColors.white, fontSize: 14)),
+                                    Text(s.hint!, style: TextStyle(color: s.corTexto, fontSize: 14)),
                                 ],
                               ),
                             ),
@@ -179,8 +182,8 @@ class OfflineIndicator extends ConsumerWidget {
                         key: const Key('sync_progresso'),
                         value: s.progresso,
                         minHeight: 3,
-                        color: AppColors.white,
-                        backgroundColor: AppColors.white.withValues(alpha: 0.3),
+                        color: s.corTexto,
+                        backgroundColor: s.corTexto.withValues(alpha: 0.3),
                       ),
                   ],
                 ),
@@ -199,9 +202,13 @@ class _BannerState {
     required this.icon,
     required this.message,
     required this.hint,
+    this.corTexto = AppColors.white,
     this.discreto = false,
     this.progresso,
   });
+
+  /// Cor do ícone e do texto sobre [color].
+  final Color corTexto;
 
   final bool visible;
   final Color color;

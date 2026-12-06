@@ -225,6 +225,9 @@ class AppTheme {
         labelStyle: TextStyle(fontSize: 16, color: AppColors.textSecondary),
         hintStyle: TextStyle(fontSize: 16, color: AppColors.gray600),
         helperStyle: TextStyle(fontSize: 14, color: AppColors.textSecondary),
+        // ajuda e erro em até 3 linhas: nada de "...em ..." cortado no celular
+        helperMaxLines: 3,
+        errorMaxLines: 3,
         errorStyle: TextStyle(
           fontSize: 14,
           color: AppColors.danger,
