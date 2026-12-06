@@ -57,7 +57,7 @@ class _ProvedorFormScreenState extends ConsumerState<ProvedorFormScreen> {
       _maxTokens.text = '${p.maxTokens}';
       _precoEntrada.text = NumberUtils.formatInput(p.precoEntradaPorMTok, maxDecimals: 6);
       _precoSaida.text = NumberUtils.formatInput(p.precoSaidaPorMTok, maxDecimals: 6);
-      _limite.text = NumberUtils.formatInput(p.limiteCustoMensal, maxDecimals: 2);
+      _limite.text = NumberUtils.formatGroupedInput(p.limiteCustoMensal, maxDecimals: 2);
       _moeda.text = p.moeda;
       _tipo = p.tipoAdaptador;
       _caps = p.capacidades.toSet();
@@ -118,7 +118,7 @@ class _ProvedorFormScreenState extends ConsumerState<ProvedorFormScreen> {
       precoEntradaPorMTok: NumberUtils.parseDecimal(_precoEntrada.text),
       precoSaidaPorMTok: NumberUtils.parseDecimal(_precoSaida.text),
       moeda: _moeda.text.trim().toUpperCase(),
-      limiteCustoMensal: NumberUtils.parseDecimal(_limite.text),
+      limiteCustoMensal: NumberUtils.parseGrouped(_limite.text),
       externo: _externo,
       ativo: _ativo,
     );
@@ -341,7 +341,7 @@ class _ProvedorFormScreenState extends ConsumerState<ProvedorFormScreen> {
                         key: const Key('campo_limite_mensal'),
                         controller: _limite,
                         keyboardType: NumericInput.decimalKeyboard,
-                        inputFormatters: NumericInput.decimal(decimalDigits: 2),
+                        inputFormatters: NumericInput.money(),
                         decoration: const InputDecoration(labelText: 'Teto de custo mensal (vazio = sem teto)'),
                       ),
                     ),

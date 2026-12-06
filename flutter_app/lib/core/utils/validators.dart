@@ -33,7 +33,10 @@ class Validators {
   /// - [allowZero]/[allowNegative]: por padrão exige valor > 0.
   /// - [min]/[max]: limites inclusivos.
   /// - [unit]: sufixo das mensagens de limite (ex.: "kg").
+  /// - [grouped]: campo com milhar (`NumericInput.grouped`/`money`), lido
+  ///   com [NumberUtils.parseGrouped].
   static String? Function(String?) decimal({
+    bool grouped = false,
     bool required = true,
     bool allowZero = false,
     bool allowNegative = false,
@@ -45,7 +48,9 @@ class Validators {
       if (value == null || value.trim().isEmpty) {
         return required ? msgObrigatorio : null;
       }
-      final number = NumberUtils.parseDecimal(value);
+      final number = grouped
+          ? NumberUtils.parseGrouped(value)
+          : NumberUtils.parseDecimal(value);
       if (number == null) return msgNumeroInvalido;
       return _checkRange(number,
           allowZero: allowZero,

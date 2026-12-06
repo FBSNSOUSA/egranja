@@ -56,7 +56,7 @@ class _NovoCustoScreenState extends ConsumerState<NovoCustoScreen> {
   /// Converte string monetaria BR para numero.
   /// "12,5", "12.5" e "1.234,56" sao aceitos; "12.5" nao vira 125. [UX-001]
   double _parseValor(String text) {
-    return NumberUtils.parseDecimal(text.replaceAll('R\$', '')) ?? 0;
+    return NumberUtils.parseGrouped(text) ?? 0;
   }
 
   bool _validate() {
@@ -160,10 +160,10 @@ class _NovoCustoScreenState extends ConsumerState<NovoCustoScreen> {
             required: true,
             controller: _valorController,
             keyboardType: NumericInput.decimalKeyboard,
-            inputFormatters: NumericInput.decimal(decimalDigits: 2),
+            inputFormatters: NumericInput.money(),
             leftIcon: Icons.attach_money,
             helperText: 'Informe o valor em reais (R\$)',
-            validator: Validators.decimal(),
+            validator: Validators.decimal(grouped: true),
           ),
           const SizedBox(height: 16),
 

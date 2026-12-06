@@ -34,6 +34,18 @@ class NumericInput {
         ),
       ];
 
+  /// Formatadores para valor com milhar pt-BR ("1.234,56").
+  ///
+  /// Use em dinheiro e em quantidades que passam de mil (kg entregues,
+  /// litros). O ponto é sempre milhar (reagrupado a cada tecla) e a vírgula
+  /// é o decimal. Leia com `NumberUtils.parseGrouped` e valide com
+  /// `Validators.decimal(grouped: true)`.
+  static List<TextInputFormatter> grouped({int decimalDigits = 2}) =>
+      [GroupedDecimalInputFormatter(decimalDigits: decimalDigits)];
+
+  /// Dinheiro em reais: milhar com ponto e duas casas com vírgula.
+  static List<TextInputFormatter> money() => grouped(decimalDigits: 2);
+
   /// Formatadores para inteiro (só dígitos).
   static List<TextInputFormatter> integer() =>
       [FilteringTextInputFormatter.digitsOnly];
@@ -79,5 +91,75 @@ class DecimalInputFormatter extends TextInputFormatter {
       baseOffset: clamp(s.baseOffset),
       extentOffset: clamp(s.extentOffset),
     );
+  }
+}
+
+/// Formatador de valor com milhar pt-BR ("1.234,56").
+///
+/// Corrige o caso em que digitar "1.234,56" num campo de dinheiro virava
+/// "1,23" (o [DecimalInputFormatter] troca o ponto por vírgula e depois
+/// recusa a segunda vírgula). Aqui o ponto nunca vira vírgula: os dígitos da
+/// parte inteira são reagrupados de três em três a cada tecla, a vírgula abre
+/// as casas decimais (no máximo [decimalDigits]) e o cursor mantém a posição
+/// em relação aos dígitos à direita dele.
+class GroupedDecimalInputFormatter extends TextInputFormatter {
+  GroupedDecimalInputFormatter({this.decimalDigits = 2})
+      : assert(decimalDigits >= 0);
+
+  final int decimalDigits;
+
+  static final _allowed = RegExp(r'^[\d.,]*$');
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final raw = newValue.text.replaceAll(RegExp(r'[\s ]'), '');
+    if (raw.isEmpty) return const TextEditingValue();
+    if (!_allowed.hasMatch(raw)) return oldValue;
+
+    final comma = raw.indexOf(',');
+    if (comma != raw.lastIndexOf(',')) return oldValue; // duas vírgulas
+    if (comma >= 0 && decimalDigits == 0) return oldValue;
+
+    var intDigits =
+        (comma >= 0 ? raw.substring(0, comma) : raw).replaceAll('.', '');
+    final decDigits = comma >= 0 ? raw.substring(comma + 1) : '';
+    if (decDigits.contains('.')) return oldValue; // ponto depois da vírgula
+    if (decDigits.length > decimalDigits) return oldValue;
+
+    intDigits = intDigits.replaceFirst(RegExp(r'^0+(?=\d)'), '');
+    if (intDigits.isEmpty && comma >= 0) intDigits = '0';
+
+    final text = _group(intDigits) + (comma >= 0 ? ',$decDigits' : '');
+
+    // Cursor: mesma quantidade de dígitos/vírgula à direita dele.
+    final sel = newValue.selection;
+    final cursor = (sel.isValid ? sel.extentOffset : newValue.text.length)
+        .clamp(0, newValue.text.length);
+    final right = newValue.text
+        .substring(cursor)
+        .replaceAll(RegExp(r'[^\d,]'), '')
+        .length;
+    var offset = text.length;
+    var seen = 0;
+    while (offset > 0 && seen < right) {
+      offset--;
+      if (text[offset] != '.') seen++;
+    }
+    return TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: offset),
+    );
+  }
+
+  static String _group(String digits) {
+    final b = StringBuffer();
+    for (var i = 0; i < digits.length; i++) {
+      if (i > 0 && (digits.length - i) % 3 == 0) b.write('.');
+      b.write(digits[i]);
+    }
+    return b.toString();
   }
 }

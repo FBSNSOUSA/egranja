@@ -314,7 +314,7 @@ class _NovoLancamentoState extends ConsumerState<NovoLancamentoScreen> {
 
   Future<void> _salvar(List<({String id, String rotulo})> lotes) async {
     if (!_form.currentState!.validate()) return;
-    final valor = NumberUtils.parseDecimal(_valor.text)!;
+    final valor = NumberUtils.parseGrouped(_valor.text)!;
     final rateio = <Map<String, dynamic>>[];
     if (_ratear && _tipo == 'despesa') {
       for (final l in lotes) {
@@ -387,9 +387,9 @@ class _NovoLancamentoState extends ConsumerState<NovoLancamentoScreen> {
             controller: _valor,
             required: true,
             keyboardType: NumericInput.decimalKeyboard,
-            inputFormatters: NumericInput.decimal(decimalDigits: 2),
+            inputFormatters: NumericInput.money(),
             validator: (t) {
-              final v = NumberUtils.parseDecimal(t);
+              final v = NumberUtils.parseGrouped(t);
               return v == null || v <= 0 ? 'Informe um valor maior que zero' : null;
             },
           ),

@@ -82,7 +82,7 @@ class _FinalizarLoteScreenState
       avesEntregues: NumberUtils.parseInt(_avesController.text)!,
       // DOM-018: a API recebe gramas; o produtor digita kg do romaneio.
       pesoEntregueG: FinalizarLotePayload.kgParaGramas(
-          NumberUtils.parseDecimal(_pesoTotalController.text)!),
+          NumberUtils.parseGrouped(_pesoTotalController.text)!),
       sobraRacaoKg: sobraRacao,
       transferirSobra: _transferirSobra && (sobraRacao ?? 0) > 0,
     );
@@ -273,7 +273,7 @@ class _FinalizarLoteScreenState
           _avesController.text = '${(sug['aves_entregues'] as num).toInt()}';
         }
         if (_pesoTotalController.text.isEmpty) {
-          _pesoTotalController.text = NumberUtils.formatInput((sug['peso_entregue_g'] as num) / 1000, maxDecimals: 2);
+          _pesoTotalController.text = NumberUtils.formatGroupedInput((sug['peso_entregue_g'] as num) / 1000, maxDecimals: 2);
         }
       });
     } catch (_) {
@@ -366,11 +366,11 @@ class _FinalizarLoteScreenState
             label: 'Peso Total Entregue',
             placeholder: 'Peso total em kg',
             keyboardType: NumericInput.decimalKeyboard,
-            inputFormatters: NumericInput.decimal(decimalDigits: 2),
+            inputFormatters: NumericInput.grouped(decimalDigits: 2),
             suffix: 'kg',
             controller: _pesoTotalController,
             required: true,
-            validator: Validators.decimal(),
+            validator: Validators.decimal(grouped: true),
           ),
           const SizedBox(height: 16),
 
