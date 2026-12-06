@@ -16,6 +16,18 @@ import 'package:egranja_flutter/features/sanidade/presentation/providers/sanidad
 import '../../providers/mortalidade_provider.dart';
 import '../../providers/lote_detail_provider.dart';
 
+/// Valida a quantidade de baixas: inteiro > 0 e, quando as aves vivas do lote
+/// sao conhecidas, nao maior que elas (o servidor recusaria no envio).
+String? validarBaixas(String? valor, int? avesVivas) {
+  final base = Validators.integer()(valor);
+  if (base != null) return base;
+  final q = NumberUtils.parseInt(valor!)!;
+  if (avesVivas != null && q > avesVivas) {
+    return 'Baixas (${NumberUtils.formatInt(q)}) maiores que as aves vivas (${NumberUtils.formatInt(avesVivas)})';
+  }
+  return null;
+}
+
 /// Tela de registro de nova mortalidade.
 class NovaMortalidadeScreen extends ConsumerStatefulWidget {
   const NovaMortalidadeScreen({super.key, required this.loteId});
@@ -34,6 +46,13 @@ class _NovaMortalidadeScreenState
   final _observacaoController = TextEditingController();
   DateTime _data = DateTime.now();
   String? _causa;
+
+  @override
+  void initState() {
+    super.initState();
+    // as aves vivas vem dos indicadores do lote (cache de 5 min)
+    Future.microtask(() => ref.read(loteDetailProvider(widget.loteId).notifier).fetchIndicadores());
+  }
 
   /// Lista unica de causas (D25 / DOM-006) vinda do backend
   /// (GET /causas-mortalidade, P2-E). Eliminacao (refugo/descarte) aparece
@@ -222,7 +241,10 @@ class _NovaMortalidadeScreenState
             inputFormatters: NumericInput.integer(),
             controller: _quantidadeController,
             required: true,
-            validator: Validators.integer(),
+            validator: (v) {
+              final d = ref.read(loteDetailProvider(widget.loteId));
+              return validarBaixas(v, d.indicadores?.avesVivas ?? d.lote?.avesVivas);
+            },
           ),
           const SizedBox(height: 16),
 
