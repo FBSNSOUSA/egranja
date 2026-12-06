@@ -100,4 +100,39 @@ void main() {
       expect(find.byType(ShimmerEffect), findsOneWidget);
     });
   });
+
+  group('Esqueletos no formato do conteúdo', () {
+    testWidgets('dashboard: resumo do dia e cartões de lote', (tester) async {
+      await tester.pumpWidget(buildTestWidget(const SingleChildScrollView(child: SkeletonDashboard(lotes: 2))));
+      expect(find.byKey(const Key('skeleton_dashboard')), findsOneWidget);
+      expect(find.byType(SkeletonCard), findsNWidgets(2));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('resumo do lote: grade de indicadores', (tester) async {
+      await tester.pumpWidget(buildTestWidget(const SingleChildScrollView(child: SkeletonResumoLote())));
+      expect(find.byType(SkeletonIndicator), findsNWidgets(6));
+    });
+
+    testWidgets('mensagem curta e, se demorar, explicação calma', (tester) async {
+      await tester.pumpWidget(buildTestWidget(const MensagemCarregando(mensagem: 'Sincronizando dados… 3 de 8')));
+      expect(find.text('Sincronizando dados… 3 de 8'), findsOneWidget);
+      expect(find.textContaining('Sinal fraco'), findsNothing);
+      await tester.pump(const Duration(seconds: 7));
+      expect(find.textContaining('Sinal fraco'), findsOneWidget);
+      expect(find.textContaining('continua disponível'), findsOneWidget);
+    });
+
+    testWidgets('sem animação quando o sistema pede menos movimento', (tester) async {
+      await tester.pumpWidget(const MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(disableAnimations: true),
+          child: Scaffold(body: SkeletonCard()),
+        ),
+      ));
+      // sem animação contínua: assenta
+      await tester.pumpAndSettle();
+      expect(find.byType(SkeletonCard), findsOneWidget);
+    });
+  });
 }
