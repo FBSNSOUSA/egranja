@@ -77,6 +77,10 @@ func tileParams(c *gin.Context, maxZoom int) (z, x, y int, ok bool) {
 }
 
 func (m *Modulo) servir(c *gin.Context, e Entrada, o Origem, err error, maxAge time.Duration, imutavel bool) {
+	if errors.Is(err, ErrTileAusente) {
+		dto.RespondError(c, http.StatusNotFound, "TILE_AUSENTE", "Esse quadro do mapa nao existe para este instante.")
+		return
+	}
 	if err != nil {
 		if m.Logger != nil {
 			m.Logger.Warn("tile do mapa indisponivel", slog.Any("error", err))

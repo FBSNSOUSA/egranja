@@ -18,6 +18,10 @@ const MaxTileBytes = 4 << 20
 // ErrUpstream indica que o upstream falhou e nao ha copia em cache.
 var ErrUpstream = errors.New("mapa: upstream indisponivel")
 
+// ErrTileAusente indica que o upstream respondeu 404: o tile (ou o quadro) nao existe, o que
+// nao e queda do provedor.
+var ErrTileAusente = errors.New("mapa: tile inexistente no upstream")
+
 // Origem diz de onde veio o tile servido.
 type Origem string
 
@@ -70,6 +74,9 @@ func (p *Proxy) Buscar(ctx context.Context, chave, url string, ttl time.Duration
 		if temAntigo {
 			return antigo, OrigemStale, nil
 		}
+		if errors.Is(err, ErrTileAusente) {
+			return Entrada{}, "", err
+		}
 		return Entrada{}, "", fmt.Errorf("%w: %v", ErrUpstream, err)
 	}
 	return v.(Entrada), OrigemMiss, nil
@@ -89,6 +96,10 @@ func (p *Proxy) baixar(ctx context.Context, url string) (Entrada, error) {
 		return Entrada{}, err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound {
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+		return Entrada{}, ErrTileAusente
+	}
 	if resp.StatusCode != http.StatusOK {
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 		return Entrada{}, fmt.Errorf("status %d", resp.StatusCode)

@@ -201,3 +201,14 @@ func TestManifest_QualidadeBaixaReduzFramesEDesligaAnimacao(t *testing.T) {
 		require.True(t, ids[id], id)
 	}
 }
+
+func TestProxy_Upstream404ViraTileAusente(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.NotFound(w, nil)
+	}))
+	t.Cleanup(srv.Close)
+	p := NovoProxy(novoCacheT(t, 1<<20, ""), "ua", time.Second)
+	_, _, err := p.Buscar(context.Background(), "k404", srv.URL+"/t.png", time.Minute)
+	require.True(t, errors.Is(err, ErrTileAusente))
+	require.False(t, errors.Is(err, ErrUpstream), "404 nao e queda do provedor")
+}
