@@ -50,15 +50,23 @@ class NumberUtils {
   }
 
   /// Lê um valor com milhar pt-BR, no formato que os campos de
-  /// `NumericInput.grouped`/`NumericInput.money` mostram: o ponto é sempre
-  /// milhar e a vírgula é decimal ("1.234,56" → 1234.56; "1.234" → 1234;
-  /// "12,5" → 12.5). Devolve `null` fora desse formato.
+  /// `NumericInput.grouped`/`NumericInput.money` mostram: o ponto é milhar e
+  /// a vírgula é decimal ("1.234,56" → 1234.56; "1.234" → 1234;
+  /// "12,5" → 12.5). Um único ponto sem milhar antes e com no máximo duas
+  /// casas depois é decimal, como o campo mostra quem digita ponto
+  /// ("1500.75" → 1500.75; "12.5" → 12.5; mas "1.500" → 1500). Devolve
+  /// `null` fora desses formatos.
   static double? parseGrouped(String? input) {
     if (input == null) return null;
     final s = input
         .replaceAll(RegExp(r'[\s ]'), '')
         .replaceAll(r'R$', '');
     if (s.isEmpty) return null;
+    final ponto = RegExp(r'^-?(\d+)\.(\d{0,2})$').firstMatch(s);
+    if (ponto != null) {
+      return double.tryParse('${s.startsWith('-') ? '-' : ''}'
+          '${ponto.group(1)}.${ponto.group(2)!.isEmpty ? '0' : ponto.group(2)}');
+    }
     final ok = RegExp(r'^-?(\d{1,3}(\.\d{3})+|\d+)(,\d*)?$').hasMatch(s) ||
         RegExp(r'^-?,\d+$').hasMatch(s);
     if (!ok) return null;
