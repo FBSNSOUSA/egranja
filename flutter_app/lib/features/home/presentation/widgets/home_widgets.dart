@@ -12,6 +12,7 @@ import 'package:egranja_flutter/core/widgets/loading_skeleton.dart';
 import 'package:egranja_flutter/core/widgets/lote_card.dart';
 import 'package:egranja_flutter/core/widgets/offline_indicator.dart';
 import 'package:egranja_flutter/features/home/domain/entities/lote.dart';
+import 'package:egranja_flutter/features/home/presentation/providers/home_provider.dart';
 
 /// "Bom dia", "Boa tarde" ou "Boa noite".
 String saudacao(DateTime agora) {
@@ -70,9 +71,16 @@ LoteCardData loteParaCard(Lote lote) {
     diasDeVida: lote.diasDeVida,
     avesVivas: lote.avesVivas,
     ultimoPesoMedio: lote.ultimoPesoMedio,
+    pesoPadraoG: lote.pesoPadraoG,
     status: lote.status,
   );
 }
+
+/// Só o esqueleto enquanto não há nenhum lote para mostrar: na primeira carga
+/// ou enquanto o primeiro sync traz os dados. Com cache, mostra a lista e a
+/// sincronização segue na faixa discreta.
+bool aguardandoPrimeiraCarga(WidgetRef ref, HomeState s) =>
+    s.lotesAtivos.isEmpty && (s.isLoading || (s.error == null && ref.watch(syncProvider).isSyncing));
 
 /// `true` se o lote pede atenção ou está fora do esperado.
 bool loteComAlerta(Lote lote) {

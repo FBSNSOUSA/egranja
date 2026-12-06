@@ -30,10 +30,16 @@ class _Auth extends AuthNotifier {
   }
 }
 
+/// Último notifier criado pelo [_pump], para trocar o estado no meio do teste.
+late _Home _home;
+
 class _Home extends HomeNotifier {
   _Home(HomeState s) : super(repository: _MockHomeRepo()) {
     state = s;
+    _home = this;
   }
+
+  void definir(HomeState s) => state = s;
 
   @override
   Future<void> fetchLotes() async {}
@@ -186,6 +192,37 @@ void main() {
       expect(find.byKey(const Key('skeleton_dashboard')), findsNothing);
       expect(find.byKey(const Key('faixa_atualizando')), findsOneWidget);
       expect(find.byType(LoteCard), findsOneWidget);
+    });
+
+    testWidgets('1º sync sem dados: esqueleto, sinal fraco só após 6 s e lista assim que os lotes chegam', (t) async {
+      await _pump(t, const HomeScreen(), sync: const SyncState(isSyncing: true, pendingCount: 8), settle: false);
+      expect(find.byKey(const Key('skeleton_dashboard')), findsOneWidget, reason: 'nada a mostrar ainda');
+      expect(find.textContaining('Sinal fraco'), findsNothing);
+      await t.pump(const Duration(seconds: 5));
+      expect(find.textContaining('Sinal fraco'), findsNothing, reason: 'antes de 6 s');
+      await t.pump(const Duration(seconds: 2));
+      expect(find.textContaining('Sinal fraco'), findsOneWidget, reason: 'após 6 s e ainda sem dados');
+
+      // Primeira página do sync gravada: a Home mostra a lista na hora,
+      // mesmo com o sync ainda rodando.
+      _home.definir(HomeState(lotesAtivos: [_lote('1')]));
+      await t.pump();
+      expect(find.byKey(const Key('skeleton_dashboard')), findsNothing);
+      expect(find.textContaining('Sinal fraco'), findsNothing);
+      expect(find.byType(LoteCard), findsOneWidget);
+    });
+
+    testWidgets('sync rodando com lotes no aparelho: nunca o esqueleto', (t) async {
+      await _pump(
+        t,
+        const HomeTecnicoScreen(),
+        home: tresLotes,
+        tipo: 'tecnico',
+        sync: const SyncState(isSyncing: true, pendingCount: 3),
+        settle: false,
+      );
+      expect(find.byKey(const Key('skeleton_dashboard')), findsNothing);
+      expect(find.byType(LoteCard), findsWidgets);
     });
 
     testWidgets('sem lotes e sem permissão de criar: sem botão de novo lote', (t) async {

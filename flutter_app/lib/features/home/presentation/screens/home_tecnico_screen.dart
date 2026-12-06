@@ -102,7 +102,7 @@ class _HomeTecnicoScreenState extends ConsumerState<HomeTecnicoScreen> {
   }
 
   Widget _buildContent(HomeState state, Widget cabecalho) {
-    if (state.isLoading && state.lotesAtivos.isEmpty) {
+    if (aguardandoPrimeiraCarga(ref, state)) {
       return SingleChildScrollView(
         padding: _padding,
         child: LarguraConteudo(

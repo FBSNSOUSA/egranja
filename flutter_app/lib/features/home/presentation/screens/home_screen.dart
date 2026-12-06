@@ -109,7 +109,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   static const _padding = EdgeInsets.fromLTRB(GranjexEspaco.lg, GranjexEspaco.lg, GranjexEspaco.lg, 96);
 
   Widget _buildContent(HomeState state, Widget cabecalho, bool podeRegistrar, bool podeCriarLote) {
-    if (state.isLoading && state.lotesAtivos.isEmpty) {
+    if (aguardandoPrimeiraCarga(ref, state)) {
       return SingleChildScrollView(
         padding: _padding,
         child: LarguraConteudo(
