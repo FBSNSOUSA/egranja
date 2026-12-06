@@ -10,7 +10,7 @@ test.describe('Granja, galpão e lote (produtor novo)', () => {
     // granja
     await app.abrir('/granjas/nova', 'Criar Granja');
     await app.digitar('Nome da granja', 'Granja Teste Tela');
-    await app.digitar('Endereco', 'Linha Teste, km 3');
+    await app.digitar('Endereço', 'Linha Teste, km 3');
     await app.digitar('Cidade', 'Chapeco');
     await app.digitar('UF', 'SC');
     await app.digitar('Latitude', '-27,1');

@@ -225,8 +225,8 @@ test.describe('Registro diario', () => {
     const { api } = await novoProdutor('valsan');
     const { lote } = await montarLote(api, { dias: 12 });
     const app = await App.comSessao(page, info, api);
-    await app.abrir(`/sanidade/vacinacoes/nova?loteId=${lote.id}`, 'Salvar vacinacao');
-    await app.tocar('Salvar vacinacao', { esperar: 1500 });
+    await app.abrir(`/sanidade/vacinacoes/nova?loteId=${lote.id}`, 'Salvar vacinação');
+    await app.tocar('Salvar vacinação', { esperar: 1500 });
     await app.foto('vacina-vazia');
     await mensagemPtBr(app);
     expect((await lista(api, `/lotes/${lote.id}/vacinacoes`)).length).toBe(0);

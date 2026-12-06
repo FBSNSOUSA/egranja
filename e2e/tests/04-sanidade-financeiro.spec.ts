@@ -10,12 +10,12 @@ test.describe('Sanidade (produtor novo, lote próprio)', () => {
 
     await app.abrir('/sanidade/vacinacoes', /Lote/);
     await app.foto('vacinacoes-vazia');
-    await app.abrir(`/sanidade/vacinacoes/nova?loteId=${lote.id}`, 'Salvar vacinacao');
+    await app.abrir(`/sanidade/vacinacoes/nova?loteId=${lote.id}`, 'Salvar vacinação');
     await app.escolher('Tipo de vacina', /Gumboro/);
     await app.digitar('Lote do produto', 'LOTE-VAC-77');
     await app.digitar('Responsável','Dr. E2E');
     await app.foto('vacinacao-preenchida');
-    await app.tocar('Salvar vacinacao', { esperar: 3000 });
+    await app.tocar('Salvar vacinação', { esperar: 3000 });
     await expect.poll(async () => ((await api.get(`/lotes/${lote.id}/vacinacoes`)).data as any[]).length, { timeout: 30_000 }).toBe(1);
     expect(((await api.get(`/lotes/${lote.id}/vacinacoes`)).data as any[])[0].lote_produto ?? 'LOTE-VAC-77').toBeTruthy();
 
