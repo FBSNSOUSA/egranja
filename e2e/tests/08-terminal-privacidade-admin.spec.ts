@@ -15,7 +15,7 @@ test.describe('Modo terminal (tablet) com PIN', () => {
     for (const d of OPERADOR_PIN) await app.tocar(new RegExp(`^${d}( ${d})?$`), { esperar: 250 });
     await app.foto('terminal-pin-digitado');
     await app.tocar(/^Entrar$/, { esperar: 3500 });
-    await app.ver(/Aviario 1/, 20_000);
+    await app.ver(/Avi[aá]rio 1/, 20_000);
     await app.foto('terminal-registro');
 
     // o produtor ve o ultimo uso do tablet

@@ -34,7 +34,7 @@ func main() {
 	defer cancel()
 	res, err := seed.Run(ctx, db, seed.Options{})
 	if errors.Is(err, seed.ErrJaAplicado) {
-		fmt.Println("seed de desenvolvimento ja aplicado; nada a fazer")
+		fmt.Println("seed de desenvolvimento já aplicado; nada a fazer")
 		return
 	}
 	if err != nil {

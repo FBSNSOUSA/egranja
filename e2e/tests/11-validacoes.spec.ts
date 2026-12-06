@@ -408,7 +408,7 @@ test.describe('Rede: backend fora', () => {
       await app.recarregar();
     }
     await app.foto('rede-recuperada');
-    await app.ver(/Aviario|Granja Boa Vista|Lote/i, 20_000);
+    await app.ver(/Avi[aá]rio|Granja Boa Vista|Lote/i, 20_000);
     void col;
   });
 

@@ -66,7 +66,7 @@ test.describe('Indicadores, gráficos, painel, predição e alertas (produtor A,
     const { app } = await entrar('produtorA');
     await app.abrir('/ia/analise', /Lote|Selecione/);
     await app.foto('analise-ia-inicio');
-    await app.escolher('Lote', /Aviario 1/);
+    await app.escolher('Lote', /Avi[aá]rio 1/);
     await app.tocar(/Gerar analise/, { esperar: 5000 });
     await app.ver(/Resposta simulada pelo provedor mock/, 60_000);
     await app.foto('analise-resposta-do-mock');

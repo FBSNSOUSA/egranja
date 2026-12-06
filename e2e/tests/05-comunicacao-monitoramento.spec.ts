@@ -5,9 +5,9 @@ import { API, Api, montarLote, novoProdutor } from '../support/api';
 test.describe('Chat e notificações', () => {
   test('chat do lote: produtor envia mensagem e o técnico vinculado recebe', async ({ page, entrar, seed }) => {
     const { app } = await entrar('produtorA');
-    await app.abrir('/chat', /Aviario 1/);
+    await app.abrir('/chat', /Avi[aá]rio 1/);
     await app.foto('chat-lista');
-    await app.tocar(/Aviario 1/, { esperar: 2500 });
+    await app.tocar(/Avi[aá]rio 1/, { esperar: 2500 });
     const texto = `Mensagem E2E ${Date.now()}`;
     await app.digitar('mensagem', texto);
     await app.tocar(/^Enviar( mensagem)?$/, { esperar: 2500 });
@@ -20,10 +20,10 @@ test.describe('Chat e notificações', () => {
 
   test('técnico vê a mesma conversa e responde', async ({ entrar, seed }) => {
     const { app } = await entrar('tecnico');
-    await app.abrir('/chat', /Aviario 1|Conversas|Todas/);
+    await app.abrir('/chat', /Avi[aá]rio 1|Conversas|Todas/);
     await app.foto('chat-tecnico-lista');
-    if (await app.temControle(/Aviario 1/)) {
-      await app.tocar(/Aviario 1/, { esperar: 2500 });
+    if (await app.temControle(/Avi[aá]rio 1/)) {
+      await app.tocar(/Avi[aá]rio 1/, { esperar: 2500 });
       const texto = `Resposta do tecnico ${Date.now()}`;
       await app.digitar('mensagem', texto);
       await app.tocar(/^Enviar( mensagem)?$/, { esperar: 2500 });
@@ -80,10 +80,10 @@ test.describe('Clima e mapas', () => {
 
   test('mapa de galpões mostra os galpões da granja', async ({ entrar }) => {
     const { app } = await entrar('produtorA');
-    await app.abrir('/galpoes', /Aviario 1/);
-    await app.ver(/Aviario 2/);
+    await app.abrir('/galpoes', /Avi[aá]rio 1/);
+    await app.ver(/Avi[aá]rio 2/);
     await app.foto('mapa-galpoes');
-    await app.tocar(/Aviario 1, lote ativo/, { esperar: 1500 });
+    await app.tocar(/Avi[aá]rio 1, lote ativo/, { esperar: 1500 });
     await app.foto('mapa-galpoes-detalhe');
   });
 });

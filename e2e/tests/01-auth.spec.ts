@@ -13,7 +13,7 @@ async function loginPelaTela(app: App, email: string, senha: string) {
 
 test.describe('Autenticação', () => {
   const perfis: Array<[Perfil, RegExp]> = [
-    ['produtorA', /Joao/], ['produtorB', /Maria/], ['tecnico', /Carlos/], ['visualizadora', /Ana/],
+    ['produtorA', /Jo[aã]o/], ['produtorB', /Maria/], ['tecnico', /Carlos/], ['visualizadora', /Ana/],
     ['admin', /Administradora/], ['operador', /Pedro/], ['veterinaria', /Dra\./],
   ];
   for (const [perfil, saudacao] of perfis) {
@@ -49,7 +49,7 @@ test.describe('Autenticação', () => {
   test('logout pelo menu volta ao login e revoga o refresh token', async ({ page, entrar }) => {
     const { app, api } = await entrar('produtorA');
     const refresh = api.sessao!.refresh_token;
-    await app.abrir('/', /Joao/);
+    await app.abrir('/', /Jo[aã]o/);
     await app.menu('Sair');
     await app.ver('Entrar', 15_000);
     expect(await app.hash()).toContain('login');

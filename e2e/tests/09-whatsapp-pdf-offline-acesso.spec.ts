@@ -157,7 +157,7 @@ test.describe('Perfis na interface', () => {
     const { app } = await entrar('veterinaria');
     await app.abrir('/', /Dra\./);
     await app.foto('veterinaria-inicio');
-    await app.abrir('/produtores', /Joao|Produtor/);
+    await app.abrir('/produtores', /Jo[aã]o|Produtor/);
     await app.foto('veterinaria-produtores');
   });
 

@@ -152,7 +152,7 @@ test.describe('Operacional (produtor novo, lote próprio)', () => {
   test('ciclo do galpão e vazio sanitário (galpão do lote finalizado do seed)', async ({ entrar }) => {
     const { app } = await entrar('produtorA');
     await app.abrir('/operacional/ciclo', /Selecione um galp|Saída do lote/);
-    await app.escolher('Galpão', /Aviario 2/);
+    await app.escolher('Galpão', /Avi[aá]rio 2/);
     await app.page.waitForTimeout(2000);
     await app.foto('ciclo-aviario-2');
     await app.ver(/Vazio sanitário/);

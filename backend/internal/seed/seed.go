@@ -42,17 +42,17 @@ type Conta struct {
 // Contas de desenvolvimento. NAO usar em nenhum outro ambiente.
 var (
 	Admin         = Conta{"admin", "Administradora Granjex", "admin@granjex.dev", "Admin@Dev2026", model.TipoAdmin}
-	Produtor1     = Conta{"produtor (A)", "Joao Produtor", "joao.produtor@granjex.dev", "Produtor1@Dev2026", model.TipoProdutor}
+	Produtor1     = Conta{"produtor (A)", "João Produtor", "joao.produtor@granjex.dev", "Produtor1@Dev2026", model.TipoProdutor}
 	Produtor2     = Conta{"produtor (B)", "Maria Produtora", "maria.produtora@granjex.dev", "Produtor2@Dev2026", model.TipoProdutor}
-	Tecnico       = Conta{"tecnico vinculado ao produtor A", "Carlos Tecnico", "carlos.tecnico@granjex.dev", "Tecnico@Dev2026", model.TipoTecnico}
+	Tecnico       = Conta{"técnico vinculado ao produtor A", "Carlos Técnico", "carlos.tecnico@granjex.dev", "Tecnico@Dev2026", model.TipoTecnico}
 	Visualizadora = Conta{"colaboradora visualizadora da granja do produtor A", "Ana Visualizadora", "ana.visualizadora@granjex.dev", "Visual@Dev2026", model.TipoProdutor}
 	Operador      = Conta{"operador da Granja Boa Vista (terminal com PIN)", "Pedro Operador", "pedro.operador@granjex.dev", "Operador@Dev2026", model.TipoProdutor}
-	Veterinaria   = Conta{"tecnica vinculada ao produtor A, com habilitacao de veterinario", "Dra. Vera Veterinaria", "vera.veterinaria@granjex.dev", "Vet@Dev2026", model.TipoTecnico}
+	Veterinaria   = Conta{"técnica vinculada ao produtor A, com habilitação de veterinário", "Dra. Vera Veterinária", "vera.veterinaria@granjex.dev", "Vet@Dev2026", model.TipoTecnico}
 )
 
 // Terminal de desenvolvimento (tablet do Aviario 1). So para dev/E2E.
 const (
-	TerminalNome  = "Tablet Aviario 1"
+	TerminalNome  = "Tablet Aviário 1"
 	TerminalChave = "dev-terminal-key-aviario1-0001"
 	OperadorPIN   = "2468"
 )
@@ -63,7 +63,7 @@ func Todas() []Conta {
 }
 
 // ErrJaAplicado indica que o seed ja existe no banco.
-var ErrJaAplicado = errors.New("seed de desenvolvimento ja aplicado")
+var ErrJaAplicado = errors.New("seed de desenvolvimento já aplicado")
 
 // Resultado expoe os IDs criados (usado pelos testes de integracao).
 type Resultado struct {
@@ -173,8 +173,8 @@ func (s *seeder) run(cost int) error {
 	i := func(v int) *int { return &v }
 	str := func(v string) *string { return &v }
 
-	gA := model.Granja{UsuarioID: pA, Nome: "Granja Boa Vista", Endereco: "Linha Sao Roque, km 12", Cidade: "Chapeco", Estado: "SC", Latitude: f(-27.0964), Longitude: f(-52.6183)}
-	gB := model.Granja{UsuarioID: pB, Nome: "Granja Santa Rita", Endereco: "Estrada Geral Tamandua, s/n", Cidade: "Concordia", Estado: "SC", Latitude: f(-27.2335), Longitude: f(-52.0278)}
+	gA := model.Granja{UsuarioID: pA, Nome: "Granja Boa Vista", Endereco: "Linha São Roque, km 12", Cidade: "Chapecó", Estado: "SC", Latitude: f(-27.0964), Longitude: f(-52.6183)}
+	gB := model.Granja{UsuarioID: pB, Nome: "Granja Santa Rita", Endereco: "Estrada Geral Tamanduá, s/n", Cidade: "Concórdia", Estado: "SC", Latitude: f(-27.2335), Longitude: f(-52.0278)}
 	for _, g := range []*model.Granja{&gA, &gB} {
 		if err := s.create(g); err != nil {
 			return err
@@ -194,15 +194,15 @@ func (s *seeder) run(cost int) error {
 		}
 		return g, s.create(g)
 	}
-	a1, err := galpao(pA, gA.ID, "Aviario 1", -27.09612, -52.61795, 28000, "tunel")
+	a1, err := galpao(pA, gA.ID, "Aviário 1", -27.09612, -52.61795, 28000, "tunel")
 	if err != nil {
 		return err
 	}
-	a2, err := galpao(pA, gA.ID, "Aviario 2", -27.09668, -52.61860, 28000, "dark_house")
+	a2, err := galpao(pA, gA.ID, "Aviário 2", -27.09668, -52.61860, 28000, "dark_house")
 	if err != nil {
 		return err
 	}
-	b1, err := galpao(pB, gB.ID, "Aviario Principal", -27.23331, -52.02755, 22000, "convencional")
+	b1, err := galpao(pB, gB.ID, "Aviário Principal", -27.23331, -52.02755, 22000, "convencional")
 	if err != nil {
 		return err
 	}
@@ -328,7 +328,7 @@ func (s *seeder) registrosDiarios(l *model.Lote, dias int, checklist bool) (uuid
 		if err := s.tx.Where("nome = ?", e.tp).First(&tipo).Error; err == nil {
 			tipoID = &tipo.ID
 		}
-		forn, lr := "Cooperativa Alfa Racoes", fmt.Sprintf("RC-%s-%02d", l.ID.String()[:4], e.dia)
+		forn, lr := "Cooperativa Alfa Rações", fmt.Sprintf("RC-%s-%02d", l.ID.String()[:4], e.dia)
 		fr := model.FeedReceipt{LoteID: l.ID, TipoRacaoID: tipoID, QuantidadeKg: e.kg, DataRecebimento: l.DataAlojamento.AddDate(0, 0, e.dia), Fornecedor: &forn, LoteRacao: &lr, Origem: "compra"}
 		if err := s.create(&fr); err != nil {
 			return uuid.Nil, err
@@ -373,7 +373,7 @@ func (s *seeder) registrosDiarios(l *model.Lote, dias int, checklist bool) (uuid
 			itens, _ := json.Marshal([]map[string]interface{}{
 				{"descricao": "Verificar bebedouros", "completado": true},
 				{"descricao": "Verificar comedouros", "completado": true},
-				{"descricao": "Revirar cama nas areas umidas", "completado": d%3 != 0},
+				{"descricao": "Revirar cama nas áreas úmidas", "completado": d%3 != 0},
 				{"descricao": "Conferir temperatura e cortinas", "completado": true},
 			})
 			if err := s.create(&model.Checklist{LoteID: l.ID, Data: data, Itens: itens, Completado: d%3 != 0}); err != nil {
@@ -445,7 +445,7 @@ func (s *seeder) finalizar(l *model.Lote, idade int, dono uuid.UUID) error {
 		}
 	}
 	if falta := tot.Consumo + sobraSeed - tot.Recebido; falta > 0.0005 {
-		forn := "Cooperativa Alfa Racoes"
+		forn := "Cooperativa Alfa Rações"
 		fr := model.FeedReceipt{LoteID: l.ID, QuantidadeKg: math.Round(falta*1000) / 1000, DataRecebimento: l.DataAlojamento.AddDate(0, 0, 36), Fornecedor: &forn, Origem: "compra"}
 		if err := s.create(&fr); err != nil {
 			return err
@@ -474,8 +474,8 @@ func (s *seeder) apoio(la, lb *model.Lote, gA, gB, pA, tec uuid.UUID) error {
 	agora := s.hoje.Add(9 * time.Hour)
 
 	msgs := []model.Mensagem{
-		{LoteID: la.ID, RemetenteID: pA, Tipo: "texto", Conteudo: txt("Bom dia, Carlos. A mortalidade subiu um pouco ontem no fundo do aviario."), CreatedAt: agora.Add(-26 * time.Hour)},
-		{LoteID: la.ID, RemetenteID: tec, Tipo: "texto", Conteudo: txt("Bom dia, Joao. Confira a temperatura no fundo e a altura dos bebedouros. Passo ai amanha."), CreatedAt: agora.Add(-25 * time.Hour)},
+		{LoteID: la.ID, RemetenteID: pA, Tipo: "texto", Conteudo: txt("Bom dia, Carlos. A mortalidade subiu um pouco ontem no fundo do aviário."), CreatedAt: agora.Add(-26 * time.Hour)},
+		{LoteID: la.ID, RemetenteID: tec, Tipo: "texto", Conteudo: txt("Bom dia, João. Confira a temperatura no fundo e a altura dos bebedouros. Passo aí amanhã."), CreatedAt: agora.Add(-25 * time.Hour)},
 	}
 	for k := range msgs {
 		if err := s.create(&msgs[k]); err != nil {
@@ -485,8 +485,8 @@ func (s *seeder) apoio(la, lb *model.Lote, gA, gB, pA, tec uuid.UUID) error {
 	s.res.MensagemA = msgs[1].ID
 
 	doc := "***.***.789-01"
-	va := model.Visitante{GranjaID: gA, Nome: "Pedro Assistencia Tecnica", Documento: &doc, Origem: txt("Cooperativa Alfa"), Motivo: txt("Visita tecnica"), DataEntrada: agora.Add(-48 * time.Hour)}
-	vb := model.Visitante{GranjaID: gB, Nome: "Transportadora Rapida", Origem: txt("Concordia"), Motivo: txt("Entrega de racao"), DataEntrada: agora.Add(-72 * time.Hour)}
+	va := model.Visitante{GranjaID: gA, Nome: "Pedro Assistência Técnica", Documento: &doc, Origem: txt("Cooperativa Alfa"), Motivo: txt("Visita técnica"), DataEntrada: agora.Add(-48 * time.Hour)}
+	vb := model.Visitante{GranjaID: gB, Nome: "Transportadora Rápida", Origem: txt("Concórdia"), Motivo: txt("Entrega de ração"), DataEntrada: agora.Add(-72 * time.Hour)}
 	for _, v := range []*model.Visitante{&va, &vb} {
 		if err := s.create(v); err != nil {
 			return err
@@ -513,7 +513,7 @@ func (s *seeder) apoio(la, lb *model.Lote, gA, gB, pA, tec uuid.UUID) error {
 	}
 	s.res.RecipientA, s.res.RecipientB = ra.ID, rb.ID
 
-	resp := "Joao Produtor"
+	resp := "João Produtor"
 	vac := model.Vacinacao{LoteID: la.ID, Data: la.DataAlojamento.AddDate(0, 0, 7), Vacina: "Gumboro (D78)", ViaAdministracao: txt("agua"), Responsavel: &resp}
 	if err := s.create(&vac); err != nil {
 		return err

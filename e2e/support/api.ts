@@ -8,13 +8,13 @@ export type Perfil =
   | 'produtorA' | 'produtorB' | 'tecnico' | 'visualizadora' | 'admin' | 'operador' | 'veterinaria';
 
 export const CONTAS: Record<Perfil, { email: string; senha: string; nome: string }> = {
-  produtorA: { email: 'joao.produtor@granjex.dev', senha: 'Produtor1@Dev2026', nome: 'Joao Produtor' },
+  produtorA: { email: 'joao.produtor@granjex.dev', senha: 'Produtor1@Dev2026', nome: 'João Produtor' },
   produtorB: { email: 'maria.produtora@granjex.dev', senha: 'Produtor2@Dev2026', nome: 'Maria Produtora' },
-  tecnico: { email: 'carlos.tecnico@granjex.dev', senha: 'Tecnico@Dev2026', nome: 'Carlos Tecnico' },
+  tecnico: { email: 'carlos.tecnico@granjex.dev', senha: 'Tecnico@Dev2026', nome: 'Carlos Técnico' },
   visualizadora: { email: 'ana.visualizadora@granjex.dev', senha: 'Visual@Dev2026', nome: 'Ana Visualizadora' },
   admin: { email: 'admin@granjex.dev', senha: 'Admin@Dev2026', nome: 'Administradora Granjex' },
   operador: { email: 'pedro.operador@granjex.dev', senha: 'Operador@Dev2026', nome: 'Pedro Operador' },
-  veterinaria: { email: 'vera.veterinaria@granjex.dev', senha: 'Vet@Dev2026', nome: 'Dra. Vera Veterinaria' },
+  veterinaria: { email: 'vera.veterinaria@granjex.dev', senha: 'Vet@Dev2026', nome: 'Dra. Vera Veterinária' },
 };
 
 export const TERMINAL_CHAVE = 'dev-terminal-key-aviario1-0001';
