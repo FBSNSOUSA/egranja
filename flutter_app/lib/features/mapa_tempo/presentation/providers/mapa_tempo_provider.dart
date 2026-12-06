@@ -7,6 +7,9 @@ import 'package:egranja_flutter/features/mapa_tempo/data/mapa_tempo_api.dart';
 import 'package:egranja_flutter/features/mapa_tempo/domain/mapa_models.dart';
 
 /// Estado da tela do mapa de tempo.
+/// Aviso quando a conta não tem granja: não adianta tentar de novo.
+const kErroSemGranja = 'Nenhuma granja encontrada. Cadastre uma granja com localização.';
+
 class MapaTempoState {
   final String? granjaId;
   final List<GranjaResumo> granjas;
@@ -171,7 +174,7 @@ class MapaTempoNotifier extends StateNotifier<MapaTempoState> {
       state = state.copyWith(
         carregando: false,
         granjas: granjas,
-        erro: 'Nenhuma granja encontrada. Cadastre uma granja com localização.',
+        erro: kErroSemGranja,
       );
       return;
     }

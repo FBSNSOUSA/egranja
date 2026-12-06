@@ -147,12 +147,14 @@ class _MapaTempoScreenState extends ConsumerState<MapaTempoScreen> {
               const Icon(Icons.cloud_off, size: 48),
               const SizedBox(height: 12),
               Text(st.erro!, key: const Key('mapa_erro'), textAlign: TextAlign.center),
-              const SizedBox(height: 12),
-              FilledButton(
-                key: const Key('mapa_btn_tentar'),
-                onPressed: () => ref.read(mapaTempoProvider.notifier).carregar(),
-                child: const Text('Tentar novamente'),
-              ),
+              if (st.erro != kErroSemGranja) ...[
+                const SizedBox(height: 12),
+                FilledButton(
+                  key: const Key('mapa_btn_tentar'),
+                  onPressed: () => ref.read(mapaTempoProvider.notifier).carregar(),
+                  child: const Text('Tentar novamente'),
+                ),
+              ],
             ],
           ),
         ),
