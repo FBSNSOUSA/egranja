@@ -344,12 +344,17 @@ class PrevisaoResponse {
   /// A Open-Meteo falhou e este e o ultimo dado real guardado no servidor.
   final bool stale;
 
+  /// Atribuicao da fonte devolvida pelo backend (`fonte`), por exemplo
+  /// "Open-Meteo (CC BY 4.0)" ou "Dados simulados (desenvolvimento)".
+  final String? fonte;
+
   const PrevisaoResponse({
     required this.atual,
     required this.previsao7dias,
     required this.previsaoHoraria,
     this.atualizadoEm,
     this.stale = false,
+    this.fonte,
   });
 
   /// Cria a partir do JSON do backend (PrevisaoTempoResponse).
@@ -396,12 +401,14 @@ class PrevisaoResponse {
     }
 
     final upd = json['updated_at'] as String?;
+    final fonte = (json['fonte'] as String?)?.trim();
     return PrevisaoResponse(
       atual: atual,
       previsao7dias: previsao7dias,
       previsaoHoraria: previsaoHoraria,
       atualizadoEm: upd != null ? DateTime.tryParse(upd)?.toLocal() : null,
       stale: json['stale'] as bool? ?? false,
+      fonte: (fonte == null || fonte.isEmpty) ? null : fonte,
     );
   }
 
@@ -412,6 +419,7 @@ class PrevisaoResponse {
         previsaoHoraria: previsaoHoraria,
         atualizadoEm: atualizadoEm,
         stale: true,
+        fonte: fonte,
       );
 
   @override

@@ -708,9 +708,11 @@ class _ClimaScreenState extends ConsumerState<ClimaScreen> {
     final hhmm = hora == null
         ? null
         : "${hora.hour.toString().padLeft(2, '0')}:${hora.minute.toString().padLeft(2, '0')}";
+    // A fonte vem do backend (Open-Meteo em producao, fixture no dev).
+    final fonte = previsao.fonte ?? 'não informada';
     final texto = previsao.stale
-        ? 'Dados de ${hhmm ?? 'horário desconhecido'} (desatualizados) - Open-Meteo'
-        : 'Dados de Open-Meteo${hhmm != null ? ' atualizados as $hhmm' : ''}';
+        ? 'Fonte: $fonte · dados de ${hhmm ?? 'horário desconhecido'} (desatualizados)'
+        : 'Fonte: $fonte${hhmm != null ? ' · atualizados às $hhmm' : ''}';
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: Text(
