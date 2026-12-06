@@ -122,7 +122,9 @@ class CustosState {
   }
 
   bool get hasMore {
-    if (pagination == null) return true;
+    // Sem meta de paginação, só há mais se a página veio cheia (20): antes,
+    // um spinner ficava girando para sempre embaixo da lista.
+    if (pagination == null) return custos.length >= 20;
     return pagination!.page < pagination!.totalPages;
   }
 }

@@ -1,8 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:egranja_flutter/core/theme/app_colors.dart';
+import 'package:egranja_flutter/core/theme/granjex_tokens.dart';
 import 'package:egranja_flutter/core/utils/decimal_input.dart';
 import 'package:egranja_flutter/core/utils/number_utils.dart';
 import 'package:egranja_flutter/core/utils/validators.dart';
@@ -126,8 +129,12 @@ class _NovoCustoScreenState extends ConsumerState<NovoCustoScreen> {
 
     return Form(
       key: _formKey,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
+      // Mesma largura dos outros formulários: no desktop o campo não atravessa a tela.
+      child: LayoutBuilder(builder: (context, c) => ListView(
+        padding: EdgeInsets.symmetric(
+          vertical: GranjexEspaco.lg,
+          horizontal: math.max(GranjexEspaco.lg, (c.maxWidth - GranjexEspaco.larguraFormulario) / 2),
+        ),
         children: [
           // Categoria
           DropdownField(
@@ -197,6 +204,7 @@ class _NovoCustoScreenState extends ConsumerState<NovoCustoScreen> {
             ),
           ],
         ),
-      );
+      ),
+    );
   }
 }

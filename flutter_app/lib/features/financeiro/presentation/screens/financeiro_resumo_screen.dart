@@ -65,12 +65,10 @@ class FinanceiroResumoScreen extends ConsumerStatefulWidget {
   final String loteId;
 
   @override
-  ConsumerState<FinanceiroResumoScreen> createState() =>
-      _FinanceiroResumoScreenState();
+  ConsumerState<FinanceiroResumoScreen> createState() => _FinanceiroResumoScreenState();
 }
 
-class _FinanceiroResumoScreenState
-    extends ConsumerState<FinanceiroResumoScreen> {
+class _FinanceiroResumoScreenState extends ConsumerState<FinanceiroResumoScreen> {
   late String _selectedLoteId;
 
   @override
@@ -88,9 +86,7 @@ class _FinanceiroResumoScreenState
   }
 
   Future<void> _onRefresh() async {
-    await ref
-        .read(resumoFinanceiroProvider(_selectedLoteId).notifier)
-        .fetch();
+    await ref.read(resumoFinanceiroProvider(_selectedLoteId).notifier).fetch();
   }
 
   void _onLoteChanged(String loteId) {
@@ -113,24 +109,30 @@ class _FinanceiroResumoScreenState
       Future.microtask(() => _onLoteChanged(lotes.first.id));
     }
 
-    final state = _selectedLoteId.isNotEmpty
-        ? ref.watch(resumoFinanceiroProvider(_selectedLoteId))
-        : null;
+    final state = _selectedLoteId.isNotEmpty ? ref.watch(resumoFinanceiroProvider(_selectedLoteId)) : null;
 
-    return Column(
-      children: [
-        _buildLoteSelector(homeState, theme),
-        Expanded(
-          child: _selectedLoteId.isEmpty
-              ? const EmptyState(
-                  icon: Icons.attach_money,
-                  titulo: 'Selecione um lote',
-                  descricao:
-                      'Escolha um lote para visualizar o resumo financeiro.',
-                )
-              : _buildBody(state!, theme),
+    // No desktop o resumo fica numa coluna de até 960 px, centrada.
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 960),
+        child: Column(
+          children: [
+            _buildLoteSelector(homeState, theme),
+            Expanded(
+              child: _selectedLoteId.isEmpty && homeState.isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _selectedLoteId.isEmpty
+                  ? const EmptyState(
+                      icon: Icons.attach_money,
+                      titulo: 'Selecione um lote',
+                      descricao: 'Escolha um lote para visualizar o resumo financeiro.',
+                    )
+                  : _buildBody(state!, theme),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 
@@ -141,18 +143,13 @@ class _FinanceiroResumoScreenState
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
-        border: Border(
-          bottom: BorderSide(color: AppColors.divider),
-        ),
+        border: Border(bottom: BorderSide(color: AppColors.divider)),
       ),
       child: DropdownField(
         label: 'Lote',
         value: _selectedLoteId.isNotEmpty ? _selectedLoteId : null,
         options: lotes
-            .map((l) => DropdownOption(
-                  value: l.id,
-                  label: '${l.galpaoNome} - Dia ${l.diasDeVida ?? 0}',
-                ))
+            .map((l) => DropdownOption(value: l.id, label: '${l.galpaoNome} - Dia ${l.diasDeVida ?? 0}'))
             .toList(),
         placeholder: 'Selecione um lote...',
         onSelect: (option) => _onLoteChanged(option.value),
@@ -166,17 +163,12 @@ class _FinanceiroResumoScreenState
     }
 
     if (state.errorMessage != null && state.resumo == null) {
-      return AppErrorWidget(
-        message: state.errorMessage!,
-        onRetry: _onRefresh,
-      );
+      return AppErrorWidget(message: state.errorMessage!, onRetry: _onRefresh);
     }
 
     final resumo = state.resumo;
     if (resumo == null) {
-      return const Center(
-        child: Text('Nenhum dado financeiro disponível.'),
-      );
+      return const Center(child: Text('Nenhum dado financeiro disponível.'));
     }
 
     final resultadoPositivo = resumo.resultadoLiquido >= 0;
@@ -204,9 +196,7 @@ class _FinanceiroResumoScreenState
           _ResumoCard(
             label: 'Resultado Líquido',
             valor: NumberUtils.formatCurrency(resumo.resultadoLiquido),
-            icon: resultadoPositivo
-                ? Icons.check_circle_outline
-                : Icons.warning_amber_outlined,
+            icon: resultadoPositivo ? Icons.check_circle_outline : Icons.warning_amber_outlined,
             color: resultadoPositivo ? AppColors.success : AppColors.danger,
           ),
           const SizedBox(height: 24),
@@ -224,15 +214,9 @@ class _FinanceiroResumoScreenState
                         children: [
                           Row(
                             children: [
-                              Icon(
-                                Icons.pest_control_outlined,
-                                color: theme.colorScheme.primary,
-                              ),
+                              Icon(Icons.pest_control_outlined, color: theme.colorScheme.primary),
                               const SizedBox(width: 12),
-                              Text(
-                                'Custo por ave',
-                                style: theme.textTheme.titleSmall,
-                              ),
+                              Text('Custo por ave', style: theme.textTheme.titleSmall),
                             ],
                           ),
                           Text(
@@ -244,23 +228,16 @@ class _FinanceiroResumoScreenState
                           ),
                         ],
                       ),
-                    if (resumo.custoPorAve != null && resumo.custoPorKg != null)
-                      const SizedBox(height: 12),
+                    if (resumo.custoPorAve != null && resumo.custoPorKg != null) const SizedBox(height: 12),
                     if (resumo.custoPorKg != null)
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Row(
                             children: [
-                              Icon(
-                                Icons.monitor_weight_outlined,
-                                color: theme.colorScheme.primary,
-                              ),
+                              Icon(Icons.monitor_weight_outlined, color: theme.colorScheme.primary),
                               const SizedBox(width: 12),
-                              Text(
-                                'Custo por kg vivo',
-                                style: theme.textTheme.titleSmall,
-                              ),
+                              Text('Custo por kg vivo', style: theme.textTheme.titleSmall),
                             ],
                           ),
                           Text(
@@ -281,24 +258,17 @@ class _FinanceiroResumoScreenState
                             children: [
                               Icon(
                                 Icons.trending_up,
-                                color: resumo.margemPorAve! >= 0
-                                    ? AppColors.success
-                                    : AppColors.danger,
+                                color: resumo.margemPorAve! >= 0 ? AppColors.success : AppColors.danger,
                               ),
                               const SizedBox(width: 12),
-                              Text(
-                                'Margem por ave',
-                                style: theme.textTheme.titleSmall,
-                              ),
+                              Text('Margem por ave', style: theme.textTheme.titleSmall),
                             ],
                           ),
                           Text(
                             NumberUtils.formatCurrency(resumo.margemPorAve!),
                             style: theme.textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.w700,
-                              color: resumo.margemPorAve! >= 0
-                                  ? AppColors.success
-                                  : AppColors.danger,
+                              color: resumo.margemPorAve! >= 0 ? AppColors.success : AppColors.danger,
                             ),
                           ),
                         ],
@@ -312,18 +282,10 @@ class _FinanceiroResumoScreenState
           ],
 
           // -- Detalhamento por categoria ----------------------------------
-          Text(
-            'Detalhamento de Custos',
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
+          Text('Detalhamento de Custos', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
           const SizedBox(height: 12),
           if (resumo.custosPorCategoria.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 8),
-              child: Text('Nenhum custo registrado.'),
-            )
+            const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('Nenhum custo registrado.'))
           else
             ...resumo.custosPorCategoria.map(
               (cat) => _CategoriaItem(
@@ -336,35 +298,20 @@ class _FinanceiroResumoScreenState
           const SizedBox(height: 24),
 
           // -- Links rapidos -----------------------------------------------
-          Text(
-            'Ações',
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
+          Text('Ações', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
           const SizedBox(height: 12),
           FilledButton.icon(
-            onPressed: () => context.pushNamed(
-              RouteNames.custos,
-              queryParameters: {'loteId': _selectedLoteId},
-            ),
+            onPressed: () => context.pushNamed(RouteNames.custos, queryParameters: {'loteId': _selectedLoteId}),
             icon: const Icon(Icons.list_alt),
             label: const Text('Gerenciar Custos'),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(double.infinity, 48),
-            ),
+            style: FilledButton.styleFrom(minimumSize: const Size(double.infinity, 48)),
           ),
           const SizedBox(height: 8),
           FilledButton.tonalIcon(
-            onPressed: () => context.pushNamed(
-              RouteNames.remuneracao,
-              queryParameters: {'loteId': _selectedLoteId},
-            ),
+            onPressed: () => context.pushNamed(RouteNames.remuneracao, queryParameters: {'loteId': _selectedLoteId}),
             icon: const Icon(Icons.payments_outlined),
             label: const Text('Remuneração'),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(double.infinity, 48),
-            ),
+            style: FilledButton.styleFrom(minimumSize: const Size(double.infinity, 48)),
           ),
         ],
       ),
@@ -374,12 +321,7 @@ class _FinanceiroResumoScreenState
 
 /// Card de resumo com icone, label e valor formatado.
 class _ResumoCard extends StatelessWidget {
-  const _ResumoCard({
-    required this.label,
-    required this.valor,
-    required this.icon,
-    required this.color,
-  });
+  const _ResumoCard({required this.label, required this.valor, required this.icon, required this.color});
 
   final String label;
   final String valor;
@@ -397,10 +339,7 @@ class _ResumoCard extends StatelessWidget {
           children: [
             Container(
               padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: color.withAlpha(30),
-                borderRadius: BorderRadius.circular(8),
-              ),
+              decoration: BoxDecoration(color: color.withAlpha(30), borderRadius: BorderRadius.circular(8)),
               child: Icon(icon, color: color, size: 24),
             ),
             const SizedBox(width: 16),
@@ -418,10 +357,7 @@ class _ResumoCard extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     valor,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: color,
-                    ),
+                    style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700, color: color),
                   ),
                 ],
               ),
@@ -435,12 +371,7 @@ class _ResumoCard extends StatelessWidget {
 
 /// Item de detalhamento por categoria de custo.
 class _CategoriaItem extends StatelessWidget {
-  const _CategoriaItem({
-    required this.label,
-    required this.valor,
-    required this.icon,
-    required this.color,
-  });
+  const _CategoriaItem({required this.label, required this.valor, required this.icon, required this.color});
 
   final String label;
   final double valor;
@@ -456,10 +387,7 @@ class _CategoriaItem extends StatelessWidget {
       title: Text(label),
       trailing: Text(
         NumberUtils.formatCurrency(valor),
-        style: theme.textTheme.titleSmall?.copyWith(
-          fontWeight: FontWeight.w600,
-          color: AppColors.danger,
-        ),
+        style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600, color: AppColors.danger),
       ),
       dense: true,
     );

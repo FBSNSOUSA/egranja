@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:egranja_flutter/core/theme/app_colors.dart';
+import 'package:egranja_flutter/core/theme/granjex_tokens.dart';
 import 'package:egranja_flutter/core/utils/number_utils.dart';
 import 'package:egranja_flutter/core/widgets/dropdown_field.dart';
 import 'package:egranja_flutter/core/widgets/empty_state.dart';
@@ -54,8 +55,7 @@ class _CustosScreenState extends ConsumerState<CustosScreen> {
 
   void _onScroll() {
     if (_selectedLoteId.isEmpty) return;
-    if (_scrollController.position.pixels >=
-        _scrollController.position.maxScrollExtent - 200) {
+    if (_scrollController.position.pixels >= _scrollController.position.maxScrollExtent - 200) {
       ref.read(custosProvider(_selectedLoteId).notifier).loadMore();
     }
   }
@@ -84,36 +84,37 @@ class _CustosScreenState extends ConsumerState<CustosScreen> {
       Future.microtask(() => _onLoteChanged(lotes.first.id));
     }
 
-    final state = _selectedLoteId.isNotEmpty
-        ? ref.watch(custosProvider(_selectedLoteId))
-        : null;
+    final state = _selectedLoteId.isNotEmpty ? ref.watch(custosProvider(_selectedLoteId)) : null;
 
     return Stack(
       children: [
-        Column(
-          children: [
-            _buildLoteSelector(homeState, theme),
-            Expanded(
-              child: _selectedLoteId.isEmpty
-                  ? const EmptyState(
-                      icon: Icons.money_off,
-                      titulo: 'Selecione um lote',
-                      descricao:
-                          'Escolha um lote para visualizar os custos.',
-                    )
-                  : _buildBody(state!, theme),
+        // No desktop a lista fica numa coluna de até 960 px, centrada.
+        Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 960),
+            child: Column(
+              children: [
+                _buildLoteSelector(homeState, theme),
+                Expanded(
+                  child: _selectedLoteId.isEmpty
+                      ? const EmptyState(
+                          icon: Icons.money_off,
+                          titulo: 'Selecione um lote',
+                          descricao: 'Escolha um lote para visualizar os custos.',
+                        )
+                      : _buildBody(state!, theme),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
         if (_selectedLoteId.isNotEmpty)
           Positioned(
             right: 16,
             bottom: 16,
             child: FloatingActionButton(
-              onPressed: () => context.pushNamed(
-                RouteNames.novoCusto,
-                queryParameters: {'loteId': _selectedLoteId},
-              ),
+              onPressed: () => context.pushNamed(RouteNames.novoCusto, queryParameters: {'loteId': _selectedLoteId}),
               child: const Icon(Icons.add),
             ),
           ),
@@ -128,18 +129,13 @@ class _CustosScreenState extends ConsumerState<CustosScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
-        border: Border(
-          bottom: BorderSide(color: AppColors.divider),
-        ),
+        border: Border(bottom: BorderSide(color: AppColors.divider)),
       ),
       child: DropdownField(
         label: 'Lote',
         value: _selectedLoteId.isNotEmpty ? _selectedLoteId : null,
         options: lotes
-            .map((l) => DropdownOption(
-                  value: l.id,
-                  label: '${l.galpaoNome} - Dia ${l.diasDeVida ?? 0}',
-                ))
+            .map((l) => DropdownOption(value: l.id, label: '${l.galpaoNome} - Dia ${l.diasDeVida ?? 0}'))
             .toList(),
         placeholder: 'Selecione um lote...',
         onSelect: (option) => _onLoteChanged(option.value),
@@ -153,24 +149,17 @@ class _CustosScreenState extends ConsumerState<CustosScreen> {
     }
 
     if (state.errorMessage != null && state.custos.isEmpty) {
-      return AppErrorWidget(
-        message: state.errorMessage!,
-        onRetry: _onRefresh,
-      );
+      return AppErrorWidget(message: state.errorMessage!, onRetry: _onRefresh);
     }
 
     if (state.custos.isEmpty) {
       return EmptyState(
         icon: Icons.money_off,
         titulo: 'Nenhum custo registrado',
-        descricao:
-            'Registre os custos de produção do lote para calcular o resultado financeiro.',
+        descricao: 'Registre os custos de produção do lote para calcular o resultado financeiro.',
         actionLabel: 'Registrar custo',
         actionIcon: Icons.add,
-        onAction: () => context.pushNamed(
-          RouteNames.novoCusto,
-          queryParameters: {'loteId': _selectedLoteId},
-        ),
+        onAction: () => context.pushNamed(RouteNames.novoCusto, queryParameters: {'loteId': _selectedLoteId}),
       );
     }
 
@@ -178,12 +167,7 @@ class _CustosScreenState extends ConsumerState<CustosScreen> {
       onRefresh: _onRefresh,
       child: ListView.separated(
         controller: _scrollController,
-        padding: const EdgeInsets.only(
-          left: 16,
-          right: 16,
-          top: 16,
-          bottom: 80,
-        ),
+        padding: const EdgeInsets.only(left: 16, right: 16, top: 16, bottom: 80),
         itemCount: state.custos.length + (state.hasMore ? 1 : 0),
         separatorBuilder: (context, index) => const SizedBox(height: 8),
         itemBuilder: (context, index) {
@@ -208,20 +192,6 @@ class _CustoCard extends StatelessWidget {
 
   final Custo custo;
 
-  Color _categoriaBadgeColor(String categoria) {
-    const colors = {
-      'mao_de_obra': AppColors.gray700,
-      'energia': AppColors.warning,
-      'aquecimento': AppColors.danger,
-      'cama': AppColors.secondary,
-      'manutencao': AppColors.primaryLight,
-      'depreciacao': AppColors.gray500,
-      'agua': AppColors.secondaryLight,
-      'outros': AppColors.gray500,
-    };
-    return colors[categoria] ?? AppColors.gray500;
-  }
-
   String _formatData(String? dataStr) {
     if (dataStr == null || dataStr.isEmpty) return '';
     try {
@@ -238,62 +208,62 @@ class _CustoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final badgeColor = _categoriaBadgeColor(custo.categoria);
+    final data = _formatData(custo.data);
 
+    // Descrição inteira em cima (até 2 linhas), categoria e data embaixo,
+    // valor à direita. Antes: "Conta de ener..." cortada ao lado do selo.
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Badge de categoria
-            Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 8,
-                vertical: 4,
-              ),
-              decoration: BoxDecoration(
-                color: badgeColor.withAlpha(30),
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Text(
-                Custo.categoriaLabel(custo.categoria),
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: badgeColor,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            // Descricao e data
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    custo.descricao ?? custo.categoria,
-                    style: theme.textTheme.bodyMedium,
-                    maxLines: 1,
+                    custo.descricao?.trim().isNotEmpty == true
+                        ? custo.descricao!
+                        : Custo.categoriaLabel(custo.categoria),
+                    style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  if (custo.data != null) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      _formatData(custo.data),
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: GranjexCores.verdeBroto,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          Custo.categoriaLabel(custo.categoria),
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: GranjexCores.verdeMata,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                      if (data.isNotEmpty)
+                        Text(
+                          data,
+                          style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                        ),
+                    ],
+                  ),
                 ],
               ),
             ),
-            // Valor
+            const SizedBox(width: 12),
             Text(
               NumberUtils.formatCurrency(custo.valor),
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: AppColors.danger,
-              ),
+              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: GranjexCores.tinta),
             ),
           ],
         ),
