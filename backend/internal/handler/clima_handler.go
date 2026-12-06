@@ -71,7 +71,7 @@ func (h *ClimaHandler) Previsao(c *gin.Context) {
 	response := h.climaService.ToPrevisaoResponse(galpao.ID, pc.Previsao)
 	response.UpdatedAt = pc.AtualizadoEm
 	response.Stale = pc.Stale
-	response.Fonte = "Open-Meteo"
+	response.Fonte = h.climaService.Fonte()
 	dto.RespondSuccess(c, http.StatusOK, response)
 }
 

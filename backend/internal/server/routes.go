@@ -51,7 +51,8 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	s.buildIA(indicadoresService)                                     // P2-D: registro de provedores de IA (ia.go)
 	s.buildWhatsapp(indicadoresService, pdf)                          // P2-D: WhatsApp (whatsapp.go)
 	s.buildIACampo()                                                  // P3-B: IA de campo (iacampo.go)
-	s.clima = service.NewClimaService(r.clima, cfg.OpenMeteoBaseURL, log)
+	s.climaProv = novoProvedorClima(cfg, log)
+	s.clima = service.NewClimaServiceComProvedor(r.clima, s.climaProv, cfg.ClimaCacheTTL, log)
 
 	az := authz.New(s.db)
 	tickets := auth.NewTicketStore(auth.WSTicketTTL)

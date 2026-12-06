@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/FBSNSOUSA/egranja/backend/internal/authz"
+	"github.com/FBSNSOUSA/egranja/backend/internal/clima"
 	"github.com/FBSNSOUSA/egranja/backend/internal/config"
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/gin-gonic/gin"
@@ -32,7 +33,7 @@ type Modulo struct {
 }
 
 // Novo monta o modulo a partir da configuracao.
-func Novo(cfg config.MapaConfig, openMeteoURL string, db *gorm.DB, logger *slog.Logger) (*Modulo, error) {
+func Novo(cfg config.MapaConfig, prov clima.Provedor, gradeTTL time.Duration, db *gorm.DB, logger *slog.Logger) (*Modulo, error) {
 	cache, err := NovoCache(int64(cfg.CacheMemMB)<<20, cfg.CacheDir)
 	if err != nil {
 		return nil, err
@@ -45,7 +46,7 @@ func Novo(cfg config.MapaConfig, openMeteoURL string, db *gorm.DB, logger *slog.
 	}
 	return &Modulo{
 		Cfg: cfg, Proxy: NovoProxy(cache, cfg.UserAgent, cfg.UpstreamTimeout),
-		OM: NovoOpenMeteo(openMeteoURL, 15*time.Second), DB: db, Logger: logger, Now: time.Now,
+		OM: NovoOpenMeteoComProvedor(prov, 15*time.Second, gradeTTL), DB: db, Logger: logger, Now: time.Now,
 	}, nil
 }
 
@@ -189,6 +190,7 @@ func (m *Modulo) Manifest(c *gin.Context) {
 	}
 	q := ParseQualidade(c.Query("qualidade"))
 	man := MontarManifest(m.Now(), q, granja, galpoes, m.Cfg.GIBSIntervalo, m.Cfg.GIBSLatencia, m.Cfg.BaseMaxZoom, m.ConfigAlerta().RaioKm)
+	man = comFonte(man, m.OM.Fonte())
 	c.Header("Cache-Control", "private, max-age=60")
 	dto.RespondSuccess(c, http.StatusOK, man)
 }

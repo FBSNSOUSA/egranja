@@ -5,14 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"math"
-	"net/http"
 	"net/url"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/FBSNSOUSA/egranja/backend/internal/clima"
 	"golang.org/x/sync/singleflight"
 )
 
@@ -47,8 +46,8 @@ const (
 // OpenMeteo consulta a API Open-Meteo (publica em dev; auto-hospedada em
 // producao, D44) com cache por celula e single-flight.
 type OpenMeteo struct {
-	BaseURL  string
-	Client   *http.Client
+	Prov     clima.Provedor
+	Timeout  time.Duration
 	Now      func() time.Time
 	TTL      time.Duration // grade fresca
 	MaxIdade time.Duration // grade antiga servida como stale se a fonte cair
@@ -63,17 +62,24 @@ type gradeCache struct {
 	em time.Time
 }
 
-// NovoOpenMeteo cria o cliente.
+// NovoOpenMeteo cria o cliente com o provedor Open-Meteo na URL dada.
 func NovoOpenMeteo(baseURL string, timeout time.Duration) *OpenMeteo {
-	if baseURL == "" {
-		baseURL = "https://api.open-meteo.com"
-	}
+	return NovoOpenMeteoComProvedor(clima.NovoOpenMeteo(clima.Config{BaseURL: baseURL, Timeout: timeout}), timeout, time.Hour)
+}
+
+// NovoOpenMeteoComProvedor cria o cliente sobre qualquer provedor (Open-Meteo
+// ou fixture). ttl e a validade da grade em cache; vencida, ela so e servida
+// (marcada stale) se o provedor falhar.
+func NovoOpenMeteoComProvedor(prov clima.Provedor, timeout, ttl time.Duration) *OpenMeteo {
 	if timeout <= 0 {
 		timeout = 10 * time.Second
 	}
+	if ttl <= 0 {
+		ttl = time.Hour
+	}
 	return &OpenMeteo{
-		BaseURL: strings.TrimRight(baseURL, "/"), Client: &http.Client{Timeout: timeout},
-		Now: time.Now, TTL: time.Hour, MaxIdade: 12 * time.Hour, cache: map[string]gradeCache{},
+		Prov: prov, Timeout: timeout,
+		Now: time.Now, TTL: ttl, MaxIdade: 12 * time.Hour, cache: map[string]gradeCache{},
 	}
 }
 
@@ -97,7 +103,7 @@ func PontosGrade(lat, lon, raioGraus float64, n int) (lats, lons []float64) {
 func (o *OpenMeteo) Grade(ctx context.Context, lat, lon float64, p Perfil) (*Grade, error) {
 	// Celula de 0,25 grau: granjas vizinhas compartilham a mesma grade.
 	clat, clon := math.Round(lat*4)/4, math.Round(lon*4)/4
-	chave := fmt.Sprintf("%.2f,%.2f,%d,%d,%d,%.2f", clat, clon, p.GradeN, p.HorasPassado, p.HorasPrevisao, p.GradeRaioGraus)
+	chave := fmt.Sprintf("grade:%.2f,%.2f,%d,%d,%d,%.2f", clat, clon, p.GradeN, p.HorasPassado, p.HorasPrevisao, p.GradeRaioGraus)
 	now := o.Now()
 	o.mu.Lock()
 	item, tem := o.cache[chave]
@@ -106,7 +112,7 @@ func (o *OpenMeteo) Grade(ctx context.Context, lat, lon float64, p Perfil) (*Gra
 		return comAgora(item.g, now, false), nil
 	}
 	v, err, _ := o.sf.Do(chave, func() (interface{}, error) {
-		c, cancel := context.WithTimeout(context.WithoutCancel(ctx), o.Client.Timeout)
+		c, cancel := context.WithTimeout(context.WithoutCancel(ctx), o.Timeout)
 		defer cancel()
 		return o.buscarGrade(c, clat, clon, p)
 	})
@@ -170,21 +176,9 @@ func (o *OpenMeteo) consultar(ctx context.Context, lats, lons []float64, params 
 	params.Set("longitude", strings.Join(ns, ","))
 	params.Set("timezone", "GMT")
 	params.Set("timeformat", "unixtime")
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, o.BaseURL+"/v1/forecast?"+params.Encode(), nil)
+	body, err := o.Prov.Consultar(ctx, params)
 	if err != nil {
 		return nil, err
-	}
-	resp, err := o.Client.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
-	if err != nil {
-		return nil, err
-	}
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("open-meteo status %d", resp.StatusCode)
 	}
 	var pts []omPonto
 	if t := strings.TrimSpace(string(body)); strings.HasPrefix(t, "{") {
@@ -221,8 +215,16 @@ func (o *OpenMeteo) buscarGrade(ctx context.Context, lat, lon float64, p Perfil)
 	if err != nil {
 		return nil, err
 	}
-	return montarGrade(pts, glats, glons, o.Now())
+	g, err := montarGrade(pts, glats, glons, o.Now())
+	if err != nil {
+		return nil, err
+	}
+	g.Fonte = o.Prov.Fonte()
+	return g, nil
 }
+
+// Fonte e a atribuicao do provedor, para o manifest.
+func (o *OpenMeteo) Fonte() string { return o.Prov.Fonte() }
 
 // montarGrade converte os pontos da Open-Meteo na Grade (U/V a partir de
 // velocidade e direcao meteorologica).
