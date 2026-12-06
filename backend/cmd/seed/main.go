@@ -33,18 +33,33 @@ func main() {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	res, err := seed.Run(ctx, db, seed.Options{})
-	if errors.Is(err, seed.ErrJaAplicado) {
-		fmt.Println("seed de desenvolvimento ja aplicado; nada a fazer")
-		return
-	}
-	if err != nil {
+	switch {
+	case errors.Is(err, seed.ErrJaAplicado):
+		fmt.Println("seed principal ja aplicado")
+	case err != nil:
 		fmt.Fprintln(os.Stderr, "erro no seed:", err)
 		os.Exit(1)
+	default:
+		fmt.Println("seed de desenvolvimento aplicado. Contas (senhas so de desenvolvimento):")
+		for _, c := range seed.Todas() {
+			fmt.Printf("  %-55s %-32s %s\n", c.Papel, c.Email, c.Senha)
+		}
+		fmt.Printf("lote ativo de exemplo: %s (%d dias)\n", res.LoteAtivoA, res.DiasLoteAtivo)
 	}
 
-	fmt.Println("seed de desenvolvimento aplicado. Contas (senhas so de desenvolvimento):")
-	for _, c := range seed.Todas() {
-		fmt.Printf("  %-55s %-32s %s\n", c.Papel, c.Email, c.Senha)
+	// Contas, cooperados e cobranca (D80..D93): roda tambem em banco com o
+	// seed principal ja aplicado.
+	if _, err := seed.RunContas(ctx, db, seed.Options{}); err != nil {
+		if errors.Is(err, seed.ErrContasJaAplicadas) {
+			fmt.Println("seed de contas e cobranca ja aplicado; nada a fazer")
+			return
+		}
+		fmt.Fprintln(os.Stderr, "erro no seed de contas e cobranca:", err)
+		os.Exit(1)
 	}
-	fmt.Printf("lote ativo de exemplo: %s (%d dias)\n", res.LoteAtivoA, res.DiasLoteAtivo)
+	fmt.Println("contas de cobranca (senhas so de desenvolvimento):")
+	for _, c := range seed.TodasContasCobranca() {
+		fmt.Printf("  %-70s %-34s %s\n", c.Papel, c.Email, c.Senha)
+	}
+	fmt.Println("  convite da Lia: /#/convite/" + seed.ConviteLiaToken)
 }

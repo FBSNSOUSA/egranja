@@ -40,6 +40,27 @@ O login é o e-mail (sem diferenciar maiúsculas e minúsculas).
 | Operador | Pedro Operador | `pedro.operador@egranja.dev` | `Operador@Dev2026` | Papel `operador` na Granja Boa Vista: registra o dia a dia, sem custos nem configuração. **PIN do terminal: `2468`**. |
 | Técnica veterinária | Dra. Vera Veterinaria | `vera.veterinaria@egranja.dev` | `Vet@Dev2026` | Técnica vinculada ao produtor A, com habilitação de veterinário (`usuarios.habilitacao = 'veterinario'`): rotula capturas da IA de campo como veterinária. |
 
+### Contas, cooperados e cobrança (Granjex, D80–D93)
+
+Criadas por `seed.RunContas`, que roda sempre no fim do `cmd/seed` e é idempotente: não faz nada se a conta da técnica já existir.
+
+| Papel | Nome | Login (e-mail) | Senha | Situação |
+|---|---|---|---|---|
+| Técnica com cooperados | Tânia Técnica | `tania.tecnica@granjex.dev` | `Tecnica@Dev2026` | Cadastrou dois cooperados (Rui e Lia), com acesso de gestão. É membro técnica da Cooperativa Vale Verde. |
+| Cooperado ativo | Rui Cooperado | `rui.cooperado@granjex.dev` | `Cooperado@Dev2026` | Dono da Granja Recanto do Sol (Seara-SC, 3 galpões). Aceitou o convite e é patrocinado pela cooperativa. |
+| Cooperada com convite pendente | Lia Convidada | `lia.convidada@granjex.dev` | (sem senha: entra pelo convite) | Sítio Água Boa (Xavantina-SC, 2 galpões). Em teste no plano Até 5. Convite: `http://localhost:18000/#/convite/dev-convite-lia-granjex-0001` |
+| Gestora de organização | Olga Gestora | `olga.gestora@granjex.dev` | `Gestora@Dev2026` | Gestora da Cooperativa Vale Verde (CNPJ 11.222.333/0001-81). A assinatura da cooperativa está ativa no plano Até 5 (boleto), com uma fatura pendente. |
+| Produtor inadimplente | Beto Inadimplente | `beto.inadimplente@granjex.dev` | `Produtor3@Dev2026` | Granja Morro Alto (Videira-SC, 1 galpão). Fatura vencida há 20 dias: a escrita está bloqueada (402 `ESCRITA_BLOQUEADA`), mas leitura e exportação funcionam. |
+
+Situação das contas antigas: João está com assinatura ativa no plano Até 5 e faturas pagas. Maria está em teste no plano Até 2, com 9 dias restantes.
+
+**Cobrança no desenvolvimento:**
+
+- Com `ASAAS_API_KEY` vazio, o gateway fake fica ativo e não acessa a rede.
+- O token do webhook fake é `dev-webhook-token-granjex`, enviado no cabeçalho `asaas-access-token` em `POST /api/v1/cobranca/webhooks/fake`.
+- Para simular o pagamento de uma fatura (só em desenvolvimento), chame `POST /api/v1/cobranca/dev/faturas/{id}/pagar` com um usuário que possa ver a fatura (o pagador, o gestor da organização ou o admin).
+- Para usar o sandbox do Asaas, preencha `ASAAS_API_KEY` com a chave do sandbox e `ASAAS_WEBHOOK_TOKEN`. A URL de produção é recusada fora de `APP_ENV=production`.
+
 ### Terminal (tablet do galpão)
 
 | Item | Valor |
