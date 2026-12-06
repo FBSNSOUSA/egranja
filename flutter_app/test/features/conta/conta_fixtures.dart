@@ -15,7 +15,6 @@ import 'package:egranja_flutter/features/auth/presentation/providers/auth_provid
 import 'package:egranja_flutter/features/conta/data/conta_api.dart';
 import 'package:egranja_flutter/features/conta/domain/conta_models.dart';
 import 'package:egranja_flutter/features/conta/presentation/providers/conta_providers.dart';
-import 'package:egranja_flutter/features/conta/presentation/widgets/cobranca_ui.dart';
 
 class MockContaApi extends Mock implements ContaApi {}
 
@@ -132,6 +131,20 @@ final faturasJson = [
 
 List<Fatura> get faturas => faturasJson.map(Fatura.fromJson).toList();
 
+/// Fatura de novembro vencida há mais de 7 dias (conta em aviso/carência/bloqueada).
+Map<String, dynamic> faturaVencidaJson() =>
+    faturaJson(id: 'fat-v', vencida: true, competencia: '2026-11-01', vencimento: '2026-11-20');
+
+/// Faturas coerentes com a situação: com pagamento atrasado, a de
+/// novembro aparece vencida no topo.
+List<Fatura> faturasPara(String situacao) => const {'aviso_pagamento', 'carencia', 'bloqueada'}.contains(situacao)
+    ? [
+        faturaVencidaJson(),
+        faturaJson(id: 'fat-0', status: 'paga', competencia: '2026-10-01', vencimento: '2026-10-10'),
+        faturaJson(id: 'fat-00', status: 'paga', competencia: '2026-09-01', vencimento: '2026-09-10', forma: 'boleto'),
+      ].map(Fatura.fromJson).toList()
+    : faturas;
+
 // ── Estado da conta ─────────────────────────────────────────────────────
 
 Map<String, dynamic> estadoJson({
@@ -161,7 +174,7 @@ Map<String, dynamic> estadoJson({
         'carencia_ate': situacao == 'carencia' ? '2026-12-12' : null,
       },
       'patrocinio': patrocinio,
-      'fatura_em_aberto': comFatura ? faturaJson(vencida: situacao != 'ativa') : null,
+      'fatura_em_aberto': comFatura ? (situacao == 'ativa' ? faturaJson() : faturaVencidaJson()) : null,
       'planos_disponiveis': planosJson,
     };
 
@@ -387,9 +400,10 @@ void stubLeituras(MockContaApi api, {EstadoConta? estadoConta}) {
   when(() => api.planosPublicos()).thenAnswer((_) async => planos);
   when(() => api.estadoConta()).thenAnswer((_) async => estadoConta ?? estado());
   when(() => api.perfil()).thenAnswer((_) async => const PerfilConta());
-  when(() => api.minhasFaturas()).thenAnswer((_) async => faturas);
+  final minhas = faturasPara(estadoConta?.situacao ?? 'ativa');
+  when(() => api.minhasFaturas()).thenAnswer((_) async => minhas);
   when(() => api.fatura(any())).thenAnswer((i) async =>
-      faturas.firstWhere((f) => f.id == i.positionalArguments.first, orElse: () => faturas.first));
+      minhas.firstWhere((f) => f.id == i.positionalArguments.first, orElse: () => minhas.first));
   when(() => api.tecnicosComAcesso()).thenAnswer((_) async => tecnicos);
   when(() => api.cooperados()).thenAnswer((_) async => cooperados);
   when(() => api.patrocinios(any())).thenAnswer((_) async => ResumoPatrocinio.fromJson(resumoPatrocinioJson()));
@@ -419,8 +433,8 @@ Widget appDeTeste({
     routes: [
       GoRoute(
         path: '/',
-        // GxTema: as rotas de conta (conta_routes.dart) envolvem a tela nele.
-        builder: (_, _) => GxTema(child: moldura != null ? moldura(tela) : (comScaffold ? Scaffold(body: tela) : tela)),
+        // TemaCompacto: as rotas de conta (conta_routes.dart) envolvem a tela nele.
+        builder: (_, _) => TemaCompacto(child: moldura != null ? moldura(tela) : (comScaffold ? Scaffold(body: tela) : tela)),
       ),
       GoRoute(
         path: '/:a',

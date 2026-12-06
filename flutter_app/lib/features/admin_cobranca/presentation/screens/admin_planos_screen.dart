@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:egranja_flutter/core/theme/granjex_tokens.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -55,7 +56,7 @@ class AdminPlanosScreen extends ConsumerWidget {
                 : Column(
                     children: [
                       for (var i = 0; i < planos.length; i++) ...[
-                        if (i > 0) const Divider(height: 1, color: GxCores.linha),
+                        if (i > 0) const Divider(height: 1, color: GranjexCores.linha),
                         _PlanoLinha(plano: planos[i], onEditar: () => _editar(context, ref, planos[i])),
                       ],
                     ],
@@ -88,12 +89,12 @@ class _PlanoLinha extends StatelessWidget {
               height: 40,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                  color: p.ativo ? GxCores.verdeBroto : GxCores.papel, borderRadius: BorderRadius.circular(10)),
+                  color: p.ativo ? GranjexCores.verdeBroto : GranjexCores.papel, borderRadius: BorderRadius.circular(10)),
               child: Text(p.maxGalpoes == null ? '∞' : '${p.maxGalpoes}',
                   style: TextStyle(
                       fontWeight: FontWeight.w800,
                       fontSize: 16,
-                      color: p.ativo ? GxCores.verdeMata : GxCores.cinzaTexto)),
+                      color: p.ativo ? GranjexCores.verdeMata : GranjexCores.cinzaTexto)),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -101,20 +102,20 @@ class _PlanoLinha extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                    Text(p.nome, style: const TextStyle(fontWeight: FontWeight.w700, color: GxCores.tinta)),
+                    Text(p.nome, style: const TextStyle(fontWeight: FontWeight.w700, color: GranjexCores.tinta)),
                     if (!p.ativo) const GxSelo('Inativo', tom: GxTom.neutro, icone: Icons.visibility_off_outlined),
                   ]),
                   Text(
                     '${faixaGalpoes(p.maxGalpoes)} · ${p.trialDias} dias de teste · código ${p.codigo}',
-                    style: const TextStyle(color: GxCores.cinzaTexto, fontSize: 13),
+                    style: const TextStyle(color: GranjexCores.cinzaTexto, fontSize: 13),
                   ),
                 ],
               ),
             ),
             Text(formatarCentavos(p.precoCentavos),
-                style: const TextStyle(fontWeight: FontWeight.w800, color: GxCores.verdeMata, fontSize: 16)),
+                style: const TextStyle(fontWeight: FontWeight.w800, color: GranjexCores.verdeMata, fontSize: 16)),
             const SizedBox(width: 4),
-            const Icon(Icons.edit_outlined, size: 18, color: GxCores.cinzaBorda),
+            const Icon(Icons.edit_outlined, size: 18, color: GranjexCores.cinzaBorda),
           ],
         ),
       ),

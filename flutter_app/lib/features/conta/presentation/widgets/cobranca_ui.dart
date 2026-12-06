@@ -2,28 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
-/// Cores da marca Granjex (brand/tokens.json) usadas nas telas de conta,
-/// cooperados e cobrança. O tema geral do app continua em `AppColors`; o
-/// pacote de marca troca a paleta global em paralelo.
-class GxCores {
-  GxCores._();
-
-  static const verdeCampo = Color(0xFF1B6E3A);
-  static const verdeMata = Color(0xFF0E3B21);
-  static const verdeBroto = Color(0xFFE3F1E6);
-  static const ambar = Color(0xFFF2A51A);
-  static const ambarQueimado = Color(0xFF8F4A00);
-  static const ambarClaro = Color(0xFFFFF1D6);
-  static const tinta = Color(0xFF17201B);
-  static const cinzaTexto = Color(0xFF525D56);
-  static const cinzaBorda = Color(0xFF7A847E);
-  static const linha = Color(0xFFD3DAD5);
-  static const papel = Color(0xFFF6F7F3);
-  static const erro = Color(0xFFB42318);
-  static const erroFundo = Color(0xFFFDECEA);
-  static const info = Color(0xFF1D5FA6);
-  static const infoFundo = Color(0xFFE7F0FA);
-}
+import '../../../../core/theme/granjex_tokens.dart';
 
 final _brl = NumberFormat.currency(locale: 'pt_BR', symbol: r'R$', decimalDigits: 2);
 final _data = DateFormat('dd/MM/yyyy');
@@ -129,17 +108,17 @@ enum GxTom { sucesso, aviso, erro, info, neutro, destaque }
 ({Color fundo, Color texto, IconData icone}) estiloTom(GxTom tom) {
   switch (tom) {
     case GxTom.sucesso:
-      return (fundo: GxCores.verdeBroto, texto: GxCores.verdeMata, icone: Icons.check_circle_outline);
+      return (fundo: GranjexCores.verdeBroto, texto: GranjexCores.verdeMata, icone: Icons.check_circle_outline);
     case GxTom.aviso:
-      return (fundo: GxCores.ambarClaro, texto: GxCores.ambarQueimado, icone: Icons.warning_amber_rounded);
+      return (fundo: GranjexCores.ambarClaro, texto: GranjexCores.ambarQueimado, icone: Icons.warning_amber_rounded);
     case GxTom.erro:
-      return (fundo: GxCores.erroFundo, texto: GxCores.erro, icone: Icons.block_outlined);
+      return (fundo: GranjexCores.erroFundo, texto: GranjexCores.erro, icone: Icons.block_outlined);
     case GxTom.info:
-      return (fundo: GxCores.infoFundo, texto: GxCores.info, icone: Icons.info_outline);
+      return (fundo: GranjexCores.infoFundo, texto: GranjexCores.info, icone: Icons.info_outline);
     case GxTom.destaque:
-      return (fundo: GxCores.ambar, texto: GxCores.tinta, icone: Icons.star_outline);
+      return (fundo: GranjexCores.ambarCampanula, texto: GranjexCores.tinta, icone: Icons.star_outline);
     case GxTom.neutro:
-      return (fundo: const Color(0xFFEDEFEC), texto: GxCores.cinzaTexto, icone: Icons.circle_outlined);
+      return (fundo: const Color(0xFFEDEFEC), texto: GranjexCores.cinzaTexto, icone: Icons.circle_outlined);
   }
 }
 
@@ -265,34 +244,39 @@ class GxSecao extends StatelessWidget {
       color: Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: GxCores.linha),
+        side: const BorderSide(color: GranjexCores.linha),
       ),
       child: Padding(
         padding: padding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(titulo,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w700, color: GxCores.tinta)),
-                      if (subtitulo != null) ...[
-                        const SizedBox(height: 2),
-                        Text(subtitulo!,
-                            style: theme.textTheme.bodySmall?.copyWith(color: GxCores.cinzaTexto, fontSize: 13)),
-                      ],
-                    ],
-                  ),
-                ),
-                ?acao,
-              ],
-            ),
+            LayoutBuilder(builder: (context, c) {
+              final cabecalho = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(titulo,
+                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: GranjexCores.tinta)),
+                  if (subtitulo != null) ...[
+                    const SizedBox(height: 2),
+                    Text(subtitulo!,
+                        style: theme.textTheme.bodySmall?.copyWith(color: GranjexCores.cinzaTexto, fontSize: 13)),
+                  ],
+                ],
+              );
+              if (acao == null) return cabecalho;
+              // Celular: a ação vai para baixo do título (não espreme o texto).
+              if (c.maxWidth < 440) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [cabecalho, const SizedBox(height: 4), acao!],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [Expanded(child: cabecalho), acao!],
+              );
+            }),
             const SizedBox(height: 12),
             child,
           ],
@@ -335,45 +319,12 @@ class GxPagina extends StatelessWidget {
       ],
     );
     return ColoredBox(
-      color: GxCores.papel,
+      color: GranjexCores.papel,
       child: onRefresh == null ? lista : RefreshIndicator(onRefresh: onRefresh!, child: lista),
     );
   }
 }
 
-/// Tema das telas de conta e cobrança.
-///
-/// O tema global estica botões preenchidos/contornados na largura toda
-/// (`minimumSize` infinito, pensado para formulários do campo). Aqui os
-/// botões ficam do tamanho do conteúdo, para caber em linhas, cartões e
-/// diálogos; quem quer largura total usa `SizedBox(width: double.infinity)`.
-/// Diálogos abertos dentro desta árvore herdam o tema (showDialog captura).
-class GxTema extends StatelessWidget {
-  const GxTema({super.key, required this.child});
-
-  final Widget child;
-
-  static ButtonStyle? _compacto(ButtonStyle? s) =>
-      (s ?? const ButtonStyle()).copyWith(
-        minimumSize: const WidgetStatePropertyAll(Size(64, 44)),
-        padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 18, vertical: 12)),
-        textStyle: WidgetStatePropertyAll(
-            (s?.textStyle?.resolve(const <WidgetState>{}) ?? const TextStyle()).copyWith(fontSize: 15, fontWeight: FontWeight.w600)),
-      );
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context);
-    return Theme(
-      data: t.copyWith(
-        filledButtonTheme: FilledButtonThemeData(style: _compacto(t.filledButtonTheme.style)),
-        elevatedButtonTheme: ElevatedButtonThemeData(style: _compacto(t.elevatedButtonTheme.style)),
-        outlinedButtonTheme: OutlinedButtonThemeData(style: _compacto(t.outlinedButtonTheme.style)),
-      ),
-      child: child,
-    );
-  }
-}
 
 /// Cabeçalho de página (título grande + descrição).
 class GxCabecalho extends StatelessWidget {
@@ -390,10 +341,10 @@ class GxCabecalho extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(titulo,
-            style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800, color: GxCores.verdeMata)),
+            style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800, color: GranjexCores.verdeMata)),
         if (descricao != null) ...[
           const SizedBox(height: 4),
-          Text(descricao!, style: theme.textTheme.bodyMedium?.copyWith(color: GxCores.cinzaTexto)),
+          Text(descricao!, style: theme.textTheme.bodyMedium?.copyWith(color: GranjexCores.cinzaTexto)),
         ],
       ],
     );
@@ -431,16 +382,16 @@ class GxVazio extends StatelessWidget {
           Container(
             width: 64,
             height: 64,
-            decoration: const BoxDecoration(color: GxCores.verdeBroto, shape: BoxShape.circle),
-            child: Icon(icone, color: GxCores.verdeCampo, size: 30),
+            decoration: const BoxDecoration(color: GranjexCores.verdeBroto, shape: BoxShape.circle),
+            child: Icon(icone, color: GranjexCores.verdeCampo, size: 30),
           ),
           const SizedBox(height: 12),
           Text(titulo,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: GxCores.tinta)),
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: GranjexCores.tinta)),
           if (texto != null) ...[
             const SizedBox(height: 4),
-            Text(texto!, textAlign: TextAlign.center, style: const TextStyle(color: GxCores.cinzaTexto)),
+            Text(texto!, textAlign: TextAlign.center, style: const TextStyle(color: GranjexCores.cinzaTexto)),
           ],
           if (acao != null) ...[const SizedBox(height: 14), acao!],
         ],
@@ -466,9 +417,9 @@ class GxErro extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.cloud_off_outlined, size: 48, color: GxCores.cinzaTexto),
+              const Icon(Icons.cloud_off_outlined, size: 48, color: GranjexCores.cinzaTexto),
               const SizedBox(height: 12),
-              Text(mensagem, textAlign: TextAlign.center, style: const TextStyle(color: GxCores.tinta, fontSize: 15)),
+              Text(mensagem, textAlign: TextAlign.center, style: const TextStyle(color: GranjexCores.tinta, fontSize: 15)),
               const SizedBox(height: 16),
               OutlinedButton.icon(
                 onPressed: onRetry,
@@ -489,7 +440,7 @@ void mostrarMensagem(BuildContext context, String texto, {bool erro = false}) {
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
       content: Text(texto),
-      backgroundColor: erro ? GxCores.erro : GxCores.verdeMata,
+      backgroundColor: erro ? GranjexCores.erro : GranjexCores.verdeMata,
       behavior: SnackBarBehavior.floating,
     ));
 }
@@ -510,7 +461,7 @@ Future<bool> confirmar(
       actions: [
         TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Voltar')),
         FilledButton(
-          style: destrutivo ? FilledButton.styleFrom(backgroundColor: GxCores.erro) : null,
+          style: destrutivo ? FilledButton.styleFrom(backgroundColor: GranjexCores.erro) : null,
           onPressed: () => Navigator.of(ctx).pop(true),
           child: Text(confirmarLabel),
         ),

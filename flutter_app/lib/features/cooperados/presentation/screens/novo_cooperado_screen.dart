@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:egranja_flutter/core/theme/granjex_tokens.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -45,6 +46,7 @@ class _NovoCooperadoScreenState extends ConsumerState<NovoCooperadoScreen> {
   final List<_LinhaGalpao> _galpoes = [_LinhaGalpao()..nome.text = 'Galpão 1'];
   bool _declaracao = false;
   bool _patrocinar = false;
+  String? _organizacaoId; // null = sem organização
   bool _salvando = false;
   String? _erroDeclaracao;
 
@@ -80,6 +82,7 @@ class _NovoCooperadoScreenState extends ConsumerState<NovoCooperadoScreen> {
           (nome: g.nome.text.trim(), capacidade: int.tryParse(soDigitos(g.capacidade.text))),
       ],
       patrocinar: _patrocinar,
+      organizacaoId: _organizacaoId,
     );
     try {
       final r = await ref.read(contaApiProvider).criarCooperado(novo);
@@ -101,6 +104,10 @@ class _NovoCooperadoScreenState extends ConsumerState<NovoCooperadoScreen> {
   @override
   Widget build(BuildContext context) {
     final largo = MediaQuery.sizeOf(context).width >= 720;
+    final orgs = [
+      for (final o in ref.watch(perfilContaProvider).valueOrNull?.organizacoes ?? const <OrganizacaoResumo>[])
+        if (o.papel == 'tecnico' || o.papel == 'gestor') o,
+    ];
     Widget par(Widget a, Widget b) => largo
         ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(child: a),
@@ -171,7 +178,7 @@ class _NovoCooperadoScreenState extends ConsumerState<NovoCooperadoScreen> {
                     labelText: 'CPF ou CNPJ (opcional)',
                     helperText: 'Só é necessário se o produtor for pagar o próprio plano.',
                     helperMaxLines: 2,
-                    helperStyle: TextStyle(fontSize: 12.5, color: GxCores.cinzaTexto),
+                    helperStyle: TextStyle(fontSize: 12.5, color: GranjexCores.cinzaTexto),
                     prefixIcon: Icon(Icons.badge_outlined),
                   ),
                   validator: (v) =>
@@ -237,41 +244,50 @@ class _NovoCooperadoScreenState extends ConsumerState<NovoCooperadoScreen> {
                 for (var i = 0; i < _galpoes.length; i++)
                   Padding(
                     padding: EdgeInsets.only(top: i == 0 ? 0 : 12),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          flex: 3,
-                          child: TextFormField(
-                            key: Key('coop_galpao_nome_$i'),
-                            controller: _galpoes[i].nome,
-                            decoration: InputDecoration(labelText: 'Nome do galpão ${i + 1}'),
-                            validator: (v) => _obrigatorio(v, 'o nome'),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          flex: 2,
-                          child: TextFormField(
-                            key: Key('coop_galpao_cap_$i'),
-                            controller: _galpoes[i].capacidade,
-                            keyboardType: TextInputType.number,
-                            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                            decoration: const InputDecoration(labelText: 'Capacidade (cab.)'),
-                          ),
-                        ),
-                        SizedBox(
-                          width: 48,
-                          child: _galpoes.length > 1
-                              ? IconButton(
-                                  tooltip: 'Remover galpão',
-                                  icon: const Icon(Icons.delete_outline),
-                                  onPressed: () => setState(() => _galpoes.removeAt(i).dispose()),
-                                )
-                              : null,
-                        ),
-                      ],
-                    ),
+                    child: Builder(builder: (context) {
+                      final nome = TextFormField(
+                        key: Key('coop_galpao_nome_$i'),
+                        controller: _galpoes[i].nome,
+                        decoration: InputDecoration(labelText: 'Nome do galpão ${i + 1}'),
+                        validator: (v) => _obrigatorio(v, 'o nome'),
+                      );
+                      final capacidade = TextFormField(
+                        key: Key('coop_galpao_cap_$i'),
+                        controller: _galpoes[i].capacidade,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                        decoration: const InputDecoration(labelText: 'Capacidade (cabeças)', hintText: 'Opcional'),
+                      );
+                      final remover = SizedBox(
+                        width: 48,
+                        child: _galpoes.length > 1
+                            ? IconButton(
+                                tooltip: 'Remover galpão',
+                                icon: const Icon(Icons.delete_outline),
+                                onPressed: () => setState(() => _galpoes.removeAt(i).dispose()),
+                              )
+                            : null,
+                      );
+                      // Celular: nome numa linha e capacidade embaixo (rótulos inteiros).
+                      if (!largo) {
+                        return Column(
+                          children: [
+                            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: nome), remover]),
+                            const SizedBox(height: 8),
+                            Row(children: [Expanded(child: capacidade), const SizedBox(width: 48)]),
+                          ],
+                        );
+                      }
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(flex: 3, child: nome),
+                          const SizedBox(width: 12),
+                          Expanded(flex: 2, child: capacidade),
+                          remover,
+                        ],
+                      );
+                    }),
                   ),
               ],
             ),
@@ -281,6 +297,27 @@ class _NovoCooperadoScreenState extends ConsumerState<NovoCooperadoScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // Organização (cooperativa/integradora) em que o técnico atua:
+                // o produtor entra como membro produtor dela.
+                if (orgs.isNotEmpty) ...[
+                  DropdownButtonFormField<String?>(
+                    key: const Key('coop_organizacao'),
+                    initialValue: _organizacaoId,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Organização',
+                      helperText: 'O produtor entra como membro da organização escolhida.',
+                      helperMaxLines: 2,
+                      prefixIcon: Icon(Icons.apartment_outlined),
+                    ),
+                    items: [
+                      const DropdownMenuItem<String?>(value: null, child: Text('Nenhuma')),
+                      for (final o in orgs) DropdownMenuItem<String?>(value: o.id, child: Text(o.nome)),
+                    ],
+                    onChanged: _salvando ? null : (v) => setState(() => _organizacaoId = v),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 SwitchListTile(
                   key: const Key('coop_patrocinar'),
                   contentPadding: EdgeInsets.zero,
@@ -290,7 +327,7 @@ class _NovoCooperadoScreenState extends ConsumerState<NovoCooperadoScreen> {
                   subtitle: const Text(
                       'Você paga o plano numa fatura única com os demais patrocinados. A faixa é calculada pelo total de galpões.'),
                 ),
-                const Divider(color: GxCores.linha),
+                const Divider(color: GranjexCores.linha),
                 CheckboxListTile(
                   key: const Key('coop_declaracao'),
                   contentPadding: EdgeInsets.zero,
@@ -308,7 +345,7 @@ class _NovoCooperadoScreenState extends ConsumerState<NovoCooperadoScreen> {
                   Padding(
                     padding: const EdgeInsets.only(left: 12, bottom: 4),
                     child: Text(_erroDeclaracao!,
-                        key: const Key('coop_erro_declaracao'), style: const TextStyle(color: GxCores.erro)),
+                        key: const Key('coop_erro_declaracao'), style: const TextStyle(color: GranjexCores.erro)),
                   ),
               ],
             ),

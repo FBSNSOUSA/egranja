@@ -1,11 +1,11 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:egranja_flutter/core/theme/granjex_tokens.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:egranja_flutter/features/privacidade/presentation/widgets/aviso_privacidade_view.dart';
 
 import '../providers/conta_providers.dart';
-import 'cobranca_ui.dart';
 
 /// Abre o termo de uso vigente (público, funciona antes do login).
 Future<void> mostrarTermoUso(BuildContext context) {
@@ -29,7 +29,7 @@ class _TermoDialog extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Versão ${t.versao}', style: const TextStyle(color: GxCores.cinzaTexto, fontSize: 12)),
+                Text('Versão ${t.versao}', style: const TextStyle(color: GranjexCores.cinzaTexto, fontSize: 12)),
                 const SizedBox(height: 12),
                 for (final s in t.secoes) ...[
                   Text(s.titulo, style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -75,9 +75,9 @@ class AceiteTermos extends StatelessWidget {
       children: [
         Container(
           decoration: BoxDecoration(
-            color: GxCores.papel,
+            color: GranjexCores.papel,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: erro != null ? GxCores.erro : GxCores.linha),
+            border: Border.all(color: erro != null ? GranjexCores.erro : GranjexCores.linha),
           ),
           padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
           child: Row(
@@ -96,7 +96,7 @@ class AceiteTermos extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 12, bottom: 8),
                   child: Text.rich(
                     TextSpan(
-                      style: const TextStyle(color: GxCores.tinta, height: 1.4),
+                      style: const TextStyle(color: GranjexCores.tinta, height: 1.4),
                       children: [
                         const TextSpan(text: 'Li e aceito o '),
                         TextSpan(
@@ -137,7 +137,7 @@ class AceiteTermos extends StatelessWidget {
         if (erro != null)
           Padding(
             padding: const EdgeInsets.only(left: 12, bottom: 4),
-            child: Text(erro!, key: const Key('register_erro_aceite'), style: const TextStyle(color: GxCores.erro)),
+            child: Text(erro!, key: const Key('register_erro_aceite'), style: const TextStyle(color: GranjexCores.erro)),
           ),
       ],
     );

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:egranja_flutter/core/theme/granjex_tokens.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -34,8 +35,8 @@ class _ConviteDialog extends ConsumerWidget {
       icon: Container(
         width: 56,
         height: 56,
-        decoration: const BoxDecoration(color: GxCores.verdeBroto, shape: BoxShape.circle),
-        child: const Icon(Icons.mark_email_read_outlined, color: GxCores.verdeCampo, size: 30),
+        decoration: const BoxDecoration(color: GranjexCores.verdeBroto, shape: BoxShape.circle),
+        child: const Icon(Icons.mark_email_read_outlined, color: GranjexCores.verdeCampo, size: 30),
       ),
       title: Text(titulo, textAlign: TextAlign.center),
       content: SizedBox(
@@ -47,15 +48,15 @@ class _ConviteDialog extends ConsumerWidget {
             Text(
               'Envie o link para $primeiroNome ativar a conta. Ao ativar, $primeiroNome passa a ser dono dos dados e você continua acompanhando a gestão.',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: GxCores.cinzaTexto, height: 1.35),
+              style: const TextStyle(color: GranjexCores.cinzaTexto, height: 1.35),
             ),
             const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
               decoration: BoxDecoration(
-                color: GxCores.papel,
+                color: GranjexCores.papel,
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: GxCores.linha),
+                border: Border.all(color: GranjexCores.linha),
               ),
               child: Row(
                 children: [
@@ -64,7 +65,7 @@ class _ConviteDialog extends ConsumerWidget {
                       convite.link,
                       key: const Key('convite_link'),
                       maxLines: 2,
-                      style: const TextStyle(fontSize: 13, color: GxCores.tinta),
+                      style: const TextStyle(fontSize: 13, color: GranjexCores.tinta),
                     ),
                   ),
                   IconButton(

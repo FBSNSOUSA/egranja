@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:egranja_flutter/core/theme/granjex_tokens.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:egranja_flutter/features/conta/domain/conta_models.dart';
@@ -86,7 +87,7 @@ class _AdminAssinaturasScreenState extends ConsumerState<AdminAssinaturasScreen>
                 ? const GxVazio(icone: Icons.search_off, titulo: 'Nada encontrado', texto: 'Tente outro nome ou e-mail.')
                 : Column(children: [
                     for (var i = 0; i < l.length; i++) ...[
-                      if (i > 0) const Divider(height: 1, color: GxCores.linha),
+                      if (i > 0) const Divider(height: 1, color: GranjexCores.linha),
                       _AssinaturaLinha(a: l[i]),
                     ],
                   ]),
@@ -120,19 +121,19 @@ class _AssinaturaLinha extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Row(
         children: [
-          CircleAvatar(backgroundColor: GxCores.verdeBroto, foregroundColor: GxCores.verdeMata, child: Icon(icone, size: 20)),
+          CircleAvatar(backgroundColor: GranjexCores.verdeBroto, foregroundColor: GranjexCores.verdeMata, child: Icon(icone, size: 20)),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                  Text(a.pagadorNome, style: const TextStyle(fontWeight: FontWeight.w700, color: GxCores.tinta)),
+                  Text(a.pagadorNome, style: const TextStyle(fontWeight: FontWeight.w700, color: GranjexCores.tinta)),
                   seloSituacao(a.situacao),
                 ]),
                 if (a.pagadorEmail.isNotEmpty)
-                  Text(a.pagadorEmail, style: const TextStyle(color: GxCores.cinzaTexto, fontSize: 13)),
-                Text(detalhes.join(' · '), style: const TextStyle(color: GxCores.cinzaTexto, fontSize: 13)),
+                  Text(a.pagadorEmail, style: const TextStyle(color: GranjexCores.cinzaTexto, fontSize: 13)),
+                Text(detalhes.join(' · '), style: const TextStyle(color: GranjexCores.cinzaTexto, fontSize: 13)),
               ],
             ),
           ),
@@ -141,8 +142,8 @@ class _AssinaturaLinha extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(formatarCentavos(a.valorMensalCentavos),
-                  style: const TextStyle(fontWeight: FontWeight.w800, color: GxCores.verdeMata)),
-              const Text('/mês', style: TextStyle(color: GxCores.cinzaTexto, fontSize: 12)),
+                  style: const TextStyle(fontWeight: FontWeight.w800, color: GranjexCores.verdeMata)),
+              const Text('/mês', style: TextStyle(color: GranjexCores.cinzaTexto, fontSize: 12)),
             ],
           ),
         ],

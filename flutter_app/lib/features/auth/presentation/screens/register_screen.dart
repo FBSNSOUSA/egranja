@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:egranja_flutter/core/theme/granjex_tokens.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:egranja_flutter/core/theme/app_colors.dart';
+import 'package:egranja_flutter/core/widgets/granjex_marca.dart';
 import 'package:egranja_flutter/features/conta/presentation/providers/conta_providers.dart';
 import 'package:egranja_flutter/features/conta/presentation/widgets/cobranca_ui.dart';
 import 'package:egranja_flutter/features/conta/presentation/widgets/termos_widgets.dart';
@@ -108,7 +110,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     ref.watch(termoUsoProvider);
 
     return Scaffold(
-      backgroundColor: GxCores.papel,
+      backgroundColor: GranjexCores.papel,
       appBar: AppBar(
         leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => context.go('/login')),
         title: const Text('Criar conta'),
@@ -124,16 +126,18 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    const Center(child: GranjexLogo(altura: 36)),
+                    const SizedBox(height: 16),
                     Text(
                       'Crie sua conta no Granjex',
                       textAlign: TextAlign.center,
-                      style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800, color: GxCores.verdeMata),
+                      style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800, color: GranjexCores.verdeMata),
                     ),
                     const SizedBox(height: 6),
                     const Text(
                       'Como você vai usar o Granjex?',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: GxCores.cinzaTexto, fontSize: 15),
+                      style: TextStyle(color: GranjexCores.cinzaTexto, fontSize: 15),
                     ),
                     const SizedBox(height: 16),
 
@@ -188,7 +192,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: GxCores.linha),
+                        border: Border.all(color: GranjexCores.linha),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -330,7 +334,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Text('Já tem uma conta? ', style: TextStyle(color: GxCores.cinzaTexto)),
+                        const Text('Já tem uma conta? ', style: TextStyle(color: GranjexCores.cinzaTexto)),
                         TextButton(
                           onPressed: isLoading ? null : () => context.go('/login'),
                           child: const Text('Entrar'),
@@ -371,7 +375,7 @@ class _PerfilCard extends StatelessWidget {
       button: true,
       label: titulo,
       child: Material(
-        color: selecionado ? GxCores.verdeBroto : Colors.white,
+        color: selecionado ? GranjexCores.verdeBroto : Colors.white,
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
@@ -380,7 +384,7 @@ class _PerfilCard extends StatelessWidget {
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: selecionado ? GxCores.verdeCampo : GxCores.linha, width: selecionado ? 2 : 1),
+              border: Border.all(color: selecionado ? GranjexCores.verdeCampo : GranjexCores.linha, width: selecionado ? 2 : 1),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -389,10 +393,10 @@ class _PerfilCard extends StatelessWidget {
                   width: 44,
                   height: 44,
                   decoration: BoxDecoration(
-                    color: selecionado ? GxCores.verdeCampo : GxCores.papel,
+                    color: selecionado ? GranjexCores.verdeCampo : GranjexCores.papel,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(icone, color: selecionado ? Colors.white : GxCores.verdeCampo),
+                  child: Icon(icone, color: selecionado ? Colors.white : GranjexCores.verdeCampo),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -402,13 +406,13 @@ class _PerfilCard extends StatelessWidget {
                       Row(children: [
                         Expanded(
                           child: Text(titulo,
-                              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: GxCores.tinta)),
+                              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: GranjexCores.tinta)),
                         ),
                         Icon(selecionado ? Icons.radio_button_checked : Icons.radio_button_off,
-                            color: selecionado ? GxCores.verdeCampo : GxCores.cinzaBorda, size: 20),
+                            color: selecionado ? GranjexCores.verdeCampo : GranjexCores.cinzaBorda, size: 20),
                       ]),
                       const SizedBox(height: 4),
-                      Text(texto, style: const TextStyle(color: GxCores.cinzaTexto, fontSize: 13, height: 1.35)),
+                      Text(texto, style: const TextStyle(color: GranjexCores.cinzaTexto, fontSize: 13, height: 1.35)),
                     ],
                   ),
                 ),
@@ -429,7 +433,7 @@ class _PlanosResumo extends ConsumerWidget {
     final async = ref.watch(planosPublicosProvider);
     return async.when(
       loading: () => const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator())),
-      error: (_, _) => const Text('Não foi possível carregar os planos agora.', style: TextStyle(color: GxCores.cinzaTexto)),
+      error: (_, _) => const Text('Não foi possível carregar os planos agora.', style: TextStyle(color: GranjexCores.cinzaTexto)),
       data: (planos) {
         if (planos.isEmpty) return const SizedBox.shrink();
         final trial = planos.map((p) => p.trialDias).fold<int>(0, (a, b) => a > b ? a : b);
@@ -439,7 +443,7 @@ class _PlanosResumo extends ConsumerWidget {
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: GxCores.linha),
+            border: Border.all(color: GranjexCores.linha),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -448,14 +452,14 @@ class _PlanosResumo extends ConsumerWidget {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Text('Todos começam com $trial dias de teste grátis. Você escolhe o plano depois.',
-                      style: const TextStyle(color: GxCores.verdeMata, fontWeight: FontWeight.w600)),
+                      style: const TextStyle(color: GranjexCores.verdeMata, fontWeight: FontWeight.w600)),
                 ),
               for (final p in planos)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Row(
                     children: [
-                      const Icon(Icons.check_circle_outline, size: 18, color: GxCores.verdeCampo),
+                      const Icon(Icons.check_circle_outline, size: 18, color: GranjexCores.verdeCampo),
                       const SizedBox(width: 8),
                       Expanded(child: Text('${p.nome} · ${faixaGalpoes(p.maxGalpoes)}')),
                       Text('${formatarCentavos(p.precoCentavos)}/mês', style: const TextStyle(fontWeight: FontWeight.w700)),

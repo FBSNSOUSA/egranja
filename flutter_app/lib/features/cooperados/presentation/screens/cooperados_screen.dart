@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:egranja_flutter/core/theme/granjex_tokens.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -36,12 +37,15 @@ class CooperadosScreen extends ConsumerWidget {
               acao: novo,
             ),
             if (lista.isNotEmpty)
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                children: [
+              // Grade regular: 2 colunas no celular, 4 a partir de 600 px.
+              LayoutBuilder(builder: (context, c) {
+                final colunas = c.maxWidth >= 600 ? 4 : 2;
+                const espaco = 12.0;
+                final largura = (c.maxWidth - espaco * (colunas - 1)) / colunas;
+                final itens = [
                   _Indicador(valor: '${lista.length}', rotulo: 'cooperados', icone: Icons.groups_outlined),
-                  _Indicador(valor: '$ativos', rotulo: 'contas ativas', icone: Icons.verified_user_outlined),
+                  _Indicador(
+                      valor: '$ativos', rotulo: ativos == 1 ? 'conta ativa' : 'contas ativas', icone: Icons.verified_user_outlined),
                   _Indicador(
                     valor: '$pendentes',
                     rotulo: pendentes == 1 ? 'convite pendente' : 'convites pendentes',
@@ -53,8 +57,13 @@ class CooperadosScreen extends ConsumerWidget {
                     rotulo: 'galpões acompanhados',
                     icone: Icons.warehouse_outlined,
                   ),
-                ],
-              ),
+                ];
+                return Wrap(
+                  spacing: espaco,
+                  runSpacing: espaco,
+                  children: [for (final i in itens) SizedBox(width: largura, child: i)],
+                );
+              }),
             if (lista.isEmpty)
               GxSecao(
                 titulo: 'Seus cooperados',
@@ -86,24 +95,24 @@ class _Indicador extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      constraints: const BoxConstraints(minWidth: 150),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       decoration: BoxDecoration(
-        color: destaque ? GxCores.ambarClaro : Colors.white,
+        color: destaque ? GranjexCores.ambarClaro : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: destaque ? GxCores.ambar : GxCores.linha),
+        border: Border.all(color: destaque ? GranjexCores.ambarCampanula : GranjexCores.linha),
       ),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icone, color: destaque ? GxCores.ambarQueimado : GxCores.verdeCampo),
+          Icon(icone, color: destaque ? GranjexCores.ambarQueimado : GranjexCores.verdeCampo),
           const SizedBox(width: 10),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(valor, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: GxCores.tinta)),
-              Text(rotulo, style: const TextStyle(color: GxCores.cinzaTexto, fontSize: 13)),
-            ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(valor, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: GranjexCores.tinta)),
+                Text(rotulo, style: const TextStyle(color: GranjexCores.cinzaTexto, fontSize: 13)),
+              ],
+            ),
           ),
         ],
       ),
@@ -179,7 +188,7 @@ class _CooperadoCardState extends ConsumerState<CooperadoCard> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: GxCores.linha),
+        border: Border.all(color: GranjexCores.linha),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -189,8 +198,8 @@ class _CooperadoCardState extends ConsumerState<CooperadoCard> {
             children: [
               CircleAvatar(
                 radius: 22,
-                backgroundColor: c.convidado ? GxCores.ambarClaro : GxCores.verdeBroto,
-                foregroundColor: c.convidado ? GxCores.ambarQueimado : GxCores.verdeMata,
+                backgroundColor: c.convidado ? GranjexCores.ambarClaro : GranjexCores.verdeBroto,
+                foregroundColor: c.convidado ? GranjexCores.ambarQueimado : GranjexCores.verdeMata,
                 child: Text(c.nome.isEmpty ? '?' : c.nome[0].toUpperCase(),
                     style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
               ),
@@ -199,7 +208,7 @@ class _CooperadoCardState extends ConsumerState<CooperadoCard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(c.nome, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: GxCores.tinta)),
+                    Text(c.nome, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: GranjexCores.tinta)),
                     const SizedBox(height: 4),
                     Wrap(
                       spacing: 6,
@@ -241,25 +250,25 @@ class _CooperadoCardState extends ConsumerState<CooperadoCard> {
                 padding: const EdgeInsets.only(top: 6),
                 child: Row(
                   children: [
-                    const Icon(Icons.agriculture_outlined, size: 18, color: GxCores.verdeCampo),
+                    const Icon(Icons.agriculture_outlined, size: 18, color: GranjexCores.verdeCampo),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text.rich(
                         TextSpan(children: [
                           TextSpan(text: g.nome, style: const TextStyle(fontWeight: FontWeight.w600)),
                           if (g.local.isNotEmpty)
-                            TextSpan(text: ' · ${g.local}', style: const TextStyle(color: GxCores.cinzaTexto)),
+                            TextSpan(text: ' · ${g.local}', style: const TextStyle(color: GranjexCores.cinzaTexto)),
                         ]),
                       ),
                     ),
-                    Text(plural(g.galpoes, 'galpão', 'galpões'), style: const TextStyle(color: GxCores.cinzaTexto)),
+                    Text(plural(g.galpoes, 'galpão', 'galpões'), style: const TextStyle(color: GranjexCores.cinzaTexto)),
                   ],
                 ),
               ),
           ],
           if (c.convidado) ...[
             const SizedBox(height: 12),
-            const Divider(height: 1, color: GxCores.linha),
+            const Divider(height: 1, color: GranjexCores.linha),
             const SizedBox(height: 10),
             Row(
               children: [
@@ -270,7 +279,7 @@ class _CooperadoCardState extends ConsumerState<CooperadoCard> {
                         : (c.convite?.expiraEm != null
                             ? 'Aguardando ativação. Link válido até ${formatarData(c.convite!.expiraEm)}.'
                             : 'Aguardando o produtor ativar a conta.'),
-                    style: const TextStyle(color: GxCores.cinzaTexto, fontSize: 13),
+                    style: const TextStyle(color: GranjexCores.cinzaTexto, fontSize: 13),
                   ),
                 ),
               ],
@@ -290,7 +299,7 @@ class _CooperadoCardState extends ConsumerState<CooperadoCard> {
                   TextButton.icon(
                     key: Key('cooperado_revogar_${c.produtorId}'),
                     onPressed: _ocupado ? null : _revogar,
-                    style: TextButton.styleFrom(foregroundColor: GxCores.erro),
+                    style: TextButton.styleFrom(foregroundColor: GranjexCores.erro),
                     icon: const Icon(Icons.link_off, size: 18),
                     label: const Text('Cancelar convite'),
                   ),
@@ -305,9 +314,9 @@ class _CooperadoCardState extends ConsumerState<CooperadoCard> {
   Widget _info(IconData i, String t) => Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(i, size: 16, color: GxCores.cinzaTexto),
+          Icon(i, size: 16, color: GranjexCores.cinzaTexto),
           const SizedBox(width: 4),
-          Text(t, style: const TextStyle(color: GxCores.cinzaTexto, fontSize: 13)),
+          Text(t, style: const TextStyle(color: GranjexCores.cinzaTexto, fontSize: 13)),
         ],
       );
 }

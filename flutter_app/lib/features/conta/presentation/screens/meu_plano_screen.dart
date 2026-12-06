@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:egranja_flutter/core/theme/granjex_tokens.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -147,7 +148,7 @@ class _PlanoProdutor extends ConsumerWidget {
             alignment: Alignment.center,
             child: TextButton.icon(
               key: const Key('plano_cancelar'),
-              style: TextButton.styleFrom(foregroundColor: GxCores.erro),
+              style: TextButton.styleFrom(foregroundColor: GranjexCores.erro),
               onPressed: () => _cancelar(context, ref),
               icon: const Icon(Icons.cancel_outlined),
               label: const Text('Cancelar assinatura'),
@@ -202,32 +203,38 @@ class _AssinarDialogState extends State<_AssinarDialog> {
               children: [
                 Container(
                   padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: GxCores.verdeBroto, borderRadius: BorderRadius.circular(10)),
+                  decoration: BoxDecoration(color: GranjexCores.verdeBroto, borderRadius: BorderRadius.circular(10)),
                   child: Row(
                     children: [
                       Expanded(
                         child: Text(faixaGalpoes(p.maxGalpoes),
-                            style: const TextStyle(fontWeight: FontWeight.w600, color: GxCores.verdeMata)),
+                            style: const TextStyle(fontWeight: FontWeight.w600, color: GranjexCores.verdeMata)),
                       ),
                       Text('${formatarCentavos(p.precoCentavos)}/mês',
-                          style: const TextStyle(fontWeight: FontWeight.w800, color: GxCores.verdeMata)),
+                          style: const TextStyle(fontWeight: FontWeight.w800, color: GranjexCores.verdeMata)),
                     ],
                   ),
                 ),
                 const SizedBox(height: 16),
                 const Text('Forma de pagamento', style: TextStyle(fontWeight: FontWeight.w600)),
                 const SizedBox(height: 8),
-                SegmentedButton<String>(
-                  key: const Key('assinar_forma'),
-                  segments: const [
-                    ButtonSegment(value: 'pix', label: Text('PIX'), icon: Icon(Icons.pix)),
-                    ButtonSegment(value: 'boleto', label: Text('Boleto'), icon: Icon(Icons.receipt_outlined)),
-                    ButtonSegment(value: 'cartao', label: Text('Cartão'), icon: Icon(Icons.credit_card)),
-                  ],
-                  selected: {_forma},
-                  showSelectedIcon: false,
-                  onSelectionChanged: (s) => setState(() => _forma = s.first),
-                ),
+                // Diálogo estreito (celular): só o texto, para não quebrar a palavra.
+                LayoutBuilder(builder: (context, c) {
+                  final icones = c.maxWidth >= 340;
+                  return SegmentedButton<String>(
+                    key: const Key('assinar_forma'),
+                    segments: [
+                      ButtonSegment(value: 'pix', label: const Text('PIX'), icon: icones ? const Icon(Icons.pix) : null),
+                      ButtonSegment(
+                          value: 'boleto', label: const Text('Boleto'), icon: icones ? const Icon(Icons.receipt_outlined) : null),
+                      ButtonSegment(
+                          value: 'cartao', label: const Text('Cartão'), icon: icones ? const Icon(Icons.credit_card) : null),
+                    ],
+                    selected: {_forma},
+                    showSelectedIcon: false,
+                    onSelectionChanged: (s) => setState(() => _forma = s.first),
+                  );
+                }),
                 const SizedBox(height: 16),
                 TextFormField(
                   key: const Key('assinar_documento'),
@@ -238,7 +245,7 @@ class _AssinarDialogState extends State<_AssinarDialog> {
                     labelText: 'CPF ou CNPJ do pagador',
                     helperText: 'Usado no boleto e na nota fiscal de serviço.',
                     helperMaxLines: 2,
-                    helperStyle: TextStyle(fontSize: 12.5, color: GxCores.cinzaTexto),
+                    helperStyle: TextStyle(fontSize: 12.5, color: GranjexCores.cinzaTexto),
                     prefixIcon: Icon(Icons.badge_outlined),
                   ),
                   validator: (v) {
@@ -249,7 +256,7 @@ class _AssinarDialogState extends State<_AssinarDialog> {
                 const SizedBox(height: 12),
                 const Text(
                   'A cobrança é mensal e renovada automaticamente. Você pode trocar de plano ou cancelar quando quiser.',
-                  style: TextStyle(color: GxCores.cinzaTexto, fontSize: 13),
+                  style: TextStyle(color: GranjexCores.cinzaTexto, fontSize: 13),
                 ),
               ],
             ),
@@ -325,7 +332,7 @@ class TecnicosAcessoSecao extends ConsumerWidget {
             : Column(
                 children: [
                   for (var i = 0; i < l.length; i++) ...[
-                    if (i > 0) const Divider(height: 1, color: GxCores.linha),
+                    if (i > 0) const Divider(height: 1, color: GranjexCores.linha),
                     _TecnicoTile(
                       t: l[i],
                       onAlternar: () => _alternar(context, ref, l[i]),
@@ -355,8 +362,8 @@ class _TecnicoTile extends StatelessWidget {
       child: Row(
         children: [
           CircleAvatar(
-            backgroundColor: GxCores.verdeBroto,
-            foregroundColor: GxCores.verdeMata,
+            backgroundColor: GranjexCores.verdeBroto,
+            foregroundColor: GranjexCores.verdeMata,
             child: Text(t.nome.isEmpty ? '?' : t.nome[0].toUpperCase()),
           ),
           const SizedBox(width: 12),
@@ -364,7 +371,7 @@ class _TecnicoTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(t.nome, style: const TextStyle(fontWeight: FontWeight.w600, color: GxCores.tinta)),
+                Text(t.nome, style: const TextStyle(fontWeight: FontWeight.w600, color: GranjexCores.tinta)),
                 const SizedBox(height: 2),
                 Wrap(
                   spacing: 6,
@@ -375,7 +382,7 @@ class _TecnicoTile extends StatelessWidget {
                         tom: gestao ? GxTom.sucesso : GxTom.neutro,
                         icone: gestao ? Icons.edit_outlined : Icons.visibility_outlined),
                     if (t.email.isNotEmpty)
-                      Text(t.email, style: const TextStyle(color: GxCores.cinzaTexto, fontSize: 13)),
+                      Text(t.email, style: const TextStyle(color: GranjexCores.cinzaTexto, fontSize: 13)),
                   ],
                 ),
               ],

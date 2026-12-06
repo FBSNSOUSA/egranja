@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:egranja_flutter/core/theme/granjex_tokens.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:egranja_flutter/features/conta/domain/conta_models.dart';
@@ -64,8 +65,8 @@ class OrganizacaoScreen extends ConsumerWidget {
                             Container(
                               width: 48,
                               height: 48,
-                              decoration: BoxDecoration(color: GxCores.verdeBroto, borderRadius: BorderRadius.circular(12)),
-                              child: const Icon(Icons.apartment_outlined, color: GxCores.verdeCampo),
+                              decoration: BoxDecoration(color: GranjexCores.verdeBroto, borderRadius: BorderRadius.circular(12)),
+                              child: const Icon(Icons.apartment_outlined, color: GranjexCores.verdeCampo),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -74,7 +75,7 @@ class OrganizacaoScreen extends ConsumerWidget {
                                 children: [
                                   Text(org.nome,
                                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                                          fontWeight: FontWeight.w800, color: GxCores.verdeMata)),
+                                          fontWeight: FontWeight.w800, color: GranjexCores.verdeMata)),
                                   const SizedBox(height: 4),
                                   Wrap(spacing: 6, runSpacing: 4, children: [
                                     GxSelo(rotuloTipoOrg(org.tipo), tom: GxTom.info, icone: Icons.apartment_outlined),
@@ -92,11 +93,11 @@ class OrganizacaoScreen extends ConsumerWidget {
                   ),
                   const TabBar(
                     // O tema global pinta abas em branco (para AppBar verde); aqui o fundo é claro.
-                    labelColor: GxCores.verdeCampo,
-                    unselectedLabelColor: GxCores.cinzaTexto,
-                    indicatorColor: GxCores.verdeCampo,
+                    labelColor: GranjexCores.verdeCampo,
+                    unselectedLabelColor: GranjexCores.cinzaTexto,
+                    indicatorColor: GranjexCores.verdeCampo,
                     indicatorSize: TabBarIndicatorSize.tab,
-                    dividerColor: GxCores.linha,
+                    dividerColor: GranjexCores.linha,
                     dividerHeight: 1,
                     isScrollable: false,
                     tabs: [
@@ -108,7 +109,7 @@ class OrganizacaoScreen extends ConsumerWidget {
                 ],
               ),
             ),
-            const Divider(height: 1, color: GxCores.linha),
+            const Divider(height: 1, color: GranjexCores.linha),
             Expanded(
               child: TabBarView(
                 children: [
@@ -217,7 +218,7 @@ class _MembrosTab extends ConsumerWidget {
                   child: Column(
                     children: [
                       for (var i = 0; i < grupos[p]!.length; i++) ...[
-                        if (i > 0) const Divider(height: 1, color: GxCores.linha),
+                        if (i > 0) const Divider(height: 1, color: GranjexCores.linha),
                         _MembroTile(
                           m: grupos[p]![i],
                           podeEditar: org.gestor,
@@ -256,8 +257,8 @@ class _MembroTile extends StatelessWidget {
       child: Row(
         children: [
           CircleAvatar(
-            backgroundColor: GxCores.verdeBroto,
-            foregroundColor: GxCores.verdeMata,
+            backgroundColor: GranjexCores.verdeBroto,
+            foregroundColor: GranjexCores.verdeMata,
             child: Text(m.nome.isEmpty ? '?' : m.nome[0].toUpperCase()),
           ),
           const SizedBox(width: 12),
@@ -265,10 +266,10 @@ class _MembroTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(m.nome, style: const TextStyle(fontWeight: FontWeight.w600, color: GxCores.tinta)),
+                Text(m.nome, style: const TextStyle(fontWeight: FontWeight.w600, color: GranjexCores.tinta)),
                 if (detalhes.isNotEmpty)
                   Text(detalhes,
-                      maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: GxCores.cinzaTexto, fontSize: 13)),
+                      maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: GranjexCores.cinzaTexto, fontSize: 13)),
               ],
             ),
           ),
@@ -319,7 +320,7 @@ class _AdicionarMembroDialogState extends State<_AdicionarMembroDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('A pessoa precisa ter uma conta no Granjex.', style: TextStyle(color: GxCores.cinzaTexto)),
+              const Text('A pessoa precisa ter uma conta no Granjex.', style: TextStyle(color: GranjexCores.cinzaTexto)),
               const SizedBox(height: 12),
               TextFormField(
                 key: const Key('membro_email'),

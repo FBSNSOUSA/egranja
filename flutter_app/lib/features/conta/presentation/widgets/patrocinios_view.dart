@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:egranja_flutter/core/theme/granjex_tokens.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -153,7 +154,7 @@ class _PatrociniosViewState extends ConsumerState<PatrociniosView> {
               : Column(
                   children: [
                     for (var i = 0; i < r.patrocinados.length; i++) ...[
-                      if (i > 0) const Divider(height: 1, color: GxCores.linha),
+                      if (i > 0) const Divider(height: 1, color: GranjexCores.linha),
                       _LinhaProdutor(
                         key: Key('patrocinado_${r.patrocinados[i].produtorId}'),
                         nome: r.patrocinados[i].nome,
@@ -161,7 +162,7 @@ class _PatrociniosViewState extends ConsumerState<PatrociniosView> {
                             '${plural(r.patrocinados[i].galpoes, 'galpão', 'galpões')} · desde ${formatarData(r.patrocinados[i].desde)}',
                         trailing: widget.podeEditar
                             ? TextButton(
-                                style: TextButton.styleFrom(foregroundColor: GxCores.erro),
+                                style: TextButton.styleFrom(foregroundColor: GranjexCores.erro),
                                 onPressed: () => _encerrar(r.patrocinados[i]),
                                 child: const Text('Encerrar'),
                               )
@@ -212,7 +213,7 @@ class _PatrociniosViewState extends ConsumerState<PatrociniosView> {
                               _selecionados.isEmpty
                                   ? 'Selecione um ou mais produtores.'
                                   : '${plural(_selecionados.length, 'produtor selecionado', 'produtores selecionados')} · +${plural(selGalpoes, 'galpão', 'galpões')}',
-                              style: const TextStyle(color: GxCores.cinzaTexto),
+                              style: const TextStyle(color: GranjexCores.cinzaTexto),
                             ),
                           ),
                           FilledButton.icon(
@@ -244,20 +245,20 @@ class _Resumo extends StatelessWidget {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: GxCores.linha),
+              border: Border.all(color: GranjexCores.linha),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(rotulo, style: const TextStyle(color: GxCores.cinzaTexto, fontSize: 13)),
+                Text(rotulo, style: const TextStyle(color: GranjexCores.cinzaTexto, fontSize: 13)),
                 const SizedBox(height: 4),
                 Text(valor,
                     key: chave,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: GxCores.verdeMata)),
+                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: GranjexCores.verdeMata)),
                 if (detalhe != null)
-                  Text(detalhe, maxLines: 2, style: const TextStyle(color: GxCores.cinzaTexto, fontSize: 12)),
+                  Text(detalhe, maxLines: 2, style: const TextStyle(color: GranjexCores.cinzaTexto, fontSize: 12)),
               ],
             ),
           ),
@@ -305,8 +306,8 @@ class _LinhaProdutor extends StatelessWidget {
         children: [
           CircleAvatar(
             radius: 18,
-            backgroundColor: GxCores.ambarClaro,
-            foregroundColor: GxCores.ambarQueimado,
+            backgroundColor: GranjexCores.ambarClaro,
+            foregroundColor: GranjexCores.ambarQueimado,
             child: Text(nome.isEmpty ? '?' : nome[0].toUpperCase()),
           ),
           const SizedBox(width: 12),
@@ -314,8 +315,8 @@ class _LinhaProdutor extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(nome, style: const TextStyle(fontWeight: FontWeight.w600, color: GxCores.tinta)),
-                Text(detalhe, style: const TextStyle(color: GxCores.cinzaTexto, fontSize: 13)),
+                Text(nome, style: const TextStyle(fontWeight: FontWeight.w600, color: GranjexCores.tinta)),
+                Text(detalhe, style: const TextStyle(color: GranjexCores.cinzaTexto, fontSize: 13)),
               ],
             ),
           ),

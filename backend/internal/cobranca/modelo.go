@@ -192,6 +192,9 @@ type Fatura struct {
 	// Calculados na resposta.
 	Vencida     bool   `gorm:"-" json:"vencida"`
 	PagadorNome string `gorm:"-" json:"pagador_nome"`
+	// Simulavel: so em desenvolvimento com o gateway fake, fatura pendente
+	// (o app mostra "Simular pagamento").
+	Simulavel bool `gorm:"-" json:"simulavel,omitempty"`
 }
 
 // TableName da tabela.

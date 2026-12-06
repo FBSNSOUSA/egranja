@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:egranja_flutter/core/theme/app_theme.dart';
+import 'package:egranja_flutter/core/theme/granjex_tokens.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:egranja_flutter/core/router/page_transitions.dart';
@@ -14,7 +16,6 @@ import 'package:egranja_flutter/features/organizacao/presentation/screens/organi
 
 import 'presentation/screens/fatura_detalhe_screen.dart';
 import 'presentation/screens/meu_plano_screen.dart';
-import 'presentation/widgets/cobranca_ui.dart';
 import 'presentation/widgets/patrocinios_view.dart';
 
 /// Convite público (fora do shell, sem menu).
@@ -22,14 +23,14 @@ List<RouteBase> contaRoutesPublicas() => [
       GoRoute(
         path: '/convite/:token',
         name: RouteNames.aceitarConvite,
-        builder: (context, state) => GxTema(child: AceitarConviteScreen(token: state.pathParameters['token'] ?? '')),
+        builder: (context, state) => TemaCompacto(child: AceitarConviteScreen(token: state.pathParameters['token'] ?? '')),
       ),
     ];
 
 GoRoute _rota(String path, String name, Widget Function(GoRouterState s) tela) => GoRoute(
       path: path,
       name: name,
-      pageBuilder: (context, state) => buildFadeSlideTransition(state: state, child: GxTema(child: tela(state))),
+      pageBuilder: (context, state) => buildFadeSlideTransition(state: state, child: TemaCompacto(child: tela(state))),
     );
 
 /// Conta, cobrança, cooperados, organizações e administração (dentro do shell).
@@ -42,7 +43,7 @@ List<RouteBase> contaRoutes() => [
       _rota(
         '/tecnico/patrocinios',
         RouteNames.patrocinios,
-        (_) => const ColoredBox(color: GxCores.papel, child: PatrociniosView(base: '/tecnico/patrocinios')),
+        (_) => const ColoredBox(color: GranjexCores.papel, child: PatrociniosView(base: '/tecnico/patrocinios')),
       ),
       _rota('/organizacao/:orgId', RouteNames.organizacao,
           (s) => OrganizacaoScreen(organizacaoId: s.pathParameters['orgId'] ?? '')),

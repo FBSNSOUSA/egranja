@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:egranja_flutter/core/theme/app_colors.dart';
 import 'package:egranja_flutter/features/auth/presentation/providers/auth_provider.dart';
 
-/// Tela de recuperacao de senha do eGranja.
+/// Tela de recuperacao de senha do Granjex.
 ///
 /// Formulario simples com campo de email para solicitar
 /// reset de senha. O backend gera um token e loga (envio

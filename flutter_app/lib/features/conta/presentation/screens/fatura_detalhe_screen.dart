@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:egranja_flutter/core/theme/granjex_tokens.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -26,6 +27,7 @@ class _FaturaDetalheScreenState extends ConsumerState<FaturaDetalheScreen> {
   Fatura? _atualizada;
   bool _gerando = false;
   bool _baixando = false;
+  bool _simulando = false;
 
   Future<void> _segundaVia() async {
     setState(() => _gerando = true);
@@ -39,6 +41,24 @@ class _FaturaDetalheScreenState extends ConsumerState<FaturaDetalheScreen> {
       if (mounted) mostrarMensagem(context, mensagemConta(e), erro: true);
     } finally {
       if (mounted) setState(() => _gerando = false);
+    }
+  }
+
+  Future<void> _simularPagamento(Fatura f) async {
+    setState(() => _simulando = true);
+    try {
+      await ref.read(contaApiProvider).devPagarFatura(f.id);
+      if (!mounted) return;
+      setState(() => _atualizada = null);
+      ref.invalidate(faturaProvider(widget.faturaId));
+      ref.invalidate(minhasFaturasProvider);
+      ref.invalidate(estadoContaProvider);
+      ref.invalidate(estadoContaBannerProvider);
+      mostrarMensagem(context, 'Pagamento simulado. A fatura foi marcada como paga.');
+    } catch (e) {
+      if (mounted) mostrarMensagem(context, mensagemConta(e), erro: true);
+    } finally {
+      if (mounted) setState(() => _simulando = false);
     }
   }
 
@@ -77,7 +97,7 @@ class _FaturaDetalheScreenState extends ConsumerState<FaturaDetalheScreen> {
     final async = ref.watch(faturaProvider(widget.faturaId));
     // O título ("Fatura") vem da AppBar do shell.
     return Scaffold(
-      backgroundColor: GxCores.papel,
+      backgroundColor: GranjexCores.papel,
       body: async.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => GxErro(
@@ -211,6 +231,19 @@ class _FaturaDetalheScreenState extends ConsumerState<FaturaDetalheScreen> {
               titulo: 'Dados de pagamento indisponíveis',
               texto: 'Toque em "Gerar segunda via" para receber um PIX e um boleto atualizados.',
             ),
+          // Só em desenvolvimento (gateway fake): o servidor marca a fatura
+          // como simulável e o pagamento é confirmado como se o webhook chegasse.
+          if (f.simulavel) ...[
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              key: const Key('fatura_simular_pagamento'),
+              onPressed: _simulando ? null : () => _simularPagamento(f),
+              icon: _simulando
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.science_outlined),
+              label: const Text('Simular pagamento (desenvolvimento)'),
+            ),
+          ],
         ],
       ),
     );
@@ -236,22 +269,22 @@ class _FaturaDetalheScreenState extends ConsumerState<FaturaDetalheScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(children: [
-          Icon(icone, size: 18, color: GxCores.verdeCampo),
+          Icon(icone, size: 18, color: GranjexCores.verdeCampo),
           const SizedBox(width: 6),
-          Text(titulo, style: const TextStyle(fontWeight: FontWeight.w700, color: GxCores.tinta)),
+          Text(titulo, style: const TextStyle(fontWeight: FontWeight.w700, color: GranjexCores.tinta)),
         ]),
         const SizedBox(height: 8),
         Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: GxCores.papel,
+            color: GranjexCores.papel,
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: GxCores.linha),
+            border: Border.all(color: GranjexCores.linha),
           ),
           child: SelectableText(
             valor,
             maxLines: 3,
-            style: const TextStyle(fontFamily: 'monospace', fontSize: 13, color: GxCores.tinta),
+            style: const TextStyle(fontFamily: 'monospace', fontSize: 13, color: GranjexCores.tinta),
           ),
         ),
         const SizedBox(height: 8),
@@ -290,14 +323,14 @@ class _FaturaDetalheScreenState extends ConsumerState<FaturaDetalheScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(it.produtorNome ?? it.descricao,
-                            style: const TextStyle(fontWeight: FontWeight.w600, color: GxCores.tinta)),
+                            style: const TextStyle(fontWeight: FontWeight.w600, color: GranjexCores.tinta)),
                         if (it.produtorNome != null || it.galpoes != null)
                           Text(
                             [
                               if (it.produtorNome != null) it.descricao,
                               if (it.galpoes != null) plural(it.galpoes!, 'galpão', 'galpões'),
                             ].where((e) => e.isNotEmpty).join(' · '),
-                            style: const TextStyle(color: GxCores.cinzaTexto, fontSize: 13),
+                            style: const TextStyle(color: GranjexCores.cinzaTexto, fontSize: 13),
                           ),
                       ],
                     ),
@@ -307,7 +340,7 @@ class _FaturaDetalheScreenState extends ConsumerState<FaturaDetalheScreen> {
                 ],
               ),
             ),
-          const Divider(color: GxCores.linha),
+          const Divider(color: GranjexCores.linha),
           Row(
             children: [
               const Expanded(child: Text('Total', style: TextStyle(fontWeight: FontWeight.w700))),
@@ -321,12 +354,12 @@ class _FaturaDetalheScreenState extends ConsumerState<FaturaDetalheScreen> {
 
   Widget _linhaInfo(IconData icone, String rotulo, String valor) => Row(
         children: [
-          Icon(icone, size: 20, color: GxCores.cinzaTexto),
+          Icon(icone, size: 20, color: GranjexCores.cinzaTexto),
           const SizedBox(width: 8),
-          Expanded(child: Text(rotulo, style: const TextStyle(color: GxCores.cinzaTexto))),
+          Expanded(child: Text(rotulo, style: const TextStyle(color: GranjexCores.cinzaTexto))),
           Flexible(
             child: Text(valor,
-                textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.w600, color: GxCores.tinta)),
+                textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.w600, color: GranjexCores.tinta)),
           ),
         ],
       );
@@ -345,9 +378,9 @@ class _Resumo extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(rotulo, style: const TextStyle(color: GxCores.cinzaTexto, fontSize: 12)),
+              Text(rotulo, style: const TextStyle(color: GranjexCores.cinzaTexto, fontSize: 12)),
               const SizedBox(height: 2),
-              Text(valor, style: const TextStyle(fontWeight: FontWeight.w600, color: GxCores.tinta)),
+              Text(valor, style: const TextStyle(fontWeight: FontWeight.w600, color: GranjexCores.tinta)),
             ],
           ),
         );
@@ -360,7 +393,7 @@ class _Resumo extends StatelessWidget {
         children: [
           Text(formatarCentavos(f.valorCentavos),
               key: const Key('fatura_valor'),
-              style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800, color: GxCores.verdeMata)),
+              style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800, color: GranjexCores.verdeMata)),
           Wrap(
             children: [
               dado('Vencimento', formatarData(f.vencimento)),
@@ -372,7 +405,7 @@ class _Resumo extends StatelessWidget {
           ),
           if (f.descricao.isNotEmpty) ...[
             const SizedBox(height: 10),
-            Text(f.descricao, style: const TextStyle(color: GxCores.cinzaTexto)),
+            Text(f.descricao, style: const TextStyle(color: GranjexCores.cinzaTexto)),
           ],
         ],
       ),

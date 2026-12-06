@@ -225,6 +225,7 @@ func (a *API) faturaAutorizada(c *gin.Context) (*Fatura, bool) {
 // Fatura GET /faturas/:id.
 func (a *API) Fatura(c *gin.Context) {
 	if f, ok := a.faturaAutorizada(c); ok {
+		f.Simulavel = a.Dev && f.Status == FaturaPendente
 		dto.RespondSuccess(c, http.StatusOK, f)
 	}
 }

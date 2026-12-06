@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:egranja_flutter/core/theme/granjex_tokens.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../domain/conta_models.dart';
@@ -53,61 +54,83 @@ class FaturaTile extends StatelessWidget {
     final f = fatura;
     final detalhe = f.status == 'paga'
         ? 'Paga em ${formatarData(f.pagaEm)}'
-        : 'Vence em ${formatarData(f.vencimento)}';
+        : '${f.vencida ? 'Venceu' : 'Vence'} em ${formatarData(f.vencimento)}';
     return InkWell(
       key: Key('fatura_${f.id}'),
       borderRadius: BorderRadius.circular(10),
       onTap: () => context.push('/conta/faturas/${f.id}'),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-        child: Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: f.status == 'paga' ? GxCores.verdeBroto : GxCores.papel,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(Icons.receipt_long_outlined,
-                  color: f.status == 'paga' ? GxCores.verdeCampo : GxCores.cinzaTexto, size: 22),
+        child: LayoutBuilder(builder: (context, c) {
+          final valor = Text(formatarCentavos(f.valorCentavos),
+              style: const TextStyle(fontWeight: FontWeight.w700, color: GranjexCores.tinta, fontSize: 15));
+          final textos = [
+            Text(tituloFatura(f),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w600, color: GranjexCores.tinta, fontSize: 15)),
+            const SizedBox(height: 2),
+            Text(
+              mostrarPagador && f.pagadorNome.isNotEmpty ? '$detalhe · ${f.pagadorNome}' : detalhe,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: GranjexCores.cinzaTexto, fontSize: 13),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(tituloFatura(f),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w600, color: GxCores.tinta, fontSize: 15)),
-                  const SizedBox(height: 2),
-                  Text(
-                    mostrarPagador && f.pagadorNome.isNotEmpty ? '$detalhe · ${f.pagadorNome}' : detalhe,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: GxCores.cinzaTexto, fontSize: 13),
+          ];
+          // Celular: valor e status descem para baixo do título (nada cortado).
+          if (c.maxWidth < 420) {
+            return Row(
+              children: [
+                _iconeFatura(f),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ...textos,
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [valor, seloFatura(f)],
+                      ),
+                    ],
                   ),
-                ],
-              ),
-            ),
+                ),
+                const Icon(Icons.chevron_right, color: GranjexCores.cinzaBorda),
+              ],
+            );
+          }
+          return Row(
+          children: [
+            _iconeFatura(f),
+            const SizedBox(width: 12),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: textos)),
             const SizedBox(width: 8),
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(formatarCentavos(f.valorCentavos),
-                    style: const TextStyle(fontWeight: FontWeight.w700, color: GxCores.tinta, fontSize: 15)),
-                const SizedBox(height: 4),
-                seloFatura(f),
-              ],
+              children: [valor, const SizedBox(height: 4), seloFatura(f)],
             ),
             const SizedBox(width: 4),
-            const Icon(Icons.chevron_right, color: GxCores.cinzaBorda),
+            const Icon(Icons.chevron_right, color: GranjexCores.cinzaBorda),
           ],
-        ),
+          );
+        }),
       ),
     );
   }
+
+  Widget _iconeFatura(Fatura f) => Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: f.status == 'paga' ? GranjexCores.verdeBroto : GranjexCores.papel,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Icon(Icons.receipt_long_outlined,
+            color: f.status == 'paga' ? GranjexCores.verdeCampo : GranjexCores.cinzaTexto, size: 22),
+      );
 }
 
 /// Lista de faturas num cartão, com estado vazio.
@@ -132,7 +155,7 @@ class ListaFaturas extends StatelessWidget {
           : Column(
               children: [
                 for (var i = 0; i < faturas.length; i++) ...[
-                  if (i > 0) const Divider(height: 1, color: GxCores.linha),
+                  if (i > 0) const Divider(height: 1, color: GranjexCores.linha),
                   FaturaTile(fatura: faturas[i], mostrarPagador: mostrarPagador),
                 ],
               ],

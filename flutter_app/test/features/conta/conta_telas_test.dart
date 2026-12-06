@@ -143,6 +143,24 @@ void main() {
       await tester.pumpAndSettle();
       verify(() => api.segundaVia('fat-1')).called(1);
     });
+
+    testWidgets('simular pagamento só aparece quando o servidor marca a fatura como simulável', (tester) async {
+      await tamanhoTela(tester, 390, altura: 2400);
+      await tester.pumpWidget(appDeTeste(tela: const FaturaDetalheScreen(faturaId: 'fat-1'), api: api));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('fatura_simular_pagamento')), findsNothing);
+
+      final simulavel = Fatura.fromJson({...faturaJson(), 'simulavel': true});
+      when(() => api.fatura(any())).thenAnswer((_) async => simulavel);
+      when(() => api.devPagarFatura(any())).thenAnswer((_) async {});
+      await tester.pumpWidget(appDeTeste(tela: const FaturaDetalheScreen(faturaId: 'fat-2'), api: api));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('fatura_simular_pagamento')));
+      await tester.tap(find.byKey(const Key('fatura_simular_pagamento')));
+      await tester.pumpAndSettle();
+      verify(() => api.devPagarFatura('fat-1')).called(1);
+      expect(find.textContaining('Pagamento simulado'), findsOneWidget);
+    });
   });
 
   group('Cooperados (técnico)', () {
@@ -202,7 +220,47 @@ void main() {
       final novo = verify(() => api.criarCooperado(captureAny())).captured.single as NovoCooperado;
       expect(novo.estado, 'SC');
       expect(novo.galpoes.single.nome, 'Galpão 1');
+      expect(novo.organizacaoId, isNull, reason: 'sem organização no perfil, nada é enviado');
       expect(find.byKey(const Key('convite_link')), findsOneWidget);
+    });
+
+    testWidgets('novo cooperado: técnico de organização escolhe a organização', (tester) async {
+      when(() => api.perfil()).thenAnswer((_) async => const PerfilConta(organizacoes: [
+            OrganizacaoResumo(id: 'org-1', nome: 'Cooperativa Vale Verde', tipo: 'cooperativa', papel: 'tecnico'),
+            OrganizacaoResumo(id: 'org-2', nome: 'Só produtor aqui', tipo: 'cooperativa', papel: 'produtor'),
+          ]));
+      when(() => api.criarCooperado(any())).thenAnswer((_) async => (
+            cooperado: Cooperado.fromJson(cooperadosJson[1]),
+            convite: ConviteLink.fromJson(conviteLinkJson),
+          ));
+      await tamanhoTela(tester, 390, altura: 3600);
+      await tester.pumpWidget(appDeTeste(tela: const NovoCooperadoScreen(), api: api, user: tecnicoUser));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('coop_nome')), 'Rosa Lima');
+      await tester.enterText(find.byKey(const Key('coop_email')), 'rosa@x.com');
+      await tester.enterText(find.byKey(const Key('coop_telefone')), '49998880002');
+      await tester.enterText(find.byKey(const Key('coop_granja')), 'Granja Lima');
+      await tester.enterText(find.byKey(const Key('coop_cidade')), 'Seara');
+      await tester.tap(find.byKey(const Key('coop_uf')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('SC').last);
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.byKey(const Key('coop_organizacao')));
+      await tester.tap(find.byKey(const Key('coop_organizacao')));
+      await tester.pumpAndSettle();
+      expect(find.text('Só produtor aqui'), findsNothing, reason: 'só organizações em que atua como técnico ou gestor');
+      await tester.tap(find.text('Cooperativa Vale Verde').last);
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.byKey(const Key('coop_declaracao')));
+      await tester.tap(find.byKey(const Key('coop_declaracao')));
+      await tester.pump();
+      await tester.ensureVisible(find.byKey(const Key('coop_salvar')));
+      await tester.tap(find.byKey(const Key('coop_salvar')));
+      await tester.pumpAndSettle();
+      final novo = verify(() => api.criarCooperado(captureAny())).captured.single as NovoCooperado;
+      expect(novo.organizacaoId, 'org-1');
     });
   });
 

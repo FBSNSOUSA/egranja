@@ -1,11 +1,13 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:egranja_flutter/core/theme/granjex_tokens.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:egranja_flutter/core/auth/auth_service.dart';
 import 'package:egranja_flutter/core/error/exceptions.dart';
+import 'package:egranja_flutter/core/widgets/granjex_marca.dart';
 import 'package:egranja_flutter/features/auth/presentation/providers/auth_provider.dart';
 import 'package:egranja_flutter/features/conta/domain/conta_models.dart';
 import 'package:egranja_flutter/features/conta/presentation/providers/conta_providers.dart';
@@ -96,7 +98,7 @@ class _AceitarConviteScreenState extends ConsumerState<AceitarConviteScreen> {
     ref.watch(termoUsoProvider);
 
     return Scaffold(
-      backgroundColor: GxCores.papel,
+      backgroundColor: GranjexCores.papel,
       appBar: AppBar(title: const Text('Convite')),
       body: SafeArea(
         child: Center(
@@ -129,13 +131,13 @@ class _AceitarConviteScreenState extends ConsumerState<AceitarConviteScreen> {
           Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              color: GxCores.verdeMata,
+              color: GranjexCores.verdeMata,
               borderRadius: BorderRadius.circular(16),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.mark_email_read_outlined, color: GxCores.ambar, size: 32),
+                const GranjexLogo(negativo: true, altura: 30),
                 const SizedBox(height: 10),
                 Text(
                   'Olá, ${info.produtorNome.isEmpty ? 'produtor' : info.produtorNome}!',
@@ -152,7 +154,7 @@ class _AceitarConviteScreenState extends ConsumerState<AceitarConviteScreen> {
                 if (info.expiraEm != null) ...[
                   const SizedBox(height: 8),
                   Text('Convite válido até ${formatarData(info.expiraEm)}',
-                      style: const TextStyle(color: GxCores.ambarClaro, fontSize: 13)),
+                      style: const TextStyle(color: GranjexCores.ambarClaro, fontSize: 13)),
                 ],
               ],
             ),
@@ -166,7 +168,7 @@ class _AceitarConviteScreenState extends ConsumerState<AceitarConviteScreen> {
                   for (final g in info.granjas)
                     ListTile(
                       contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.home_work_outlined, color: GxCores.verdeCampo),
+                      leading: const Icon(Icons.home_work_outlined, color: GranjexCores.verdeCampo),
                       title: Text(g.nome, style: const TextStyle(fontWeight: FontWeight.w700)),
                       subtitle: Text([
                         if (g.local.isNotEmpty) g.local,
@@ -183,7 +185,7 @@ class _AceitarConviteScreenState extends ConsumerState<AceitarConviteScreen> {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: GxCores.linha),
+              border: Border.all(color: GranjexCores.linha),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -192,7 +194,7 @@ class _AceitarConviteScreenState extends ConsumerState<AceitarConviteScreen> {
                 if (info.email.isNotEmpty) ...[
                   const SizedBox(height: 4),
                   Text('Você vai entrar com o e-mail ${info.email}.',
-                      style: const TextStyle(color: GxCores.cinzaTexto)),
+                      style: const TextStyle(color: GranjexCores.cinzaTexto)),
                 ],
                 const SizedBox(height: 14),
                 TextFormField(
@@ -290,11 +292,11 @@ class _ConviteInvalido extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: GxCores.linha),
+        border: Border.all(color: GranjexCores.linha),
       ),
       child: Column(
         children: [
-          const Icon(Icons.link_off, size: 48, color: GxCores.ambarQueimado),
+          const Icon(Icons.link_off, size: 48, color: GranjexCores.ambarQueimado),
           const SizedBox(height: 12),
           const Text('Este convite não está mais disponível',
               textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
@@ -302,7 +304,7 @@ class _ConviteInvalido extends StatelessWidget {
           Text(
             '$mensagem\nPeça ao seu técnico para reenviar o convite.',
             textAlign: TextAlign.center,
-            style: const TextStyle(color: GxCores.cinzaTexto, height: 1.4),
+            style: const TextStyle(color: GranjexCores.cinzaTexto, height: 1.4),
           ),
           const SizedBox(height: 16),
           OutlinedButton(onPressed: () => context.go('/login'), child: const Text('Ir para o login')),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:egranja_flutter/core/theme/granjex_tokens.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:egranja_flutter/features/conta/domain/conta_models.dart';
@@ -53,7 +54,7 @@ class AdminOrganizacoesScreen extends ConsumerWidget {
                 ? const GxVazio(icone: Icons.apartment_outlined, titulo: 'Nenhuma organização', texto: 'Cadastre a primeira.')
                 : Column(children: [
                     for (var i = 0; i < l.length; i++) ...[
-                      if (i > 0) const Divider(height: 1, color: GxCores.linha),
+                      if (i > 0) const Divider(height: 1, color: GranjexCores.linha),
                       InkWell(
                         key: Key('admin_org_${l[i].id}'),
                         onTap: () => _editar(context, ref, l[i]),
@@ -63,14 +64,14 @@ class AdminOrganizacoesScreen extends ConsumerWidget {
                             Container(
                               width: 40,
                               height: 40,
-                              decoration: BoxDecoration(color: GxCores.verdeBroto, borderRadius: BorderRadius.circular(10)),
-                              child: const Icon(Icons.apartment_outlined, color: GxCores.verdeCampo),
+                              decoration: BoxDecoration(color: GranjexCores.verdeBroto, borderRadius: BorderRadius.circular(10)),
+                              child: const Icon(Icons.apartment_outlined, color: GranjexCores.verdeCampo),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
                               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                 Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                                  Text(l[i].nome, style: const TextStyle(fontWeight: FontWeight.w700, color: GxCores.tinta)),
+                                  Text(l[i].nome, style: const TextStyle(fontWeight: FontWeight.w700, color: GranjexCores.tinta)),
                                   GxSelo(rotuloTipoOrg(l[i].tipo), tom: GxTom.info, icone: Icons.apartment_outlined),
                                   if (!l[i].ativo) const GxSelo('Inativa', tom: GxTom.erro),
                                 ]),
@@ -81,11 +82,11 @@ class AdminOrganizacoesScreen extends ConsumerWidget {
                                   ].join(' · '),
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(color: GxCores.cinzaTexto, fontSize: 13),
+                                  style: const TextStyle(color: GranjexCores.cinzaTexto, fontSize: 13),
                                 ),
                               ]),
                             ),
-                            const Icon(Icons.edit_outlined, size: 18, color: GxCores.cinzaBorda),
+                            const Icon(Icons.edit_outlined, size: 18, color: GranjexCores.cinzaBorda),
                           ]),
                         ),
                       ),
@@ -180,7 +181,7 @@ class _OrgDialogState extends State<_OrgDialog> {
                     labelText: 'E-mail do gestor',
                     helperText: 'A pessoa precisa ter conta no Granjex.',
                     helperMaxLines: 2,
-                    helperStyle: TextStyle(fontSize: 12.5, color: GxCores.cinzaTexto),
+                    helperStyle: TextStyle(fontSize: 12.5, color: GranjexCores.cinzaTexto),
                   ),
                   validator: (v) => (v != null && emailOk.hasMatch(v.trim())) ? null : 'Informe o e-mail do gestor',
                 ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:egranja_flutter/core/theme/granjex_tokens.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -73,7 +74,7 @@ class _FormState extends ConsumerState<_Form> {
         controller: c,
         keyboardType: TextInputType.number,
         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        decoration: InputDecoration(labelText: rotulo, helperText: ajuda, helperMaxLines: 3, helperStyle: const TextStyle(fontSize: 12.5, color: GxCores.cinzaTexto), suffixText: 'dias'),
+        decoration: InputDecoration(labelText: rotulo, helperText: ajuda, helperMaxLines: 3, helperStyle: const TextStyle(fontSize: 12.5, color: GranjexCores.cinzaTexto), suffixText: 'dias'),
         validator: (v) {
           final n = int.tryParse(v ?? '');
           return (n == null || n < 0 || n > 365) ? 'Entre 0 e 365' : null;

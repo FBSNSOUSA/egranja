@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:egranja_flutter/core/theme/app_theme.dart';
+import 'package:egranja_flutter/core/theme/granjex_tokens.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -57,7 +59,7 @@ class _CobrancaListenerState extends ConsumerState<CobrancaListener> {
       ?..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
         duration: const Duration(seconds: 8),
-        backgroundColor: GxCores.ambarQueimado,
+        backgroundColor: GranjexCores.ambarQueimado,
         behavior: SnackBarBehavior.floating,
         content: const Text(
           'Novos registros estão bloqueados pela assinatura. Seus dados continuam disponíveis para consulta e exportação.',
@@ -82,8 +84,8 @@ Future<void> mostrarLimiteGalpoes(BuildContext context, ServerException e) {
   final atual = e.details['plano_atual'];
   return showDialog<void>(
     context: context,
-    builder: (ctx) => GxTema(child: AlertDialog(
-      icon: const Icon(Icons.warehouse_outlined, color: GxCores.ambarQueimado, size: 36),
+    builder: (ctx) => TemaCompacto(child: AlertDialog(
+      icon: const Icon(Icons.warehouse_outlined, color: GranjexCores.ambarQueimado, size: 36),
       title: const Text('Limite de galpões do plano'),
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
@@ -100,7 +102,7 @@ Future<void> mostrarLimiteGalpoes(BuildContext context, ServerException e) {
               const SizedBox(height: 12),
               Container(
                 padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: GxCores.verdeBroto, borderRadius: BorderRadius.circular(10)),
+                decoration: BoxDecoration(color: GranjexCores.verdeBroto, borderRadius: BorderRadius.circular(10)),
                 child: Row(
                   children: [
                     Expanded(
@@ -108,13 +110,13 @@ Future<void> mostrarLimiteGalpoes(BuildContext context, ServerException e) {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(sugerido.nome,
-                              style: const TextStyle(fontWeight: FontWeight.w700, color: GxCores.verdeMata)),
-                          Text(faixaGalpoes(sugerido.maxGalpoes), style: const TextStyle(color: GxCores.verdeMata)),
+                              style: const TextStyle(fontWeight: FontWeight.w700, color: GranjexCores.verdeMata)),
+                          Text(faixaGalpoes(sugerido.maxGalpoes), style: const TextStyle(color: GranjexCores.verdeMata)),
                         ],
                       ),
                     ),
                     Text('${formatarCentavos(sugerido.precoCentavos)}/mês',
-                        style: const TextStyle(fontWeight: FontWeight.w800, color: GxCores.verdeMata)),
+                        style: const TextStyle(fontWeight: FontWeight.w800, color: GranjexCores.verdeMata)),
                   ],
                 ),
               ),

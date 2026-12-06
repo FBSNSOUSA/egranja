@@ -8,15 +8,16 @@
 /// flutter test --dart-define=SCREENSHOTS=true --update-goldens test/screenshots/contas_cobranca_screenshots_test.dart
 /// ```
 ///
-/// Usa a fonte Roboto e os ícones Material que vêm com o SDK do Flutter
-/// (`bin/cache/artifacts/material_fonts`), em vez da fonte de teste (Ahem),
-/// para o texto aparecer de verdade. Dados fictícios de
+/// Usa as fontes da marca (Barlow e Inter, de `assets/fonts`), a Roboto e os
+/// ícones Material do SDK (`bin/cache/artifacts/material_fonts`) em vez da
+/// fonte de teste (Ahem), para o texto aparecer de verdade. Dados fictícios de
 /// `test/features/conta/conta_fixtures.dart`.
 library;
 
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:egranja_flutter/core/theme/granjex_tokens.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -64,48 +65,20 @@ Future<void> _carregarFontes() async {
   // (fonte do sistema no aparelho). Aqui ela vira Roboto Condensed.
   await (FontLoader('monospace')..addFont(ler('robotocondensed-regular.ttf'))).load();
   await (FontLoader('MaterialIcons')..addFont(ler('materialicons-regular.otf'))).load();
+  // Fontes da marca (embutidas no app, D91).
+  Future<ByteData> asset(String f) async => ByteData.sublistView(Uint8List.fromList(File('assets/fonts/$f').readAsBytesSync()));
+  final barlow = FontLoader('Barlow');
+  for (final f in ['Barlow-Medium.ttf', 'Barlow-SemiBold.ttf', 'Barlow-Bold.ttf']) {
+    barlow.addFont(asset(f));
+  }
+  await barlow.load();
+  final inter = FontLoader('Inter');
+  for (final f in ['Inter-Regular.ttf', 'Inter-Medium.ttf', 'Inter-SemiBold.ttf', 'Inter-Bold.ttf']) {
+    inter.addFont(asset(f));
+  }
+  await inter.load();
 }
 
-/// No `flutter test` um TextStyle sem `fontFamily` cai na fonte de teste
-/// (blocos); no aparelho cai na fonte do sistema (Roboto no Android). Os
-/// estilos de componente do tema do app não definem família, então aqui
-/// eles recebem 'Roboto' explicitamente — só para o screenshot.
-ThemeData _temaComRoboto(ThemeData t) {
-  TextStyle? r(TextStyle? s) => s?.copyWith(fontFamily: 'Roboto');
-  WidgetStateProperty<TextStyle?>? rp(WidgetStateProperty<TextStyle?>? p) =>
-      p == null ? null : WidgetStateProperty.resolveWith((s) => r(p.resolve(s)));
-  ButtonStyle? b(ButtonStyle? s) => s?.copyWith(textStyle: rp(s.textStyle));
-  final i = t.inputDecorationTheme;
-  return t.copyWith(
-    textTheme: t.textTheme.apply(fontFamily: 'Roboto'),
-    appBarTheme: t.appBarTheme.copyWith(titleTextStyle: r(t.appBarTheme.titleTextStyle)),
-    filledButtonTheme: FilledButtonThemeData(style: b(t.filledButtonTheme.style)),
-    elevatedButtonTheme: ElevatedButtonThemeData(style: b(t.elevatedButtonTheme.style)),
-    outlinedButtonTheme: OutlinedButtonThemeData(style: b(t.outlinedButtonTheme.style)),
-    textButtonTheme: TextButtonThemeData(style: b(t.textButtonTheme.style)),
-    inputDecorationTheme: i.copyWith(
-      labelStyle: r(i.labelStyle ?? const TextStyle()),
-      hintStyle: r(i.hintStyle ?? const TextStyle()),
-      errorStyle: r(i.errorStyle ?? const TextStyle()),
-      floatingLabelStyle: r(i.floatingLabelStyle ?? const TextStyle()),
-      helperStyle: r(i.helperStyle ?? const TextStyle()),
-    ),
-    snackBarTheme: t.snackBarTheme.copyWith(contentTextStyle: r(t.snackBarTheme.contentTextStyle)),
-    chipTheme: t.chipTheme.copyWith(labelStyle: r(t.chipTheme.labelStyle)),
-    dialogTheme: t.dialogTheme.copyWith(
-      titleTextStyle: r(t.dialogTheme.titleTextStyle),
-      contentTextStyle: r(t.dialogTheme.contentTextStyle),
-    ),
-    listTileTheme: t.listTileTheme.copyWith(
-      titleTextStyle: r(t.listTileTheme.titleTextStyle),
-      subtitleTextStyle: r(t.listTileTheme.subtitleTextStyle),
-    ),
-    tabBarTheme: t.tabBarTheme.copyWith(
-      labelStyle: r(t.tabBarTheme.labelStyle),
-      unselectedLabelStyle: r(t.tabBarTheme.unselectedLabelStyle),
-    ),
-  );
-}
 
 /// Moldura parecida com o AppShell (AppBar + banner do plano).
 Widget Function(Widget) _shell(String titulo, {bool banner = true}) => (tela) => Scaffold(
@@ -171,7 +144,7 @@ void main() {
           user: user,
           moldura: moldura,
           comScaffold: comScaffold,
-          tema: _temaComRoboto(AppTheme.lightTheme),
+          tema: AppTheme.lightTheme,
           overrides: [privacidadeApiProvider.overrideWithValue(priv)],
         ),
       ));
@@ -254,9 +227,10 @@ void main() {
       );
     });
 
-    testWidgets('fatura PIX', (t) async {
+    testWidgets('fatura PIX (desenvolvimento: simular pagamento)', (t) async {
+      when(() => api.fatura(any())).thenAnswer((_) async => Fatura.fromJson({...faturaJson(), 'simulavel': true}));
       await foto(t, 'fatura', tela: const FaturaDetalheScreen(faturaId: 'fat-1'), moldura: _shell('Fatura', banner: false),
-          alturas: const {390: 1200, 1280: 1000});
+          alturas: const {390: 1300, 1280: 1050});
     });
 
     testWidgets('fatura boleto', (t) async {
@@ -276,8 +250,12 @@ void main() {
     });
 
     testWidgets('novo cooperado', (t) async {
+      // Técnico de uma cooperativa: aparece o seletor de organização.
+      when(() => api.perfil()).thenAnswer((_) async => const PerfilConta(organizacoes: [
+            OrganizacaoResumo(id: 'org-1', nome: 'Cooperativa Vale Verde', tipo: 'cooperativa', papel: 'tecnico'),
+          ]));
       await foto(t, 'novo-cooperado', tela: const NovoCooperadoScreen(), user: tecnicoUser,
-          moldura: _shell('Novo cooperado'), alturas: const {390: 1850, 1280: 1250});
+          moldura: _shell('Novo cooperado'), alturas: const {390: 2050, 1280: 1300});
     });
 
     testWidgets('convite enviado (diálogo)', (t) async {
@@ -299,7 +277,7 @@ void main() {
       await foto(
         t,
         'patrocinios',
-        tela: const ColoredBox(color: GxCores.papel, child: PatrociniosView(base: '/tecnico/patrocinios')),
+        tela: const ColoredBox(color: GranjexCores.papel, child: PatrociniosView(base: '/tecnico/patrocinios')),
         user: tecnicoUser,
         moldura: _shell('Patrocínios'),
         alturas: const {390: 1600, 1280: 1100},

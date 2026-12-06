@@ -307,7 +307,12 @@ class AppTheme {
 
       snackBarTheme: const SnackBarThemeData(
         backgroundColor: GranjexCores.verdeMata,
-        contentTextStyle: TextStyle(fontSize: 16, color: AppColors.white),
+        contentTextStyle: TextStyle(
+          fontFamily: GranjexFontes.texto,
+          fontFamilyFallback: GranjexFontes.fallback,
+          fontSize: 16,
+          color: AppColors.white,
+        ),
         actionTextColor: GranjexCores.ambarCampanula,
         shape: RoundedRectangleBorder(borderRadius: raio),
         behavior: SnackBarBehavior.floating,
@@ -346,7 +351,12 @@ class AppTheme {
           fontWeight: FontWeight.w700,
           color: AppColors.textPrimary,
         ),
+        // Família explícita: estilos de componente não herdam
+        // ThemeData.fontFamily (sem ela o corpo do diálogo cairia na fonte
+        // do sistema).
         contentTextStyle: TextStyle(
+          fontFamily: GranjexFontes.texto,
+          fontFamilyFallback: GranjexFontes.fallback,
           fontSize: 16,
           color: AppColors.textPrimary,
           height: 1.5,
@@ -401,4 +411,36 @@ class AppTheme {
       ),
     );
   }
+
+  /// Variante com botões do tamanho do conteúdo (alvo mínimo 44 dp).
+  ///
+  /// O tema principal estica botões preenchidos/contornados na largura toda,
+  /// pensado para formulários do campo. Telas com botões em linhas, cartões
+  /// e diálogos (conta, cobrança, cooperados) usam esta variante; quem quer
+  /// largura total usa `SizedBox(width: double.infinity)`.
+  static ThemeData compacto(ThemeData t) => t.copyWith(
+        filledButtonTheme: FilledButtonThemeData(style: _botaoCompacto(t.filledButtonTheme.style)),
+        elevatedButtonTheme: ElevatedButtonThemeData(style: _botaoCompacto(t.elevatedButtonTheme.style)),
+        outlinedButtonTheme: OutlinedButtonThemeData(style: _botaoCompacto(t.outlinedButtonTheme.style)),
+      );
+
+  static ButtonStyle _botaoCompacto(ButtonStyle? s) => (s ?? const ButtonStyle()).copyWith(
+        minimumSize: const WidgetStatePropertyAll(Size(64, 44)),
+        padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 18, vertical: 12)),
+        textStyle: WidgetStatePropertyAll(
+          (s?.textStyle?.resolve(const <WidgetState>{}) ?? const TextStyle())
+              .copyWith(fontSize: 15, fontWeight: FontWeight.w600),
+        ),
+      );
+}
+
+/// Aplica [AppTheme.compacto] à subárvore (diálogos abertos dentro dela
+/// herdam o tema, porque `showDialog` captura os temas do contexto).
+class TemaCompacto extends StatelessWidget {
+  const TemaCompacto({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Theme(data: AppTheme.compacto(Theme.of(context)), child: child);
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:egranja_flutter/core/theme/granjex_tokens.dart';
 
 import '../../domain/conta_models.dart';
 import 'cobranca_ui.dart';
@@ -117,13 +118,13 @@ class UsoGalpoes extends StatelessWidget {
       children: [
         Row(
           children: [
-            const Icon(Icons.warehouse_outlined, size: 18, color: GxCores.cinzaTexto),
+            const Icon(Icons.warehouse_outlined, size: 18, color: GranjexCores.cinzaTexto),
             const SizedBox(width: 6),
-            const Expanded(child: Text('Galpões em uso', style: TextStyle(color: GxCores.cinzaTexto))),
+            const Expanded(child: Text('Galpões em uso', style: TextStyle(color: GranjexCores.cinzaTexto))),
             Text(
               ilimitado ? '$emUso · ilimitado' : '$emUso de $limite',
               key: const Key('uso_galpoes'),
-              style: TextStyle(fontWeight: FontWeight.w700, color: cheio ? GxCores.ambarQueimado : GxCores.tinta),
+              style: TextStyle(fontWeight: FontWeight.w700, color: cheio ? GranjexCores.ambarQueimado : GranjexCores.tinta),
             ),
           ],
         ),
@@ -133,14 +134,14 @@ class UsoGalpoes extends StatelessWidget {
           child: LinearProgressIndicator(
             value: ilimitado ? 1 : frac,
             minHeight: 8,
-            backgroundColor: GxCores.linha,
-            color: ilimitado ? GxCores.verdeBroto : (cheio ? GxCores.ambar : GxCores.verdeCampo),
+            backgroundColor: GranjexCores.linha,
+            color: ilimitado ? GranjexCores.verdeBroto : (cheio ? GranjexCores.ambarCampanula : GranjexCores.verdeCampo),
           ),
         ),
         if (cheio) ...[
           const SizedBox(height: 6),
           const Text('Limite do plano atingido. Para cadastrar mais galpões, escolha um plano maior.',
-              style: TextStyle(color: GxCores.ambarQueimado, fontSize: 13)),
+              style: TextStyle(color: GranjexCores.ambarQueimado, fontSize: 13)),
         ],
       ],
     );
@@ -165,7 +166,7 @@ class SituacaoCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: GxCores.linha),
+        border: Border.all(color: GranjexCores.linha),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -218,9 +219,9 @@ class SituacaoCard extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text('Plano', style: TextStyle(color: GxCores.cinzaTexto, fontSize: 12)),
+                            const Text('Plano', style: TextStyle(color: GranjexCores.cinzaTexto, fontSize: 12)),
                             Text(plano.nome,
-                                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: GxCores.tinta)),
+                                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: GranjexCores.tinta)),
                           ],
                         ),
                       ),
@@ -228,10 +229,10 @@ class SituacaoCard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           Text(estado.situacao == 'patrocinada' ? 'Pago pelo patrocinador' : 'Mensalidade',
-                              style: const TextStyle(color: GxCores.cinzaTexto, fontSize: 12)),
+                              style: const TextStyle(color: GranjexCores.cinzaTexto, fontSize: 12)),
                           Text(
                             estado.situacao == 'patrocinada' ? '—' : formatarCentavos(plano.precoCentavos),
-                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: GxCores.tinta),
+                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: GranjexCores.tinta),
                           ),
                         ],
                       ),
@@ -241,7 +242,7 @@ class SituacaoCard extends StatelessWidget {
                 UsoGalpoes(emUso: estado.galpoesEmUso, limite: estado.limiteGalpoes),
                 if (estado.faturaEmAberto != null && onPagar != null) ...[
                   const SizedBox(height: 14),
-                  const Divider(height: 1, color: GxCores.linha),
+                  const Divider(height: 1, color: GranjexCores.linha),
                   const SizedBox(height: 12),
                   Row(
                     children: [
@@ -249,7 +250,7 @@ class SituacaoCard extends StatelessWidget {
                         child: Text(
                           'Fatura de ${formatarCentavos(estado.faturaEmAberto!.valorCentavos)} '
                           '${estado.faturaEmAberto!.vencida ? 'venceu' : 'vence'} em ${formatarData(estado.faturaEmAberto!.vencimento)}',
-                          style: const TextStyle(color: GxCores.tinta),
+                          style: const TextStyle(color: GranjexCores.tinta),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -293,12 +294,12 @@ class PlanoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cabe = plano.comporta(galpoesEmUso);
-    final borda = atual ? GxCores.verdeCampo : (recomendado ? GxCores.ambar : GxCores.linha);
+    final borda = atual ? GranjexCores.verdeCampo : (recomendado ? GranjexCores.ambarCampanula : GranjexCores.linha);
     return Container(
       key: Key('plano_${plano.codigo.isEmpty ? plano.id : plano.codigo}'),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: atual ? GxCores.verdeBroto.withValues(alpha: 0.45) : Colors.white,
+        color: atual ? GranjexCores.verdeBroto.withValues(alpha: 0.45) : Colors.white,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: borda, width: atual || recomendado ? 2 : 1),
       ),
@@ -310,7 +311,7 @@ class PlanoCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(plano.nome,
-                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: GxCores.tinta)),
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: GranjexCores.tinta)),
               ),
               if (atual)
                 const GxSelo('Atual', tom: GxTom.sucesso)
@@ -319,22 +320,22 @@ class PlanoCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 4),
-          Text(faixaGalpoes(plano.maxGalpoes), style: const TextStyle(color: GxCores.cinzaTexto)),
+          Text(faixaGalpoes(plano.maxGalpoes), style: const TextStyle(color: GranjexCores.cinzaTexto)),
           const SizedBox(height: 12),
           Wrap(
             crossAxisAlignment: WrapCrossAlignment.end,
             children: [
               Text(formatarCentavos(plano.precoCentavos),
-                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: GxCores.verdeMata)),
+                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: GranjexCores.verdeMata)),
               const Padding(
                 padding: EdgeInsets.only(bottom: 4, left: 4),
-                child: Text('/mês', style: TextStyle(color: GxCores.cinzaTexto)),
+                child: Text('/mês', style: TextStyle(color: GranjexCores.cinzaTexto)),
               ),
             ],
           ),
           if (plano.descricao.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text(plano.descricao, style: const TextStyle(color: GxCores.cinzaTexto, fontSize: 13, height: 1.35)),
+            Text(plano.descricao, style: const TextStyle(color: GranjexCores.cinzaTexto, fontSize: 13, height: 1.35)),
           ],
           const SizedBox(height: 14),
           SizedBox(

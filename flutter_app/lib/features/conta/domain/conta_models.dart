@@ -117,6 +117,9 @@ class Fatura {
   final String? nfseUrl;
   final String pagadorNome;
 
+  /// Só em desenvolvimento com o gateway fake: mostra "Simular pagamento".
+  final bool simulavel;
+
   const Fatura({
     required this.id,
     this.competencia,
@@ -138,6 +141,7 @@ class Fatura {
     this.nfseStatus = 'nao_emitida',
     this.nfseUrl,
     this.pagadorNome = '',
+    this.simulavel = false,
   });
 
   factory Fatura.fromJson(Map<String, dynamic> j) => Fatura(
@@ -161,6 +165,7 @@ class Fatura {
         nfseStatus: _s(j['nfse_status']).isEmpty ? 'nao_emitida' : _s(j['nfse_status']),
         nfseUrl: _sn(j['nfse_url']),
         pagadorNome: _s(j['pagador_nome']),
+        simulavel: _b(j['simulavel']),
       );
 
   static Fatura? tryParse(Object? v) => v is Map ? Fatura.fromJson(_m(v)) : null;
