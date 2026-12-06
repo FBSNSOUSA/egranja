@@ -1,6 +1,6 @@
 package config
 
-// CobrancaConfig configura o gateway de pagamento (D85) e a NFS-e (D91).
+// CobrancaConfig configura o gateway de pagamento (D85) e a NFS-e (D98).
 // ASAAS_API_KEY vazio = gateway fake (desenvolvimento e testes). Fora de
 // APP_ENV=production, o backend recusa a URL de producao do Asaas: so o
 // sandbox e aceito. Variaveis documentadas em backend/.env.example.

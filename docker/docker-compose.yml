@@ -253,7 +253,7 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-noreply@egranja.local}
-      # Cobranca (D85, D91): chave vazia = gateway fake; so o sandbox do Asaas fora de producao
+      # Cobranca (D85, D98): chave vazia = gateway fake; so o sandbox do Asaas fora de producao
       ASAAS_API_URL: ${ASAAS_API_URL:-https://api-sandbox.asaas.com/v3}
       ASAAS_API_KEY: ${ASAAS_API_KEY:-}
       ASAAS_WEBHOOK_TOKEN: ${ASAAS_WEBHOOK_TOKEN:-}

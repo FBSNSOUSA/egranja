@@ -40,7 +40,7 @@ O login é o e-mail (sem diferenciar maiúsculas e minúsculas).
 | Operador | Pedro Operador | `pedro.operador@granjex.dev` | `Operador@Dev2026` | Papel `operador` na Granja Boa Vista: registra o dia a dia, sem custos nem configuração. **PIN do terminal: `2468`**. |
 | Técnica veterinária | Dra. Vera Veterinária | `vera.veterinaria@granjex.dev` | `Vet@Dev2026` | Técnica vinculada ao produtor A, com habilitação de veterinário (`usuarios.habilitacao = 'veterinario'`): rotula capturas da IA de campo como veterinária. |
 
-### Contas, cooperados e cobrança (Granjex, D80–D93)
+### Contas, cooperados e cobrança (Granjex, D80–D89, D97–D100)
 
 Criadas por `seed.RunContas`, que roda sempre no fim do `cmd/seed` e é idempotente: não faz nada se a conta da técnica já existir.
 

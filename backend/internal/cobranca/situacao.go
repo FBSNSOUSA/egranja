@@ -1,6 +1,6 @@
 // Package cobranca implementa planos por faixa de galpoes, assinaturas,
 // patrocinio, faturas, gateway de pagamento (Asaas e fake) e o bloqueio de
-// escrita por inadimplencia (D84..D93).
+// escrita por inadimplencia (D84..D89, D97..D100).
 //
 // A regra de ouro (D88): a cobranca bloqueia so a ESCRITA de dados. Leitura e
 // exportacao nunca dependem de pagamento.

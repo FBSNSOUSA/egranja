@@ -19,7 +19,7 @@ import (
 )
 
 // Testes de integracao de contas, cooperados, organizacoes e cobranca
-// (D80..D93), com Postgres real, o roteador de producao, o gateway fake e o
+// (D80..D89, D97..D100), com Postgres real, o roteador de producao, o gateway fake e o
 // seed de contas (Tania, Rui, Lia, Olga, Beto).
 
 const tokenWebhookTeste = "tok-webhook-teste"
@@ -273,7 +273,7 @@ func TestLimiteGalpoes_UpgradeDowngrade(t *testing.T) {
 	assert.Equal(t, "cancelada", r.data(t)["assinatura"].(map[string]interface{})["status"])
 }
 
-// D88, D90, D92: inadimplencia bloqueia so escrita; o webhook libera de novo
+// D88, D97, D99: inadimplencia bloqueia so escrita; o webhook libera de novo
 // de forma idempotente.
 func TestInadimplencia_BloqueiaSoEscrita(t *testing.T) {
 	e := newCC(t)

@@ -33,7 +33,7 @@ const (
 	SyncStatusDuplicate = "duplicate"
 	SyncStatusRejected  = "rejected"
 	SyncStatusError     = "error"
-	// SyncStatusBlocked (D90): a assinatura do dono bloqueou a escrita. O
+	// SyncStatusBlocked (D97): a assinatura do dono bloqueou a escrita. O
 	// aparelho guarda a operacao (nao descarta) e reenvia quando a conta for
 	// regularizada; leitura e pull continuam normais.
 	SyncStatusBlocked    = "blocked"
@@ -85,7 +85,7 @@ type SyncOpError struct {
 //	rejected   recusa permanente (validacao, permissao, registro excluido);
 //	           o aparelho nao deve reenviar
 //	error      falha transitoria do servidor; o aparelho reenvia com backoff
-//	blocked    escrita bloqueada pela cobranca (D90); o aparelho guarda e
+//	blocked    escrita bloqueada pela cobranca (D97); o aparelho guarda e
 //	           reenvia depois da regularizacao
 type SyncOpResult struct {
 	OpID          uuid.UUID       `json:"op_id"`
@@ -515,7 +515,7 @@ func mapAuthzErr(err error) error {
 	case err == nil:
 		return nil
 	case errors.Is(err, authz.ErrEscritaBloqueada):
-		return err // fail() responde "blocked" (D90)
+		return err // fail() responde "blocked" (D97)
 	case errors.Is(err, authz.ErrNotFound):
 		return reject(syncCodeNotFound, "Registro pai nao encontrado.")
 	case errors.Is(err, authz.ErrForbidden):

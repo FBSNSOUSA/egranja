@@ -14,7 +14,7 @@ import (
 	"gorm.io/gorm"
 )
 
-// Contas do pacote de contas, cooperados e cobranca (D80..D93). Dominio
+// Contas do pacote de contas, cooperados e cobranca (D80..D89, D97..D100). Dominio
 // @granjex.dev para as contas novas. So desenvolvimento.
 var (
 	Tecnica      = Conta{"tecnica com 2 cooperados (1 ativo, 1 convite pendente)", "Tânia Técnica", "tania.tecnica@granjex.dev", "Tecnica@Dev2026", model.TipoTecnico}

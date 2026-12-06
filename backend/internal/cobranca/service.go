@@ -27,7 +27,7 @@ type Options struct {
 	Gateway Gateway
 	Logger  *slog.Logger
 	Notif   Notificador
-	// NFSe liga o agendamento da NFS-e quando a fatura e paga (D91).
+	// NFSe liga o agendamento da NFS-e quando a fatura e paga (D98).
 	NFSe          bool
 	NFSeDescricao string
 	Now           func() time.Time

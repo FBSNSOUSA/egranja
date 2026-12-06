@@ -14,7 +14,7 @@ func NormalizarDocumento(s string) string {
 }
 
 // DocumentoValido verifica os digitos verificadores de CPF (11) ou CNPJ (14).
-// O gateway exige o documento do pagador para emitir boleto e NFS-e (D91).
+// O gateway exige o documento do pagador para emitir boleto e NFS-e (D98).
 func DocumentoValido(doc string) bool {
 	d := NormalizarDocumento(doc)
 	switch len(d) {

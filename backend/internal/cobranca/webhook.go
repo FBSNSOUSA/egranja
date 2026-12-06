@@ -23,7 +23,7 @@ type ResultadoWebhook struct {
 }
 
 // ProcessarWebhook valida o token, grava o evento (idempotencia por gateway
-// + id do evento) e aplica o efeito na fatura (D92). Reenvio do mesmo evento
+// + id do evento) e aplica o efeito na fatura (D99). Reenvio do mesmo evento
 // nao faz nada de novo.
 func (s *Service) ProcessarWebhook(ctx context.Context, gatewayNome string, h http.Header, body []byte) (*ResultadoWebhook, error) {
 	if s.gw == nil || gatewayNome != s.gw.Nome() {

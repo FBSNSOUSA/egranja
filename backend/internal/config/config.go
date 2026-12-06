@@ -102,7 +102,7 @@ type Config struct {
 
 	// Mapa de tempo (D50, P3-A): proxy de tiles e alerta de aproximacao.
 	Mapa MapaConfig
-	// Cobranca (D85, D91): Asaas (sandbox) ou gateway fake.
+	// Cobranca (D85, D98): Asaas (sandbox) ou gateway fake.
 	Cobranca CobrancaConfig
 
 	// URL publica do app (links de notificacao e de redefinicao de senha).
