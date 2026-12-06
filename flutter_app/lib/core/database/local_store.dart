@@ -58,17 +58,24 @@ class OutboxCounts {
   /// Recusadas pelo servidor: precisam de ação do usuário.
   final int rejected;
 
-  const OutboxCounts({this.pending = 0, this.rejected = 0});
+  /// Pendentes que o servidor segurou por bloqueio de escrita da assinatura
+  /// (`ESCRITA_BLOQUEADA`): continuam na fila e contam em [pending].
+  final int blocked;
+
+  const OutboxCounts({this.pending = 0, this.rejected = 0, this.blocked = 0});
 
   int get total => pending + rejected;
 
   @override
   bool operator ==(Object other) =>
-      other is OutboxCounts && other.pending == pending && other.rejected == rejected;
+      other is OutboxCounts && other.pending == pending && other.rejected == rejected && other.blocked == blocked;
 
   @override
-  int get hashCode => Object.hash(pending, rejected);
+  int get hashCode => Object.hash(pending, rejected, blocked);
 }
+
+/// Código do servidor para escrita bloqueada por inadimplência.
+const kCodigoEscritaBloqueada = 'ESCRITA_BLOQUEADA';
 
 /// Repositório offline: cópia local dos registros + fila de operações.
 ///
@@ -240,7 +247,20 @@ class LocalStore {
   static OutboxCounts _counts(List<OutboxOp> ops) => OutboxCounts(
         pending: ops.where((o) => o.status == OutboxStatus.pending).length,
         rejected: ops.where((o) => o.status == OutboxStatus.rejected).length,
+        blocked: ops
+            .where((o) => o.status == OutboxStatus.pending && o.lastErrorCode == kCodigoEscritaBloqueada)
+            .length,
       );
+
+  /// Libera as operações seguradas por bloqueio de escrita para o próximo
+  /// envio (ex.: depois de regularizar a assinatura).
+  Future<void> releaseBlocked(String user) =>
+      (db.update(db.syncOutbox)
+            ..where((t) =>
+                t.usuarioId.equals(user) &
+                t.status.equals(OutboxStatus.pending) &
+                t.lastErrorCode.equals(kCodigoEscritaBloqueada)))
+          .write(const SyncOutboxCompanion(nextAttemptAt: Value(null)));
 
   /// Marca as operações como enviadas uma vez (antes do envio): a partir
   /// daí uma edição nova não reaproveita o `op_id`, pois o servidor pode

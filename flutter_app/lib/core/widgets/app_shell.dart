@@ -4,6 +4,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/auth/presentation/providers/auth_provider.dart';
 import '../../features/notifications/presentation/providers/alertas_provider.dart';
+import '../../features/conta/conta_routes.dart' show tituloConta;
+import '../../features/conta/domain/conta_models.dart' show OrganizacaoResumo;
+import '../../features/conta/presentation/providers/conta_providers.dart';
+import '../../features/conta/presentation/widgets/cobranca_shell.dart';
 import '../../features/operacional/operacional_routes.dart' show tituloOperacional;
 import '../router/route_names.dart';
 import '../sync/logout_flow.dart';
@@ -131,7 +135,7 @@ class AppShell extends ConsumerWidget {
       case RouteNames.granjaFormEdit:
         return 'Editar Granja';
       default:
-        return tituloOperacional(routeName) ?? 'eGranja';
+        return tituloOperacional(routeName) ?? tituloConta(routeName) ?? 'eGranja';
     }
   }
 
@@ -156,7 +160,16 @@ class AppShell extends ConsumerWidget {
         ],
       ),
       drawer: const _AppDrawer(),
-      body: child,
+      // Avisos de cobrança: 402 (escrita bloqueada / limite de galpões) e
+      // banner da situação do plano em todas as telas autenticadas.
+      body: CobrancaListener(
+        child: Column(
+          children: [
+            PlanoBanner(esconder: routeName == RouteNames.meuPlano),
+            Expanded(child: child),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -240,6 +253,7 @@ class _AppDrawer extends ConsumerWidget {
 
     final isTecnico = userTipo == 'tecnico';
     final tipoLabel = isTecnico ? 'Tecnico' : 'Produtor';
+    final organizacoes = ref.watch(perfilContaProvider).valueOrNull?.organizacoes ?? const <OrganizacaoResumo>[];
 
     return Drawer(
       child: ListView(
@@ -527,6 +541,35 @@ class _AppDrawer extends ConsumerWidget {
 
           const Divider(),
 
+          // ── Conta e cobrança ────────────────────────────────────────
+          ..._itensConta(context, userTipo, organizacoes),
+
+          // ── Administração da cobrança (só admin) ────────────────────
+          if (userTipo == 'admin') ...[
+            const _DrawerSectionHeader(label: 'Administração'),
+            _DrawerItem(
+              icon: Icons.sell_outlined,
+              label: 'Planos',
+              onTap: () => _navigate(context, RouteNames.adminPlanos),
+            ),
+            _DrawerItem(
+              icon: Icons.receipt_long_outlined,
+              label: 'Assinaturas',
+              onTap: () => _navigate(context, RouteNames.adminAssinaturas),
+            ),
+            _DrawerItem(
+              icon: Icons.apartment_outlined,
+              label: 'Organizações',
+              onTap: () => _navigate(context, RouteNames.adminOrganizacoes),
+            ),
+            _DrawerItem(
+              icon: Icons.tune_outlined,
+              label: 'Parâmetros de cobrança',
+              onTap: () => _navigate(context, RouteNames.adminCobranca),
+            ),
+            const Divider(),
+          ],
+
           // ── Comunicacao ─────────────────────────────────────────────
           _DrawerItem(
             icon: Icons.chat_outlined,
@@ -558,9 +601,48 @@ class _AppDrawer extends ConsumerWidget {
     );
   }
 
-  void _navigate(BuildContext context, String routeName) {
+  void _navigate(BuildContext context, String routeName, {Map<String, String> params = const {}}) {
     Navigator.of(context).pop(); // fecha drawer
-    context.goNamed(routeName);
+    context.goNamed(routeName, pathParameters: params);
+  }
+
+  /// Itens de conta/cobrança por perfil: produtor vê o plano; técnico vê
+  /// cooperados, patrocínios e faturas; membros de organização veem a
+  /// organização. Admin e terminal não têm conta própria.
+  List<Widget> _itensConta(BuildContext context, String tipo, List<OrganizacaoResumo> organizacoes) {
+    final itens = <Widget>[
+      if (tipo == 'produtor')
+        _DrawerItem(
+          icon: Icons.workspace_premium_outlined,
+          label: 'Meu plano e faturas',
+          onTap: () => _navigate(context, RouteNames.meuPlano),
+        ),
+      if (tipo == 'tecnico') ...[
+        _DrawerItem(
+          icon: Icons.group_add_outlined,
+          label: 'Cooperados',
+          onTap: () => _navigate(context, RouteNames.cooperados),
+        ),
+        _DrawerItem(
+          icon: Icons.volunteer_activism_outlined,
+          label: 'Patrocínios',
+          onTap: () => _navigate(context, RouteNames.patrocinios),
+        ),
+        _DrawerItem(
+          icon: Icons.receipt_outlined,
+          label: 'Faturas',
+          onTap: () => _navigate(context, RouteNames.meuPlano),
+        ),
+      ],
+      for (final o in organizacoes)
+        _DrawerItem(
+          icon: Icons.apartment_outlined,
+          label: o.nome.isEmpty ? 'Organização' : o.nome,
+          onTap: () => _navigate(context, RouteNames.organizacao, params: {'orgId': o.id}),
+        ),
+    ];
+    if (itens.isEmpty) return const [];
+    return [const _DrawerSectionHeader(label: 'Conta e cobrança'), ...itens, const Divider()];
   }
 
   void _handleLogout(BuildContext context, WidgetRef ref) {

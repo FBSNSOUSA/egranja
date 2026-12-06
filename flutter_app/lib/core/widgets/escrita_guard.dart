@@ -28,6 +28,9 @@ bool papelPodeEscrever(String? papel, NivelEscrita nivel) {
     case '':
     case 'proprietario':
     case 'editor':
+    // Técnico com acesso de gestão (cooperado que ele cadastrou ou a quem o
+    // produtor deu gestão): grava registro e escrita (`authz.TecnicoGestao`).
+    case 'tecnico_gestor':
       return true;
     case 'operador':
       return nivel == NivelEscrita.registro;

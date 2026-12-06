@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../di/providers.dart';
 import '../sync/pendencias_sheet.dart';
@@ -60,6 +61,18 @@ class OfflineIndicator extends ConsumerWidget {
             : '${syncState.rejectedCount} registros recusados pelo servidor',
         hint: 'Toque para revisar',
       );
+    } else if (syncState.escritaBloqueada) {
+      // Assinatura com escrita bloqueada: os registros ficam no aparelho.
+      bannerState = _BannerState(
+        visible: true,
+        color: const Color(0xFF8F4A00), // âmbar queimado (contraste AA com branco)
+        icon: Icons.lock_clock_outlined,
+        message: syncState.blockedCount == 1
+            ? '1 registro guardado no aparelho'
+            : '${syncState.blockedCount} registros guardados no aparelho',
+        hint: 'Serão enviados quando a assinatura for regularizada. Toque para ver seu plano.',
+        rota: '/conta/plano',
+      );
     } else if (syncState.pendingCount > 0) {
       bannerState = _BannerState(
         visible: true,
@@ -90,9 +103,11 @@ class OfflineIndicator extends ConsumerWidget {
           ? Material(
               color: bannerState.color,
               child: InkWell(
-                onTap: syncState.unsentCount > 0
-                    ? () => showPendenciasSheet(context)
-                    : null,
+                onTap: bannerState.rota != null
+                    ? () => GoRouter.maybeOf(context)?.go(bannerState.rota!)
+                    : (syncState.unsentCount > 0
+                        ? () => showPendenciasSheet(context)
+                        : null),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
@@ -148,6 +163,7 @@ class _BannerState {
     required this.icon,
     required this.message,
     required this.hint,
+    this.rota,
   });
 
   final bool visible;
@@ -155,4 +171,7 @@ class _BannerState {
   final IconData icon;
   final String message;
   final String? hint;
+
+  /// Rota aberta ao tocar (no lugar da folha de pendências).
+  final String? rota;
 }

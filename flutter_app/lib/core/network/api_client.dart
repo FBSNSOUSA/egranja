@@ -7,6 +7,7 @@ import '../auth/secure_storage.dart';
 import '../constants/api_constants.dart';
 import '../error/exceptions.dart';
 import 'api_response.dart';
+import 'cobranca_avisos.dart';
 
 /// Cliente HTTP da API eGranja.
 ///
@@ -228,12 +229,15 @@ class ApiClient {
       );
     }
 
-    return ServerException(
+    final erro = ServerException(
       code: apiError?.code ?? 'HTTP_$status',
       message: apiError?.message ?? defaultErrorMessage(status),
       statusCode: status,
       details: apiError?.details ?? const {},
     );
+    // Bloqueio de cobrança (402): o shell avisa e oferece "Ver meu plano".
+    if (status == 402) CobrancaAvisos.publicar(erro);
+    return erro;
   }
 
   /// Mensagem padrão por status HTTP, quando o corpo não traz `error`.
@@ -243,6 +247,7 @@ class ApiClient {
       400: 'Dados inválidos. Verifique os campos e tente novamente.',
       403: 'Você não tem permissão para realizar esta ação.',
       404: 'Recurso não encontrado.',
+      402: 'Sua assinatura não permite esta ação agora. Veja Meu plano. Seus dados continuam disponíveis para consulta e exportação.',
       409: 'Conflito de dados. Atualize a tela e tente novamente.',
       422: 'Dados inválidos. Verifique os campos e tente novamente.',
       429: 'Muitas requisições. Aguarde um momento e tente novamente.',

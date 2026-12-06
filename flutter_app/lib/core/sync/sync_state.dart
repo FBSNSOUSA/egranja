@@ -29,6 +29,10 @@ class SyncState {
   /// Por que o último ciclo não terminou, em pt-BR.
   final String? syncError;
 
+  /// Pendentes seguradas pelo servidor por bloqueio de escrita da assinatura
+  /// (contam também em [pendingCount]).
+  final int blockedCount;
+
   const SyncState({
     this.isOnline = true,
     this.isSyncing = false,
@@ -36,10 +40,15 @@ class SyncState {
     this.rejectedCount = 0,
     this.lastSync,
     this.syncError,
+    this.blockedCount = 0,
   });
 
   /// Total que impede um logout sem confirmação (D32).
   int get unsentCount => pendingCount + rejectedCount;
+
+  /// Há registros guardados no aparelho por causa da assinatura (banner
+  /// "serão enviados quando a assinatura for regularizada").
+  bool get escritaBloqueada => blockedCount > 0;
 
   SyncState copyWith({
     bool? isOnline,
@@ -49,6 +58,7 @@ class SyncState {
     DateTime? lastSync,
     String? syncError,
     bool clearSyncError = false,
+    int? blockedCount,
   }) {
     return SyncState(
       isOnline: isOnline ?? this.isOnline,
@@ -57,6 +67,7 @@ class SyncState {
       rejectedCount: rejectedCount ?? this.rejectedCount,
       lastSync: lastSync ?? this.lastSync,
       syncError: clearSyncError ? null : (syncError ?? this.syncError),
+      blockedCount: blockedCount ?? this.blockedCount,
     );
   }
 
@@ -69,10 +80,12 @@ class SyncState {
           pendingCount == other.pendingCount &&
           rejectedCount == other.rejectedCount &&
           lastSync == other.lastSync &&
-          syncError == other.syncError;
+          syncError == other.syncError &&
+          blockedCount == other.blockedCount;
 
   @override
-  int get hashCode => Object.hash(isOnline, isSyncing, pendingCount, rejectedCount, lastSync, syncError);
+  int get hashCode =>
+      Object.hash(isOnline, isSyncing, pendingCount, rejectedCount, lastSync, syncError, blockedCount);
 
   @override
   String toString() => 'SyncState(isOnline: $isOnline, isSyncing: $isSyncing, '
@@ -107,7 +120,7 @@ class SyncNotifier extends StateNotifier<SyncState> {
     }));
     _countsSub = service.store.watchCounts(service.userId).listen((c) {
       if (!mounted) return;
-      state = state.copyWith(pendingCount: c.pending, rejectedCount: c.rejected);
+      state = state.copyWith(pendingCount: c.pending, rejectedCount: c.rejected, blockedCount: c.blocked);
     });
     unawaited(service.lastSync().then((v) {
       if (mounted && v != null) state = state.copyWith(lastSync: v);
@@ -161,6 +174,15 @@ class SyncNotifier extends StateNotifier<SyncState> {
     return result;
   }
 
+  /// Libera os registros segurados por bloqueio de escrita e sincroniza
+  /// (chamado ao assinar/pagar ou pelo botão do banner).
+  Future<SyncRunResult?> liberarBloqueadas() async {
+    final service = _service;
+    if (service == null) return null;
+    await service.store.releaseBlocked(service.userId);
+    return triggerSync();
+  }
+
   /// Descarta uma operação recusada ou pendente (confirmada na UI).
   Future<void> discard(String opId) async {
     await _service?.discard(opId);
@@ -212,6 +234,9 @@ String mensagemResultadoSync(SyncRunResult? r, SyncState s) {
     '${r.pulled} ${r.pulled == 1 ? 'atualização recebida' : 'atualizações recebidas'}',
   ];
   if (r.retrying > 0) partes.add('${r.retrying} aguardando nova tentativa');
+  if (r.blocked > 0) {
+    partes.add('${r.blocked} guardado(s) no aparelho até a assinatura ser regularizada');
+  }
   if (r.rejected > 0) partes.add('${r.rejected} recusado(s): veja as pendências');
   return 'Sincronização concluída: ${partes.join(', ')}.';
 }
