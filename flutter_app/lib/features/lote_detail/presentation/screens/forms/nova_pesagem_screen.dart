@@ -93,7 +93,7 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
   /// O que falta para poder salvar (botão desativado, em cinza, até lá).
   String? get _dicaSemDados => switch (_modo) {
         ModoPesagem.balanca =>
-          'Toque em "Usar estas leituras" para levar as pesagens da balança, ou pese ave a ave.',
+          'Nada para salvar ainda: toque em "Usar estas leituras" quando a balança tiver leituras, ou pese ave a ave.',
         ModoPesagem.aveAAve when _aves.isEmpty => 'Pese pelo menos uma ave antes de salvar.',
         ModoPesagem.porLote when !_temGrupos => 'Informe pelo menos um grupo de aves.',
         _ => null,
@@ -411,7 +411,7 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
   Future<void> _submit() async {
     if (_modo == ModoPesagem.balanca) {
       setState(() => _erroSalvar =
-          'Toque em "Usar estas leituras" para levar as pesagens da balança, ou pese ave a ave.');
+          'Nada para salvar ainda: toque em "Usar estas leituras" quando a balança tiver leituras, ou pese ave a ave.');
       return;
     }
     if (_modo == ModoPesagem.aveAAve && _aves.isEmpty) {
@@ -595,6 +595,7 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
         somenteLeitura: somenteLeitura,
         painelCompacto: painel(compacto: true),
         lote: lote,
+        padraoG: ctx.padraoG,
       );
       final rodape = _Rodape(
         salvando: state.isSaving,
@@ -661,12 +662,16 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Flexible(
-                              child: SingleChildScrollView(
-                                child: painel(compacto: false),
+                            // Na balança não há o que resumir antes de usar as leituras
+                            // (o cartão da balança, à esquerda, explica o caminho).
+                            if (_modo != ModoPesagem.balanca) ...[
+                              Flexible(
+                                child: SingleChildScrollView(
+                                  child: painel(compacto: false),
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: GranjexEspaco.md),
+                              const SizedBox(height: GranjexEspaco.md),
+                            ],
                             rodape,
                             const SizedBox(height: GranjexEspaco.xl),
                           ],
@@ -694,11 +699,12 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
     required bool somenteLeitura,
     required Widget painelCompacto,
     required Lote? lote,
+    double? padraoG,
   }) {
     switch (_modo) {
       case ModoPesagem.aveAAve:
         return [
-          _entradaAveAAve(somenteLeitura),
+          _entradaAveAAve(somenteLeitura, padraoG: padraoG),
           if (!largo) ...[
             const SizedBox(height: GranjexEspaco.md),
             painelCompacto,
@@ -750,7 +756,7 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
     }
   }
 
-  Widget _entradaAveAAve(bool somenteLeitura) {
+  Widget _entradaAveAAve(bool somenteLeitura, {double? padraoG}) {
     final theme = Theme.of(context);
     final estiloPeso = theme.textTheme.displayMedium?.copyWith(
       fontSize: 44,
@@ -786,9 +792,13 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
                   decoration: InputDecoration(
                     labelText: 'Peso da ave (g)',
                     floatingLabelBehavior: FloatingLabelBehavior.always,
-                    hintText: '2350',
-                    hintStyle: estiloPeso?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.45)),
+                    // Exemplo perto do peso esperado para a idade, em letra
+                    // menor: não pode parecer um valor já digitado.
+                    hintText: padraoG != null
+                        ? 'ex.: ${((padraoG / 10).round() * 10)}'
+                        : 'ex.: 2350',
+                    hintStyle: theme.textTheme.headlineSmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7)),
                     suffixText: 'g',
                     suffixStyle: theme.textTheme.headlineSmall
                         ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
@@ -844,6 +854,28 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
                     ),
                   ),
                 ],
+              ),
+            ),
+          ] else if (_aves.isNotEmpty) ...[
+            // Retorno logo abaixo do campo: com o teclado aberto o painel
+            // fica escondido; aqui a pessoa confere a ave que acabou de pesar.
+            const SizedBox(height: GranjexEspaco.xs),
+            Semantics(
+              liveRegion: true,
+              child: Text.rich(
+                key: const Key('pesagem_ultima_ave'),
+                TextSpan(children: [
+                  TextSpan(text: 'Ave ${_aves.length}: '),
+                  TextSpan(
+                    text: '${NumberUtils.formatInt(_aves.last)} g',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  TextSpan(
+                    text: ' · média '
+                        '${NumberUtils.formatInt(_aves.reduce((a, b) => a + b) / _aves.length)} g',
+                  ),
+                ]),
+                style: theme.textTheme.bodyMedium?.copyWith(color: GranjexCores.verdeMata),
               ),
             ),
           ] else ...[
@@ -1312,12 +1344,10 @@ class _GrupoWidget extends StatelessWidget {
           const SizedBox(height: GranjexEspaco.xs),
           Padding(
             padding: const EdgeInsets.only(right: GranjexEspaco.sm),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  flex: 2,
-                  child: FormFieldWidget(
+            // No celular os dois campos ficam um embaixo do outro: lado a
+            // lado, "Aves no grupo" e "Peso total do grupo" saíam cortados.
+            child: LayoutBuilder(builder: (context, c) {
+              final aves = FormFieldWidget(
                     key: Key('pesagem_grupo_${index}_quantidade'),
                     label: 'Aves no grupo',
                     placeholder: 'Ex.: 10',
@@ -1328,12 +1358,8 @@ class _GrupoWidget extends StatelessWidget {
                     required: true,
                     onChanged: (_) => onChanged(),
                     validator: Validators.integer(max: 1000, unit: 'aves'),
-                  ),
-                ),
-                const SizedBox(width: GranjexEspaco.md),
-                Expanded(
-                  flex: 3,
-                  child: FormFieldWidget(
+                  );
+              final peso = FormFieldWidget(
                     key: Key('pesagem_grupo_${index}_peso'),
                     label: 'Peso total do grupo',
                     placeholder: 'Ex.: 23.500',
@@ -1353,10 +1379,22 @@ class _GrupoWidget extends StatelessWidget {
                       }
                       return null;
                     },
-                  ),
-                ),
-              ],
-            ),
+                  );
+              if (c.maxWidth < 420) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [aves, const SizedBox(height: GranjexEspaco.md), peso],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(flex: 2, child: aves),
+                  const SizedBox(width: GranjexEspaco.md),
+                  Expanded(flex: 3, child: peso),
+                ],
+              );
+            }),
           ),
         ],
       ),

@@ -370,15 +370,19 @@ class PesagemLinha extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(item.metodoRotulo, style: theme.textTheme.bodySmall),
+                      // Wrap: no celular "CV 8%" desce inteiro para a linha de
+                      // baixo, em vez de quebrar "Uniformidade 82% · CV" no meio.
                       if (item.aveAAve && (p.cvPct != null || p.uniformidadePct != null))
-                        Text(
-                          [
-                            if (p.uniformidadePct != null)
-                              'Uniformidade ${NumberUtils.formatPercentage(p.uniformidadePct!)}',
-                            if (p.cvPct != null) 'CV ${NumberUtils.formatPercentage(p.cvPct!)}',
-                          ].join(' · '),
+                        Wrap(
                           key: Key('pesagem_linha_${p.id}_uniformidade'),
-                          style: theme.textTheme.bodySmall,
+                          spacing: GranjexEspaco.md,
+                          children: [
+                            if (p.uniformidadePct != null)
+                              Text('Uniformidade ${NumberUtils.formatPercentage(p.uniformidadePct!)}',
+                                  style: theme.textTheme.bodySmall),
+                            if (p.cvPct != null)
+                              Text('CV ${NumberUtils.formatPercentage(p.cvPct!)}', style: theme.textTheme.bodySmall),
+                          ],
                         ),
                     ],
                   ),

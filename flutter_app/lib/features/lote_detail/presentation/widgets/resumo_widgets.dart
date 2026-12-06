@@ -20,7 +20,7 @@ String _dataBr(String iso) {
 String legendaPesagem(Indicadores i) {
   final idade = i.idadePesagem;
   if (idade == null) return '';
-  final buf = StringBuffer('Indicadores da pesagem do dia $idade');
+  final buf = StringBuffer('Indicadores da pesagem aos $idade ${idade == 1 ? 'dia' : 'dias'}');
   if (i.dataPesagem != null) buf.write(' (${_dataBr(i.dataPesagem!)})');
   final dias = i.diasDesdePesagem;
   if (dias != null && dias > 0) {

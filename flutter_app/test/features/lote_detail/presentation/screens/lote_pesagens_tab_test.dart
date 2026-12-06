@@ -115,7 +115,8 @@ void main() {
     // Ave a ave: dados do servidor.
     expect(find.textContaining('35 dias'), findsOneWidget);
     expect(find.text('Ave a ave (30 aves)'), findsOneWidget);
-    expect(find.text('Uniformidade 83,3% · CV 9,1%'), findsOneWidget);
+    expect(find.text('Uniformidade 83,3%'), findsOneWidget);
+    expect(find.text('CV 9,1%'), findsOneWidget);
     expect(find.text('2.300 g'), findsOneWidget);
     expect(find.text('−48 g (−2%)'), findsOneWidget);
 

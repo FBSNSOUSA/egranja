@@ -105,7 +105,7 @@ void main() {
 
     test('legenda deixa claro que os indices sao da pesagem', () {
       expect(legendaPesagem(Indicadores.fromJson(_json())),
-          'Indicadores da pesagem do dia 35 (05/02/2026), há 6 dias · Cobb 500 - curva mista (a validar)');
+          'Indicadores da pesagem aos 35 dias (05/02/2026), há 6 dias · Cobb 500 - curva mista (a validar)');
     });
   });
 

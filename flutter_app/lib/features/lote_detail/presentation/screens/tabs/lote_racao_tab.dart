@@ -113,7 +113,7 @@ class _LoteRacaoTabState extends ConsumerState<LoteRacaoTab>
             // ── Consumo Diario ───────────────────────────────────
             if (state.consumos.isNotEmpty) ...[
               Text(
-                'Consumo Diário',
+                'Consumo diário',
                 style: theme.textTheme.titleSmall,
               ),
               const SizedBox(height: 8),
@@ -183,29 +183,15 @@ class _RecebimentoCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 4),
-            Wrap(
-              spacing: 12,
-              children: [
-                if (recebimento.tipoRacaoNome != null &&
-                    recebimento.tipoRacaoNome!.isNotEmpty)
-                  Text(
-                    recebimento.tipoRacaoNome!,
-                    style: theme.textTheme.bodySmall,
-                  ),
-                Text(
-                  _formatOrigem(recebimento.origem),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                if (recebimento.fornecedor != null)
-                  Text(
-                    recebimento.fornecedor!,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-              ],
+            Text(
+              [
+                if (recebimento.tipoRacaoNome?.isNotEmpty == true) nomeTipoRacao(recebimento.tipoRacaoNome!),
+                _formatOrigem(recebimento.origem),
+                if (recebimento.fornecedor?.isNotEmpty == true) recebimento.fornecedor!,
+              ].join(' · '),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
           ],
         ),
@@ -256,5 +242,22 @@ class _ConsumoCard extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Nome do tipo de ração para exibir: os dados de referência do banco não têm
+/// acento ("Pre-Inicial", "Finalizacao"; D96 não muda as migrations).
+String nomeTipoRacao(String nome) {
+  switch (nome.trim().toLowerCase()) {
+    case 'pre-inicial':
+      return 'Pré-inicial';
+    case 'inicial':
+      return 'Inicial';
+    case 'crescimento':
+      return 'Crescimento';
+    case 'finalizacao':
+      return 'Finalização';
+    default:
+      return nome;
   }
 }
