@@ -1,3 +1,4 @@
+import 'package:egranja_flutter/core/widgets/escrita_guard.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -50,6 +51,7 @@ class CaixaScreen extends StatelessWidget {
     return ComGranjaSelecionada(
       granjaId: granjaId,
       icone: Icons.account_balance_wallet_outlined,
+      nivel: NivelEscrita.escrita,
       builder: (context, id) => CaixaConteudo(key: ValueKey(id), granjaId: id),
     );
   }
@@ -166,7 +168,7 @@ class _CaixaState extends ConsumerState<CaixaConteudo> {
                         tooltip: 'Excluir lançamento',
                         constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                         icon: const Icon(Icons.delete_outline),
-                        onPressed: () => _excluir(l),
+                        onPressed: ModoLeitura.of(context) ? null : () => _excluir(l),
                       ),
                     ),
                   ),
@@ -180,7 +182,7 @@ class _CaixaState extends ConsumerState<CaixaConteudo> {
         bottom: 16,
         child: FloatingActionButton.extended(
           key: const Key('caixa_novo'),
-          onPressed: _novo,
+          onPressed: ModoLeitura.of(context) ? null : _novo,
           icon: const Icon(Icons.add),
           label: const Text('Lançamento'),
         ),

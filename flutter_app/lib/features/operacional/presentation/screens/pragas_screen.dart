@@ -1,3 +1,4 @@
+import 'package:egranja_flutter/core/widgets/escrita_guard.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -23,6 +24,7 @@ class PragasScreen extends StatelessWidget {
     return ComGalpaoSelecionado(
       galpaoId: galpaoId,
       icone: Icons.pest_control_rodent_outlined,
+      nivel: NivelEscrita.registro,
       builder: (context, id, granjaId) => PragasConteudo(key: ValueKey(id), galpaoId: id),
     );
   }

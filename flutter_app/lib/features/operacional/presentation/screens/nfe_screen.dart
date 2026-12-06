@@ -1,3 +1,4 @@
+import 'package:egranja_flutter/core/widgets/escrita_guard.dart';
 import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
@@ -50,6 +51,7 @@ class NfeScreen extends StatelessWidget {
     return ComGranjaSelecionada(
       granjaId: granjaId,
       icone: Icons.receipt_long_outlined,
+      nivel: NivelEscrita.escrita,
       builder: (context, id) => NfeConteudo(key: ValueKey(id), granjaId: id),
     );
   }

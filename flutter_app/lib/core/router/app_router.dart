@@ -1,3 +1,4 @@
+import 'package:egranja_flutter/core/widgets/escrita_guard.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -128,7 +129,11 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         location: state.matchedLocation,
         uri: state.uri,
       );
-      return redirectTerminal(auth: auth, location: state.matchedLocation, destino: destino);
+      return redirectTerminal(
+        auth: auth,
+        location: state.matchedLocation,
+        destino: destino,
+      );
     },
     routes: [
       // Splash enquanto a sessão salva é verificada (reload/deep link).
@@ -158,8 +163,9 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RouteGuard.redefinirSenha,
         name: RouteNames.redefinirSenha,
-        builder: (context, state) =>
-            RedefinirSenhaScreen(token: state.uri.queryParameters['token'] ?? ''),
+        builder: (context, state) => RedefinirSenhaScreen(
+          token: state.uri.queryParameters['token'] ?? '',
+        ),
       ),
 
       // ── Modo terminal (L7): fora do shell, sem menu ──────────────────
@@ -167,10 +173,8 @@ final goRouterProvider = Provider<GoRouter>((ref) {
 
       // ── App Shell (Scaffold + Drawer) ────────────────────────────────
       ShellRoute(
-        builder: (context, state, child) => AppShell(
-          routeName: state.topRoute?.name ?? '',
-          child: child,
-        ),
+        builder: (context, state, child) =>
+            AppShell(routeName: state.topRoute?.name ?? '', child: child),
         routes: [
           // Home - Produtor ou Tecnico baseado no tipo de usuario
           GoRoute(
@@ -198,9 +202,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             name: RouteNames.loteDetail,
             pageBuilder: (context, state) => buildFadeSlideTransition(
               state: state,
-              child: LoteDetailScreen(
-                loteId: state.pathParameters['loteId']!,
-              ),
+              child: LoteDetailScreen(loteId: state.pathParameters['loteId']!),
             ),
           ),
           GoRoute(
@@ -208,8 +210,12 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             name: RouteNames.novaPesagem,
             pageBuilder: (context, state) => buildFadeSlideTransition(
               state: state,
-              child: NovaPesagemScreen(
+              child: EscritaGuard(
                 loteId: state.pathParameters['loteId']!,
+                nivel: NivelEscrita.registro,
+                child: NovaPesagemScreen(
+                  loteId: state.pathParameters['loteId']!,
+                ),
               ),
             ),
           ),
@@ -218,8 +224,12 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             name: RouteNames.novaMortalidade,
             pageBuilder: (context, state) => buildFadeSlideTransition(
               state: state,
-              child: NovaMortalidadeScreen(
+              child: EscritaGuard(
                 loteId: state.pathParameters['loteId']!,
+                nivel: NivelEscrita.registro,
+                child: NovaMortalidadeScreen(
+                  loteId: state.pathParameters['loteId']!,
+                ),
               ),
             ),
           ),
@@ -228,8 +238,12 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             name: RouteNames.novoRecebimento,
             pageBuilder: (context, state) => buildFadeSlideTransition(
               state: state,
-              child: NovoRecebimentoScreen(
+              child: EscritaGuard(
                 loteId: state.pathParameters['loteId']!,
+                nivel: NivelEscrita.registro,
+                child: NovoRecebimentoScreen(
+                  loteId: state.pathParameters['loteId']!,
+                ),
               ),
             ),
           ),
@@ -238,8 +252,12 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             name: RouteNames.novoConsumo,
             pageBuilder: (context, state) => buildFadeSlideTransition(
               state: state,
-              child: NovoConsumoScreen(
+              child: EscritaGuard(
                 loteId: state.pathParameters['loteId']!,
+                nivel: NivelEscrita.registro,
+                child: NovoConsumoScreen(
+                  loteId: state.pathParameters['loteId']!,
+                ),
               ),
             ),
           ),
@@ -248,8 +266,12 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             name: RouteNames.novoConsumoAgua,
             pageBuilder: (context, state) => buildFadeSlideTransition(
               state: state,
-              child: NovoConsumoAguaScreen(
+              child: EscritaGuard(
                 loteId: state.pathParameters['loteId']!,
+                nivel: NivelEscrita.registro,
+                child: NovoConsumoAguaScreen(
+                  loteId: state.pathParameters['loteId']!,
+                ),
               ),
             ),
           ),
@@ -258,8 +280,12 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             name: RouteNames.finalizarLote,
             pageBuilder: (context, state) => buildFadeSlideTransition(
               state: state,
-              child: FinalizarLoteScreen(
+              child: EscritaGuard(
                 loteId: state.pathParameters['loteId']!,
+                nivel: NivelEscrita.escrita,
+                child: FinalizarLoteScreen(
+                  loteId: state.pathParameters['loteId']!,
+                ),
               ),
             ),
           ),
@@ -281,10 +307,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
               final loteNome = state.extra as String?;
               return buildFadeSlideTransition(
                 state: state,
-                child: ChatScreen(
-                  loteId: chatId,
-                  loteNome: loteNome,
-                ),
+                child: ChatScreen(loteId: chatId, loteNome: loteNome),
               );
             },
           ),
@@ -315,8 +338,12 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             name: RouteNames.novaVacinacao,
             pageBuilder: (context, state) => buildFadeSlideTransition(
               state: state,
-              child: NovaVacinacaoScreen(
+              child: EscritaGuard(
                 loteId: state.uri.queryParameters['loteId'] ?? '',
+                nivel: NivelEscrita.escrita,
+                child: NovaVacinacaoScreen(
+                  loteId: state.uri.queryParameters['loteId'] ?? '',
+                ),
               ),
             ),
           ),
@@ -335,8 +362,12 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             name: RouteNames.novoMedicamento,
             pageBuilder: (context, state) => buildFadeSlideTransition(
               state: state,
-              child: NovoMedicamentoScreen(
+              child: EscritaGuard(
                 loteId: state.uri.queryParameters['loteId'] ?? '',
+                nivel: NivelEscrita.escrita,
+                child: NovoMedicamentoScreen(
+                  loteId: state.uri.queryParameters['loteId'] ?? '',
+                ),
               ),
             ),
           ),
@@ -426,8 +457,12 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             name: RouteNames.novoCusto,
             pageBuilder: (context, state) => buildFadeSlideTransition(
               state: state,
-              child: NovoCustoScreen(
+              child: EscritaGuard(
                 loteId: state.uri.queryParameters['loteId'] ?? '',
+                nivel: NivelEscrita.escrita,
+                child: NovoCustoScreen(
+                  loteId: state.uri.queryParameters['loteId'] ?? '',
+                ),
               ),
             ),
           ),
@@ -436,8 +471,12 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             name: RouteNames.remuneracao,
             pageBuilder: (context, state) => buildFadeSlideTransition(
               state: state,
-              child: RemuneracaoScreen(
+              child: EscritaGuard(
                 loteId: state.uri.queryParameters['loteId'] ?? '',
+                nivel: NivelEscrita.escrita,
+                child: RemuneracaoScreen(
+                  loteId: state.uri.queryParameters['loteId'] ?? '',
+                ),
               ),
             ),
           ),
@@ -461,6 +500,11 @@ final goRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/relatorios/pesagens',
+            // sem lote escolhido a tela não tem o que mostrar: volta para a lista
+            redirect: (context, state) =>
+                (state.uri.queryParameters['loteId'] ?? '').isEmpty
+                ? '/relatorios'
+                : null,
             name: RouteNames.relatorioPesagens,
             pageBuilder: (context, state) => buildFadeSlideTransition(
               state: state,
@@ -471,6 +515,11 @@ final goRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/relatorios/mortalidade',
+            // sem lote escolhido a tela não tem o que mostrar: volta para a lista
+            redirect: (context, state) =>
+                (state.uri.queryParameters['loteId'] ?? '').isEmpty
+                ? '/relatorios'
+                : null,
             name: RouteNames.relatorioMortalidade,
             pageBuilder: (context, state) => buildFadeSlideTransition(
               state: state,
@@ -481,6 +530,11 @@ final goRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/relatorios/conversao',
+            // sem lote escolhido a tela não tem o que mostrar: volta para a lista
+            redirect: (context, state) =>
+                (state.uri.queryParameters['loteId'] ?? '').isEmpty
+                ? '/relatorios'
+                : null,
             name: RouteNames.relatorioConversao,
             pageBuilder: (context, state) => buildFadeSlideTransition(
               state: state,
@@ -491,6 +545,11 @@ final goRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/relatorios/consumo',
+            // sem lote escolhido a tela não tem o que mostrar: volta para a lista
+            redirect: (context, state) =>
+                (state.uri.queryParameters['loteId'] ?? '').isEmpty
+                ? '/relatorios'
+                : null,
             name: RouteNames.relatorioConsumo,
             pageBuilder: (context, state) => buildFadeSlideTransition(
               state: state,
@@ -556,9 +615,13 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             name: RouteNames.iaCampoFoto,
             pageBuilder: (context, state) => buildFadeSlideTransition(
               state: state,
-              child: CapturaFotoScreen(
+              child: EscritaGuard(
                 loteId: state.pathParameters['loteId']!,
-                tipo: state.uri.queryParameters['tipo'] ?? 'cama',
+                nivel: NivelEscrita.registro,
+                child: CapturaFotoScreen(
+                  loteId: state.pathParameters['loteId']!,
+                  tipo: state.uri.queryParameters['tipo'] ?? 'cama',
+                ),
               ),
             ),
           ),
@@ -567,7 +630,13 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             name: RouteNames.iaCampoAudio,
             pageBuilder: (context, state) => buildFadeSlideTransition(
               state: state,
-              child: CapturaAudioScreen(loteId: state.pathParameters['loteId']!),
+              child: EscritaGuard(
+                loteId: state.pathParameters['loteId']!,
+                nivel: NivelEscrita.registro,
+                child: CapturaAudioScreen(
+                  loteId: state.pathParameters['loteId']!,
+                ),
+              ),
             ),
           ),
           GoRoute(
@@ -583,7 +652,9 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             name: RouteNames.iaCampoConfig,
             pageBuilder: (context, state) => buildFadeSlideTransition(
               state: state,
-              child: IACampoConfigScreen(granjaId: state.pathParameters['granjaId']!),
+              child: IACampoConfigScreen(
+                granjaId: state.pathParameters['granjaId']!,
+              ),
             ),
           ),
 

@@ -1,3 +1,5 @@
+import 'package:egranja_flutter/core/error/exceptions.dart';
+import 'package:egranja_flutter/core/widgets/escrita_guard.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,6 +28,7 @@ class AguaScreen extends StatelessWidget {
     return ComGalpaoSelecionado(
       galpaoId: galpaoId,
       icone: Icons.water_drop_outlined,
+      nivel: NivelEscrita.registro,
       builder: (context, id, granjaId) => AguaConteudo(key: ValueKey(id), galpaoId: id),
     );
   }
@@ -97,7 +100,7 @@ class _AguaConteudoState extends ConsumerState<AguaConteudo> {
       setState(() => _ppmPrevia = null);
       if (mounted) mostrarSnack(context, msgSalvoNoAparelho('Medição de cloro salva'));
     } catch (e) {
-      if (mounted) mostrarSnack(context, 'Não foi possível salvar: $e', erro: true);
+      if (mounted) mostrarSnack(context, 'Não foi possível salvar: ${mensagemDoErro(e)}', erro: true);
     } finally {
       if (mounted) setState(() => _salvando = false);
     }

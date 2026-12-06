@@ -1,3 +1,4 @@
+import 'package:egranja_flutter/core/widgets/escrita_guard.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -34,6 +35,7 @@ class EquipeScreen extends StatelessWidget {
     return ComGranjaSelecionada(
       granjaId: granjaId,
       icone: Icons.groups_outlined,
+      nivel: NivelEscrita.escrita,
       builder: (context, id) => EquipeConteudo(key: ValueKey(id), granjaId: id),
     );
   }

@@ -1,3 +1,5 @@
+import 'package:egranja_flutter/features/operacional/presentation/screens/tarefas_screen.dart' show papelNaGranjaProvider;
+import 'package:egranja_flutter/core/widgets/escrita_guard.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -16,10 +18,14 @@ class ComLoteSelecionado extends ConsumerStatefulWidget {
     required this.builder,
     this.loteId,
     this.icone = Icons.vaccines_outlined,
+    this.nivel,
   });
 
   final String? loteId;
   final IconData icone;
+
+  /// Nível de gravação da tela: quem não pode gravar vê os botões desabilitados.
+  final NivelEscrita? nivel;
   final Widget Function(BuildContext context, String loteId) builder;
 
   @override
@@ -71,7 +77,11 @@ class _ComLoteSelecionadoState extends ConsumerState<ComLoteSelecionado> {
                   titulo: 'Selecione um lote',
                   descricao: 'Escolha um lote ativo para continuar.',
                 )
-              : widget.builder(context, _selecionado),
+              : comModoLeitura(
+                  papel: widget.nivel == null ? null : ref.watch(papelNoLoteProvider(_selecionado)).valueOrNull,
+                  nivel: widget.nivel,
+                  child: widget.builder(context, _selecionado),
+                ),
         ),
       ],
     );
@@ -85,10 +95,14 @@ class ComGranjaSelecionada extends ConsumerStatefulWidget {
     required this.builder,
     this.granjaId,
     this.icone = Icons.fact_check_outlined,
+    this.nivel,
   });
 
   final String? granjaId;
   final IconData icone;
+
+  /// Nível de gravação da tela: quem não pode gravar vê os botões desabilitados.
+  final NivelEscrita? nivel;
   final Widget Function(BuildContext context, String granjaId) builder;
 
   @override
@@ -141,7 +155,11 @@ class _ComGranjaSelecionadaState extends ConsumerState<ComGranjaSelecionada> {
                   titulo: 'Selecione uma granja',
                   descricao: 'Escolha uma granja para continuar.',
                 )
-              : widget.builder(context, _selecionada),
+              : comModoLeitura(
+                  papel: widget.nivel == null ? null : ref.watch(papelNaGranjaProvider(_selecionada)).valueOrNull,
+                  nivel: widget.nivel,
+                  child: widget.builder(context, _selecionada),
+                ),
         ),
       ],
     );

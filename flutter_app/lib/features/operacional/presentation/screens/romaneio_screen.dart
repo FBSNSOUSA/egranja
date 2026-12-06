@@ -1,3 +1,4 @@
+import 'package:egranja_flutter/core/widgets/escrita_guard.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -25,6 +26,7 @@ class RomaneioScreen extends StatelessWidget {
     return ComLoteSelecionado(
       loteId: loteId,
       icone: Icons.local_shipping_outlined,
+      nivel: NivelEscrita.registro,
       builder: (context, id) => RomaneioConteudo(key: ValueKey(id), loteId: id),
     );
   }

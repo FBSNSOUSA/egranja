@@ -1,3 +1,4 @@
+import 'package:egranja_flutter/core/widgets/escrita_guard.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -41,6 +42,7 @@ class CicloScreen extends StatelessWidget {
     return ComGalpaoSelecionado(
       galpaoId: galpaoId,
       icone: Icons.cleaning_services_outlined,
+      nivel: NivelEscrita.registro,
       builder: (context, id, granjaId) => CicloConteudo(key: ValueKey(id), galpaoId: id, granjaId: granjaId),
     );
   }

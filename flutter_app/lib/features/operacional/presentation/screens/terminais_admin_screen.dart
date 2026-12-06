@@ -1,3 +1,4 @@
+import 'package:egranja_flutter/core/widgets/escrita_guard.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -36,6 +37,7 @@ class TerminaisAdminScreen extends StatelessWidget {
     return ComGalpaoSelecionado(
       galpaoId: galpaoId,
       icone: Icons.tablet_android,
+      nivel: NivelEscrita.escrita,
       builder: (context, id, granjaId) => TerminaisAdminConteudo(key: ValueKey(id), galpaoId: id, granjaId: granjaId),
     );
   }

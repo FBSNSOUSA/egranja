@@ -1,3 +1,5 @@
+import '../screens/tarefas_screen.dart' show papelNaGranjaProvider;
+import 'package:egranja_flutter/core/widgets/escrita_guard.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -70,7 +72,7 @@ class OpBotao extends StatelessWidget {
             if (icone != null) ...[Icon(icone, size: 20), const SizedBox(width: 8)],
             Flexible(child: Text(rotulo, textAlign: TextAlign.center)),
           ]);
-    final acao = carregando ? null : onPressed;
+    final acao = (carregando || ModoLeitura.of(context)) ? null : onPressed;
     final estilo = ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(48, altura)));
     return Semantics(
       button: true,
@@ -161,10 +163,14 @@ class ComGalpaoSelecionado extends ConsumerStatefulWidget {
     required this.builder,
     this.galpaoId,
     this.icone = Icons.warehouse_outlined,
+    this.nivel,
   });
 
   final String? galpaoId;
   final IconData icone;
+
+  /// Nível de gravação da tela: quem não pode gravar vê os botões desabilitados.
+  final NivelEscrita? nivel;
   final Widget Function(BuildContext context, String galpaoId, String granjaId) builder;
 
   @override
@@ -217,7 +223,11 @@ class _ComGalpaoState extends ConsumerState<ComGalpaoSelecionado> {
                     ? 'Nenhum galpão no aparelho ainda. Abra o app com internet para sincronizar.'
                     : 'Escolha um galpão para continuar.',
               )
-            : widget.builder(context, _sel, '${escolhido['granja_id'] ?? ''}'),
+            : comModoLeitura(
+                papel: widget.nivel == null ? null : ref.watch(papelNaGranjaProvider('${escolhido['granja_id'] ?? ''}')).valueOrNull,
+                nivel: widget.nivel,
+                child: widget.builder(context, _sel, '${escolhido['granja_id'] ?? ''}'),
+              ),
       ),
     ]);
   }
