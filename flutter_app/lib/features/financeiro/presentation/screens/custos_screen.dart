@@ -164,7 +164,7 @@ class _CustosScreenState extends ConsumerState<CustosScreen> {
         icon: Icons.money_off,
         titulo: 'Nenhum custo registrado',
         descricao:
-            'Registre os custos de producao do lote para calcular o resultado financeiro.',
+            'Registre os custos de produção do lote para calcular o resultado financeiro.',
         actionLabel: 'Registrar custo',
         actionIcon: Icons.add,
         onAction: () => context.pushNamed(

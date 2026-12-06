@@ -35,10 +35,10 @@ class _NovoMedicamentoScreenState
   String? _via;
 
   static const _viasAdministracao = [
-    DropdownOption(value: 'Oral', label: 'Oral (agua de bebida)'),
-    DropdownOption(value: 'Racao', label: 'Via racao'),
-    DropdownOption(value: 'Injetavel', label: 'Injetavel'),
-    DropdownOption(value: 'Topica', label: 'Topica'),
+    DropdownOption(value: 'Oral', label: 'Oral (água de bebida)'),
+    DropdownOption(value: 'Racao', label: 'Via ração'),
+    DropdownOption(value: 'Injetavel', label: 'Injetável'),
+    DropdownOption(value: 'Topica', label: 'Tópica'),
     DropdownOption(value: 'Inalacao', label: 'Inalacao (nebulizacao)'),
     DropdownOption(value: 'Outra', label: 'Outra'),
   ];
@@ -49,7 +49,7 @@ class _NovoMedicamentoScreenState
     if (_dataFim.isBefore(_dataInicio)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Data fim deve ser posterior a data inicio.'),
+          content: Text('Data fim deve ser posterior a data início.'),
         ),
       );
       return;
@@ -118,7 +118,7 @@ class _NovoMedicamentoScreenState
         padding: const EdgeInsets.all(16),
         children: [
           DatePickerField(
-            label: 'Data inicio',
+            label: 'Data início',
             value: _dataInicio,
             required: true,
             maximumDate: DateTime.now(),
@@ -151,7 +151,7 @@ class _NovoMedicamentoScreenState
 
           FormFieldWidget(
             label: 'Dosagem',
-            placeholder: 'Ex: 1ml/L de agua',
+            placeholder: 'Ex: 1ml/L de água',
             controller: _dosagemController,
           ),
           const SizedBox(height: 16),
@@ -167,8 +167,8 @@ class _NovoMedicamentoScreenState
           const SizedBox(height: 16),
 
           FormFieldWidget(
-            label: 'Periodo de carencia',
-            placeholder: 'Dias de carencia',
+            label: 'Período de carência',
+            placeholder: 'Dias de carência',
             controller: _carenciaController,
             keyboardType: NumericInput.integerKeyboard,
             inputFormatters: NumericInput.integer(),
@@ -178,15 +178,15 @@ class _NovoMedicamentoScreenState
           const SizedBox(height: 16),
 
           FormFieldWidget(
-            label: 'Responsavel',
-            placeholder: 'Nome do responsavel',
+            label: 'Responsável',
+            placeholder: 'Nome do responsável',
             controller: _responsavelController,
           ),
           const SizedBox(height: 16),
 
           FormFieldWidget(
-            label: 'Observacao',
-            placeholder: 'Observacoes adicionais (opcional)',
+            label: 'Observação',
+            placeholder: 'Observações adicionais (opcional)',
             controller: _observacaoController,
             multiline: true,
             numberOfLines: 3,

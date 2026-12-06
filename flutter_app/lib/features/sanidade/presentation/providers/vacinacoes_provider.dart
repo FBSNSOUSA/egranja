@@ -89,14 +89,14 @@ class VacinacoesNotifier extends StateNotifier<VacinacoesState> {
       if (!mounted) return;
       state = state.copyWith(
         isLoading: false,
-        errorMessage: 'Sem conexao. Tente novamente.',
+        errorMessage: 'Sem conexão. Tente novamente.',
       );
     } catch (e) {
       debugPrint('[VacinacoesNotifier] Erro ao buscar vacinacoes: $e');
       if (!mounted) return;
       state = state.copyWith(
         isLoading: false,
-        errorMessage: 'Erro ao carregar vacinacoes.',
+        errorMessage: 'Erro ao carregar vacinações.',
       );
     }
   }
@@ -172,7 +172,7 @@ class VacinacoesNotifier extends StateNotifier<VacinacoesState> {
       if (!mounted) return false;
       state = state.copyWith(
         isSaving: false,
-        successMessage: 'Vacinacao registrada com sucesso!',
+        successMessage: 'Vacinação registrada com sucesso!',
       );
       await fetch();
       return true;
@@ -188,7 +188,7 @@ class VacinacoesNotifier extends StateNotifier<VacinacoesState> {
       if (!mounted) return false;
       state = state.copyWith(
         isSaving: false,
-        errorMessage: 'Erro ao salvar vacinacao. Tente novamente.',
+        errorMessage: 'Erro ao salvar vacinação. Tente novamente.',
       );
       return false;
     }

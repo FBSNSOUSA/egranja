@@ -170,7 +170,7 @@ class _MedicamentosScreenState extends ConsumerState<MedicamentosScreen> {
                     icon: Icons.medication_outlined,
                     titulo: 'Nenhum medicamento registrado',
                     descricao:
-                        'Registre os medicamentos aplicados no lote para controle de carencia.',
+                        'Registre os medicamentos aplicados no lote para controle de carência.',
                     actionLabel: 'Registrar medicamento',
                     actionIcon: Icons.add,
                     onAction: () => context.pushNamed(
@@ -231,7 +231,7 @@ class _MedicamentoCard extends StatelessWidget {
               children: [
                 if (medicamento.emCarencia)
                   _StatusBadge(
-                    label: 'EM CARENCIA',
+                    label: 'EM CARÊNCIA',
                     color: AppColors.danger,
                     backgroundColor: AppColors.dangerLight,
                   ),
@@ -282,13 +282,13 @@ class _MedicamentoCard extends StatelessWidget {
                   ),
                 if (medicamento.periodoCarenciaDias != null)
                   _DetailItem(
-                    label: 'Carencia',
+                    label: 'Carência',
                     value: '${medicamento.periodoCarenciaDias} dias',
                   ),
                 if (medicamento.responsavel != null &&
                     medicamento.responsavel!.isNotEmpty)
                   _DetailItem(
-                    label: 'Responsavel',
+                    label: 'Responsável',
                     value: medicamento.responsavel!,
                   ),
               ],

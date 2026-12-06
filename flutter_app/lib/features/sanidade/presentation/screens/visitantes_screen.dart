@@ -334,7 +334,7 @@ class _VisitanteCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    'Saida: ${formatDateTime(visitante.dataSaida!)}',
+                    'Saída: ${formatDateTime(visitante.dataSaida!)}',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: AppColors.textSecondary,
                     ),

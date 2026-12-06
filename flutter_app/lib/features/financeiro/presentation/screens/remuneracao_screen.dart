@@ -79,7 +79,7 @@ class _RemuneracaoScreenState extends ConsumerState<RemuneracaoScreen> {
                   icon: Icons.payments_outlined,
                   titulo: 'Selecione um lote',
                   descricao:
-                      'Escolha um lote para visualizar as remuneracoes.',
+                      'Escolha um lote para visualizar as remunerações.',
                 )
               : _buildBody(state!),
         ),
@@ -128,9 +128,9 @@ class _RemuneracaoScreenState extends ConsumerState<RemuneracaoScreen> {
     if (state.remuneracoes.isEmpty) {
       return const EmptyState(
         icon: Icons.payments_outlined,
-        titulo: 'Nenhuma remuneracao registrada',
+        titulo: 'Nenhuma remuneração registrada',
         descricao:
-            'As remuneracoes serao exibidas aqui quando disponiveis.',
+            'As remunerações serão exibidas aqui quando disponíveis.',
       );
     }
 
@@ -225,7 +225,7 @@ class _RemuneracaoCard extends StatelessWidget {
               const Divider(height: 1),
               const SizedBox(height: 12),
               _DetalheRow(
-                label: 'Observacao',
+                label: 'Observação',
                 valor: remuneracao.observacao!,
               ),
               const SizedBox(height: 6),

@@ -15,13 +15,13 @@ import '../providers/financeiro_provider.dart';
 /// Valores correspondem as categorias aceitas pelo backend:
 /// mao_de_obra, energia, aquecimento, cama, manutencao, depreciacao, agua, outros
 const _categoriasCusto = [
-  DropdownOption(value: 'mao_de_obra', label: 'Mao de obra'),
+  DropdownOption(value: 'mao_de_obra', label: 'Mão de obra'),
   DropdownOption(value: 'energia', label: 'Energia'),
   DropdownOption(value: 'aquecimento', label: 'Aquecimento'),
   DropdownOption(value: 'cama', label: 'Cama'),
-  DropdownOption(value: 'manutencao', label: 'Manutencao'),
-  DropdownOption(value: 'depreciacao', label: 'Depreciacao'),
-  DropdownOption(value: 'agua', label: 'Agua'),
+  DropdownOption(value: 'manutencao', label: 'Manutenção'),
+  DropdownOption(value: 'depreciacao', label: 'Depreciação'),
+  DropdownOption(value: 'agua', label: 'Água'),
   DropdownOption(value: 'outros', label: 'Outros'),
 ];
 
@@ -146,8 +146,8 @@ class _NovoCustoScreenState extends ConsumerState<NovoCustoScreen> {
 
           // Descricao (opcional)
           FormFieldWidget(
-            label: 'Descricao',
-            placeholder: 'Descricao do custo (opcional)',
+            label: 'Descrição',
+            placeholder: 'Descrição do custo (opcional)',
             controller: _descricaoController,
             textInputAction: TextInputAction.next,
           ),

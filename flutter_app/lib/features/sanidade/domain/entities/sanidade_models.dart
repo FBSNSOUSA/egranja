@@ -32,7 +32,7 @@ class MedicamentoCarencia {
   /// Texto curto: "Enrofloxacina: libera em 12/03" ou "em tratamento".
   String get resumo {
     if (emTratamento || liberacaoEm == null) {
-      return '$nome: ainda em tratamento ($carenciaDias dias de carencia)';
+      return '$nome: ainda em tratamento ($carenciaDias dias de carência)';
     }
     final d = liberacaoEm!;
     final dia = d.day.toString().padLeft(2, '0');

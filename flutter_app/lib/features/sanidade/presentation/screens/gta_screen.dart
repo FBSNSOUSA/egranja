@@ -146,7 +146,7 @@ class _CarenciaCard extends StatelessWidget {
               Icon(Icons.warning_amber_rounded, color: AppColors.danger),
               const SizedBox(width: 8),
               Expanded(
-                child: Text('Lote em carencia na data de abate',
+                child: Text('Lote em carência na data de abate',
                     style: TextStyle(
                         fontWeight: FontWeight.bold, color: AppColors.danger)),
               ),
@@ -197,7 +197,7 @@ class _GtaTile extends ConsumerWidget {
               Tooltip(
                 message: gta.justificativaCarencia!,
                 child: Chip(
-                  label: const Text('Em carencia'),
+                  label: const Text('Em carência'),
                   backgroundColor: AppColors.warningLight,
                 ),
               ),
@@ -339,7 +339,7 @@ class _EmitirGtaDialogState extends ConsumerState<EmitirGtaDialog> {
                   label: Text('Data de abate: ${_fmt(_abate)}'),
                 ),
               ),
-              _campo('gta_certificado', 'Certificado sanitario (opcional)', _certificado),
+              _campo('gta_certificado', 'Certificado sanitário (opcional)', _certificado),
               if (_bloqueio != null) ...[
                 Container(
                   key: const Key('gta_bloqueio'),
@@ -352,7 +352,7 @@ class _EmitirGtaDialogState extends ConsumerState<EmitirGtaDialog> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Medicamento em carencia na data de abate:',
+                      const Text('Medicamento em carência na data de abate:',
                           style: TextStyle(fontWeight: FontWeight.bold)),
                       for (final m in _bloqueio!) Text('- ${m.resumo}'),
                     ],

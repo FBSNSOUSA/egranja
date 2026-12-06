@@ -150,8 +150,8 @@ class _NovoVisitanteScreenState extends ConsumerState<NovoVisitanteScreen> {
           const SizedBox(height: 16),
 
           FormFieldWidget(
-            label: 'Observacao',
-            placeholder: 'Observacoes adicionais (opcional)',
+            label: 'Observação',
+            placeholder: 'Observações adicionais (opcional)',
             controller: _observacaoController,
             multiline: true,
             numberOfLines: 3,

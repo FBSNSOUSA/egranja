@@ -175,7 +175,7 @@ class _FinanceiroResumoScreenState
     final resumo = state.resumo;
     if (resumo == null) {
       return const Center(
-        child: Text('Nenhum dado financeiro disponivel.'),
+        child: Text('Nenhum dado financeiro disponível.'),
       );
     }
 
@@ -202,7 +202,7 @@ class _FinanceiroResumoScreenState
           ),
           const SizedBox(height: 12),
           _ResumoCard(
-            label: 'Resultado Liquido',
+            label: 'Resultado Líquido',
             valor: NumberUtils.formatCurrency(resumo.resultadoLiquido),
             icon: resultadoPositivo
                 ? Icons.check_circle_outline
@@ -337,7 +337,7 @@ class _FinanceiroResumoScreenState
 
           // -- Links rapidos -----------------------------------------------
           Text(
-            'Acoes',
+            'Ações',
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w700,
             ),
@@ -361,7 +361,7 @@ class _FinanceiroResumoScreenState
               queryParameters: {'loteId': _selectedLoteId},
             ),
             icon: const Icon(Icons.payments_outlined),
-            label: const Text('Remuneracao'),
+            label: const Text('Remuneração'),
             style: FilledButton.styleFrom(
               minimumSize: const Size(double.infinity, 48),
             ),

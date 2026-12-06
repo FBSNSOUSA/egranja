@@ -69,7 +69,7 @@ class ResumoFinanceiroNotifier extends StateNotifier<ResumoFinanceiroState> {
       if (!mounted) return;
       state = state.copyWith(
         isLoading: false,
-        errorMessage: 'Sem conexao. Tente novamente.',
+        errorMessage: 'Sem conexão. Tente novamente.',
       );
     } catch (e) {
       debugPrint('[ResumoFinanceiroNotifier] Erro ao buscar resumo: $e');
@@ -163,7 +163,7 @@ class CustosNotifier extends StateNotifier<CustosState> {
       if (!mounted) return;
       state = state.copyWith(
         isLoading: false,
-        errorMessage: 'Sem conexao. Tente novamente.',
+        errorMessage: 'Sem conexão. Tente novamente.',
       );
     } catch (e) {
       debugPrint('[CustosNotifier] Erro ao buscar custos: $e');
@@ -317,14 +317,14 @@ class RemuneracaoNotifier extends StateNotifier<RemuneracaoState> {
       if (!mounted) return;
       state = state.copyWith(
         isLoading: false,
-        errorMessage: 'Sem conexao. Tente novamente.',
+        errorMessage: 'Sem conexão. Tente novamente.',
       );
     } catch (e) {
       debugPrint('[RemuneracaoNotifier] Erro ao buscar remuneracoes: $e');
       if (!mounted) return;
       state = state.copyWith(
         isLoading: false,
-        errorMessage: 'Erro ao carregar remuneracao.',
+        errorMessage: 'Erro ao carregar remuneração.',
       );
     }
   }
