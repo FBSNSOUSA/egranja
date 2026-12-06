@@ -85,3 +85,17 @@ Os relatórios de origem estão em `docs/refatoracao/diagnostico/`.
 | # | Decisão |
 |---|---|
 | D70 | **O eGranja não tem usuários nem ambiente** (produção ou homologação). Todos podem alterar o que for necessário: contratos de API, schema (a migration inicial pode ser reescrita e consolidada), sync, nomes e estrutura, sem retrocompatibilidade nem migração de dados. A regra de "não editar migration aplicada" não vale para a v2: o schema nasce limpo. |
+
+## Marca Granjex e redesenho visual (2026-12-06)
+
+D80 a D89 ficam reservadas para o pacote de contas e cobrança.
+
+| # | Decisão |
+|---|---|
+| D90 | **O produto passa a se chamar Granjex** (módulo "Granjex Corte"). Muda tudo o que o usuário vê: títulos, textos, e-mails do backend, manifest web, nome do app Android/web, documentação de uso e README. Não mudam o módulo Go, o pacote Dart, os nomes de container/compose/banco nem os diretórios. A marca evita a palavra "frango". |
+| D91 | **Tema único** em `core/theme/granjex_tokens.dart` e `app_theme.dart`: Verde campo #1B6E3A, Verde mata #0E3B21, Âmbar #F2A51A e Âmbar queimado #8F4A00. As cores antigas de `AppColors` apontam para esses tokens. As fontes Barlow (títulos) e Inter (texto) vão **embutidas** como assets com as licenças OFL, sem baixar fonte em tempo de execução, porque o app precisa funcionar sem sinal. O tema escuro **não** foi ativado nesta etapa. |
+| D92 | O `applicationId` Android passa a ser `br.com.granjex.app`. As contas de teste passam a usar `@granjex.dev`. Os ícones (mipmaps adaptativos, favicon, PWA) e a abertura são gerados a partir de `brand/png`. Slogan: "Funciona onde o sinal não chega."; linha de apoio: "Sua granja sob controle." |
+| D93 | **Campos de valor com milhar:** `NumericInput.grouped`/`money` com `GroupedDecimalInputFormatter` (ponto só como milhar, vírgula como decimal, reagrupa a cada tecla) e `NumberUtils.parseGrouped`. Isso corrige o bug "1.234,56" → 1,23. Valem para dinheiro, peso total entregue e teto de gasto de IA. Campos com milhar não aceitam ponto como decimal. |
+| D94 | **Pesagem com um modo por vez** (ave a ave, por lote, balança automática), com cabeçalho do lote (idade e peso esperado) e painel ao vivo (média, CV, uniformidade, diferença ao padrão, histograma). A curva padrão Cobb 500/Ross 308 vai **embarcada no app** (`curva_padrao.dart`, até 56 dias), para funcionar offline. As leituras da balança vêm de `GET /galpoes/:id/iot/balanca` e precisam de internet. As faixas de estado (ok ≥ −5%, crítico < −10%, CV ≤ 10%, uniformidade ≥ 80%) aparecem como "a validar" até um técnico confirmar. |
+| D95 | **Revisão visual obrigatória:** o roteiro `e2e/tests/13-telas-granjex.spec.ts` (ativado por `TELAS_DIR`) fotografa as telas a 390×844 e 1280×900. Os PNGs revisados ficam em `docs/refatoracao/telas-granjex/`. |
+| D96 | Os dados de exemplo do seed usam acentos pt-BR nos nomes visíveis. Os valores de enum/CHECK e os dados de referência das migrations não mudam. |
