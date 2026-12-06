@@ -59,6 +59,8 @@ func testConfig() *config.Config {
 		LoginLockout:      15 * time.Minute,
 		CORSOrigins:       []string{"https://app.egranja.test"},
 		LogFormat:         "json",
+		// Testes nao dependem da Open-Meteo publica (cota diaria por IP).
+		ClimaProvedor: "fixture",
 	}
 }
 
