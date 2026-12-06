@@ -2,16 +2,16 @@
 
 Gerada por `e2e/tests/10-matriz-perfis.spec.ts`. Esperado conforme `internal/authz`: dono/editor escrevem; operador so registra o dia a dia (sem gestao); visualizador, tecnico e admin nao escrevem; admin nao ve dados de granja; `/produtores` so tecnico; `/admin/ia` e terminais so admin.
 
-**840 pares (navegacao + URL direta + itens do menu): 837 ok, 3 com problema.**
+**840 pares (navegacao + URL direta + itens do menu): 822 ok, 18 com problema.**
 
 | Perfil | Pares | Ok | Problemas |
 |---|---|---|---|
-| produtorA | 120 | 120 | 0 |
-| produtorB | 120 | 120 | 0 |
-| tecnico | 120 | 119 | 1 |
-| veterinaria | 120 | 119 | 1 |
-| visualizadora | 120 | 119 | 1 |
-| operador | 120 | 120 | 0 |
+| produtorA | 120 | 117 | 3 |
+| produtorB | 120 | 117 | 3 |
+| tecnico | 120 | 117 | 3 |
+| veterinaria | 120 | 117 | 3 |
+| visualizadora | 120 | 117 | 3 |
+| operador | 120 | 117 | 3 |
 | admin | 120 | 120 | 0 |
 
 ## produtorA (joao.produtor@egranja.dev)
@@ -66,8 +66,8 @@ Gerada por `e2e/tests/10-matriz-perfis.spec.ts`. Esperado conforme `internal/aut
 | `/iot` | nav | abre | abre | sim |  |
 | `/iot/historico` | nav | abre | abre | sim |  |
 | `/iot/config` | nav | abre | abre+escrita | sim |  |
-| `/clima` | nav | abre | abre | sim |  |
-| `/clima/mapa` | nav | abre | abre | sim |  |
+| `/clima` | nav | abre | erro-amigavel +console | **NAO** | erro ao carregar dados; http: 503 GET /api/v1/galpoes/1acd452c-9cd7-4007-9bc6-a07b32e2ff78/clima/previsao |
+| `/clima/mapa` | nav | abre | abre +console | **NAO** | http: 503 GET /api/v1/granjas/de41931e-ce74-4df8-953b-bb82d364d015/clima/mapa/grade?qualidade=normal |
 | `/painel` | nav | abre | abre | sim |  |
 | `/galpoes` | nav | abre | abre | sim |  |
 | `/galpoes/:galpao` | nav | abre | abre | sim |  |
@@ -86,7 +86,7 @@ Gerada por `e2e/tests/10-matriz-perfis.spec.ts`. Esperado conforme `internal/aut
 | `/operacional/agua` | nav | abre | abre+escrita | sim |  |
 | `/operacional/pragas` | nav | abre | abre+escrita | sim |  |
 | `/operacional/tarefas` | nav | abre | abre+escrita | sim |  |
-| `/operacional/simulador` | nav | abre | abre+escrita | sim |  |
+| `/operacional/simulador` | nav | abre | abre | sim |  |
 | `/operacional/linha-do-tempo` | nav | abre | abre | sim |  |
 | `/operacional/caixa` | nav | abre | abre | sim |  |
 | `/operacional/notas` | nav | abre | abre+escrita | sim |  |
@@ -110,7 +110,7 @@ Gerada por `e2e/tests/10-matriz-perfis.spec.ts`. Esperado conforme `internal/aut
 | `menu: Alertas` | nav | abre | abre | sim | #/notificacoes |
 | `menu: IoT Sensores` | nav | abre | abre | sim | #/iot |
 | `menu: IoT Configuracao` | nav | abre | abre+escrita | sim | #/iot/config |
-| `menu: Clima` | nav | abre | abre | sim | #/clima |
+| `menu: Clima` | nav | abre | erro-amigavel | **NAO** | #/clima |
 | `menu: Mapa Galpoes` | nav | abre | abre | sim | #/galpoes |
 | `menu: Vacinacoes` | nav | abre | abre | sim | #/sanidade/vacinacoes |
 | `menu: Medicamentos` | nav | abre | abre+escrita | sim | #/sanidade/medicamentos |
@@ -124,7 +124,7 @@ Gerada por `e2e/tests/10-matriz-perfis.spec.ts`. Esperado conforme `internal/aut
 | `menu: Pragas e roedores` | nav | abre | abre+escrita | sim | #/operacional/pragas |
 | `menu: Linha do tempo do lote` | nav | abre | abre | sim | #/operacional/linha-do-tempo |
 | `menu: Romaneio de entrega` | nav | abre | abre+escrita | sim | #/operacional/romaneio |
-| `menu: Simulador do lote` | nav | abre | abre+escrita | sim | #/operacional/simulador |
+| `menu: Simulador do lote` | nav | abre | abre | sim | #/operacional/simulador |
 | `menu: Caixa da propriedade` | nav | abre | abre | sim | #/operacional/caixa |
 | `menu: Notas fiscais` | nav | abre | abre+escrita | sim | #/operacional/notas |
 | `menu: Ciclo do galpao` | nav | abre | abre | sim | #/operacional/ciclo |
@@ -191,8 +191,8 @@ Gerada por `e2e/tests/10-matriz-perfis.spec.ts`. Esperado conforme `internal/aut
 | `/iot` | nav | abre | abre | sim |  |
 | `/iot/historico` | nav | abre | abre | sim |  |
 | `/iot/config` | nav | abre | abre+escrita | sim |  |
-| `/clima` | nav | abre | abre | sim |  |
-| `/clima/mapa` | nav | abre | abre | sim |  |
+| `/clima` | nav | abre | erro-amigavel +console | **NAO** | erro ao carregar dados; http: 503 GET /api/v1/galpoes/896557fd-a34b-4ef0-8235-6279b5acdd5b/clima/previsao |
+| `/clima/mapa` | nav | abre | abre +console | **NAO** | http: 503 GET /api/v1/granjas/cb2c2b62-1d77-4f38-a97f-c66c3162b1ff/clima/mapa/grade?qualidade=normal |
 | `/painel` | nav | abre | abre | sim |  |
 | `/galpoes` | nav | abre | abre | sim |  |
 | `/galpoes/:galpao` | nav | abre | abre | sim |  |
@@ -235,7 +235,7 @@ Gerada por `e2e/tests/10-matriz-perfis.spec.ts`. Esperado conforme `internal/aut
 | `menu: Alertas` | nav | abre | abre | sim | #/notificacoes |
 | `menu: IoT Sensores` | nav | abre | abre | sim | #/iot |
 | `menu: IoT Configuracao` | nav | abre | abre+escrita | sim | #/iot/config |
-| `menu: Clima` | nav | abre | abre | sim | #/clima |
+| `menu: Clima` | nav | abre | erro-amigavel | **NAO** | #/clima |
 | `menu: Mapa Galpoes` | nav | abre | abre | sim | #/galpoes |
 | `menu: Vacinacoes` | nav | abre | abre+escrita | sim | #/sanidade/vacinacoes |
 | `menu: Medicamentos` | nav | abre | abre+escrita | sim | #/sanidade/medicamentos |
@@ -307,7 +307,7 @@ Gerada por `e2e/tests/10-matriz-perfis.spec.ts`. Esperado conforme `internal/aut
 | `/ia/assistente` | nav | abre | abre | sim |  |
 | `/ia/analise` | nav | abre | abre | sim |  |
 | `/admin/ia` | nav | bloqueado | sem-acesso | sim |  |
-| `/lotes/:lote/whatsapp` | nav | abre | sem-acesso | **NAO** | deveria abrir, mas sem-acesso |
+| `/lotes/:lote/whatsapp` | nav | leitura | sem-acesso | sim |  |
 | `/lotes/:lote/ia-campo` | nav | abre | abre | sim |  |
 | `/lotes/:lote/ia-campo/foto` | nav | leitura | sem-acesso | sim |  |
 | `/lotes/:lote/ia-campo/audio` | nav | leitura | sem-acesso | sim |  |
@@ -316,8 +316,8 @@ Gerada por `e2e/tests/10-matriz-perfis.spec.ts`. Esperado conforme `internal/aut
 | `/iot` | nav | abre | abre | sim |  |
 | `/iot/historico` | nav | abre | abre | sim |  |
 | `/iot/config` | nav | abre | abre+escrita | sim |  |
-| `/clima` | nav | abre | abre | sim |  |
-| `/clima/mapa` | nav | abre | abre | sim |  |
+| `/clima` | nav | abre | erro-amigavel +console | **NAO** | erro ao carregar dados; http: 503 GET /api/v1/galpoes/1acd452c-9cd7-4007-9bc6-a07b32e2ff78/clima/previsao |
+| `/clima/mapa` | nav | abre | abre +console | **NAO** | http: 503 GET /api/v1/granjas/de41931e-ce74-4df8-953b-bb82d364d015/clima/mapa/grade?qualidade=normal |
 | `/painel` | nav | abre | abre | sim |  |
 | `/galpoes` | nav | abre | abre | sim |  |
 | `/galpoes/:galpao` | nav | abre | abre | sim |  |
@@ -336,7 +336,7 @@ Gerada por `e2e/tests/10-matriz-perfis.spec.ts`. Esperado conforme `internal/aut
 | `/operacional/agua` | nav | leitura | abre | sim |  |
 | `/operacional/pragas` | nav | leitura | abre | sim |  |
 | `/operacional/tarefas` | nav | leitura | abre | sim |  |
-| `/operacional/simulador` | nav | abre | abre+escrita | sim |  |
+| `/operacional/simulador` | nav | abre | abre | sim |  |
 | `/operacional/linha-do-tempo` | nav | abre | abre | sim |  |
 | `/operacional/caixa` | nav | abre | abre | sim |  |
 | `/operacional/notas` | nav | abre | abre | sim |  |
@@ -360,7 +360,7 @@ Gerada por `e2e/tests/10-matriz-perfis.spec.ts`. Esperado conforme `internal/aut
 | `menu: Alertas` | nav | abre | abre | sim | #/notificacoes |
 | `menu: IoT Sensores` | nav | abre | abre | sim | #/iot |
 | `menu: IoT Configuracao` | nav | abre | abre+escrita | sim | #/iot/config |
-| `menu: Clima` | nav | abre | abre | sim | #/clima |
+| `menu: Clima` | nav | abre | erro-amigavel | **NAO** | #/clima |
 | `menu: Mapa Galpoes` | nav | abre | abre | sim | #/galpoes |
 | `menu: Vacinacoes` | nav | abre | abre | sim | #/sanidade/vacinacoes |
 | `menu: Medicamentos` | nav | abre | abre+escrita | sim | #/sanidade/medicamentos |
@@ -374,7 +374,7 @@ Gerada por `e2e/tests/10-matriz-perfis.spec.ts`. Esperado conforme `internal/aut
 | `menu: Pragas e roedores` | nav | abre | abre | sim | #/operacional/pragas |
 | `menu: Linha do tempo do lote` | nav | abre | abre | sim | #/operacional/linha-do-tempo |
 | `menu: Romaneio de entrega` | nav | abre | abre | sim | #/operacional/romaneio |
-| `menu: Simulador do lote` | nav | abre | abre+escrita | sim | #/operacional/simulador |
+| `menu: Simulador do lote` | nav | abre | abre | sim | #/operacional/simulador |
 | `menu: Caixa da propriedade` | nav | abre | abre | sim | #/operacional/caixa |
 | `menu: Notas fiscais` | nav | abre | abre | sim | #/operacional/notas |
 | `menu: Ciclo do galpao` | nav | abre | abre | sim | #/operacional/ciclo |
@@ -432,7 +432,7 @@ Gerada por `e2e/tests/10-matriz-perfis.spec.ts`. Esperado conforme `internal/aut
 | `/ia/assistente` | nav | abre | abre | sim |  |
 | `/ia/analise` | nav | abre | abre | sim |  |
 | `/admin/ia` | nav | bloqueado | sem-acesso | sim |  |
-| `/lotes/:lote/whatsapp` | nav | abre | sem-acesso | **NAO** | deveria abrir, mas sem-acesso |
+| `/lotes/:lote/whatsapp` | nav | leitura | sem-acesso | sim |  |
 | `/lotes/:lote/ia-campo` | nav | abre | abre | sim |  |
 | `/lotes/:lote/ia-campo/foto` | nav | leitura | sem-acesso | sim |  |
 | `/lotes/:lote/ia-campo/audio` | nav | leitura | sem-acesso | sim |  |
@@ -441,8 +441,8 @@ Gerada por `e2e/tests/10-matriz-perfis.spec.ts`. Esperado conforme `internal/aut
 | `/iot` | nav | abre | abre | sim |  |
 | `/iot/historico` | nav | abre | abre | sim |  |
 | `/iot/config` | nav | abre | abre+escrita | sim |  |
-| `/clima` | nav | abre | abre | sim |  |
-| `/clima/mapa` | nav | abre | abre | sim |  |
+| `/clima` | nav | abre | erro-amigavel +console | **NAO** | erro ao carregar dados; http: 503 GET /api/v1/galpoes/1acd452c-9cd7-4007-9bc6-a07b32e2ff78/clima/previsao |
+| `/clima/mapa` | nav | abre | abre +console | **NAO** | http: 503 GET /api/v1/granjas/de41931e-ce74-4df8-953b-bb82d364d015/clima/mapa/grade?qualidade=normal |
 | `/painel` | nav | abre | abre | sim |  |
 | `/galpoes` | nav | abre | abre | sim |  |
 | `/galpoes/:galpao` | nav | abre | abre | sim |  |
@@ -461,7 +461,7 @@ Gerada por `e2e/tests/10-matriz-perfis.spec.ts`. Esperado conforme `internal/aut
 | `/operacional/agua` | nav | leitura | abre | sim |  |
 | `/operacional/pragas` | nav | leitura | abre | sim |  |
 | `/operacional/tarefas` | nav | leitura | abre | sim |  |
-| `/operacional/simulador` | nav | abre | abre+escrita | sim |  |
+| `/operacional/simulador` | nav | abre | abre | sim |  |
 | `/operacional/linha-do-tempo` | nav | abre | abre | sim |  |
 | `/operacional/caixa` | nav | abre | abre | sim |  |
 | `/operacional/notas` | nav | abre | abre | sim |  |
@@ -485,7 +485,7 @@ Gerada por `e2e/tests/10-matriz-perfis.spec.ts`. Esperado conforme `internal/aut
 | `menu: Alertas` | nav | abre | abre | sim | #/notificacoes |
 | `menu: IoT Sensores` | nav | abre | abre | sim | #/iot |
 | `menu: IoT Configuracao` | nav | abre | abre+escrita | sim | #/iot/config |
-| `menu: Clima` | nav | abre | abre | sim | #/clima |
+| `menu: Clima` | nav | abre | erro-amigavel | **NAO** | #/clima |
 | `menu: Mapa Galpoes` | nav | abre | abre | sim | #/galpoes |
 | `menu: Vacinacoes` | nav | abre | abre | sim | #/sanidade/vacinacoes |
 | `menu: Medicamentos` | nav | abre | abre+escrita | sim | #/sanidade/medicamentos |
@@ -499,7 +499,7 @@ Gerada por `e2e/tests/10-matriz-perfis.spec.ts`. Esperado conforme `internal/aut
 | `menu: Pragas e roedores` | nav | abre | abre | sim | #/operacional/pragas |
 | `menu: Linha do tempo do lote` | nav | abre | abre | sim | #/operacional/linha-do-tempo |
 | `menu: Romaneio de entrega` | nav | abre | abre | sim | #/operacional/romaneio |
-| `menu: Simulador do lote` | nav | abre | abre+escrita | sim | #/operacional/simulador |
+| `menu: Simulador do lote` | nav | abre | abre | sim | #/operacional/simulador |
 | `menu: Caixa da propriedade` | nav | abre | abre | sim | #/operacional/caixa |
 | `menu: Notas fiscais` | nav | abre | abre | sim | #/operacional/notas |
 | `menu: Ciclo do galpao` | nav | abre | abre | sim | #/operacional/ciclo |
@@ -557,7 +557,7 @@ Gerada por `e2e/tests/10-matriz-perfis.spec.ts`. Esperado conforme `internal/aut
 | `/ia/assistente` | nav | abre | abre | sim |  |
 | `/ia/analise` | nav | abre | abre | sim |  |
 | `/admin/ia` | nav | bloqueado | sem-acesso | sim |  |
-| `/lotes/:lote/whatsapp` | nav | abre | sem-acesso | **NAO** | deveria abrir, mas sem-acesso |
+| `/lotes/:lote/whatsapp` | nav | leitura | sem-acesso | sim |  |
 | `/lotes/:lote/ia-campo` | nav | abre | abre | sim |  |
 | `/lotes/:lote/ia-campo/foto` | nav | leitura | sem-acesso | sim |  |
 | `/lotes/:lote/ia-campo/audio` | nav | leitura | sem-acesso | sim |  |
@@ -566,8 +566,8 @@ Gerada por `e2e/tests/10-matriz-perfis.spec.ts`. Esperado conforme `internal/aut
 | `/iot` | nav | abre | abre | sim |  |
 | `/iot/historico` | nav | abre | abre | sim |  |
 | `/iot/config` | nav | abre | abre+escrita | sim |  |
-| `/clima` | nav | abre | abre | sim |  |
-| `/clima/mapa` | nav | abre | abre | sim |  |
+| `/clima` | nav | abre | erro-amigavel +console | **NAO** | erro ao carregar dados; http: 503 GET /api/v1/galpoes/1acd452c-9cd7-4007-9bc6-a07b32e2ff78/clima/previsao |
+| `/clima/mapa` | nav | abre | abre +console | **NAO** | http: 503 GET /api/v1/granjas/de41931e-ce74-4df8-953b-bb82d364d015/clima/mapa/grade?qualidade=normal |
 | `/painel` | nav | abre | abre | sim |  |
 | `/galpoes` | nav | abre | abre | sim |  |
 | `/galpoes/:galpao` | nav | abre | abre | sim |  |
@@ -586,7 +586,7 @@ Gerada por `e2e/tests/10-matriz-perfis.spec.ts`. Esperado conforme `internal/aut
 | `/operacional/agua` | nav | leitura | abre | sim |  |
 | `/operacional/pragas` | nav | leitura | abre | sim |  |
 | `/operacional/tarefas` | nav | leitura | abre | sim |  |
-| `/operacional/simulador` | nav | abre | abre+escrita | sim |  |
+| `/operacional/simulador` | nav | abre | abre | sim |  |
 | `/operacional/linha-do-tempo` | nav | abre | abre | sim |  |
 | `/operacional/caixa` | nav | abre | abre | sim |  |
 | `/operacional/notas` | nav | abre | abre | sim |  |
@@ -610,7 +610,7 @@ Gerada por `e2e/tests/10-matriz-perfis.spec.ts`. Esperado conforme `internal/aut
 | `menu: Alertas` | nav | abre | abre | sim | #/notificacoes |
 | `menu: IoT Sensores` | nav | abre | abre | sim | #/iot |
 | `menu: IoT Configuracao` | nav | abre | abre+escrita | sim | #/iot/config |
-| `menu: Clima` | nav | abre | abre | sim | #/clima |
+| `menu: Clima` | nav | abre | erro-amigavel | **NAO** | #/clima |
 | `menu: Mapa Galpoes` | nav | abre | abre | sim | #/galpoes |
 | `menu: Vacinacoes` | nav | abre | abre | sim | #/sanidade/vacinacoes |
 | `menu: Medicamentos` | nav | abre | abre+escrita | sim | #/sanidade/medicamentos |
@@ -624,7 +624,7 @@ Gerada por `e2e/tests/10-matriz-perfis.spec.ts`. Esperado conforme `internal/aut
 | `menu: Pragas e roedores` | nav | abre | abre | sim | #/operacional/pragas |
 | `menu: Linha do tempo do lote` | nav | abre | abre | sim | #/operacional/linha-do-tempo |
 | `menu: Romaneio de entrega` | nav | abre | abre | sim | #/operacional/romaneio |
-| `menu: Simulador do lote` | nav | abre | abre+escrita | sim | #/operacional/simulador |
+| `menu: Simulador do lote` | nav | abre | abre | sim | #/operacional/simulador |
 | `menu: Caixa da propriedade` | nav | abre | abre | sim | #/operacional/caixa |
 | `menu: Notas fiscais` | nav | abre | abre | sim | #/operacional/notas |
 | `menu: Ciclo do galpao` | nav | abre | abre | sim | #/operacional/ciclo |
@@ -691,8 +691,8 @@ Gerada por `e2e/tests/10-matriz-perfis.spec.ts`. Esperado conforme `internal/aut
 | `/iot` | nav | abre | abre | sim |  |
 | `/iot/historico` | nav | abre | abre | sim |  |
 | `/iot/config` | nav | abre | abre+escrita | sim |  |
-| `/clima` | nav | abre | abre | sim |  |
-| `/clima/mapa` | nav | abre | abre | sim |  |
+| `/clima` | nav | abre | erro-amigavel +console | **NAO** | erro ao carregar dados; http: 503 GET /api/v1/galpoes/1acd452c-9cd7-4007-9bc6-a07b32e2ff78/clima/previsao |
+| `/clima/mapa` | nav | abre | abre +console | **NAO** | http: 503 GET /api/v1/granjas/de41931e-ce74-4df8-953b-bb82d364d015/clima/mapa/grade?qualidade=normal |
 | `/painel` | nav | abre | abre | sim |  |
 | `/galpoes` | nav | abre | abre | sim |  |
 | `/galpoes/:galpao` | nav | abre | abre | sim |  |
@@ -735,7 +735,7 @@ Gerada por `e2e/tests/10-matriz-perfis.spec.ts`. Esperado conforme `internal/aut
 | `menu: Alertas` | nav | abre | abre | sim | #/notificacoes |
 | `menu: IoT Sensores` | nav | abre | abre | sim | #/iot |
 | `menu: IoT Configuracao` | nav | abre | abre+escrita | sim | #/iot/config |
-| `menu: Clima` | nav | abre | abre | sim | #/clima |
+| `menu: Clima` | nav | abre | erro-amigavel | **NAO** | #/clima |
 | `menu: Mapa Galpoes` | nav | abre | abre | sim | #/galpoes |
 | `menu: Vacinacoes` | nav | abre | abre | sim | #/sanidade/vacinacoes |
 | `menu: Medicamentos` | nav | abre | abre+escrita | sim | #/sanidade/medicamentos |

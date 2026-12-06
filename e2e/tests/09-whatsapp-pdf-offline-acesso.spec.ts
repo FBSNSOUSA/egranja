@@ -116,10 +116,9 @@ test.describe('Tentativas de acesso indevido', () => {
     await app.abrir(`/lotes/${seed.loteAtivoA.id}`, /Dias de Vida/);
     await app.foto('visualizadora-le-o-lote');
     const antes = ((await seed.a.get(`/lotes/${seed.loteAtivoA.id}/mortalidades`)).data as any[]).length;
-    await app.abrir(`/lotes/${seed.loteAtivoA.id}/mortalidade`, 'Salvar Mortalidade');
-    await app.digitar('Quantidade', '4');
-    await app.escolher('Causa', /Ascite/);
-    await app.tocar('Salvar Mortalidade', { esperar: 3500 });
+    // a tela nao oferece o formulario: mostra "somente leitura" em vez de um botao que o servidor recusaria
+    await app.abrir(`/lotes/${seed.loteAtivoA.id}/mortalidade`, /Somente leitura/);
+    expect(await app.temControle('Salvar Mortalidade'), 'botao de gravar nao aparece').toBe(false);
     await app.foto('visualizadora-tenta-gravar');
     const w = await v.post(`/lotes/${seed.loteAtivoA.id}/mortalidades`, { id: crypto.randomUUID(), data: '2026-12-02', quantidade: 4, causa: 'Ascite' });
     expect(w.status).toBe(403);
