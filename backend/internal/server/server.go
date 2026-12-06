@@ -11,6 +11,7 @@ import (
 
 	"github.com/FBSNSOUSA/egranja/backend/internal/ai"
 	"github.com/FBSNSOUSA/egranja/backend/internal/auth"
+	climaProvedor "github.com/FBSNSOUSA/egranja/backend/internal/clima"
 	"github.com/FBSNSOUSA/egranja/backend/internal/config"
 	"github.com/FBSNSOUSA/egranja/backend/internal/consentimento"
 	"github.com/FBSNSOUSA/egranja/backend/internal/database"
@@ -48,6 +49,7 @@ type Server struct {
 
 	repos     repos
 	clima     *service.ClimaService
+	climaProv climaProvedor.Provedor // provedor unico (previsao e mapa): cota e quarentena compartilhadas
 	ia        *service.IAService
 	aiRouter  *ai.Router
 	aiAdmin   *ai.Admin

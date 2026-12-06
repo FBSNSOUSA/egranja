@@ -94,7 +94,11 @@ type Config struct {
 	NtfyPassword  string
 
 	// Clima (Open-Meteo, D44; usado pelo P2-C/P3-A)
-	OpenMeteoBaseURL string
+	OpenMeteoBaseURL string        // vazio = API publica (ou comercial, se houver chave)
+	OpenMeteoAPIKey  string        // plano comercial (customer-api.open-meteo.com)
+	ClimaProvedor    string        // openmeteo (padrao) | fixture (dev/E2E)
+	ClimaCacheTTL    time.Duration // validade da previsao em cache
+	ClimaGradeTTL    time.Duration // validade da grade do mapa em cache
 
 	// Mapa de tempo (D50, P3-A): proxy de tiles e alerta de aproximacao.
 	Mapa MapaConfig
@@ -218,7 +222,11 @@ func Load() *Config {
 		NtfyUser:      os.Getenv("NTFY_USER"),
 		NtfyPassword:  os.Getenv("NTFY_PASSWORD"),
 
-		OpenMeteoBaseURL: getEnv("OPEN_METEO_BASE_URL", "https://api.open-meteo.com"),
+		OpenMeteoBaseURL: getEnv("OPEN_METEO_BASE_URL", ""),
+		OpenMeteoAPIKey:  getEnv("OPEN_METEO_API_KEY", ""),
+		ClimaProvedor:    getEnv("CLIMA_PROVEDOR", "openmeteo"),
+		ClimaCacheTTL:    parseDuration("CLIMA_CACHE_TTL", 30*time.Minute),
+		ClimaGradeTTL:    parseDuration("CLIMA_GRADE_TTL", time.Hour),
 		Mapa:             loadMapa(),
 
 		AppPublicURL:     os.Getenv("APP_PUBLIC_URL"),

@@ -16,7 +16,7 @@ import (
 //   - /api/v1/clima/mapa/{tiles,nuvens}/...: proxy de tiles autenticado por JWT,
 //     com limitador proprio (um frame tem dezenas de tiles) em vez do geral.
 func (s *Server) mapaRoutes(router *gin.Engine, p *gin.RouterGroup, granjaR gin.HandlerFunc) {
-	m, err := mapa.Novo(s.cfg.Mapa, s.cfg.OpenMeteoBaseURL, s.db, s.logger)
+	m, err := mapa.Novo(s.cfg.Mapa, s.climaProv, s.cfg.ClimaGradeTTL, s.db, s.logger)
 	if err != nil {
 		s.logger.Error("mapa de tempo desligado: cache invalido", slog.Any("error", err))
 		return
