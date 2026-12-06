@@ -361,7 +361,7 @@ class _ConfiguracoesScreenState extends ConsumerState<ConfiguracoesScreen> {
                   child: TextButton.icon(
                     onPressed: () {
                       launchUrl(
-                        Uri.parse('mailto:suporte@egranja.com.br'),
+                        Uri.parse('mailto:suporte@granjex.com.br'),
                       );
                     },
                     icon: const Icon(Icons.headset_mic),
@@ -373,7 +373,7 @@ class _ConfiguracoesScreenState extends ConsumerState<ConfiguracoesScreen> {
                   child: TextButton.icon(
                     onPressed: () {
                       launchUrl(
-                        Uri.parse('https://egranja.com.br/termos'),
+                        Uri.parse('https://granjex.com.br/termos'),
                       );
                     },
                     icon: const Icon(Icons.description),

@@ -54,14 +54,16 @@ func (h *ClimaHandler) Previsao(c *gin.Context) {
 		return
 	}
 
-	if galpao.Latitude == nil || galpao.Longitude == nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Galpão não possui coordenadas geográficas cadastradas.")
+	// Sem posicao propria, o galpao usa a da granja.
+	lat, lon, temPosicao := h.galpaoRepo.CoordenadasDoGalpao(galpao)
+	if !temPosicao {
+		dto.RespondError(c, http.StatusUnprocessableEntity, "SEM_COORDENADAS", "Cadastre a localização da granja ou do galpão para ver o clima.")
 		return
 	}
 
 	// MET-001 / INT-011: cache com degradacao honesta. Sem dado real, 503:
 	// o app mostra o erro (ou o proprio cache), nunca uma previsao inventada.
-	pc, err := h.climaService.Previsao(c.Request.Context(), *galpao.Latitude, *galpao.Longitude)
+	pc, err := h.climaService.Previsao(c.Request.Context(), lat, lon)
 	if err != nil {
 		h.logger.Warn("previsao do tempo indisponivel", slog.Any("error", err))
 		dto.RespondError(c, http.StatusServiceUnavailable, "CLIMA_INDISPONIVEL", "Previsão do tempo indisponível no momento.")
@@ -97,12 +99,14 @@ func (h *ClimaHandler) Alertas(c *gin.Context) {
 		return
 	}
 
-	if galpao.Latitude == nil || galpao.Longitude == nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Galpão não possui coordenadas geográficas cadastradas.")
+	// Sem posicao propria, o galpao usa a da granja.
+	lat, lon, temPosicao := h.galpaoRepo.CoordenadasDoGalpao(galpao)
+	if !temPosicao {
+		dto.RespondError(c, http.StatusUnprocessableEntity, "SEM_COORDENADAS", "Cadastre a localização da granja ou do galpão para ver o clima.")
 		return
 	}
 
-	pc, err := h.climaService.Previsao(c.Request.Context(), *galpao.Latitude, *galpao.Longitude)
+	pc, err := h.climaService.Previsao(c.Request.Context(), lat, lon)
 	if err != nil {
 		dto.RespondError(c, http.StatusServiceUnavailable, "CLIMA_INDISPONIVEL", "Previsão do tempo indisponível no momento.")
 		return

@@ -84,3 +84,22 @@ func (r *GalpaoRepository) FindByGranja(granjaID uuid.UUID) ([]model.Galpao, err
 	}
 	return galpaos, nil
 }
+
+// CoordenadasDoGalpao devolve a posicao do galpao ou, sem ela, a da granja.
+// ok=false quando nenhum dos dois tem coordenadas.
+func (r *GalpaoRepository) CoordenadasDoGalpao(g *model.Galpao) (lat, lon float64, ok bool) {
+	if g.Latitude != nil && g.Longitude != nil {
+		return *g.Latitude, *g.Longitude, true
+	}
+	if g.GranjaID == nil {
+		return 0, 0, false
+	}
+	var granja model.Granja
+	if err := r.db.Select("latitude", "longitude").First(&granja, "id = ?", *g.GranjaID).Error; err != nil {
+		return 0, 0, false
+	}
+	if granja.Latitude == nil || granja.Longitude == nil {
+		return 0, 0, false
+	}
+	return *granja.Latitude, *granja.Longitude, true
+}
