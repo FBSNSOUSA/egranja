@@ -38,7 +38,7 @@ test.describe('Granja, galpão e lote (produtor novo)', () => {
 
     // lote
     await app.abrir('/lotes/novo', 'Criar Lote');
-    await app.escolher('Galpao', /Aviario Tela 1/);
+    await app.escolher('Galpão', /Aviario Tela 1/);
     await app.digitar('Quantidade de Aves', '22000');
     await app.escolher('Linhagem', /Cobb 500/);
     await app.digitar('Peso Inicial', '42');
@@ -58,7 +58,7 @@ test.describe('Granja, galpão e lote (produtor novo)', () => {
     await app.abrir('/granjas', 'Granja Boa Vista');
     await app.foto('lista-granjas');
     await app.tocar(/Granja Boa Vista/);
-    await app.ver(/2 Galpoes|2 galpoes/);
+    await app.ver(/2 Galp[oõ]es/i);
     await app.foto('detalhe-granja-seed');
     await app.abrir(`/galpoes/${seed.galpaoA1}`);
     await app.ver(/28000 aves/);

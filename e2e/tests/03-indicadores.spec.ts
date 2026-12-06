@@ -15,7 +15,7 @@ test.describe('Indicadores, gráficos, painel, predição e alertas (produtor A,
     expect(texto).toContain('24.625');
 
     for (const aba of ['Pesagens', 'Mortalidade', 'Racao', 'Agua', 'Linha do tempo', 'Resumo']) {
-      await app.tocar(new RegExp(`^${aba}$`));
+      await app.tocar(new RegExp(`^${aba.replace('Racao', 'Ra[cç][aã]o').replace('Agua', '[AÁ]gua')}$`));
       await app.foto(`aba-${aba}`);
     }
   });
@@ -28,7 +28,7 @@ test.describe('Indicadores, gráficos, painel, predição e alertas (produtor A,
     await app.foto('grafico-pesagens');
     await app.tocar(/^Mortalidade$/);
     await app.foto('grafico-mortalidade');
-    await app.tocar(/^Racao$/);
+    await app.tocar(/^Ra[cç][aã]o$/);
     await app.foto('grafico-racao');
   });
 
@@ -45,14 +45,14 @@ test.describe('Indicadores, gráficos, painel, predição e alertas (produtor A,
 
   test('relatórios: comparativo de lotes, pesagens, mortalidade, conversão e consumo', async ({ entrar }) => {
     const { app } = await entrar('produtorA');
-    await app.abrir('/relatorios', /Tipos de Relatorio/);
+    await app.abrir('/relatorios', /Tipos de Relat[oó]rio/);
     await app.foto('relatorios');
-    for (const rel of [/Relatorio de Pesagens/, /Relatorio de Mortalidade/, /Conversao Alimentar/, /Relatorio de Consumo/]) {
+    for (const rel of [/Relat[oó]rio de pesagens/i, /Relat[oó]rio de mortalidade/i, /Convers[aã]o alimentar/i, /Relat[oó]rio de consumo/i]) {
       await app.tocar(rel, { esperar: 2500 });
       await app.naoVer(/Erro ao carregar/);
       await app.foto(`relatorio-${String(rel).replace(/[^a-z]/gi, '')}`);
       await app.voltar();
-      await app.ver(/Tipos de Relatorio/);
+      await app.ver(/Tipos de Relat[oó]rio/);
     }
     await app.abrir('/relatorios/comparativo', /Selecione os Lotes/);
     await app.tocar(/Cobb 500/);

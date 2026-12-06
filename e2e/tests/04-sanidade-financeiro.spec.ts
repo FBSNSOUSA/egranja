@@ -13,7 +13,7 @@ test.describe('Sanidade (produtor novo, lote próprio)', () => {
     await app.abrir(`/sanidade/vacinacoes/nova?loteId=${lote.id}`, 'Salvar vacinacao');
     await app.escolher('Tipo de vacina', /Gumboro/);
     await app.digitar('Lote do produto', 'LOTE-VAC-77');
-    await app.digitar('Responsavel', 'Dr. E2E');
+    await app.digitar('Responsável','Dr. E2E');
     await app.foto('vacinacao-preenchida');
     await app.tocar('Salvar vacinacao', { esperar: 3000 });
     await expect.poll(async () => ((await api.get(`/lotes/${lote.id}/vacinacoes`)).data as any[]).length, { timeout: 30_000 }).toBe(1);
@@ -22,8 +22,8 @@ test.describe('Sanidade (produtor novo, lote próprio)', () => {
     await app.abrir(`/sanidade/medicamentos/novo?loteId=${lote.id}`, 'Salvar medicamento');
     await app.digitar('Medicamento', 'Enrofloxacina E2E');
     await app.digitar('Dosagem', '10 mg/kg');
-    await app.digitar('Periodo de carencia', '7');
-    await app.digitar('Responsavel', 'Dr. E2E');
+    await app.digitar('Período de carência','7');
+    await app.digitar('Responsável','Dr. E2E');
     await app.foto('medicamento-preenchido');
     await app.tocar('Salvar medicamento', { esperar: 3000 });
     await expect.poll(async () => ((await api.get(`/lotes/${lote.id}/medicamentos`)).data as any[]).length, { timeout: 30_000 }).toBe(1);
@@ -31,7 +31,7 @@ test.describe('Sanidade (produtor novo, lote próprio)', () => {
     await app.foto('medicamentos-lista');
 
     // finalizar com carencia em curso pede confirmacao e justificativa
-    await app.abrir(`/lotes/${lote.id}/finalizar`, 'Finalizar Lote');
+    await app.abrir(`/lotes/${lote.id}/finalizar`, /Finalizar lote/i);
     await app.digitar('Aves Entregues', '19000');
     await app.digitar('Peso Total Entregue', '45000');
     await app.tocar('Finalizar Lote', { esperar: 1500 });
@@ -119,7 +119,7 @@ test.describe('Financeiro e caixa', () => {
     const app = await App.comSessao(page, info, api);
     await app.abrir(`/financeiro/custos/novo?loteId=${lote.id}`, 'Salvar custo');
     await app.escolher('Categoria de custo', /Energia/);
-    await app.digitar('Descricao', 'Conta de energia E2E');
+    await app.digitar('Descrição','Conta de energia E2E');
     await app.digitar('Valor', '1234,56');
     await app.foto('custo-preenchido');
     await app.tocar('Salvar custo', { esperar: 3000 });
@@ -139,7 +139,7 @@ test.describe('Financeiro e caixa', () => {
     const { app } = await entrar('produtorA');
     await app.abrir('/financeiro', /CUSTO TOTAL/);
     await app.ver(/2[.]850,40/);
-    await app.tocar('Remuneracao', { esperar: 1500 });
+    await app.tocar(/Remunera[cç][aã]o/, { esperar: 1500 });
     await app.foto('remuneracao');
     const r = await seed.a.raw('GET', `/lotes/${seed.loteAtivoA.id}/financeiro/relatorio`);
     expect(r.status).toBe(200);

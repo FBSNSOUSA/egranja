@@ -26,11 +26,11 @@ test.describe('WhatsApp (deep link) e relatório PDF', () => {
 
   test('relatório de fechamento gera PDF de verdade', async ({ page, entrar, seed }) => {
     const { app, api } = await entrar('produtorA');
-    await app.abrir('/relatorios', /Tipos de Relatorio/);
+    await app.abrir('/relatorios', /Tipos de Relat[oó]rio/);
     await app.foto('relatorios-lista');
     const [dl] = await Promise.all([
       page.waitForEvent('download', { timeout: 30_000 }).catch(() => null),
-      app.tocar(/Relatorio de Fechamento/, { esperar: 5000 }),
+      app.tocar(/Relat[oó]rio de Fechamento/, { esperar: 5000 }),
     ]);
     await app.foto('fechamento-gerado');
     await app.naoVer(/Erro ao gerar|Algo deu errado/);
@@ -164,7 +164,7 @@ test.describe('Perfis na interface', () => {
     await app.abrir('/', /Carlos/);
     await app.tocar('Abrir menu de navegação', { esperar: 1200 });
     await app.ver(/painel tecnico/i);
-    expect(await app.temControle('Novo Lote')).toBeFalsy();
+    expect(await app.temControle(/Novo lote/i)).toBeFalsy();
     await app.foto('menu-tecnico');
   });
 });
