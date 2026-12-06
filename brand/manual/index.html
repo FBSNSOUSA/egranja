@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Granjex · Manual da marca</title>
+<link rel="icon" href="../png/favicon/favicon-32.png">
+<style>
+  /* Fontes da marca (SIL OFL 1.1). Se não estiverem instaladas, cai em Arial/Roboto. */
+  :root {
+    --verde-campo: #1B6E3A; --verde-mata: #0E3B21; --verde-broto: #E3F1E6;
+    --ambar: #F2A51A; --ambar-queimado: #8F4A00; --ambar-claro: #FFF1D6;
+    --tinta: #17201B; --cinza-texto: #525D56; --cinza-borda: #7A847E; --linha: #D3DAD5;
+    --papel: #F6F7F3; --branco: #FFFFFF; --erro: #B42318;
+    --titulo: "Barlow", "Arial Narrow", Roboto, Arial, sans-serif;
+    --texto: "Inter", Roboto, "Noto Sans", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font: 400 17px/1.6 var(--texto); color: var(--tinta); background: var(--papel); }
+  img { max-width: 100%; display: block; }
+  a { color: var(--verde-campo); font-weight: 600; }
+  a:focus-visible { outline: 3px solid var(--ambar); outline-offset: 2px; }
+  h1, h2, h3 { font-family: var(--titulo); line-height: 1.15; color: var(--verde-mata); }
+  h2 { font-size: 2.1rem; margin: 0 0 .4em; }
+  h3 { font-size: 1.3rem; margin: 1.6em 0 .4em; }
+  p, li { max-width: 72ch; }
+  code { font-size: .9em; background: var(--verde-broto); padding: .1em .35em; border-radius: 4px; }
+  .capa { background: var(--verde-mata); color: var(--branco); padding: 72px 6vw 64px; }
+  .capa img { width: min(520px, 90%); }
+  .capa p { font: 700 1.6rem/1.3 var(--titulo); margin: 28px 0 6px; color: var(--branco); }
+  .capa small { color: var(--verde-broto); font-size: 1rem; }
+  nav { position: sticky; top: 0; z-index: 2; background: var(--branco); border-bottom: 1px solid var(--linha); padding: 10px 6vw; display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: .92rem; }
+  nav a { text-decoration: none; padding: 6px 0; }
+  section { padding: 64px 6vw; border-bottom: 1px solid var(--linha); }
+  section:nth-of-type(even) { background: var(--branco); }
+  .grade { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .cartao { background: var(--branco); border: 1px solid var(--linha); border-radius: 16px; padding: 20px; }
+  section:nth-of-type(even) .cartao { background: var(--papel); }
+  .cartao h4 { margin: 12px 0 4px; font: 700 1.05rem var(--titulo); color: var(--verde-mata); }
+  .cartao p { margin: 0; font-size: .92rem; color: var(--cinza-texto); }
+  .amostra { overflow: hidden; border-radius: 12px; display: flex; align-items: center; justify-content: center; padding: 28px; min-height: 160px; }
+  .amostra.claro { background: var(--branco); border: 1px solid var(--linha); }
+  .amostra.papel { background: var(--papel); }
+  .amostra.escuro { background: var(--verde-mata); }
+  .amostra.campo { background: var(--verde-campo); }
+  .amostra.foto { background: linear-gradient(135deg, #6b7f5a, #a9a27a 40%, #4f5f46); }
+  .amostra img { max-height: 110px; }
+  .cor { border-radius: 16px; overflow: hidden; border: 1px solid var(--linha); background: var(--branco); }
+  .cor .faixa { height: 110px; display: flex; align-items: flex-end; padding: 12px; font: 700 1.05rem var(--titulo); }
+  .cor dl { margin: 0; padding: 12px 14px 14px; font-size: .88rem; display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; }
+  .cor dt { color: var(--cinza-texto); }
+  .cor dd { margin: 0; font-family: ui-monospace, Consolas, monospace; }
+  table { border-collapse: collapse; width: 100%; max-width: 980px; font-size: .95rem; background: var(--branco); }
+  th, td { border: 1px solid var(--linha); padding: 10px 12px; text-align: left; vertical-align: top; }
+  th { background: var(--verde-broto); font-family: var(--titulo); font-size: 1rem; color: var(--verde-mata); }
+  .par { display: inline-block; padding: 6px 12px; border-radius: 8px; font-weight: 600; min-width: 150px; }
+  .nao { position: relative; }
+  .nao::after { content: "✕"; position: absolute; top: 8px; right: 12px; font: 700 1.4rem var(--texto); color: var(--erro); }
+  .nao .amostra img { max-height: 70px; }
+  .voz { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border: 1px solid var(--linha); border-radius: 12px; overflow: hidden; max-width: 980px; background: var(--branco); }
+  .voz div { padding: 12px 16px; border-bottom: 1px solid var(--linha); }
+  .voz .sim { border-right: 1px solid var(--linha); }
+  .voz .rot { font: 700 .95rem var(--titulo); text-transform: uppercase; letter-spacing: .04em; background: var(--verde-broto); color: var(--verde-mata); }
+  .voz .rot.n { background: #FDECEA; color: var(--erro); }
+  .tag { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font: 600 .82rem var(--texto); }
+  .tipo-titulo, .cartao p.tipo-titulo { font: 700 3.2rem/1 var(--titulo); color: var(--verde-mata); margin: 8px 0; }
+  .tipo-texto, .cartao p.tipo-texto { font: 600 2.6rem/1.1 var(--texto); color: var(--verde-mata); margin: 8px 0; }
+  .icones { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-end; }
+  .icones figure { margin: 0; text-align: center; font-size: .85rem; color: var(--cinza-texto); }
+  .icones img.ios { border-radius: 22.37%; }
+  .icones img.redondo { border-radius: 50%; }
+  .pixel { image-rendering: pixelated; }
+  footer { padding: 40px 6vw; background: var(--verde-mata); color: var(--verde-broto); font-size: .9rem; }
+  footer a { color: var(--ambar); }
+  @media (max-width: 640px) { .voz { grid-template-columns: 1fr; } .voz .sim { border-right: 0; } h2 { font-size: 1.7rem; } }
+  @media print { nav { display: none; } section { break-inside: avoid; padding: 32px 0; } }
+</style>
+</head>
+<body>
+
+<header class="capa">
+  <img src="../logo/granjex-horizontal-negativo.svg" alt="Granjex">
+  <p>Cada lote no ponto.</p>
+  <small>Manual da marca · versão 1.0 · dezembro de 2026</small>
+</header>
+
+<nav aria-label="Seções do manual">
+  <a href="#conceito">Conceito</a><a href="#simbolo">Símbolo e construção</a><a href="#protecao">Área de proteção</a><a href="#versoes">Versões</a><a href="#incorretos">Usos incorretos</a><a href="#cores">Cores</a><a href="#tipografia">Tipografia</a><a href="#voz">Tom de voz</a><a href="#aplicacoes">Aplicações</a><a href="#arquitetura">Arquitetura e expansão</a>
+</nav>
+
+<main>
+
+<section id="conceito">
+  <h2>Conceito e posicionamento</h2>
+  <p><strong>Granjex</strong> é a gestão da granja na palma da mão, até sem internet. O nome junta <em>granja</em>, a palavra que o produtor usa para o seu lugar de trabalho, a um <em>x</em> curto e firme, que soa como ferramenta e funciona em qualquer criação.</p>
+  <div class="grade">
+    <div class="cartao"><h4>Posicionamento</h4><p>A gestão da sua granja na palma da mão, até sem internet.</p></div>
+    <div class="cartao"><h4>Diferencial concreto</h4><p>Funciona sem internet: anota no galpão sem sinal e sincroniza quando a internet volta, sem duplicar.</p></div>
+    <div class="cartao"><h4>O algo a mais</h4><p>IA de campo (cama, peso e som do galpão), sempre apresentada como Beta e como apoio.</p></div>
+    <div class="cartao"><h4>Para quem</h4><p>Produtor rural, técnico de campo e integradora. Quem paga quer seriedade, não desenho animado.</p></div>
+  </div>
+  <h3>Slogan</h3>
+  <p class="tipo-titulo" style="font-size:2.2rem">Granjex. Cada lote no ponto.</p>
+  <p>Alternativas: “Sua granja, em números que você entende.” e “Do alojamento ao abate, tudo na mão.” Para o produtor integrado, o lote termina na <strong>apanha</strong> (o abate é no frigorífico), então os especialistas de avicultura recomendam a variante <strong>“Do alojamento à apanha, tudo na mão.”</strong> nos textos para produtor. “Lote” serve também para suínos, postura, matrizes, leite (lotes de manejo) e peixes (lote de alevinos), por isso o slogan principal acompanha a marca na expansão.</p>
+</section>
+
+<section id="simbolo">
+  <h2>Símbolo e construção</h2>
+  <p>O símbolo é um <strong>G</strong> desenhado como o oitão de um galpão: telhado de duas águas com caimento baixo, beiral à esquerda e a barra do G em âmbar. A barra é a luz da campânula, o grão e o “ponto” do slogan. Não há ave, pena, ovo ou crista: o galpão serve para frango, postura, matrizes, suínos e o compost barn do leite.</p>
+  <div class="grade">
+    <div class="amostra claro"><img src="../logo/granjex-simbolo.svg" alt="Símbolo Granjex em cor"></div>
+    <div class="amostra claro" style="padding:12px"><img src="img/construcao.svg" alt="Construção do símbolo: grade de meio traço, beiral de um traço, caimento de 24 graus, barra com um traço de altura" style="max-height:none;width:100%"></div>
+  </div>
+  <h3>Regras de construção</h3>
+  <ul>
+    <li><strong>Grade:</strong> 120 × 100 unidades na origem, normalizada para 100 de largura × 82,3 de altura. Módulo da grade = ½ traço.</li>
+    <li><strong>Traço (t):</strong> 16 unidades na origem (13,3% da largura final), igual em telhado, paredes, piso e barra. Juntas em esquadria, pontas do telhado cortadas na vertical.</li>
+    <li><strong>Telhado:</strong> caimento de 24°, como galpão de cobertura leve. A água direita para em 60% do caminho e abre o G.</li>
+    <li><strong>Beiral:</strong> cerca de 1 t para fora da parede esquerda. É o detalhe que separa o galpão do ícone genérico de casa.</li>
+    <li><strong>Barra:</strong> 1 t de altura, encosta por dentro na parede direita. Seu topo fica na altura do topo da parede direita.</li>
+    <li><strong>Logotipo:</strong> “GRANJEX” em Barlow Bold convertida em curvas. A linha de base fica no piso do galpão e o topo das versais na linha do beiral. Espaço entre símbolo e nome = ½ altura das versais. Espaçamento entre letras +2% com ajustes de par (RA −10, AN −6, JE +4, EX −4 em unidades da fonte).</li>
+    <li><strong>Centro óptico:</strong> no ícone, o símbolo anda 1,5% para a direita para compensar o peso do beiral.</li>
+  </ul>
+  <h3>Versões para tamanho pequeno</h3>
+  <p>Abaixo de 48 px, use <code>granjex-simbolo-pequeno.svg</code> (traço de 22 unidades). O favicon tem desenho próprio na grade de 16 px, com cada traço em pixel inteiro.</p>
+  <div class="icones">
+    <figure><img class="pixel" src="../png/favicon/favicon-16.png" width="64" height="64" alt="Favicon 16 px ampliado"><figcaption>16 px (ampliado 4×)</figcaption></figure>
+    <figure><img class="pixel" src="../png/favicon/favicon-32.png" width="64" height="64" alt="Favicon 32 px ampliado"><figcaption>32 px (ampliado 2×)</figcaption></figure>
+    <figure><img src="../png/favicon/favicon-48.png" width="48" height="48" alt="Favicon 48 px"><figcaption>48 px</figcaption></figure>
+    <figure><img src="../logo/granjex-simbolo-pequeno.svg" width="96" alt="Símbolo para tamanhos pequenos"><figcaption>versão pequena</figcaption></figure>
+  </div>
+  <p>Os conceitos explorados e descartados, com as notas, estão em <a href="../exploracao/README.md">exploracao/README.md</a>.</p>
+</section>
+
+<section id="protecao">
+  <h2>Área de proteção e tamanho mínimo</h2>
+  <p>Em volta do logotipo fica livre um espaço de <strong>x = 2 traços</strong> (cerca de ⅓ da altura do símbolo). Nada de texto, borda ou outra marca dentro dessa área.</p>
+  <div class="amostra claro" style="max-width:760px"><img src="img/protecao.svg" alt="Área de proteção: margem de x igual a dois traços em volta do logotipo" style="max-height:none;width:100%"></div>
+  <h3>Tamanho mínimo</h3>
+  <table>
+    <tr><th>Versão</th><th>Tela</th><th>Impressão</th></tr>
+    <tr><td>Logotipo horizontal</td><td>100 px de largura</td><td>25 mm de largura</td></tr>
+    <tr><td>Logotipo empilhado</td><td>64 px de largura</td><td>16 mm de largura</td></tr>
+    <tr><td>Símbolo</td><td>48 px (abaixo disso, versão pequena)</td><td>8 mm</td></tr>
+    <tr><td>Símbolo pequeno / favicon</td><td>16 px</td><td>5 mm</td></tr>
+  </table>
+</section>
+
+<section id="versoes">
+  <h2>Versões de uso</h2>
+  <p>Prefira a versão em cor sobre fundo claro e a negativa sobre o verde-mata. Use a de uma cor quando a impressão for de uma cor só (carimbo, nota, bordado, gravação a laser).</p>
+  <div class="grade">
+    <div class="cartao"><div class="amostra claro"><img src="../logo/granjex-horizontal.svg" alt="Horizontal em cor"></div><h4>Horizontal, cor</h4><p>Versão principal. <code>granjex-horizontal.svg</code></p></div>
+    <div class="cartao"><div class="amostra escuro"><img src="../logo/granjex-horizontal-negativo.svg" alt="Horizontal negativa"></div><h4>Horizontal, negativa</h4><p>Branco e âmbar sobre verde-mata ou foto escura. <code>-negativo</code></p></div>
+    <div class="cartao"><div class="amostra claro"><img src="../logo/granjex-horizontal-mono.svg" alt="Horizontal em uma cor"></div><h4>Uma cor (tinta)</h4><p>Impressão em uma cor. <code>-mono</code></p></div>
+    <div class="cartao"><div class="amostra campo"><img src="../logo/granjex-horizontal-mono-branco.svg" alt="Horizontal branca"></div><h4>Uma cor, branca</h4><p>Sobre verde-campo ou cor da marca. <code>-mono-branco</code></p></div>
+    <div class="cartao"><div class="amostra claro"><img src="../logo/granjex-empilhado.svg" alt="Empilhado em cor"></div><h4>Empilhado</h4><p>Espaços quadrados ou estreitos. <code>granjex-empilhado.svg</code></p></div>
+    <div class="cartao"><div class="amostra escuro"><img src="../logo/granjex-empilhado-negativo.svg" alt="Empilhado negativo"></div><h4>Empilhado, negativo</h4><p><code>granjex-empilhado-negativo.svg</code></p></div>
+    <div class="cartao"><div class="amostra claro"><img src="../logo/granjex-simbolo.svg" alt="Símbolo em cor"></div><h4>Símbolo</h4><p>Quando o nome já aparece por perto. <code>granjex-simbolo.svg</code></p></div>
+    <div class="cartao"><div class="amostra escuro"><img src="../logo/granjex-simbolo-negativo.svg" alt="Símbolo negativo"></div><h4>Símbolo, negativo</h4><p><code>granjex-simbolo-negativo.svg</code></p></div>
+  </div>
+</section>
+
+<section id="incorretos">
+  <h2>Usos incorretos</h2>
+  <div class="grade">
+    <div class="cartao nao"><div class="amostra claro"><img src="../logo/granjex-horizontal.svg" alt="" style="transform:scaleX(1.5)"></div><h4>Não distorcer</h4><p>Nunca esticar ou achatar.</p></div>
+    <div class="cartao nao"><div class="amostra claro"><img src="../logo/granjex-horizontal.svg" alt="" style="filter:hue-rotate(160deg)"></div><h4>Não trocar as cores</h4><p>Só as versões deste manual.</p></div>
+    <div class="cartao nao"><div class="amostra claro"><img src="../logo/granjex-horizontal.svg" alt="" style="transform:rotate(-12deg)"></div><h4>Não girar</h4><p>O logotipo fica sempre na horizontal.</p></div>
+    <div class="cartao nao"><div class="amostra claro"><img src="../logo/granjex-horizontal.svg" alt="" style="filter:drop-shadow(4px 6px 3px rgba(0,0,0,.55))"></div><h4>Sem sombra ou efeito</h4><p>Nada de sombra, brilho, 3D ou contorno.</p></div>
+    <div class="cartao nao"><div class="amostra campo"><img src="../logo/granjex-horizontal.svg" alt=""></div><h4>Sem contraste</h4><p>Versão em cor sobre verde some. Use a negativa ou a branca.</p></div>
+    <div class="cartao nao"><div class="amostra foto"><img src="../logo/granjex-horizontal.svg" alt=""></div><h4>Não sobre fundo poluído</h4><p>Foto clara ou movimentada: ponha uma faixa sólida.</p></div>
+    <div class="cartao nao"><div class="amostra claro" style="gap:8px"><img src="../logo/granjex-simbolo.svg" alt="" style="max-height:60px"><span style="font:700 2.2rem Georgia,serif;color:#0E3B21">Granjex</span></div><h4>Não recompor o nome</h4><p>Não digitar o nome em outra fonte; use os arquivos.</p></div>
+    <div class="cartao nao"><div class="amostra claro"><svg width="48" height="60" viewBox="0 0 48 60" aria-hidden="true"><ellipse cx="24" cy="32" rx="20" ry="26" fill="#F2A51A"/></svg><img src="../logo/granjex-simbolo.svg" alt="" style="max-height:60px"></div><h4>Sem mascote ou animal</h4><p>Nada de galinha, ovo ou animal junto do símbolo.</p></div>
+  </div>
+</section>
+
+<section id="cores">
+  <h2>Paleta</h2>
+  <p>Verde campo (agro e saúde) é a primária; âmbar campânula (pintinho aquecido, energia) é o destaque. Neutros com leve tom verde para texto e fundo. Todos os pares abaixo foram conferidos por <code>src/contraste.mjs</code> (WCAG 2.x) e passam pelo menos AA, porque o app é usado sob sol forte.</p>
+  <div class="grade">
+    <div class="cor"><div class="faixa" style="background:#1B6E3A;color:#fff">Verde campo</div><dl><dt>HEX</dt><dd>#1B6E3A</dd><dt>RGB</dt><dd>27 110 58</dd><dt>Uso</dt><dd style="font-family:inherit">primária, botões, barra do app</dd></dl></div>
+    <div class="cor"><div class="faixa" style="background:#0E3B21;color:#fff">Verde mata</div><dl><dt>HEX</dt><dd>#0E3B21</dd><dt>RGB</dt><dd>14 59 33</dd><dt>Uso</dt><dd style="font-family:inherit">fundo negativo, títulos</dd></dl></div>
+    <div class="cor"><div class="faixa" style="background:#E3F1E6;color:#0E3B21">Verde broto</div><dl><dt>HEX</dt><dd>#E3F1E6</dd><dt>RGB</dt><dd>227 241 230</dd><dt>Uso</dt><dd style="font-family:inherit">superfície de destaque</dd></dl></div>
+    <div class="cor"><div class="faixa" style="background:#F2A51A;color:#17201B">Âmbar campânula</div><dl><dt>HEX</dt><dd>#F2A51A</dd><dt>RGB</dt><dd>242 165 26</dd><dt>Uso</dt><dd style="font-family:inherit">destaque; nunca texto sobre branco</dd></dl></div>
+    <div class="cor"><div class="faixa" style="background:#8F4A00;color:#fff">Âmbar queimado</div><dl><dt>HEX</dt><dd>#8F4A00</dd><dt>RGB</dt><dd>143 74 0</dd><dt>Uso</dt><dd style="font-family:inherit">âmbar para texto e alerta</dd></dl></div>
+    <div class="cor"><div class="faixa" style="background:#FFF1D6;color:#8F4A00">Âmbar claro</div><dl><dt>HEX</dt><dd>#FFF1D6</dd><dt>RGB</dt><dd>255 241 214</dd><dt>Uso</dt><dd style="font-family:inherit">fundo de aviso</dd></dl></div>
+    <div class="cor"><div class="faixa" style="background:#17201B;color:#fff">Tinta</div><dl><dt>HEX</dt><dd>#17201B</dd><dt>RGB</dt><dd>23 32 27</dd><dt>Uso</dt><dd style="font-family:inherit">texto principal</dd></dl></div>
+    <div class="cor"><div class="faixa" style="background:#525D56;color:#fff">Cinza texto</div><dl><dt>HEX</dt><dd>#525D56</dd><dt>RGB</dt><dd>82 93 86</dd><dt>Uso</dt><dd style="font-family:inherit">texto secundário</dd></dl></div>
+    <div class="cor"><div class="faixa" style="background:#7A847E;color:#fff">Cinza borda</div><dl><dt>HEX</dt><dd>#7A847E</dd><dt>RGB</dt><dd>122 132 126</dd><dt>Uso</dt><dd style="font-family:inherit">borda de campo (3:1)</dd></dl></div>
+    <div class="cor"><div class="faixa" style="background:#D3DAD5;color:#17201B">Linha</div><dl><dt>HEX</dt><dd>#D3DAD5</dd><dt>RGB</dt><dd>211 218 213</dd><dt>Uso</dt><dd style="font-family:inherit">divisória decorativa</dd></dl></div>
+    <div class="cor"><div class="faixa" style="background:#F6F7F3;color:#17201B">Papel</div><dl><dt>HEX</dt><dd>#F6F7F3</dd><dt>RGB</dt><dd>246 247 243</dd><dt>Uso</dt><dd style="font-family:inherit">fundo das telas</dd></dl></div>
+    <div class="cor"><div class="faixa" style="background:#B42318;color:#fff">Erro</div><dl><dt>HEX</dt><dd>#B42318</dd><dt>RGB</dt><dd>180 35 24</dd><dt>Uso</dt><dd style="font-family:inherit">erro, sempre com ícone</dd></dl></div>
+  </div>
+  <h3>Pareações aprovadas</h3>
+  <table>
+    <tr><th>Exemplo</th><th>Contraste</th><th>Uso</th></tr>
+    <tr><td><span class="par" style="background:#F6F7F3;color:#17201B">Tinta sobre papel</span></td><td>15,5:1 AAA</td><td>Texto principal</td></tr>
+    <tr><td><span class="par" style="background:#fff;color:#525D56">Cinza texto sobre branco</span></td><td>6,9:1 AA</td><td>Texto secundário</td></tr>
+    <tr><td><span class="par" style="background:#1B6E3A;color:#fff">Branco sobre verde campo</span></td><td>6,3:1 AA</td><td>Botão primário, barra do app</td></tr>
+    <tr><td><span class="par" style="background:#0E3B21;color:#fff">Branco sobre verde mata</span></td><td>12,6:1 AAA</td><td>Versão negativa, rodapé</td></tr>
+    <tr><td><span class="par" style="background:#F6F7F3;color:#1B6E3A">Verde campo sobre papel</span></td><td>5,9:1 AA</td><td>Link, botão de texto</td></tr>
+    <tr><td><span class="par" style="background:#E3F1E6;color:#0E3B21">Verde mata sobre broto</span></td><td>10,8:1 AAA</td><td>Chip selecionado</td></tr>
+    <tr><td><span class="par" style="background:#F2A51A;color:#17201B">Tinta sobre âmbar</span></td><td>8,1:1 AAA</td><td>Botão de destaque, selo</td></tr>
+    <tr><td><span class="par" style="background:#0E3B21;color:#F2A51A">Âmbar sobre verde mata</span></td><td>6,1:1 AA</td><td>Destaque na versão negativa</td></tr>
+    <tr><td><span class="par" style="background:#FFF1D6;color:#8F4A00">Âmbar queimado sobre âmbar claro</span></td><td>6,0:1 AA</td><td>Faixa de alerta</td></tr>
+    <tr><td><span class="par" style="background:#FDECEA;color:#B42318">Erro sobre fundo de erro</span></td><td>5,8:1 AA</td><td>Faixa de erro</td></tr>
+    <tr><td><span class="par" style="background:#F6F7F3;color:#17201B;border:2px solid #7A847E">Borda de campo</span></td><td>3,6:1 (componente)</td><td>Contorno de campo de formulário</td></tr>
+  </table>
+  <h3>Proibido</h3>
+  <p><span class="par" style="background:#fff;color:#F2A51A;border:1px solid var(--linha)">Âmbar sobre branco</span> 2,1:1 e <span class="par" style="background:#F2A51A;color:#fff">Branco sobre âmbar</span> 2,1:1. Somem no sol. Para âmbar em texto, use o âmbar queimado.</p>
+  <h3>Cor nunca é a única pista</h3>
+  <p>Verde e âmbar diferem em luminância (3,05:1 entre si, o símbolo continua legível em tons de cinza), mas quem tem daltonismo vermelho-verde confunde os dois. Todo estado (ok, atenção, fora do esperado) leva <strong>ícone de forma diferente e texto</strong>:</p>
+  <p>
+    <span class="tag" style="background:#E3F1E6;color:#1B6E3A">✔ Dentro do esperado</span>
+    <span class="tag" style="background:#FFF1D6;color:#8F4A00">▲ Atenção</span>
+    <span class="tag" style="background:#FDECEA;color:#B42318">✖ Fora do esperado</span>
+  </p>
+</section>
+
+<section id="tipografia">
+  <h2>Tipografia</h2>
+  <div class="grade">
+    <div class="cartao">
+      <p class="tipo-titulo">Barlow</p>
+      <h4>Títulos, números grandes e o logotipo</h4>
+      <p>Sem serifa levemente estreita, inspirada nas placas de rodovia: robusta, cabe mais palavra por linha em tela pequena e lê bem de longe. Pesos 600 e 700. Autor: Jeremy Tribby. Licença <strong>SIL Open Font License 1.1</strong>. <a href="https://fonts.google.com/specimen/Barlow">Google Fonts</a>.</p>
+    </div>
+    <div class="cartao">
+      <p class="tipo-texto">Inter</p>
+      <h4>Texto, rótulos, tabelas e campos</h4>
+      <p>Desenhada para tela, com altura de x grande e números tabulares, o que ajuda a ler peso e CA em celular simples. Pesos 400, 500 e 600. Autor: Rasmus Andersson. Licença <strong>SIL Open Font License 1.1</strong>. <a href="https://fonts.google.com/specimen/Inter">Google Fonts</a>.</p>
+    </div>
+  </div>
+  <h3>Escala e regras</h3>
+  <table>
+    <tr><th>Nível</th><th>Fonte</th><th>Tamanho</th></tr>
+    <tr><td>Display</td><td>Barlow 700</td><td>32 px</td></tr>
+    <tr><td>Título</td><td>Barlow 700</td><td>24 px</td></tr>
+    <tr><td>Subtítulo</td><td>Barlow 600</td><td>20 a 22 px</td></tr>
+    <tr><td>Corpo</td><td>Inter 400</td><td>16 px (mínimo)</td></tr>
+    <tr><td>Rótulo de botão</td><td>Inter 600</td><td>16 px</td></tr>
+    <tr><td>Legenda</td><td>Inter 400</td><td>14 px (nunca para valor de indicador)</td></tr>
+  </table>
+  <p>No app, as fontes vão <strong>empacotadas</strong> (o pacote que baixa a fonte da internet falha sem sinal). Fallback: Roboto, Noto Sans, Arial.</p>
+</section>
+
+<section id="voz">
+  <h2>Tom de voz</h2>
+  <p>Falamos como um <strong>técnico de campo experiente</strong>: direto, respeitoso, sem enrolação. Português do Brasil, frase curta, a palavra que o produtor usa no galpão. Sem economês, sem anglicismo, sem promessa que não dá para provar.</p>
+  <div class="grade">
+    <div class="cartao"><h4>Prático</h4><p>Diz o que fazer e onde tocar.</p></div>
+    <div class="cartao"><h4>Do campo</h4><p>Lote, galpão, alojamento, apanha, cama, ambiência, carência, vazio sanitário, integradora.</p></div>
+    <div class="cartao"><h4>Honesto</h4><p>Beta é Beta. Sem número de resultado inventado.</p></div>
+    <div class="cartao"><h4>Calmo</h4><p>Erro e alerta sem susto: o que houve e o que fazer.</p></div>
+  </div>
+  <h3>Fale assim / não assim</h3>
+  <div class="voz">
+    <div class="rot sim">Fale assim</div><div class="rot n">Não assim</div>
+    <div class="sim">Conversão alimentar do lote: 1,62</div><div>KPI de eficiência alimentar do ciclo produtivo</div>
+    <div class="sim">Anotado. Fica salvo no celular e sobe quando o sinal voltar.</div><div>Sync pendente. Erro de conectividade.</div>
+    <div class="sim">Lote 12, galpão 3, 21 dias</div><div>Ciclo produtivo #12 / unidade 3 / D+21</div>
+    <div class="sim">A mortalidade passou do esperado para a idade. Confira o galpão.</div><div>ALERTA CRÍTICO!!! Anomalia detectada.</div>
+    <div class="sim">Faltam 5 dias de carência antes da apanha.</div><div>Withdrawal period pendente.</div>
+    <div class="sim">Fechamento do lote pronto. Baixe o PDF.</div><div>Seu report de performance foi gerado com sucesso!</div>
+    <div class="sim">Estimativa de peso por câmera (Beta). Confira na balança.</div><div>Nossa IA revolucionária pesa seu lote com precisão.</div>
+    <div class="sim">Crie sua conta grátis.</div><div>Faça seu onboarding agora!</div>
+  </div>
+  <h3>Palavras</h3>
+  <table>
+    <tr><th>Use</th><th>Evite</th></tr>
+    <tr><td>lote, alojamento, apanha, fechamento do lote</td><td>ciclo produtivo, batch, encerramento de ciclo</td></tr>
+    <tr><td>conversão alimentar (CA), IEP, GPD, viabilidade, uniformidade</td><td>KPI, métricas de performance</td></tr>
+    <tr><td>sem internet, sem sinal</td><td>offline mode, conectividade</td></tr>
+    <tr><td>técnico, veterinário, integradora, produtor</td><td>stakeholder, usuário final</td></tr>
+    <tr><td>registro, anotação</td><td>input, apontamento de dados</td></tr>
+  </table>
+  <p>Exceção: “Beta” e “IA” ficam, porque o produtor já conhece e não há palavra melhor.</p>
+</section>
+
+<section id="aplicacoes">
+  <h2>Aplicações</h2>
+  <h3>Ícone do app</h3>
+  <p>O mesmo desenho na loja e na tela inicial: fundo verde campo cheio, símbolo branco com barra âmbar, centralizado no centro óptico. O sistema aplica a máscara (quadrado arredondado no iOS, círculo ou outra forma no Android).</p>
+  <div class="icones">
+    <figure><img class="ios" src="../png/icone/icone-512.png" width="120" alt="Ícone iOS"><figcaption>iOS / loja (1024 e 512)</figcaption></figure>
+    <figure><img class="redondo" src="../png/icone/icone-maskable-512.png" width="120" alt="Maskable web"><figcaption>Maskable web (512)</figcaption></figure>
+    <figure><img src="../png/android/ic_launcher_foreground.png" width="120" alt="Foreground do Android" style="background:#1B6E3A;border-radius:50%"><figcaption>Android adaptativo (432)</figcaption></figure>
+    <figure><img src="../png/android/ic_launcher_monochrome.png" width="120" alt="Ícone temático do Android" style="background:#3C4741;border-radius:50%"><figcaption>Ícone temático (Android 13+)</figcaption></figure>
+    <figure><img class="ios" src="../png/favicon/apple-touch-icon-180.png" width="60" alt="Apple touch icon"><figcaption>apple-touch 180</figcaption></figure>
+  </div>
+  <p>No Android adaptativo, o símbolo cabe no círculo seguro de 66% (72 dp de 108 dp).</p>
+  <h3>Redes e lojas</h3>
+  <div class="grade">
+    <div class="cartao"><img src="../png/redes/google-play-destaque-1024x500.png" alt="Destaque da Google Play"><h4>Google Play, destaque 1024 × 500</h4><p>Logotipo negativo, slogan e oitões de galpão ao fundo.</p></div>
+    <div class="cartao"><img src="../png/redes/avatar-1080.png" alt="Avatar" style="border-radius:50%;max-width:220px;margin:auto"><h4>Avatar 1080 × 1080</h4><p>Funciona recortado em círculo.</p></div>
+    <div class="cartao"><img src="../png/redes/youtube-capa-2560x1440.png" alt="Capa do YouTube"><h4>YouTube 2560 × 1440</h4><p>Conteúdo na área segura central de 1546 × 423.</p></div>
+    <div class="cartao"><img src="../png/redes/linkedin-capa-1584x396.png" alt="Capa do LinkedIn"><h4>LinkedIn 1584 × 396</h4><p>Texto à direita: a foto de perfil cobre o canto esquerdo.</p></div>
+    <div class="cartao"><img src="../png/redes/instagram-card-1080x1350.png" alt="Card do Instagram" style="width:min(260px,100%);margin:auto"><h4>Instagram, card 1080 × 1350</h4><p>Modelo de dica técnica: selo âmbar, título em Barlow, texto em Inter, fórmula em destaque, rodapé verde-mata.</p></div>
+  </div>
+  <h3>Imagens e biosseguridade</h3>
+  <ul>
+    <li>Sem ave doente, morta, amontoada ou manuseada de forma errada; sem animal em sofrimento.</li>
+    <li>Ninguém dentro do galpão sem a paramentação e o protocolo da granja.</li>
+    <li>Granja, placa de veículo e pessoas identificáveis só com autorização por escrito.</li>
+    <li>Prefira o desenho (oitões de galpão, gráficos, tela do app) à foto de banco.</li>
+  </ul>
+  <h3>Materiais</h3>
+  <p>Camiseta e boné: símbolo em uma cor (bordado). Adesivo de porta de galpão e de tablet do terminal: versão negativa sobre verde-mata, com o nome da granja abaixo em Barlow. Apresentação: fundo papel, títulos em verde-mata, âmbar só em destaque.</p>
+</section>
+
+<section id="arquitetura">
+  <h2>Arquitetura de marca e expansão</h2>
+  <p>A marca-mãe é <strong>Granjex</strong>, de gestão de granja em geral. Cada criação vira um <strong>módulo</strong>, com o nome da criação em português e sem sobrenome em inglês. Hoje <strong>só existe o Granjex Corte</strong>; os demais são a reserva de nomes e cores para quando existirem. Não divulgar módulo futuro como se estivesse pronto.</p>
+  <table>
+    <tr><th>Módulo</th><th>Criação</th><th>Cor de apoio</th><th>Texto do selo</th><th>Situação</th></tr>
+    <tr><td><strong>Granjex Corte</strong></td><td>Frango de corte</td><td><span class="par" style="background:#F2A51A;color:#17201B">#F2A51A âmbar</span></td><td>tinta, 8,1:1</td><td>disponível</td></tr>
+    <tr><td>Granjex Postura</td><td>Galinhas poedeiras</td><td><span class="par" style="background:#B8532E;color:#fff">#B8532E terracota</span></td><td>branco, 4,9:1</td><td>futuro</td></tr>
+    <tr><td>Granjex Matrizes</td><td>Matrizes e incubatório</td><td><span class="par" style="background:#7A4A86;color:#fff">#7A4A86 ameixa</span></td><td>branco, 6,7:1</td><td>futuro</td></tr>
+    <tr><td>Granjex Suínos</td><td>Suinocultura</td><td><span class="par" style="background:#A8436A;color:#fff">#A8436A rosado</span></td><td>branco, 5,7:1</td><td>futuro</td></tr>
+    <tr><td>Granjex Leite</td><td>Bovinos de leite</td><td><span class="par" style="background:#2B67AD;color:#fff">#2B67AD azul</span></td><td>branco, 5,8:1</td><td>futuro</td></tr>
+    <tr><td>Granjex Piscicultura</td><td>Peixes em tanque</td><td><span class="par" style="background:#0E767A;color:#fff">#0E767A turquesa</span></td><td>branco, 5,4:1</td><td>futuro</td></tr>
+  </table>
+  <h3>Selo do módulo</h3>
+  <p>O logotipo da marca-mãe não muda. O módulo entra numa pílula à direita, com o nome em Barlow SemiBold em caixa-alta, altura de 42% das versais e a cor de apoio do módulo. A cor do módulo nunca substitui o verde e o âmbar no símbolo nem nos botões do app; aparece só no selo, na etiqueta do módulo e em detalhes.</p>
+  <div class="grade">
+    <div class="amostra claro"><img src="../logo/modulos/granjex-corte.svg" alt="Granjex Corte"></div>
+    <div class="amostra claro"><img src="../logo/modulos/granjex-suinos.svg" alt="Granjex Suínos (futuro)"></div>
+    <div class="amostra claro"><img src="../logo/modulos/granjex-leite.svg" alt="Granjex Leite (futuro)"></div>
+  </div>
+  <h3>Regras de expansão</h3>
+  <ul>
+    <li>O símbolo é o mesmo para todos os módulos: galpão serve para aves, suínos e compost barn. Na piscicultura e no leite a pasto, o galpão é lido como a estrutura da propriedade.</li>
+    <li>Ícone do app: um único app Granjex; o módulo aparece dentro do app, não no ícone.</li>
+    <li>Redes sociais: <strong>@granjex</strong>, genérico. O conteúdo começa pela avicultura de corte e abre para outra criação só quando o módulo existir.</li>
+    <li>Texto: a marca-mãe fala de “granja”, “lote” e “gestão no campo”. Em leite e piscicultura, quando “granja” soar estranho, use “propriedade”.</li>
+  </ul>
+</section>
+
+</main>
+
+<footer>
+  <p>Granjex · manual da marca v1.0. Símbolo, logotipo e aplicações desenhados para o projeto. Fontes Barlow e Inter sob SIL OFL 1.1. Arquivos-fonte, tokens e scripts em <a href="../README.md">brand/README.md</a>.</p>
+</footer>
+</body>
+</html>

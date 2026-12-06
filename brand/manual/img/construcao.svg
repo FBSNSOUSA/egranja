@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-30 3.7 206 112.3" width="206" height="112.3">
+<title>Granjex - construção do símbolo</title>
+<rect x="-30" y="3.7" width="210" height="112.3" fill="#fff"/>
+<path d="M0 17.7V100M6.67 17.7V100M13.33 17.7V100M20 17.7V100M26.67 17.7V100M33.33 17.7V100M40 17.7V100M46.67 17.7V100M53.33 17.7V100M60 17.7V100M66.67 17.7V100M73.33 17.7V100M80 17.7V100M86.67 17.7V100M93.33 17.7V100M100 17.7V100M0 100H100M0 93.33H100M0 86.67H100M0 80H100M0 73.33H100M0 66.67H100M0 60H100M0 53.33H100M0 46.67H100M0 40H100M0 33.33H100M0 26.67H100M0 20H100" stroke="#D3DAD5" stroke-width="0.25" fill="none"/>
+<g opacity="0.92" transform="translate(0 0) scale(1)"><path fill="#1B6E3A" d="M76 43.87L50 32.3L0 54.56L0 39.96L50 17.7L76 29.28ZM25 39.1L25 86.67L86.67 86.67L86.67 66.67L100 66.67L100 100L11.67 100L11.67 39.1Z"/><path fill="#F2A51A" d="M55 66.67L86.67 66.67L86.67 80L55 80Z"/></g>
+<path d="M-4 43.43H102" stroke="#1D5FA6" stroke-width="0.4" stroke-dasharray="1.5 1"/><path d="M-4 100H102" stroke="#1D5FA6" stroke-width="0.4" stroke-dasharray="1.5 1"/><path d="M60 66.67H102" stroke="#1D5FA6" stroke-width="0.4" stroke-dasharray="1.5 1"/>
+<text x="104" y="41.93" font-family="Inter, Arial, sans-serif" font-size="4.2" fill="#1D5FA6">linha do beiral = topo das versais</text>
+<text x="104" y="98.5" font-family="Inter, Arial, sans-serif" font-size="4.2" fill="#1D5FA6">piso = linha de base do nome</text>
+<text x="104" y="65.17" font-family="Inter, Arial, sans-serif" font-size="4.2" fill="#1D5FA6">barra âmbar: 1 traço de altura</text>
+<path d="M11.67 104L25 104" stroke="#B42318" stroke-width="0.5"/><text x="11.67" y="109" font-family="Inter, Arial, sans-serif" font-size="4.2" fill="#B42318" text-anchor="start">1 traço (t)</text>
+<path d="M0 46.43L11.67 46.43" stroke="#B42318" stroke-width="0.5"/><text x="0" y="0" font-family="Inter, Arial, sans-serif" font-size="4.2" fill="#B42318" text-anchor="start"></text>
+<text x="-3" y="47.93" text-anchor="end" font-family="Inter, Arial, sans-serif" font-size="4.2" fill="#B42318">beiral ≈ 1 t</text>
+<text x="64" y="15.7" font-family="Inter, Arial, sans-serif" font-size="4.2" fill="#B42318">caimento de 24°</text>
+<text x="-26" y="21.7" font-family="Inter, Arial, sans-serif" font-size="3.6" fill="#525D56">grade: ½ traço</text>
+</svg>
