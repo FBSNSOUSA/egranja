@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import 'package:egranja_flutter/core/router/route_names.dart';
 import 'package:egranja_flutter/core/utils/number_utils.dart';
 import 'package:egranja_flutter/core/widgets/empty_state.dart';
+import 'package:egranja_flutter/core/widgets/escrita_guard.dart';
+import 'package:egranja_flutter/features/lote_detail/presentation/utils/permissao_lote.dart';
 import 'package:egranja_flutter/core/widgets/loading_skeleton.dart';
 import 'package:egranja_flutter/core/widgets/error_widget.dart';
 import 'package:egranja_flutter/features/lote_detail/domain/entities/agua.dart';
@@ -78,13 +80,17 @@ class _LoteAguaTabState extends ConsumerState<LoteAguaTab>
     }
 
     if (state.consumos.isEmpty) {
+      // Somente leitura (técnico, visualizador): sem botão que o servidor recusaria.
+      final pode = podeGravarNoLote(ref, widget.loteId, NivelEscrita.registro);
       return EmptyState(
         icon: Icons.water_drop_outlined,
         titulo: 'Nenhum consumo de água registrado',
         descricao: 'Registre o consumo diário de água do lote.',
-        actionLabel: 'Novo Consumo',
-        actionIcon: Icons.add,
-        onAction: () {
+        actionLabel: pode ? 'Novo Consumo' : null,
+        actionIcon: pode ? Icons.add : null,
+        onAction: !pode
+            ? null
+            : () {
           context.pushNamed(
             RouteNames.novoConsumoAgua,
             pathParameters: {'loteId': widget.loteId},

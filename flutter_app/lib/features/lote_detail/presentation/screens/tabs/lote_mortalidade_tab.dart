@@ -3,7 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:egranja_flutter/core/router/route_names.dart';
+import 'package:egranja_flutter/core/utils/number_utils.dart';
 import 'package:egranja_flutter/core/widgets/empty_state.dart';
+import 'package:egranja_flutter/core/widgets/escrita_guard.dart';
+import 'package:egranja_flutter/features/lote_detail/presentation/utils/permissao_lote.dart';
 import 'package:egranja_flutter/core/widgets/loading_skeleton.dart';
 import 'package:egranja_flutter/core/widgets/error_widget.dart';
 import 'package:egranja_flutter/features/lote_detail/domain/entities/mortalidade.dart';
@@ -78,13 +81,17 @@ class _LoteMortalidadeTabState extends ConsumerState<LoteMortalidadeTab>
     }
 
     if (state.mortalidades.isEmpty) {
+      // Somente leitura (técnico, visualizador): sem botão que o servidor recusaria.
+      final pode = podeGravarNoLote(ref, widget.loteId, NivelEscrita.registro);
       return EmptyState(
         icon: Icons.warning_amber_outlined,
         titulo: 'Nenhuma mortalidade registrada',
         descricao: 'Registre a mortalidade diária do lote.',
-        actionLabel: 'Nova Mortalidade',
-        actionIcon: Icons.add,
-        onAction: () {
+        actionLabel: pode ? 'Nova Mortalidade' : null,
+        actionIcon: pode ? Icons.add : null,
+        onAction: !pode
+            ? null
+            : () {
           context.pushNamed(
             RouteNames.novaMortalidade,
             pathParameters: {'loteId': widget.loteId},
@@ -147,24 +154,21 @@ class _MortalidadeCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Header: data
+            // Data à esquerda, quantidade em destaque à direita
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
+                Expanded(
+                  child: Text(
+                    _formatDate(mortalidade.data),
+                    style: theme.textTheme.titleSmall,
+                  ),
+                ),
                 Text(
-                  _formatDate(mortalidade.data),
-                  style: theme.textTheme.titleSmall,
+                  '${NumberUtils.formatInt(mortalidade.quantidade)} '
+                  '${NumberUtils.pluralizar(mortalidade.quantidade, 'ave', 'aves')}',
+                  style: theme.textTheme.titleLarge,
                 ),
               ],
-            ),
-            const SizedBox(height: 8),
-
-            // Quantidade
-            Text(
-              '${mortalidade.quantidade} aves',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
             ),
             const SizedBox(height: 4),
 
