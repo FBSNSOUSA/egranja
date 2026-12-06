@@ -154,6 +154,10 @@ cmd_e2e() {
   web=$(env_get WEB_PORT 18000)
   cid=$(compose ps -q flutter-web)
   [ -n "$cid" ] || die "flutter-web nao esta rodando"
+  # Os specs de IA esperam as respostas simuladas do mock: ele vai em 1o na
+  # ordem global (o reset/seed pode deixar o Gemini do .env em 1o).
+  info "mock em 1o na ordem de IA"
+  ia_ordem mock
   # O Playwright compartilha a rede do flutter-web: http://localhost:<porta>
   # e contexto seguro (WebCrypto/armazenamento seguro funcionam).
   # O Mailpit e visto pelo nome do servico (mailpit:8025); node_modules fica
@@ -168,14 +172,20 @@ cmd_e2e() {
   info "o flutter-web ficou com E2E=true (so liga a semantica e desliga animacoes)"
 }
 
-cmd_ia_gemini_primeiro() {
-  need_env
-  # Gemini 1o (mock em seguida) na ordem global de IA. A suite E2E espera o
-  # mock em 1o (respostas simuladas): rode isto depois dela, para uso manual.
+# Ordem global de IA: ia_ordem gemini|mock (o outro provedor vai em seguida).
+ia_ordem() {
   cid=$(compose ps -q backend)
   [ -n "$cid" ] || die "backend nao esta rodando"
   docker run --rm --network "container:$cid" -v "$ROOT_DOCKER/scripts:/s:ro" \
-    -e API="http://localhost:8080" "$PLAYWRIGHT_IMAGE" node /s/ia-gemini-primeiro.mjs
+    -e API="http://localhost:8080" -e PRIMEIRO="$1" "$PLAYWRIGHT_IMAGE" node /s/ia-gemini-primeiro.mjs
+}
+
+cmd_ia_gemini_primeiro() {
+  need_env
+  # Gemini 1o (mock em seguida) na ordem global de IA. A suite E2E espera o
+  # mock em 1o (respostas simuladas) e o coloca la antes de rodar: rode isto
+  # depois dela, para uso manual.
+  ia_ordem gemini
 }
 
 cmd_ollama_pull() {
