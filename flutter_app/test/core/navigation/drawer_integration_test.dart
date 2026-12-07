@@ -175,6 +175,17 @@ Future<void> _tapHamburgerIcon(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 300));
 }
 
+/// Expands a collapsed drawer group by tapping its title (groups always
+/// start collapsed) and waits for the animation to finish.
+Future<void> _expandGroup(WidgetTester tester, String label) async {
+  final title = find.text(label);
+  await tester.ensureVisible(title);
+  await tester.tap(title);
+  // pumpAndSettle would never settle (home has endless animations).
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 500));
+}
+
 // ── Tests: Drawer UI Interaction ─────────────────────────────────────────
 
 void main() {
@@ -205,10 +216,18 @@ void main() {
         // Verify drawer content appears
         expect(find.byType(Drawer), findsOneWidget);
         expect(find.text('Início'), findsOneWidget);
+        expect(find.text('Sair'), findsOneWidget);
+
+        // Groups start collapsed: inner items are absent until expanded
+        expect(find.text('Tarefas do dia'), findsOneWidget);
+        expect(find.text('Checklist diário'), findsNothing);
+        expect(find.text('Granjas'), findsNothing);
+        expect(find.text('Alertas'), findsNothing);
+
+        await _expandGroup(tester, 'Tarefas do dia');
         expect(find.text('Checklist diário'), findsOneWidget);
         expect(find.text('Granjas'), findsOneWidget);
         expect(find.text('Alertas'), findsOneWidget);
-        expect(find.text('Sair'), findsOneWidget);
       },
     );
 
@@ -222,7 +241,8 @@ void main() {
         // Open drawer by tapping hamburger
         await _tapHamburgerIcon(tester);
 
-        // Scroll to make "Granjas" visible and tap it
+        // Expand the group, scroll to make "Granjas" visible and tap it
+        await _expandGroup(tester, 'Tarefas do dia');
         final granjasFinder = find.text('Granjas');
         await tester.ensureVisible(granjasFinder);
         await tester.tap(granjasFinder);
@@ -242,6 +262,7 @@ void main() {
 
         // --- First navigation: Home → Granjas ---
         await _tapHamburgerIcon(tester);
+        await _expandGroup(tester, 'Tarefas do dia');
         final granjasFinder = find.text('Granjas');
         await tester.ensureVisible(granjasFinder);
         await tester.tap(granjasFinder);
@@ -252,6 +273,9 @@ void main() {
 
         // --- Second navigation: Granjas → Checklist ---
         await _tapHamburgerIcon(tester);
+        // Drawer is rebuilt: group is collapsed again
+        expect(find.text('Checklist diário'), findsNothing);
+        await _expandGroup(tester, 'Tarefas do dia');
         final checklistFinder = find.text('Checklist diário');
         await tester.ensureVisible(checklistFinder);
         await tester.tap(checklistFinder);
@@ -351,7 +375,7 @@ void main() {
     );
 
     testWidgets(
-      'Drawer shows section headers when opened via hamburger tap',
+      'Drawer shows group titles (collapsed) when opened via hamburger tap',
       (tester) async {
         _useWideViewport(tester);
         await tester.pumpWidget(_createTestApp(container));
@@ -359,11 +383,24 @@ void main() {
 
         await _tapHamburgerIcon(tester);
 
-        // Section headers (uppercase via .toUpperCase())
-        expect(find.text('TAREFAS DO DIA'), findsOneWidget);
-        expect(find.text('MONITORAMENTO'), findsOneWidget);
-        expect(find.text('SANIDADE'), findsOneWidget);
-        expect(find.text('ANÁLISE'), findsOneWidget);
+        // Group titles (tree menu)
+        expect(find.text('Tarefas do dia'), findsOneWidget);
+        expect(find.text('Monitoramento'), findsOneWidget);
+        expect(find.text('Sanidade'), findsOneWidget);
+        expect(find.text('Operacional'), findsOneWidget);
+        expect(find.text('Análise'), findsOneWidget);
+
+        // All groups start collapsed
+        expect(find.text('Checklist diário'), findsNothing);
+        expect(find.text('Sensores IoT'), findsNothing);
+        expect(find.text('Vacinações'), findsNothing);
+        expect(find.text('Relatórios'), findsNothing);
+
+        // Expanding reveals the group's items
+        await _expandGroup(tester, 'Monitoramento');
+        expect(find.text('Sensores IoT'), findsOneWidget);
+        await _expandGroup(tester, 'Análise');
+        expect(find.text('Relatórios'), findsOneWidget);
       },
     );
 
@@ -391,17 +428,24 @@ void main() {
         await tester.pumpWidget(_createTestApp(container));
         await _pumpAndSettle(tester);
 
-        // Route → expected title after navigation
-        final drawerNavigations = <String, String>{
-          'Checklist diário': 'Checklist diário',
-          'Sensores IoT': 'Sensores IoT',
-          'Relatórios': 'Relatórios',
-          'Configurações': 'Configurações',
+        // Item → (group that contains it, expected title after navigation)
+        final drawerNavigations = <String, (String?, String)>{
+          'Checklist diário': ('Tarefas do dia', 'Checklist diário'),
+          'Sensores IoT': ('Monitoramento', 'Sensores IoT'),
+          'Relatórios': ('Análise', 'Relatórios'),
+          'Configurações': (null, 'Configurações'),
         };
 
         for (final entry in drawerNavigations.entries) {
           // Open drawer
           await _tapHamburgerIcon(tester);
+
+          // Expand the group that holds the item (top-level items have none)
+          final grupo = entry.value.$1;
+          if (grupo != null) {
+            expect(find.text(entry.key), findsNothing);
+            await _expandGroup(tester, grupo);
+          }
 
           // Scroll to the item and tap it
           final itemFinder = find.text(entry.key);
@@ -411,10 +455,10 @@ void main() {
 
           // Verify navigation
           expect(
-            find.text(entry.value),
+            find.text(entry.value.$2),
             findsWidgets,
             reason:
-                'Expected "${entry.value}" after tapping "${entry.key}" in drawer',
+                'Expected "${entry.value.$2}" after tapping "${entry.key}" in drawer',
           );
         }
       },
@@ -443,7 +487,7 @@ void main() {
     );
 
     testWidgets(
-      'Tecnico user sees "Produtores" in drawer and "PAINEL TECNICO" header',
+      'Tecnico user sees "Produtores" in drawer and "Painel técnico" group',
       (tester) async {
         _useWideViewport(tester);
         final tecnicoContainer = _createContainer(
@@ -457,8 +501,12 @@ void main() {
 
         await _tapHamburgerIcon(tester);
 
-        // Tecnico sees different section header
-        expect(find.text('PAINEL TÉCNICO'), findsOneWidget);
+        // Tecnico sees a different group title
+        expect(find.text('Painel técnico'), findsOneWidget);
+        expect(find.text('Tarefas do dia'), findsNothing);
+        // Group starts collapsed
+        expect(find.text('Produtores'), findsNothing);
+        await _expandGroup(tester, 'Painel técnico');
         // Tecnico sees "Produtores" menu item
         expect(find.text('Produtores'), findsOneWidget);
         // Tecnico should NOT see "Novo Lote" (only produtor sees that)
@@ -510,6 +558,8 @@ void main() {
         expect(find.byType(Drawer), findsOneWidget);
         expect(find.text('Produtor Teste'), findsOneWidget);
         expect(find.text('Início'), findsOneWidget);
+        expect(find.text('Granjas'), findsNothing); // group collapsed
+        await _expandGroup(tester, 'Tarefas do dia');
         expect(find.text('Granjas'), findsOneWidget);
       },
     );
@@ -540,6 +590,7 @@ void main() {
         await _tapHamburgerIcon(tester);
 
         // Navigate to Checklist
+        await _expandGroup(tester, 'Tarefas do dia');
         final checklistFinder = find.text('Checklist diário');
         await tester.ensureVisible(checklistFinder);
         await tester.tap(checklistFinder);
@@ -549,6 +600,7 @@ void main() {
 
         // Open drawer again and navigate to Granjas
         await _tapHamburgerIcon(tester);
+        await _expandGroup(tester, 'Tarefas do dia');
         final granjasFinder = find.text('Granjas');
         await tester.ensureVisible(granjasFinder);
         await tester.tap(granjasFinder);

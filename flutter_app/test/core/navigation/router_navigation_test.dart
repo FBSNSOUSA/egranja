@@ -89,6 +89,17 @@ Widget _createTestApp(ProviderContainer container) {
   );
 }
 
+/// Expands a collapsed drawer group by tapping its title (groups always
+/// start collapsed) and waits for the animation to finish.
+Future<void> _expandGroup(WidgetTester tester, String label) async {
+  final title = find.text(label);
+  await tester.ensureVisible(title);
+  await tester.tap(title);
+  // pumpAndSettle would never settle (home has endless animations).
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 500));
+}
+
 // ── Tests ──────────────────────────────────────────────────────────────
 
 void main() {
@@ -261,9 +272,15 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       expect(find.text('Início'), findsOneWidget);
+      expect(find.text('Sair'), findsOneWidget);
+
+      // Groups start collapsed
+      expect(find.text('Checklist diário'), findsNothing);
+      expect(find.text('Alertas'), findsNothing);
+
+      await _expandGroup(tester, 'Tarefas do dia');
       expect(find.text('Checklist diário'), findsOneWidget);
       expect(find.text('Alertas'), findsOneWidget);
-      expect(find.text('Sair'), findsOneWidget);
     });
 
     testWidgets('Drawer navigation works', (tester) async {
@@ -279,7 +296,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      // Tap "Checklist Diario"
+      // Expand the group, then tap "Checklist Diario"
+      await _expandGroup(tester, 'Tarefas do dia');
       await tester.tap(find.text('Checklist diário'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
@@ -306,7 +324,7 @@ void main() {
       expect(find.text('produtor1'), findsOneWidget); // login
     });
 
-    testWidgets('Drawer has all section headers', (tester) async {
+    testWidgets('Drawer has all group titles', (tester) async {
       useWideViewport(tester);
       await tester.pumpWidget(_createTestApp(container));
       await tester.pump();
@@ -318,11 +336,18 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      // Section headers (uppercase)
-      expect(find.text('TAREFAS DO DIA'), findsOneWidget);
-      expect(find.text('MONITORAMENTO'), findsOneWidget);
-      expect(find.text('SANIDADE'), findsOneWidget);
-      expect(find.text('ANÁLISE'), findsOneWidget);
+      // Group titles (collapsed tree)
+      expect(find.text('Tarefas do dia'), findsOneWidget);
+      expect(find.text('Monitoramento'), findsOneWidget);
+      expect(find.text('Sanidade'), findsOneWidget);
+      expect(find.text('Operacional'), findsOneWidget);
+      expect(find.text('Análise'), findsOneWidget);
+
+      // Inner items hidden until expanded
+      expect(find.text('Sensores IoT'), findsNothing);
+      expect(find.text('Vacinações'), findsNothing);
+      await _expandGroup(tester, 'Sanidade');
+      expect(find.text('Vacinações'), findsOneWidget);
     });
 
     testWidgets('Notification icon navigates to alertas', (tester) async {

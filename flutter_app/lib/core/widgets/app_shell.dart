@@ -472,7 +472,7 @@ class _AppDrawer extends ConsumerWidget {
               ),
               _DrawerItem(
                 icon: Icons.water_drop_outlined,
-                label: "Cloro e caixa d'agua",
+                label: "Cloro e caixa d'água",
                 onTap: () => _navigate(context, RouteNames.agua),
               ),
               _DrawerItem(
@@ -724,11 +724,15 @@ class _DrawerGroup extends StatelessWidget {
         leading: Icon(icon, color: AppColors.primary),
         title: Text(
           label,
-          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+            fontSize: 15,
             fontWeight: FontWeight.w700,
             color: AppColors.gray900,
           ),
         ),
+        // Aberto, o grupo ganha um fundo leve da marca: os itens ficam juntos
+        // do título e o fim do grupo fica claro.
+        backgroundColor: AppColors.primary.withAlpha(13),
         iconColor: AppColors.primary,
         collapsedIconColor: AppColors.gray500,
         tilePadding: const EdgeInsets.symmetric(horizontal: 16),
@@ -757,10 +761,18 @@ class _DrawerItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      leading: Icon(icon, color: iconColor ?? AppColors.gray700),
-      title: Text(label),
+      leading: Icon(icon, size: 22, color: iconColor ?? AppColors.gray700),
+      title: Text(
+        label,
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
+          color: AppColors.gray800,
+        ),
+      ),
       onTap: onTap,
       dense: true,
+      visualDensity: const VisualDensity(vertical: -1),
     );
   }
 }
