@@ -239,7 +239,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                 r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$',
               );
               if (!emailRegex.hasMatch(value.trim())) {
-                return 'Informe um email válido';
+                return 'Informe um e-mail válido';
               }
               return null;
             },
