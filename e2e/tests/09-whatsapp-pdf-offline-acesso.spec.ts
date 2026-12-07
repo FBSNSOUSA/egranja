@@ -69,8 +69,8 @@ test.describe('Offline: fila e sincronização', () => {
     const antes = ((await api.get(`/lotes/${lote.id}/mortalidades`)).data as any[]).length;
 
     // ao voltar a conexao, o app envia a fila (forcar sincronizacao na tela de configuracoes, como o usuario faria)
-    await app.abrir('/configuracoes', /Forcar sincronizacao/);
-    await app.tocar('Forcar sincronizacao', { esperar: 5000 });
+    await app.abrir('/configuracoes', /Forçar sincronização/);
+    await app.tocar('Forçar sincronização', { esperar: 5000 });
     await expect.poll(async () => ((await api.get(`/lotes/${lote.id}/mortalidades`)).data as any[]).length, { timeout: 60_000 }).toBe(1);
     expect(antes).toBeLessThanOrEqual(1);
     const m = ((await api.get(`/lotes/${lote.id}/mortalidades`)).data as any[])[0];
@@ -78,7 +78,7 @@ test.describe('Offline: fila e sincronização', () => {
     await app.foto('offline-sincronizado');
 
     // reenvio: sincronizar de novo nao duplica
-    await app.tocar('Forcar sincronizacao', { esperar: 4000 });
+    await app.tocar('Forçar sincronização', { esperar: 4000 });
     expect(((await api.get(`/lotes/${lote.id}/mortalidades`)).data as any[]).length).toBe(1);
   });
 });
@@ -165,7 +165,13 @@ test.describe('Perfis na interface', () => {
     const { app } = await entrar('tecnico');
     await app.abrir('/', /Carlos/);
     await app.tocar('Abrir menu de navegação', { esperar: 1200 });
-    await app.ver(/painel tecnico/i);
+    // menu em arvore: o grupo do tecnico e "Painel técnico" (recolhido); aberto, mostra os produtores
+    await app.ver(/^Painel técnico/);
+    expect(await app.temControle(/^Tarefas do dia/)).toBeFalsy();
+    await app.expandirGrupoDe('Produtores');
+    await app.ver(/^Produtores$/);
+    await app.ver(/^Granjas$/);
+    // o grupo do produtor tem "Novo lote"; o do tecnico nao
     expect(await app.temControle(/Novo lote/i)).toBeFalsy();
     await app.foto('menu-tecnico');
   });

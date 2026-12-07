@@ -1,7 +1,7 @@
 import { test as base, expect } from '@playwright/test';
 import * as fs from 'fs';
 import * as path from 'path';
-import { App } from '../support/app';
+import { App, MENU_GRUPOS, grupoMenu } from '../support/app';
 import { Api, CONTAS, Perfil, dadosDoSeed } from '../support/api';
 import { esperarEstavel, observar, PADRAO_TEXTO_TECNICO } from '../support/observador';
 
@@ -276,8 +276,13 @@ async function descobrirMenu(app: App): Promise<string[]> {
   const page = app.page;
   const antes = new Set((await botoes(page)).map((b) => b.nome));
   await app.tocar('Abrir menu de navegação');
+  // menu em arvore: grupos sempre recolhidos; abre todos para ver os itens
+  await app.expandirTodosOsGrupos();
+  await page.mouse.move(120, 300);
+  for (let i = 0; i < 10; i++) await page.mouse.wheel(0, -600);
+  await page.waitForTimeout(300);
   const vistos = new Set<string>();
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 14; i++) {
     for (const b of await botoes(page)) if (!antes.has(b.nome)) vistos.add(b.nome);
     await page.mouse.move(120, 500);
     await page.mouse.wheel(0, 400);
@@ -285,7 +290,9 @@ async function descobrirMenu(app: App): Promise<string[]> {
   }
   await page.keyboard.press('Escape');
   const ignorar = /sair|logout|fechar|menu|voltar/i;
-  return [...vistos].filter((n) => !ignorar.test(n)).slice(0, 40);
+  // nomes dos grupos nao sao itens (so expandem); o Flutter pode acrescentar o estado ao rotulo
+  const ehGrupo = (n: string) => MENU_GRUPOS.some((g) => grupoMenu(g).test(n));
+  return [...vistos].filter((n) => !ignorar.test(n) && !ehGrupo(n)).slice(0, 60);
 }
 
 function escreverRelatorio() {

@@ -7,6 +7,34 @@ import { Api, BASE, CONTAS, Perfil } from './api';
  * <flt-semantics role=button>, textos sao <span>. As Keys do Flutter nao aparecem no
  * DOM; o seletor que funciona e o rotulo acessivel (o que um leitor de tela ouve).
  */
+/** Grupos (sempre recolhidos) do menu lateral, na ordem do app_shell.dart. */
+export const MENU_GRUPOS = ['Tarefas do dia', 'Painel técnico', 'Monitoramento', 'Sanidade', 'Operacional', 'Análise', 'Conta e cobrança', 'Administração'];
+
+/** Item do menu -> grupo(s) que o contem (app_shell.dart). Itens de topo (Início, Mensagens, Configurações, Privacidade, Sair) nao entram. */
+export const MENU_GRUPO: Record<string, string[]> = {
+  Produtores: ['Painel técnico'],
+  Granjas: ['Tarefas do dia', 'Painel técnico'],
+  'Checklist diário': ['Tarefas do dia', 'Painel técnico'],
+  'Novo lote': ['Tarefas do dia'],
+  Alertas: ['Tarefas do dia', 'Painel técnico'],
+  'Sensores IoT': ['Monitoramento'], 'Configuração de IoT': ['Monitoramento'], Clima: ['Monitoramento'], 'Mapa dos galpões': ['Monitoramento'],
+  'Vacinações': ['Sanidade'], Medicamentos: ['Sanidade'], Visitantes: ['Sanidade'], 'Vacinas programadas': ['Sanidade'],
+  GTA: ['Sanidade'], Biosseguridade: ['Sanidade'], 'Trilha de auditoria': ['Sanidade'],
+  Tarefas: ['Operacional'], "Cloro e caixa d'água": ['Operacional'], 'Pragas e roedores': ['Operacional'],
+  'Linha do tempo do lote': ['Operacional'], 'Romaneio de entrega': ['Operacional'], 'Simulador do lote': ['Operacional'],
+  'Caixa da propriedade': ['Operacional'], 'Notas fiscais': ['Operacional'], 'Ciclo do galpão': ['Operacional'],
+  'Registro por voz': ['Operacional'], 'Auditoria sanitária (PDF)': ['Operacional'], Equipe: ['Operacional'], 'Tablets e PIN': ['Operacional'],
+  'Painel e comparativo': ['Análise'], 'Relatórios': ['Análise'], 'Assistente de IA': ['Análise'], Financeiro: ['Análise'], 'Provedores de IA': ['Análise'],
+  'Meu plano e faturas': ['Conta e cobrança'], Cooperados: ['Conta e cobrança'], 'Patrocínios': ['Conta e cobrança'], Faturas: ['Conta e cobrança'],
+  Planos: ['Administração'], Assinaturas: ['Administração'], 'Organizações': ['Administração'], 'Parâmetros de cobrança': ['Administração'],
+};
+
+const escapar = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** Nome exato (evita "Tarefas" casar com o grupo "Tarefas do dia"). */
+const exato = (s: string) => new RegExp(`^${escapar(s)}$`);
+/** Grupo do menu: o rotulo semantico comeca pelo nome (o Flutter pode acrescentar o estado). */
+export const grupoMenu = (s: string) => new RegExp(`^${escapar(s)}\\b`);
+
 export class App {
   private n = 0;
   constructor(public page: Page, private info: TestInfo) {}
@@ -52,11 +80,44 @@ export class App {
 
   hash(): Promise<string> { return this.page.evaluate(() => location.hash); }
 
+  /**
+   * Abre o menu lateral e toca nos itens. O menu e uma arvore com grupos sempre
+   * recolhidos: se o item nao estiver visivel, expande o grupo que o contem
+   * (MENU_GRUPO) ou, para itens fora do mapa, os grupos ate achar.
+   */
   async menu(...caminho: string[]) {
     await this.tocar('Abrir menu de navegação');
     for (const item of caminho) {
-      await this.rolarAte(item, 120, 500);
-      await this.tocar(item);
+      const alvo = exato(item);
+      if (!(await this.temControle(alvo))) await this.expandirGrupoDe(item);
+      await this.rolarAte(alvo, 120, 500);
+      await this.tocar(alvo);
+    }
+  }
+
+  /** Expande o grupo do menu que contem [item] (menu ja aberto). */
+  async expandirGrupoDe(item: string) {
+    const alvo = exato(item);
+    const conhecidos = MENU_GRUPO[item] ?? [];
+    const ordem = [...conhecidos, ...MENU_GRUPOS.filter((g) => !conhecidos.includes(g))];
+    for (const grupo of ordem) {
+      if (await this.temControle(alvo)) return;
+      const g = grupoMenu(grupo);
+      await this.rolarAte(g, 120, 500, 8);
+      if (!(await this.temControle(g)) || (await this.alvo(g).getAttribute('aria-expanded')) === 'true') continue;
+      await this.tocar(g, { esperar: 700 });
+      await this.rolarAte(alvo, 120, 500, 6);
+    }
+  }
+
+  /** Expande todos os grupos do menu lateral (menu ja aberto). */
+  async expandirTodosOsGrupos() {
+    for (const grupo of MENU_GRUPOS) {
+      const g = grupoMenu(grupo);
+      await this.rolarAte(g, 120, 500, 8);
+      if (!(await this.temControle(g))) continue;
+      if ((await this.alvo(g).getAttribute('aria-expanded')) === 'true') continue;
+      await this.tocar(g, { esperar: 600 });
     }
   }
 
