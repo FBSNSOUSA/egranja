@@ -35,6 +35,7 @@ type IARouter interface {
 	Chat(ctx context.Context, c ai.Capability, req ai.ChatRequest, meta ai.CallMeta) (ai.ChatResponse, ai.CallInfo, error)
 	ProvedoresExternos(ctx context.Context, granjaID *uuid.UUID) ([]string, error)
 	Disponivel(ctx context.Context, granjaID *uuid.UUID, c ai.Capability) bool
+	PrecisaConsentimento(ctx context.Context, granjaID *uuid.UUID, usuarioID uuid.UUID) bool
 	LimiteDiario(ctx context.Context) int
 }
 
@@ -72,6 +73,9 @@ type ResultadoIA struct {
 type StatusIA struct {
 	Disponivel         bool     `json:"disponivel"`
 	ProvedoresExternos []string `json:"provedores_externos"`
+	// ConsentimentoNecessario: a consulta iria a um provedor externo sem o
+	// consentimento do usuario; o app pergunta antes de enviar.
+	ConsentimentoNecessario bool `json:"consentimento_necessario"`
 	LimiteDiario       int      `json:"limite_diario"`
 	UsadasHoje         int      `json:"usadas_hoje"`
 	Ressalva           string   `json:"ressalva"`
@@ -184,6 +188,7 @@ func (s *IAService) Status(ctx context.Context, usuarioID uuid.UUID, lote *model
 	st := StatusIA{
 		Disponivel: s.router.Disponivel(ctx, granjaID, ai.CapText), ProvedoresExternos: ext,
 		LimiteDiario: s.router.LimiteDiario(ctx), Ressalva: RessalvaIA,
+		ConsentimentoNecessario: s.router.PrecisaConsentimento(ctx, granjaID, usuarioID),
 	}
 	if s.store != nil {
 		st.UsadasHoje, _ = s.store.UsoHoje(ctx, usuarioID, s.now())

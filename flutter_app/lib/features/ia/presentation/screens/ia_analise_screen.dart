@@ -9,6 +9,7 @@ import 'package:egranja_flutter/features/home/presentation/providers/home_provid
 import 'package:egranja_flutter/features/ia/domain/entities/analise_ia.dart';
 import 'package:egranja_flutter/features/ia/presentation/providers/ia_analise_provider.dart';
 import 'package:egranja_flutter/features/ia/presentation/providers/ia_status_provider.dart';
+import 'package:egranja_flutter/features/privacidade/presentation/widgets/consentimento_ia_externa.dart';
 
 /// Tela de analise IA do eGranja.
 ///
@@ -54,8 +55,14 @@ class _IAAnaliseScreenState extends ConsumerState<IAAnaliseScreen> {
     }
   }
 
-  void _gerarNovaAnalise() {
+  Future<void> _gerarNovaAnalise() async {
     if (_selectedLoteId.isEmpty) return;
+    final st = ref.read(iaStatusProvider(_selectedLoteId)).valueOrNull;
+    if (st != null && st.consentimentoNecessario) {
+      final ok = await garantirConsentimentoIAExterna(context, ref, provedores: st.provedoresExternos);
+      if (!ok || !mounted) return;
+      ref.invalidate(iaStatusProvider(_selectedLoteId));
+    }
     ref
         .read(iaAnaliseProvider(_selectedLoteId).notifier)
         .gerarNovaAnalise();

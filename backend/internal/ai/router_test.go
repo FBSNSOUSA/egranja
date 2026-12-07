@@ -375,3 +375,29 @@ func TestBootstrap_DevEGeminiUmaVez(t *testing.T) {
 	ps, _ = f.admin.List(f.ctx)
 	assert.Len(t, ps, 1, "bootstrap roda uma vez so")
 }
+
+func TestRouter_MockDevNaoViraReservaDeExterno(t *testing.T) {
+	f := newFx(t, consent{ok: false})
+	ext := f.mock(t, "Externo", nil, true)
+	dev := f.mock(t, ai.NomeMockDev, nil, false)
+
+	// Atras do externo, sem consentimento: erro real, nunca resposta simulada.
+	f.ordem(t, ai.CapText, ext.ID, dev.ID)
+	_, _, err := f.router.Chat(f.ctx, ai.CapText, chat(), ai.CallMeta{UsuarioID: &f.user})
+	assert.True(t, errors.Is(err, ai.ErrConsentimentoNecessario))
+
+	// Na frente (ex.: suite E2E), o mock responde.
+	f.ordem(t, ai.CapText, dev.ID, ext.ID)
+	_, info, err := f.router.Chat(f.ctx, ai.CapText, chat(), ai.CallMeta{UsuarioID: &f.user})
+	require.NoError(t, err)
+	assert.Equal(t, dev.ID, info.ProviderID)
+}
+
+func TestRouter_MockDevNaoCobreFalhaDoExterno(t *testing.T) {
+	f := newFx(t, nil)
+	ruim := f.mock(t, "Externo fora", map[string]interface{}{"falha": "unavailable"}, true)
+	dev := f.mock(t, ai.NomeMockDev, nil, false)
+	f.ordem(t, ai.CapText, ruim.ID, dev.ID)
+	_, _, err := f.router.Chat(f.ctx, ai.CapText, chat(), ai.CallMeta{UsuarioID: &f.user})
+	require.Error(t, err, "com o externo fora do ar o usuario ve o erro, nao o mock")
+}

@@ -7,6 +7,7 @@ import 'package:egranja_flutter/features/home/presentation/providers/home_provid
 import 'package:egranja_flutter/features/ia/domain/entities/ia_mensagem.dart';
 import 'package:egranja_flutter/features/ia/presentation/providers/ia_assistente_provider.dart';
 import 'package:egranja_flutter/features/ia/presentation/providers/ia_status_provider.dart';
+import 'package:egranja_flutter/features/privacidade/presentation/widgets/consentimento_ia_externa.dart';
 
 /// Tela do assistente IA do eGranja.
 ///
@@ -75,9 +76,15 @@ class _IAAssistenteScreenState extends ConsumerState<IAAssistenteScreen> {
     }
   }
 
-  void _enviarMensagem([String? texto]) {
+  Future<void> _enviarMensagem([String? texto]) async {
     final pergunta = texto ?? _textController.text.trim();
     if (pergunta.isEmpty || _selectedLoteId.isEmpty) return;
+    final st = ref.read(iaStatusProvider(_selectedLoteId)).valueOrNull;
+    if (st != null && st.consentimentoNecessario) {
+      final ok = await garantirConsentimentoIAExterna(context, ref, provedores: st.provedoresExternos);
+      if (!ok || !mounted) return;
+      ref.invalidate(iaStatusProvider(_selectedLoteId));
+    }
 
     ref
         .read(iaAssistenteProvider(_selectedLoteId).notifier)

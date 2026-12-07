@@ -222,6 +222,9 @@ func (r *Router) run(ctx context.Context, c Capability, meta CallMeta, fn callFn
 	return info, err
 }
 
+// ehMockDev reconhece o mock de desenvolvimento criado no bootstrap.
+func ehMockDev(p Provider) bool { return p.TipoAdaptador == "mock" && p.Nome == NomeMockDev }
+
 func (r *Router) tryChain(ctx context.Context, c Capability, meta CallMeta, fn callFn) (CallInfo, error) {
 	chain, err := r.store.Chain(ctx, meta.GranjaID, c)
 	if err != nil {
@@ -231,6 +234,13 @@ func (r *Router) tryChain(ctx context.Context, c Capability, meta CallMeta, fn c
 	temExterno := false
 	for _, p := range chain {
 		if p.Ativo && p.HasCapability(c) {
+			// O mock de desenvolvimento so responde quando o admin o pos antes
+			// de qualquer provedor externo (ex.: suite E2E). Atras de um externo
+			// ele nao vira reserva: sem consentimento ou com o externo fora do
+			// ar, o usuario recebe o erro real, nunca uma resposta simulada.
+			if ehMockDev(p) && temExterno {
+				continue
+			}
 			ativos = append(ativos, p)
 			temExterno = temExterno || p.Externo
 		}
@@ -369,6 +379,28 @@ func (r *Router) ProvedoresExternos(ctx context.Context, granjaID *uuid.UUID) ([
 		}
 	}
 	return out, nil
+}
+
+// PrecisaConsentimento diz se a proxima consulta de texto do usuario so pode
+// ser atendida por um provedor externo e ele ainda nao consentiu (LGPD, D60):
+// o app pede o consentimento antes de perguntar.
+func (r *Router) PrecisaConsentimento(ctx context.Context, granjaID *uuid.UUID, usuarioID uuid.UUID) bool {
+	chain, err := r.store.Chain(ctx, granjaID, CapText)
+	if err != nil {
+		return false
+	}
+	primeiroExterno := false
+	for _, p := range chain {
+		if p.Ativo && p.HasCapability(CapText) {
+			primeiroExterno = p.Externo
+			break
+		}
+	}
+	if !primeiroExterno {
+		return false
+	}
+	ok, err := r.consent.Tem(ctx, usuarioID, FinalidadeIAExterna)
+	return err == nil && !ok
 }
 
 // Disponivel informa se ha ao menos um provedor ativo para a capacidade.

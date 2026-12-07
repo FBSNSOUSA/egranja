@@ -13,12 +13,17 @@ class IAStatus {
   final int usadasHoje;
   final String ressalva;
 
+  /// A próxima consulta iria a um provedor externo sem o consentimento do
+  /// usuário (LGPD): o app pergunta antes de enviar.
+  final bool consentimentoNecessario;
+
   const IAStatus({
     this.disponivel = false,
     this.provedoresExternos = const [],
     this.limiteDiario = 0,
     this.usadasHoje = 0,
     this.ressalva = '',
+    this.consentimentoNecessario = false,
   });
 
   factory IAStatus.fromJson(Map<String, dynamic> j) => IAStatus(
@@ -29,6 +34,7 @@ class IAStatus {
         limiteDiario: (j['limite_diario'] as num?)?.toInt() ?? 0,
         usadasHoje: (j['usadas_hoje'] as num?)?.toInt() ?? 0,
         ressalva: j['ressalva'] as String? ?? '',
+        consentimentoNecessario: j['consentimento_necessario'] as bool? ?? false,
       );
 
   /// Texto do aviso de privacidade (vazio quando só há provedores internos).
