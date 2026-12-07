@@ -20,7 +20,7 @@ type BootstrapOptions struct {
 // Nomes dos provedores criados no bootstrap.
 const (
 	NomeMockDev       = "Mock (desenvolvimento)"
-	NomeGeminiMigrado = "Gemini (migrado do .env)"
+	NomeGeminiMigrado = "Google Gemini"
 )
 
 // Bootstrap roda uma unica vez por banco (marca bootstrap_em em ai_config):
