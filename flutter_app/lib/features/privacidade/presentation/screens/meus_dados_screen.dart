@@ -96,7 +96,7 @@ class _MeusDadosScreenState extends ConsumerState<MeusDadosScreen> {
                         ?.copyWith(fontWeight: FontWeight.bold)),
                 const SizedBox(height: 8),
                 Text(
-                  'Gera uma copia em JSON do seu perfil, consentimentos, granjas, '
+                  'Gera uma cópia em JSON do seu perfil, consentimentos, granjas, '
                   'lotes e registros. Senhas e tokens nunca fazem parte do arquivo.',
                   style: theme.textTheme.bodyMedium,
                 ),
@@ -124,7 +124,7 @@ class _MeusDadosScreenState extends ConsumerState<MeusDadosScreen> {
                 ],
                 if (export != null) ...[
                   const SizedBox(height: 12),
-                  Text('Exportacao pronta', key: const Key('exportar_pronto'),
+                  Text('Exportação pronta', key: const Key('exportar_pronto'),
                       style: const TextStyle(fontWeight: FontWeight.w600)),
                   const SizedBox(height: 4),
                   for (final e in export.contagens.entries)
@@ -157,7 +157,7 @@ class _MeusDadosScreenState extends ConsumerState<MeusDadosScreen> {
                 const SizedBox(height: 8),
                 const Text(
                   'Seus dados pessoais serão anonimizados e você não poderá mais '
-                  'entrar. Os dados zootecnicos dos lotes ficam guardados apenas de '
+                  'entrar. Os dados zootécnicos dos lotes ficam guardados apenas de '
                   'forma anônima. Esta ação não pode ser desfeita.',
                 ),
                 const SizedBox(height: 12),

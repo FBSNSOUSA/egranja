@@ -125,35 +125,35 @@ class _GalpaoDetalheScreenState extends ConsumerState<GalpaoDetalheScreen> {
             _infoRow(
               theme,
               'Dimensões',
-              '${NumberUtils.formatDecimal(galpao.larguraM, 1)} x '
-                  '${NumberUtils.formatDecimal(galpao.comprimentoM, 1)} m',
+              '${_medida(galpao.larguraM)} × '
+                  '${_medida(galpao.comprimentoM)} m',
               Icons.straighten,
             ),
             _infoRow(
               theme,
               'Orientação',
               galpao.orientacaoTexto.isNotEmpty
-                  ? '${galpao.orientacaoTexto} (${NumberUtils.formatDecimal(galpao.orientacaoGraus, 0)})'
-                  : NumberUtils.formatDecimal(galpao.orientacaoGraus, 0),
+                  ? '${galpao.orientacaoTexto} (${NumberUtils.formatDecimal(galpao.orientacaoGraus, 0)}°)'
+                  : '${NumberUtils.formatDecimal(galpao.orientacaoGraus, 0)}°',
               Icons.explore,
             ),
             _infoRow(
               theme,
               'Ventilação',
-              galpao.ventilacao.isNotEmpty ? galpao.ventilacao : '-',
+              _rotuloVentilacao(galpao.ventilacao),
               Icons.air,
             ),
             _infoRow(
               theme,
               'Cortinas',
-              galpao.cortinas.isNotEmpty ? galpao.cortinas : '-',
+              _rotuloCortinas(galpao.cortinas),
               Icons.curtains,
             ),
             _infoRow(
               theme,
               'Capacidade',
               galpao.capacidade > 0
-                  ? '${galpao.capacidade} aves'
+                  ? '${NumberUtils.formatInt(galpao.capacidade)} aves'
                   : '-',
               Icons.groups,
             ),
@@ -326,7 +326,7 @@ class _GalpaoDetalheScreenState extends ConsumerState<GalpaoDetalheScreen> {
             ),
             const SizedBox(height: 4),
             Text(
-              'Quantidade: ${lote.quantidade} aves',
+              'Quantidade: ${NumberUtils.formatInt(lote.quantidade)} aves',
               style: theme.textTheme.bodyMedium,
             ),
             const SizedBox(height: 12),
@@ -382,7 +382,7 @@ class _GalpaoDetalheScreenState extends ConsumerState<GalpaoDetalheScreen> {
           children: [
             Text('Alojadas: ${lote.quantidade}'),
             if (lote.avesEntregues != null)
-              Text('Entregues: ${lote.avesEntregues}'),
+              Text('Entregues: ${NumberUtils.formatInt(lote.avesEntregues!)}'),
             Row(
               children: [
                 if (lote.mortalidadePct != null) ...[
@@ -416,4 +416,44 @@ class _GalpaoDetalheScreenState extends ConsumerState<GalpaoDetalheScreen> {
       ),
     );
   }
+}
+
+/// Medida em metros sem casas decimais desnecessárias (16 em vez de 16,0).
+String _medida(double v) =>
+    NumberUtils.formatDecimal(v, v == v.roundToDouble() ? 0 : 1);
+
+String _rotuloVentilacao(String v) {
+  switch (v) {
+    case '':
+      return '-';
+    case 'convencional':
+      return 'Convencional';
+    case 'tunel':
+      return 'Túnel';
+    case 'dark_house':
+      return 'Dark house';
+    case 'misto':
+      return 'Misto';
+  }
+  return v[0].toUpperCase() + v.substring(1).replaceAll('_', ' ');
+}
+
+String _rotuloCortinas(String v) {
+  switch (v) {
+    case '':
+      return '-';
+    case 'ambos':
+      return 'Ambos os lados';
+    case 'norte':
+      return 'Lado norte';
+    case 'sul':
+      return 'Lado sul';
+    case 'leste':
+      return 'Lado leste';
+    case 'oeste':
+      return 'Lado oeste';
+    case 'nenhum':
+      return 'Nenhuma';
+  }
+  return v[0].toUpperCase() + v.substring(1);
 }

@@ -62,7 +62,8 @@ class TecladoNumerico extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final exibido = valor.isEmpty ? (mascarar ? '' : '0') : (mascarar ? '•' * valor.length : valor);
-    return Column(mainAxisSize: MainAxisSize.min, children: [
+    // Em diálogos estreitos (celular), o teclado de 288 px encolhe por inteiro.
+    return FittedBox(fit: BoxFit.scaleDown, child: Column(mainAxisSize: MainAxisSize.min, children: [
       Semantics(
         label: mascarar ? 'PIN com ${valor.length} dígitos' : 'Valor digitado $exibido',
         child: Container(
@@ -90,7 +91,7 @@ class TecladoNumerico extends StatelessWidget {
         _tecla('0', () => _digito('0'), chave: const Key('tecla_0')),
         _tecla('<', _apagar, semantica: 'Apagar', chave: const Key('tecla_apagar'), icone: Icons.backspace_outlined),
       ]),
-    ]);
+    ]));
   }
 }
 

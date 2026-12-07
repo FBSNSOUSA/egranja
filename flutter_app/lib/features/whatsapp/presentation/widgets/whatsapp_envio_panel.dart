@@ -200,6 +200,7 @@ class _WhatsappEnvioPanelState extends ConsumerState<WhatsappEnvioPanel> {
                             Expanded(
                               child: DropdownButtonFormField<String>(
                                 key: const Key('campo_destinatario_wa'),
+                                isExpanded: true,
                                 initialValue: sel?.id,
                                 decoration: const InputDecoration(labelText: 'Destinatário'),
                                 hint: const Text('Cadastre um destinatário'),

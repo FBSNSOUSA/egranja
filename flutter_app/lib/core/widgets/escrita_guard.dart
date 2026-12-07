@@ -95,9 +95,10 @@ class EscritaGuard extends ConsumerWidget {
       data: (p) {
         if (papelPodeEscrever(p, nivel)) return child;
         final semAcesso = p == kPapelSemAcesso;
-        return Scaffold(
-          appBar: AppBar(title: Text(semAcesso ? 'Sem acesso' : 'Somente leitura')),
-          body: EmptyState(
+        // Dentro do shell (que já tem a barra com o título): só um selo, sem segunda barra.
+        return _TelaBloqueada(
+          selo: semAcesso ? 'Sem acesso' : 'Somente leitura',
+          child: EmptyState(
             icon: Icons.lock_outline,
             titulo: semAcesso ? 'Você não tem acesso a este cadastro' : 'Você só pode consultar este cadastro',
             descricao: semAcesso
@@ -181,9 +182,9 @@ class GestaoGuard extends ConsumerWidget {
           error: (_, _) => child,
           data: (papeis) {
             if (!soOperador(papeis)) return child;
-            return Scaffold(
-              appBar: AppBar(title: const Text('Sem acesso')),
-              body: const EmptyState(
+            return const _TelaBloqueada(
+              selo: 'Sem acesso',
+              child: EmptyState(
                 icon: Icons.lock_outline,
                 titulo: 'Você não tem acesso a esta área',
                 descricao: 'Financeiro, relatórios e IA são da gestão da granja. Fale com o proprietário.',
@@ -191,5 +192,39 @@ class GestaoGuard extends ConsumerWidget {
             );
           },
         );
+  }
+}
+
+/// Corpo de tela bloqueada: selo discreto no topo e o aviso no centro.
+class _TelaBloqueada extends StatelessWidget {
+  const _TelaBloqueada({required this.selo, required this.child});
+
+  final String selo;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Material(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(color: cs.surfaceContainerHighest, borderRadius: BorderRadius.circular(999)),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.lock_outline, size: 16, color: cs.onSurfaceVariant),
+                const SizedBox(width: 6),
+                Text(selo, style: TextStyle(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
+              ]),
+            ),
+          ),
+          Expanded(child: child),
+        ],
+      ),
+    );
   }
 }

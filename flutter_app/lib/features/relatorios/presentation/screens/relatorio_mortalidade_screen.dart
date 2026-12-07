@@ -159,7 +159,7 @@ class _RelatorioMortalidadeScreenState
               child: Column(
                 children: [
                   Text(
-                    'Total Mortes',
+                    'Total de mortes',
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: AppColors.textSecondary,
                     ),
@@ -356,6 +356,8 @@ class _RelatorioMortalidadeScreenState
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: DataTable(
+          columnSpacing: 20,
+          horizontalMargin: 12,
           headingRowColor: WidgetStateProperty.all(
             theme.colorScheme.primary.withAlpha(15),
           ),
@@ -364,8 +366,8 @@ class _RelatorioMortalidadeScreenState
             DataColumn(label: Text('Dia')),
             DataColumn(label: Text('Qtd.'), numeric: true),
             DataColumn(label: Text('Acum.'), numeric: true),
-            DataColumn(label: Text('Causa')),
             DataColumn(label: Text('%'), numeric: true),
+            DataColumn(label: Text('Causa')),
           ],
           rows: pontos.map((p) {
             final data = p['data'] as String? ?? '';
@@ -376,7 +378,7 @@ class _RelatorioMortalidadeScreenState
             final pct = (p['percentual'] as num?)?.toDouble() ?? 0.0;
 
             return DataRow(cells: [
-              DataCell(Text(data.length >= 10 ? data.substring(5) : data)),
+              DataCell(Text(data.length >= 10 ? '${data.substring(8, 10)}/${data.substring(5, 7)}' : data)),
               DataCell(Text('D$diasVida')),
               DataCell(Text(qtd.toString())),
               DataCell(Text(
@@ -386,12 +388,21 @@ class _RelatorioMortalidadeScreenState
                   color: pct > 5 ? AppColors.danger : null,
                 ),
               )),
-              DataCell(Text(causa)),
               DataCell(Text(NumberUtils.formatPercentage(pct))),
+              DataCell(Text(_rotuloCausa(causa))),
             ]);
           }).toList(),
         ),
       ),
     );
   }
+}
+
+/// Causa como o produtor lê: "Morte Subita" -> "Morte súbita".
+String _rotuloCausa(String c) {
+  const acentos = {'subita': 'súbita'};
+  final palavras = c.trim().toLowerCase().split(RegExp(r'[\s_]+')).where((p) => p.isNotEmpty).map((p) => acentos[p] ?? p).toList();
+  if (palavras.isEmpty) return c;
+  final t = palavras.join(' ');
+  return t[0].toUpperCase() + t.substring(1);
 }

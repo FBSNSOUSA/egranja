@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../theme/app_theme.dart';
 import 'page_transitions.dart';
 import 'route_guard.dart';
 
@@ -206,7 +207,10 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             name: RouteNames.loteDetail,
             pageBuilder: (context, state) => buildFadeSlideTransition(
               state: state,
-              child: LoteDetailScreen(loteId: state.pathParameters['loteId']!),
+              child: LoteDetailScreen(
+                key: ValueKey('lote-${state.pathParameters['loteId']}'),
+                loteId: state.pathParameters['loteId']!,
+              ),
             ),
           ),
           GoRoute(
@@ -696,7 +700,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             name: RouteNames.iotConfig,
             pageBuilder: (context, state) => buildFadeSlideTransition(
               state: state,
-              child: const IoTConfigScreen(),
+              child: const TemaCompacto(child: IoTConfigScreen()),
             ),
           ),
 

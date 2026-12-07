@@ -277,7 +277,7 @@ class _VozState extends ConsumerState<VozConteudo> {
       _texto.clear();
       _marcadas.clear();
     });
-    mostrarSnack(context, msgSalvoNoAparelho('$salvas registro(s) salvo(s)'));
+    mostrarSnack(context, msgSalvoNoAparelho('$salvas ${salvas == 1 ? 'registro salvo' : 'registros salvos'}'));
   }
 
   @override

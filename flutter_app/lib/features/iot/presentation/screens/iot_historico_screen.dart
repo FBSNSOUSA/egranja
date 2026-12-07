@@ -12,8 +12,8 @@ import 'package:egranja_flutter/features/iot/presentation/providers/iot_historic
 
 /// Opcoes de sensor para o seletor segmentado.
 const _sensorOptions = <String, String>{
-  'temperatura': 'Temp',
-  'umidade': 'Umid',
+  'temperatura': 'Temp.',
+  'umidade': 'Umid.',
   'co2': 'CO\u2082',
   'amonia': 'NH\u2083',
 };
@@ -86,6 +86,7 @@ class _IoTHistoricoScreenState extends ConsumerState<IoTHistoricoScreen> {
                 ))
             .toList(),
         selected: {state.sensorSelecionado},
+        showSelectedIcon: false,
         onSelectionChanged: (selected) {
           ref
               .read(iotHistoricoProvider(widget.galpaoId).notifier)
@@ -93,6 +94,8 @@ class _IoTHistoricoScreenState extends ConsumerState<IoTHistoricoScreen> {
         },
         style: ButtonStyle(
           visualDensity: VisualDensity.compact,
+          padding: const WidgetStatePropertyAll(
+              EdgeInsets.symmetric(horizontal: 4)),
           textStyle: WidgetStatePropertyAll(
             theme.textTheme.labelMedium,
           ),
@@ -152,7 +155,7 @@ class _IoTHistoricoScreenState extends ConsumerState<IoTHistoricoScreen> {
     if (state.historico == null || state.historico!.dados.isEmpty) {
       return const EmptyState(
         icon: Icons.show_chart,
-        titulo: 'Sem dados historicos',
+        titulo: 'Sem dados históricos',
         descricao:
             'Não há registros para o sensor e período selecionados.',
       );

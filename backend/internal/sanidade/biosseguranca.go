@@ -17,18 +17,18 @@ type ItemBiosseguranca struct {
 // e Portaria SDA 798/2023). A lista e a mesma para todas as granjas, para que
 // o score seja comparavel. Itens a validar com o veterinario responsavel.
 var ItensBiosseguranca = []ItemBiosseguranca{
-	{"cerca_perimetral", "Cerca perimetral integra e portao fechado"},
+	{"cerca_perimetral", "Cerca perimetral íntegra e portão fechado"},
 	{"portaria_controlada", "Acesso por portaria com controle de entrada"},
 	{"registro_visitantes", "Livro de registro de visitantes em dia"},
-	{"controle_veiculos", "Veiculos higienizados antes de entrar (rodoluvio ou arco de desinfeccao)"},
-	{"pediluvio", "Pediluvio com solucao desinfetante renovada"},
-	{"troca_roupa_calcado", "Troca de roupa e calcado na entrada dos galpoes"},
+	{"controle_veiculos", "Veículos higienizados antes de entrar (rodolúvio ou arco de desinfecção)"},
+	{"pediluvio", "Pedilúvio com solução desinfetante renovada"},
+	{"troca_roupa_calcado", "Troca de roupa e calçado na entrada dos galpões"},
 	{"controle_pragas", "Controle de roedores, insetos e aves silvestres"},
-	{"agua_tratada", "Agua tratada e caixa higienizada"},
+	{"agua_tratada", "Água tratada e caixa higienizada"},
 	{"destino_mortalidade", "Destino adequado da mortalidade (composteira ou incinerador)"},
-	{"limpeza_desinfeccao", "Limpeza e desinfeccao de galpoes e equipamentos"},
-	{"vazio_sanitario", "Vazio sanitario cumprido entre lotes"},
-	{"sem_outras_aves", "Sem outras aves ou animais domesticos na area"},
+	{"limpeza_desinfeccao", "Limpeza e desinfecção de galpões e equipamentos"},
+	{"vazio_sanitario", "Vazio sanitário cumprido entre lotes"},
+	{"sem_outras_aves", "Sem outras aves ou animais domésticos na área"},
 }
 
 // RespostaBiosseguranca e a resposta a um item.

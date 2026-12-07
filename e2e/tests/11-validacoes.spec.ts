@@ -138,11 +138,11 @@ test.describe('Granja, galpao e lote', () => {
     const g = (await api.post('/granjas', { nome: 'Granja L', cidade: 'Chapeco', estado: 'SC' })).data;
     await api.post('/galpaos', { granja_id: g.id, nome: 'Galpao L', capacidade: 30000 });
     const app = await App.comSessao(page, info, api);
-    await app.abrir('/lotes/novo', 'Criar Lote');
+    await app.abrir('/lotes/novo', 'Criar lote');
     await app.escolher('Galpão', /Galpao L/);
-    await app.digitar('Quantidade de Aves', '0');
-    await app.digitar('Peso Inicial', 'abc');
-    await app.tocar('Criar Lote', { esperar: 1500 });
+    await app.digitar('Quantidade de aves', '0');
+    await app.digitar('Peso inicial', 'abc');
+    await app.tocar('Criar lote', { esperar: 1500 });
     await app.foto('lote-invalido');
     await mensagemPtBr(app, /maior que zero|inv[aá]lido/i);
     expect((await lista(api, '/lotes')).length, 'nada gravado').toBe(0);

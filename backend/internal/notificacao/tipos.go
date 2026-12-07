@@ -53,15 +53,15 @@ type Padrao struct {
 // e precisa de registro (conta) ou e critico.
 var Padroes = map[Tipo]Padrao{
 	TipoChatMensagem:     {"Mensagens do chat", true, false, PrioridadeNormal},
-	TipoChatSolicitacao:  {"Solicitacoes do tecnico", true, true, PrioridadeAlta},
-	TipoAlertaZootecnico: {"Alertas zootecnicos", true, false, PrioridadeAlta},
+	TipoChatSolicitacao:  {"Solicitações do técnico", true, true, PrioridadeAlta},
+	TipoAlertaZootecnico: {"Alertas zootécnicos", true, false, PrioridadeAlta},
 	TipoAlertaIoT:        {"Alertas de sensores", true, false, PrioridadeCritica},
-	TipoSensorOffline:    {"Sensor sem comunicacao", true, false, PrioridadeAlta},
+	TipoSensorOffline:    {"Sensor sem comunicação", true, false, PrioridadeAlta},
 	TipoAlertaClima:      {"Alertas de clima", true, false, PrioridadeAlta},
 	TipoSanidade:         {"Sanidade e vacinas", true, true, PrioridadeAlta},
-	TipoIA:               {"Analises da IA", false, false, PrioridadeBaixa},
+	TipoIA:               {"Análises da IA", false, false, PrioridadeBaixa},
 	TipoWhatsApp:         {"Envios de WhatsApp", false, false, PrioridadeBaixa},
-	TipoConta:            {"Conta e seguranca", false, true, PrioridadeNormal},
+	TipoConta:            {"Conta e segurança", false, true, PrioridadeNormal},
 	TipoSistema:          {"Avisos do sistema", false, false, PrioridadeNormal},
 }
 

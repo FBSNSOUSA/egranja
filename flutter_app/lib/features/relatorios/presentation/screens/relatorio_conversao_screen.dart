@@ -206,7 +206,7 @@ class _RelatorioConversaoScreenState
           ),
           const SizedBox(height: 12),
           _buildDetailRow(theme, 'Dias de vida', '$diasVida dias'),
-          _buildDetailRow(theme, 'Aves vivas', avesVivas.toString()),
+          _buildDetailRow(theme, 'Aves vivas', NumberUtils.formatInt(avesVivas)),
           _buildDetailRow(
             theme,
             'Peso inicial',
@@ -224,7 +224,7 @@ class _RelatorioConversaoScreenState
           ),
           _buildDetailRow(
             theme,
-            'Consumo total ração',
+            'Consumo total de ração',
             '${NumberUtils.formatDecimal(consumoKg, 1)} kg',
           ),
         ],

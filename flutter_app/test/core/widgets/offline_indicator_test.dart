@@ -39,7 +39,7 @@ void main() {
 
   testWidgets('offline com pendencias: mostra quantas estao no aparelho', (tester) async {
     await pump(tester, online: false, sync: const SyncState(pendingCount: 3));
-    expect(find.textContaining('3 salvo(s) no aparelho'), findsOneWidget);
+    expect(find.textContaining('3 salvos no aparelho'), findsOneWidget);
   });
 
   testWidgets('online sem pendencias: oculto', (tester) async {

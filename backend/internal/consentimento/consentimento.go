@@ -34,8 +34,8 @@ var Tipos = []string{IAExterna, AudioImagem, WhatsApp}
 // Descricoes mostradas ao usuario ao pedir o consentimento.
 var Descricoes = map[string]string{
 	IAExterna:   "Enviar minhas perguntas e os indicadores do lote a provedores de IA externos, que podem ficar fora do Brasil.",
-	AudioImagem: "Gravar e analisar audio e imagens do galpao com inteligencia artificial. Vozes humanas sao descartadas.",
-	WhatsApp:    "Receber e enviar mensagens e relatorios pelo WhatsApp.",
+	AudioImagem: "Gravar e analisar áudio e imagens do galpão com inteligência artificial. Vozes humanas são descartadas.",
+	WhatsApp:    "Receber e enviar mensagens e relatórios pelo WhatsApp.",
 }
 
 // ErrTipoInvalido: tipo fora da lista.

@@ -8,6 +8,7 @@ import 'package:egranja_flutter/core/theme/app_colors.dart';
 import 'package:egranja_flutter/core/widgets/empty_state.dart';
 import 'package:egranja_flutter/core/widgets/error_widget.dart';
 import 'package:egranja_flutter/core/widgets/loading_skeleton.dart';
+import 'package:egranja_flutter/core/utils/number_utils.dart';
 import 'package:egranja_flutter/core/widgets/lote_card.dart';
 import 'package:egranja_flutter/features/home/domain/entities/lote.dart';
 import 'package:egranja_flutter/features/produtores/presentation/providers/produtores_provider.dart';
@@ -80,7 +81,7 @@ class _ProdutoresScreenState extends ConsumerState<ProdutoresScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Produtores Vinculados',
+            'Produtores vinculados',
             style: theme.textTheme.titleMedium
                 ?.copyWith(fontWeight: FontWeight.w700),
           ),
@@ -204,7 +205,7 @@ class _ProdutoresScreenState extends ConsumerState<ProdutoresScreen> {
                   ),
                   Text(
                     '${lotes.length} lote${lotes.length != 1 ? 's' : ''}'
-                    ' - $totalAves aves',
+                    ' - ${NumberUtils.formatInt(totalAves)} aves',
                     style: theme.textTheme.labelSmall
                         ?.copyWith(color: AppColors.textSecondary),
                   ),

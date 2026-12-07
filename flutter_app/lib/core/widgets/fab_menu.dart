@@ -102,7 +102,8 @@ class _FABMenuState extends State<FABMenu> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final bgColor = widget.backgroundColor ?? theme.colorScheme.primary;
+    // Sem cor explícita, segue o tema (âmbar com ícone tinta), como no lote.
+    final bgColor = widget.backgroundColor;
 
     // Acao unica: FAB simples
     if (widget.actions.length <= 1) {
@@ -162,6 +163,7 @@ class _FABMenuState extends State<FABMenu> with SingleTickerProviderStateMixin {
                           _close();
                           action.onPress();
                         },
+                        foregroundColor: Colors.white,
                         child: Icon(action.icon),
                       ),
                     ],

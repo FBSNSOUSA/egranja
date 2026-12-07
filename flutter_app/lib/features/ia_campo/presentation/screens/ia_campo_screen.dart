@@ -89,7 +89,7 @@ class _Conteudo extends ConsumerWidget {
         if (r.pendentes > 0)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: Text('${r.pendentes} captura(s) na fila de análise.', key: const Key('ia_campo_pendentes')),
+            child: Text('${r.pendentes} ${r.pendentes == 1 ? 'captura' : 'capturas'} na fila de análise.', key: const Key('ia_campo_pendentes')),
           ),
         for (final tipo in TipoCaptura.todos)
           if (r.config.habilitado(tipo)) _CardRecurso(loteId: loteId, tipo: tipo, r: r),

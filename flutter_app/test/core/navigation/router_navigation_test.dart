@@ -150,7 +150,7 @@ void main() {
         RouteNames.configuracoes: 'Configurações',
         RouteNames.notificacoes: 'Alertas',
         RouteNames.granjaList: 'Granjas',
-        RouteNames.mapaGalpoes: 'Mapa de Galpões',
+        RouteNames.mapaGalpoes: 'Mapa de galpões',
       };
 
       for (final entry in mainRoutes.entries) {

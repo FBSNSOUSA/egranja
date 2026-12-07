@@ -91,7 +91,7 @@ class _RelatoriosScreenState extends ConsumerState<RelatoriosScreen> {
         children: [
           // ── Seletor de Lote ────────────────────────────────────
           Text(
-            'Selecione o Lote',
+            'Selecione o lote',
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w700,
             ),
@@ -120,7 +120,7 @@ class _RelatoriosScreenState extends ConsumerState<RelatoriosScreen> {
 
           // ── Cards de Relatorio ─────────────────────────────────
           Text(
-            'Tipos de Relatório',
+            'Tipos de relatório',
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w700,
             ),
@@ -198,7 +198,7 @@ class _RelatoriosScreenState extends ConsumerState<RelatoriosScreen> {
 
           _ReportCard(
             icon: Icons.compare_arrows,
-            title: 'Comparativo de Lotes',
+            title: 'Comparativo de lotes',
             description:
                 'Compare indicadores de desempenho entre lotes diferentes.',
             isLoading: false,

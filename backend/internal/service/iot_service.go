@@ -311,7 +311,7 @@ func (s *IoTService) abrirOuReavisar(ctx context.Context, galpaoID uuid.UUID, ti
 		tipoN := notificacao.TipoAlertaIoT
 		titulo := "Alerta de sensor - " + nomeGalpao
 		if regra == "offline" {
-			tipoN, titulo = notificacao.TipoSensorOffline, "Sensor sem comunicacao - "+nomeGalpao
+			tipoN, titulo = notificacao.TipoSensorOffline, "Sensor sem comunicação - "+nomeGalpao
 		}
 		err := s.notif.EnviarParaGranja(ctx, granjaID, notificacao.Mensagem{Tipo: tipoN, Titulo: titulo, Corpo: msg,
 			Dados: map[string]interface{}{"galpao_id": galpaoID.String(), "sensor_tipo": tipo, "alerta_id": a.ID.String(),

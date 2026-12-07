@@ -222,7 +222,7 @@ class _CooperadoCardState extends ConsumerState<CooperadoCard> {
                             icone: Icons.handshake_outlined,
                           ),
                         GxSelo(
-                          c.acesso == 'leitura' ? 'Você só consulta' : 'Você gere',
+                          c.acesso == 'leitura' ? 'Você só consulta' : 'Você gerencia',
                           tom: GxTom.neutro,
                           icone: c.acesso == 'leitura' ? Icons.visibility_outlined : Icons.edit_outlined,
                         ),

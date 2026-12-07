@@ -228,7 +228,7 @@ void main() {
     testWidgets('sem lotes e sem permissão de criar: sem botão de novo lote', (t) async {
       await _pump(t, const HomeScreen(), papeis: const ['visualizador']);
       expect(find.text('Nenhum lote ativo'), findsOneWidget);
-      expect(find.text('Novo Lote'), findsNothing);
+      expect(find.text('Novo lote'), findsNothing);
     });
   });
 

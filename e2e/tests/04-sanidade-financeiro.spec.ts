@@ -50,7 +50,7 @@ test.describe('Sanidade (produtor novo, lote próprio)', () => {
     await app.digitar('Documento', '123.456.789-00');
     await app.digitar('Origem', 'Frigorifico X');
     await app.digitar('Motivo da visita', 'Vistoria');
-    await app.digitar('Placa do veiculo', 'ABC1D23');
+    await app.digitar('Placa do veículo', 'ABC1D23');
     await app.foto('visitante-preenchido');
     await app.tocar('Registrar visitante', { esperar: 3000 });
     const vis = (await api.get(`/granjas/${granja.id}/visitantes`)).data as any[];

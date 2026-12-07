@@ -119,7 +119,7 @@ class CicloConteudo extends ConsumerWidget {
                 ),
                 if ('${c['motivo'] ?? ''}'.isNotEmpty) Text('${c['motivo']}'),
                 if (c['vazio_fim_previsto'] != null)
-                  Text('Fim do vazio previsto: ${fmtData(c['vazio_fim_previsto'])} (${c['dias_restantes']} dia(s) restantes).'),
+                  Text('Fim do vazio previsto: ${fmtData(c['vazio_fim_previsto'])} (${c['dias_restantes'] == 1 ? 'resta 1 dia' : '${c['dias_restantes']} dias restantes'}).'),
                 Text('Vazio mínimo configurado: $dias dias.', key: const Key('ciclo_dias')),
               ]),
             ),

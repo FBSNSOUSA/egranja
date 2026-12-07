@@ -86,7 +86,7 @@ class OfflineIndicator extends ConsumerWidget {
         icon: Icons.wifi_off_outlined,
         message: 'Sem conexão com a internet',
         hint: syncState.unsentCount > 0
-            ? '${syncState.unsentCount} salvo(s) no aparelho; serão enviados quando a conexão voltar.'
+            ? '${syncState.unsentCount} ${syncState.unsentCount == 1 ? 'salvo' : 'salvos'} no aparelho; serão enviados quando a conexão voltar.'
             : 'Lotes e registros do dia ficam salvos no aparelho e são enviados quando a conexão voltar.',
       );
     } else if (syncState.isSyncing) {

@@ -411,6 +411,8 @@ class _RelatorioConsumoScreenState
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: DataTable(
+          columnSpacing: 20,
+          horizontalMargin: 12,
           headingRowColor: WidgetStateProperty.all(
             theme.colorScheme.primary.withAlpha(15),
           ),
@@ -427,7 +429,7 @@ class _RelatorioConsumoScreenState
             final agua = (p['agua_l'] as num?)?.toDouble() ?? 0.0;
 
             return DataRow(cells: [
-              DataCell(Text(data.length >= 10 ? data.substring(5) : data)),
+              DataCell(Text(data.length >= 10 ? '${data.substring(8, 10)}/${data.substring(5, 7)}' : data)),
               DataCell(Text('D$diasVida')),
               DataCell(Text(NumberUtils.formatDecimal(racao, 1))),
               DataCell(Text(NumberUtils.formatDecimal(agua, 1))),

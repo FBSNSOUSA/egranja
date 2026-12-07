@@ -347,7 +347,7 @@ class _VisitanteCard extends StatelessWidget {
             // Detalhes
             if (visitante.documento != null &&
                 visitante.documento!.isNotEmpty)
-              _DetailRow(label: 'Documento (mascarado)', value: visitante.documento!),
+              _DetailRow(label: 'Documento', value: visitante.documento!),
             if (visitante.origem != null && visitante.origem!.isNotEmpty)
               _DetailRow(label: 'Origem', value: visitante.origem!),
             if (visitante.motivo != null && visitante.motivo!.isNotEmpty)

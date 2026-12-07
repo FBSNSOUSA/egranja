@@ -80,7 +80,7 @@ class _ComparativoLotesScreenState
       children: [
         // ── Selecao de Lotes ─────────────────────────────────────
         Text(
-          'Selecione os Lotes',
+          'Selecione os lotes',
           style: theme.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.w700,
           ),
@@ -266,6 +266,8 @@ class _ComparativoTable extends StatelessWidget {
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: DataTable(
+          columnSpacing: 20,
+          horizontalMargin: 12,
           headingRowColor: WidgetStateProperty.all(
             theme.colorScheme.primary.withAlpha(15),
           ),

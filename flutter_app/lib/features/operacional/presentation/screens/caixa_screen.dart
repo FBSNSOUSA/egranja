@@ -160,7 +160,7 @@ class _CaixaState extends ConsumerState<CaixaConteudo> {
                       subtitle: Text([
                         fmtData(l['data']),
                         if (l['descricao'] != null) '${l['descricao']}',
-                        if (((l['rateio'] as List?) ?? const []).isNotEmpty) 'rateado em ${(l['rateio'] as List).length} lote(s)',
+                        if (((l['rateio'] as List?) ?? const []).isNotEmpty) 'rateado em ${(l['rateio'] as List).length} ${(l['rateio'] as List).length == 1 ? 'lote' : 'lotes'}',
                         if (l['midia_id'] != null) 'com comprovante',
                       ].join(' - ')),
                       trailing: IconButton(

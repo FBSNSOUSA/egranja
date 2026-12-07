@@ -37,14 +37,14 @@ test.describe('Granja, galpão e lote (produtor novo)', () => {
     expect(lote0.total_galpaos).toBe(1);
 
     // lote
-    await app.abrir('/lotes/novo', 'Criar Lote');
+    await app.abrir('/lotes/novo', 'Criar lote');
     await app.escolher('Galpão', /Aviario Tela 1/);
-    await app.digitar('Quantidade de Aves', '22000');
+    await app.digitar('Quantidade de aves', '22000');
     await app.escolher('Linhagem', /Cobb 500/);
-    await app.digitar('Peso Inicial', '42');
+    await app.digitar('Peso inicial', '42');
     await app.tocar('Misto');
     await app.foto('lote-preenchido');
-    await app.tocar('Criar Lote', { esperar: 3000 });
+    await app.tocar('Criar lote', { esperar: 3000 });
     const lotes = (await api.get('/lotes')).data as any[];
     expect(lotes).toHaveLength(1);
     expect(lotes[0].quantidade).toBe(22000);

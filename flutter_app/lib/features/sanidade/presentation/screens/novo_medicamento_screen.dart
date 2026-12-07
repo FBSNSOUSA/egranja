@@ -157,7 +157,7 @@ class _NovoMedicamentoScreenState
           const SizedBox(height: 16),
 
           DropdownField(
-            label: 'Via de administracao',
+            label: 'Via de administração',
             value: _via,
             options: _viasAdministracao,
             placeholder: 'Selecione a via...',

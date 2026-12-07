@@ -84,7 +84,7 @@ class AppShell extends ConsumerWidget {
       case RouteNames.clima:
         return 'Previsão do tempo';
       case RouteNames.mapaGalpoes:
-        return 'Mapa de Galpões';
+        return 'Mapa de galpões';
       case RouteNames.painel:
         return 'Painel e comparativo';
       case RouteNames.granjaList:
@@ -94,7 +94,7 @@ class AppShell extends ConsumerWidget {
       case RouteNames.editarPerfil:
         return 'Editar perfil';
       case RouteNames.preferenciasNotificacao:
-        return 'Preferências de notificação';
+        return 'Avisos e notificações';
       case RouteNames.notificacoes:
         return 'Alertas';
       case RouteNames.produtores:
@@ -116,7 +116,7 @@ class AppShell extends ConsumerWidget {
       case RouteNames.finalizarLote:
         return 'Finalizar lote';
       case RouteNames.chat:
-        return 'Chat';
+        return 'Conversa';
       case RouteNames.novaVacinacao:
         return 'Nova vacinação';
       case RouteNames.novoMedicamento:
@@ -158,8 +158,24 @@ class AppShell extends ConsumerWidget {
     // Na tela inicial a barra leva o símbolo da marca junto do nome.
     final marca = title == GranjexMarca.nome;
 
+    // Tela aberta por cima de outra (push): seta de voltar no lugar do menu.
+    // O shell tem navegador próprio, então o AppBar não percebe sozinho.
+    bool podeVoltar = false;
+    try {
+      podeVoltar = GoRouter.of(context).canPop();
+    } catch (_) {
+      // Fora de um GoRouter (testes de widget): fica o menu.
+    }
+
     return Scaffold(
       appBar: AppBar(
+        leading: podeVoltar
+            ? IconButton(
+                icon: const Icon(Icons.arrow_back),
+                tooltip: 'Voltar',
+                onPressed: () => context.pop(),
+              )
+            : null,
         title: marca
             ? Row(
                 mainAxisSize: MainAxisSize.min,

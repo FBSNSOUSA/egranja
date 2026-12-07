@@ -255,7 +255,7 @@ class _VacinacaoCard extends StatelessWidget {
                 vacinacao.viaAdministracao!.isNotEmpty)
               _DetailRow(
                 label: 'Via',
-                value: vacinacao.viaAdministracao!,
+                value: rotuloViaAdministracao(vacinacao.viaAdministracao!),
               ),
             if (vacinacao.responsavel != null &&
                 vacinacao.responsavel!.isNotEmpty)
@@ -314,4 +314,42 @@ class _DetailRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Rótulo amigável da via de administração (a API guarda o texto cru).
+String rotuloViaAdministracao(String via) {
+  final v = via.trim();
+  final chave = v
+      .toLowerCase()
+      .replaceAll('á', 'a')
+      .replaceAll('â', 'a')
+      .replaceAll('ê', 'e')
+      .replaceAll('í', 'i')
+      .replaceAll('ó', 'o')
+      .replaceAll('ç', 'c');
+  switch (chave) {
+    case 'agua':
+    case 'agua de bebida':
+      return 'Água de bebida';
+    case 'subcutanea':
+      return 'Subcutânea';
+    case 'intramuscular':
+      return 'Intramuscular';
+    case 'ocular':
+    case 'spray ocular':
+      return 'Spray ocular (gota no olho)';
+    case 'spray':
+    case 'nebulizacao':
+      return 'Spray (nebulização)';
+    case 'membrana alar':
+      return 'Membrana alar';
+    case 'in ovo':
+      return 'In ovo (incubatório)';
+    case 'oral':
+      return 'Oral';
+    case 'outra':
+      return 'Outra';
+  }
+  if (v.isEmpty) return v;
+  return v[0].toUpperCase() + v.substring(1);
 }

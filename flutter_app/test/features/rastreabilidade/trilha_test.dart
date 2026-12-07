@@ -80,11 +80,11 @@ void main() {
       expect(find.byKey(const Key('trilha_integra')), findsOneWidget);
       expect(find.byKey(const Key('elo_1')), findsOneWidget);
       expect(find.byKey(const Key('elo_2')), findsOneWidget);
-      expect(find.text('alojamento'), findsOneWidget);
+      expect(find.text('Alojamento'), findsOneWidget);
       expect(find.byKey(const Key('trilha_certificado')), findsOneWidget);
       expect(find.text('Cada evento tem um SHA-256 encadeado.'), findsOneWidget);
       expect(find.text('Nao e uma ancora externa.'), findsOneWidget);
-      expect(find.textContaining('ancora externa: nao'), findsOneWidget);
+      expect(find.textContaining('âncora externa: não'), findsOneWidget);
     });
 
     testWidgets('verificar agora mostra os problemas quando a trilha foi adulterada', (tester) async {

@@ -227,7 +227,7 @@ class _GranjaFormScreenState extends ConsumerState<GranjaFormScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Foto da Granja',
+                        'Foto da granja',
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w600,
                         ),
@@ -279,7 +279,7 @@ class _GranjaFormScreenState extends ConsumerState<GranjaFormScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Dados da Granja',
+                        'Dados da granja',
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w600,
                         ),
@@ -516,7 +516,7 @@ class _GranjaFormScreenState extends ConsumerState<GranjaFormScreen> {
                           ),
                         )
                       : Text(
-                          _isEditing ? 'Salvar Alterações' : 'Criar Granja',
+                          _isEditing ? 'Salvar alterações' : 'Criar Granja',
                           style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w600,

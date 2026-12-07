@@ -86,7 +86,7 @@ class _PrivacidadeScreenState extends ConsumerState<PrivacidadeScreen> {
               leading: const Icon(Icons.folder_shared_outlined),
               title: const Text('Meus dados'),
               subtitle:
-                  const Text('Exportar uma copia dos seus dados ou excluir a conta'),
+                  const Text('Exportar uma cópia dos seus dados ou excluir a conta'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => context.push('/privacidade/dados'),
             ),
@@ -120,8 +120,8 @@ class _CartaoAceite extends StatelessWidget {
               Expanded(
                 child: Text(
                   vigente
-                      ? 'Aviso de privacidade aceito (versão ${status.versaoAceita}).'
-                      : 'Há uma versão nova do aviso de privacidade (${status.versaoAtual}).',
+                      ? 'Aviso de privacidade aceito (versão ${_dataVersao(status.versaoAceita)}).'
+                      : 'Há uma versão nova do aviso de privacidade (${_dataVersao(status.versaoAtual)}).',
                   key: const Key('privacidade_situacao'),
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
@@ -176,7 +176,7 @@ class _CartaoConsentimentos extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
               child: Text(
-                'Recursos opcionais so funcionam com o seu consentimento. '
+                'Recursos opcionais só funcionam com o seu consentimento. '
                 'Você pode revogar quando quiser.',
                 style: Theme.of(context)
                     .textTheme
@@ -222,4 +222,11 @@ class _CartaoAviso extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// A versão do aviso vem como data ISO (2026-12-03); exibe dd/MM/yyyy.
+String _dataVersao(String? v) {
+  if (v == null) return '';
+  final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch(v);
+  return m == null ? v : '${m[3]}/${m[2]}/${m[1]}';
 }

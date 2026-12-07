@@ -36,32 +36,59 @@ class TerminalRegistroScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ctx = ref.watch(terminalContextoProvider);
     final sync = ref.watch(syncProvider);
+    final estreito = MediaQuery.sizeOf(context).width < 600;
     return Scaffold(
       appBar: AppBar(
+        // Galpão em cima, operador embaixo: cabe no celular sem cortar.
         title: ctx.maybeWhen(
-          data: (c) => Text('${c?['galpao_nome'] ?? 'Galpão'} - ${(c?['operador'] as Map?)?['nome'] ?? ''}', key: const Key('terminal_titulo')),
+          data: (c) => Column(
+            key: const Key('terminal_titulo'),
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('${c?['galpao_nome'] ?? 'Galpão'}', overflow: TextOverflow.ellipsis),
+              if (((c?['operador'] as Map?)?['nome'] ?? '').toString().isNotEmpty)
+                Text(
+                  '${(c?['operador'] as Map?)?['nome']}',
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Colors.white70),
+                ),
+            ],
+          ),
           orElse: () => const Text('Terminal'),
         ),
         actions: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Center(
-              child: Semantics(
-                label: sync.pendingCount > 0 ? '${sync.pendingCount} registros aguardando envio' : 'Tudo enviado',
-                child: Chip(
-                  key: const Key('terminal_sync'),
-                  avatar: Icon(sync.pendingCount > 0 ? Icons.cloud_upload_outlined : Icons.cloud_done_outlined, size: 18),
-                  label: Text(sync.pendingCount > 0 ? '${sync.pendingCount} a enviar' : 'Enviado'),
-                ),
-              ),
+          Semantics(
+            label: sync.pendingCount > 0 ? '${sync.pendingCount} registros aguardando envio' : 'Tudo enviado',
+            child: Padding(
+              key: const Key('terminal_sync'),
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(sync.pendingCount > 0 ? Icons.cloud_upload_outlined : Icons.cloud_done_outlined,
+                    size: 20, color: Colors.white),
+                if (sync.pendingCount > 0 || !estreito) ...[
+                  const SizedBox(width: 4),
+                  Text(sync.pendingCount > 0 ? '${sync.pendingCount} a enviar' : 'Enviado',
+                      style: const TextStyle(color: Colors.white, fontSize: 14)),
+                ],
+              ]),
             ),
           ),
-          TextButton.icon(
-            key: const Key('terminal_sair'),
-            onPressed: () => sairComPendencias(context, ref),
-            icon: const Icon(Icons.logout),
-            label: const Text('Trocar operador'),
-          ),
+          estreito
+              ? IconButton(
+                  key: const Key('terminal_sair'),
+                  tooltip: 'Trocar operador',
+                  onPressed: () => sairComPendencias(context, ref),
+                  icon: const Icon(Icons.logout, color: Colors.white),
+                )
+              : TextButton.icon(
+                  key: const Key('terminal_sair'),
+                  style: TextButton.styleFrom(foregroundColor: Colors.white),
+                  onPressed: () => sairComPendencias(context, ref),
+                  icon: const Icon(Icons.logout),
+                  label: const Text('Trocar operador'),
+                ),
+          const SizedBox(width: 4),
         ],
       ),
       body: ctx.when(
@@ -138,6 +165,9 @@ class _Painel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final temLote = _loteId != null;
     final lote = contexto['lote_ativo'] as Map?;
+    // No celular, dois botões por linha ocupando a largura; no tablet, 260 px.
+    final larguraTela = MediaQuery.sizeOf(context).width;
+    final larguraTile = larguraTela < 600 ? (larguraTela - 48 - 16) / 2 : 260.0;
     Widget tile(String chave, String rotulo, IconData icone, Future<void> Function() acao, {bool precisaLote = true}) {
       final ativo = !precisaLote || temLote;
       return Semantics(
@@ -145,7 +175,7 @@ class _Painel extends ConsumerWidget {
         enabled: ativo,
         label: rotulo,
         child: SizedBox(
-          width: 260,
+          width: larguraTile,
           height: 140,
           child: FilledButton(
             key: Key(chave),

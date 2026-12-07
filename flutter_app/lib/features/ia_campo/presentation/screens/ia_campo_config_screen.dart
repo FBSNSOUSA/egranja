@@ -50,7 +50,7 @@ class IACampoConfigScreen extends ConsumerWidget {
             SwitchListTile(
               key: const Key('switch_peso'),
               title: const Text('Peso por câmera'),
-              subtitle: const Text('Exige o marcador ArUco impresso; calibrado pelas pesagens'),
+              subtitle: const Text('Exige o marcador de referência impresso; calibrado pelas pesagens'),
               value: c.peso,
               onChanged: (v) => salvar(c.copyWith(peso: v)),
             ),

@@ -48,9 +48,9 @@ class _NovaVacinacaoScreenState extends ConsumerState<NovaVacinacaoScreen> {
     DropdownOption(value: 'Spray ocular', label: 'Spray ocular (gota no olho)'),
     DropdownOption(value: 'Subcutanea', label: 'Subcutânea'),
     DropdownOption(value: 'Intramuscular', label: 'Intramuscular'),
-    DropdownOption(value: 'Spray', label: 'Spray (nebulizacao)'),
+    DropdownOption(value: 'Spray', label: 'Spray (nebulização)'),
     DropdownOption(value: 'Membrana alar', label: 'Membrana alar'),
-    DropdownOption(value: 'In ovo', label: 'In ovo (incubatorio)'),
+    DropdownOption(value: 'In ovo', label: 'In ovo (incubatório)'),
     DropdownOption(value: 'Outra', label: 'Outra'),
   ];
 
@@ -174,7 +174,7 @@ class _NovaVacinacaoScreenState extends ConsumerState<NovaVacinacaoScreen> {
           const SizedBox(height: 16),
 
           DropdownField(
-            label: 'Via de administracao',
+            label: 'Via de administração',
             value: _viaAdministracao,
             options: _viasAdministracao,
             placeholder: 'Selecione a via...',

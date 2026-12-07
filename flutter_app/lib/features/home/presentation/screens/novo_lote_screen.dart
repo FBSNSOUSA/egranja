@@ -213,7 +213,7 @@ class _NovoLoteScreenState extends ConsumerState<NovoLoteScreen> {
 
           // Data alojamento
           DatePickerField(
-            label: 'Data de Alojamento',
+            label: 'Data de alojamento',
             value: _dataAlojamento,
             required: true,
             maximumDate: DateTime.now(),
@@ -230,7 +230,7 @@ class _NovoLoteScreenState extends ConsumerState<NovoLoteScreen> {
 
           // Data prevista abate
           DatePickerField(
-            label: 'Data Prevista de Abate',
+            label: 'Data prevista de abate',
             value: _dataPrevistaAbate,
             required: true,
             minimumDate: _dataAlojamento.add(const Duration(days: 1)),
@@ -243,7 +243,7 @@ class _NovoLoteScreenState extends ConsumerState<NovoLoteScreen> {
 
           // Quantidade
           FormFieldWidget(
-            label: 'Quantidade de Aves',
+            label: 'Quantidade de aves',
             controller: _quantidadeController,
             required: true,
             keyboardType: NumericInput.integerKeyboard,
@@ -303,7 +303,7 @@ class _NovoLoteScreenState extends ConsumerState<NovoLoteScreen> {
 
           // Peso inicial
           FormFieldWidget(
-            label: 'Peso Inicial',
+            label: 'Peso inicial',
             controller: _pesoController,
             required: true,
             keyboardType: NumericInput.decimalKeyboard,
@@ -328,7 +328,7 @@ class _NovoLoteScreenState extends ConsumerState<NovoLoteScreen> {
                     ),
                   )
                 : const Icon(Icons.save_outlined),
-            label: Text(_isSaving ? 'Salvando...' : 'Criar Lote'),
+            label: Text(_isSaving ? 'Salvando...' : 'Criar lote'),
             style: FilledButton.styleFrom(
               minimumSize: const Size(double.infinity, 48),
             ),

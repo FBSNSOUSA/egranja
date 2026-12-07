@@ -282,6 +282,8 @@ class _RelatorioPesagensScreenState
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: DataTable(
+          columnSpacing: 20,
+          horizontalMargin: 12,
           headingRowColor: WidgetStateProperty.all(
             theme.colorScheme.primary.withAlpha(15),
           ),
@@ -298,7 +300,7 @@ class _RelatorioPesagensScreenState
             final qtd = (p['quantidade'] as num?)?.toInt() ?? 0;
 
             return DataRow(cells: [
-              DataCell(Text(data.length >= 10 ? data.substring(5) : data)),
+              DataCell(Text(data.length >= 10 ? '${data.substring(8, 10)}/${data.substring(5, 7)}' : data)),
               DataCell(Text('D$diasVida')),
               DataCell(Text(NumberUtils.formatWeight(pesoMedio))),
               DataCell(Text(qtd.toString())),

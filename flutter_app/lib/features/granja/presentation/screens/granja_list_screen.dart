@@ -44,7 +44,7 @@ class _GranjaListScreenState extends ConsumerState<GranjaListScreen> {
           child: FloatingActionButton.extended(
             onPressed: () => context.goNamed(RouteNames.granjaForm),
             icon: const Icon(Icons.add),
-            label: const Text('Nova Granja'),
+            label: const Text('Nova granja'),
             backgroundColor: AppColors.primary,
             foregroundColor: AppColors.white,
           ),

@@ -145,7 +145,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Galpao 1'), findsOneWidget);
-      expect(find.text('Aves vivas: 9800'), findsOneWidget);
+      expect(find.text('Aves vivas: 9.800'), findsOneWidget);
       expect(find.byKey(const Key('gta_carencia')), findsOneWidget);
       expect(find.textContaining('Enrofloxacina: liberado em 23/12/2026'), findsOneWidget);
       expect(find.textContaining('Frigorifico X'), findsOneWidget);

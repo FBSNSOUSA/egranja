@@ -193,11 +193,11 @@ func AvaliarAlertas(e EntradaAlertas) []Alerta {
 	if e.AgoraLocal.Hour() >= HoraLimiteChecklist {
 		if !e.Checklist.Existe {
 			add(AlertaChecklistPendente, PrioridadeMedia, "Checklist diario nao preenchido ate as 20h",
-				"O checklist diario de manejo nao foi preenchido hoje.", nil, nil)
+				"O checklist diário de manejo não foi preenchido hoje.", nil, nil)
 		} else if !e.Checklist.Completado {
 			add(AlertaChecklistIncompleto, PrioridadeMedia,
 				fmt.Sprintf("Checklist %s%% completo apos as 20h", br(e.Checklist.Pct, 0)),
-				fmt.Sprintf("O checklist diario esta %s%% completo. Finalize os itens pendentes.", br(e.Checklist.Pct, 0)),
+				fmt.Sprintf("O checklist diário está %s%% completo. Finalize os itens pendentes.", br(e.Checklist.Pct, 0)),
 				ptr(e.Checklist.Pct), nil)
 		}
 	}

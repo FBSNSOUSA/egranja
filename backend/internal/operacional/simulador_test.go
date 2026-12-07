@@ -41,7 +41,7 @@ func TestSimular_PorKg(t *testing.T) {
 	require.NotNil(t, r.IEP)
 	assert.InDelta(t, 372.55, *r.IEP, 0.001)
 	assert.Equal(t, "Bom", *r.ClassificacaoIEP)
-	assert.Contains(t, r.Aviso, "nao e garantia")
+	assert.Contains(t, r.Aviso, "não é garantia")
 	assert.NotNil(t, r.PesoPadraoG, "compara com a curva padrao da linhagem")
 }
 

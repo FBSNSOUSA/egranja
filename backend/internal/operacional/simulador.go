@@ -15,7 +15,7 @@ import (
 )
 
 // RotuloSimulacao acompanha todo resultado do simulador.
-const RotuloSimulacao = "Simulacao com as premissas informadas, nao e garantia de resultado."
+const RotuloSimulacao = "Simulação com as premissas informadas, não é garantia de resultado."
 
 // Premissas do simulador (L2). Pesos em gramas, dinheiro em reais.
 type Premissas struct {
@@ -69,7 +69,7 @@ func Simular(p Premissas) (*ResultadoSimulacao, error) {
 	}
 	aves := int(math.Round(float64(p.AvesAlojadas) * (1 - p.MortalidadePct/100)))
 	if aves <= 0 {
-		return nil, invalido("Com essa mortalidade nao sobram aves para entregar.")
+		return nil, invalido("Com essa mortalidade não sobram aves para entregar.")
 	}
 	pesoKg := float64(aves) * p.PesoFinalG / 1000
 	consumo := p.CA * pesoKg // D20: CA = racao / peso vivo total
@@ -159,7 +159,7 @@ func AbaterEmDias(base Premissas, ind *dto.LoteIndicadoresResponse, n int) (Prem
 		gpd = *ind.GPD
 	}
 	if ind.UltimoPesoMedio == nil || gpd <= 0 {
-		return base, invalido("E preciso ao menos uma pesagem para projetar o peso.")
+		return base, invalido("É preciso ao menos uma pesagem para projetar o peso.")
 	}
 	idadePesagem := ind.DiasDeVida
 	if ind.IdadePesagem != nil {
@@ -291,7 +291,7 @@ func (a *API) SalvarSimulacao(c *gin.Context) {
 		return
 	}
 	if req.Nome == "" {
-		a.responderErro(c, invalido("Informe um nome para o cenario."))
+		a.responderErro(c, invalido("Informe um nome para o cenário."))
 		return
 	}
 	p, res, err := a.MontarSimulacao(l, req)

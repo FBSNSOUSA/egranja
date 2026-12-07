@@ -244,9 +244,9 @@ String mensagemResultadoSync(SyncRunResult? r, SyncState s) {
   ];
   if (r.retrying > 0) partes.add('${r.retrying} aguardando nova tentativa');
   if (r.blocked > 0) {
-    partes.add('${r.blocked} guardado(s) no aparelho até a assinatura ser regularizada');
+    partes.add('${r.blocked} ${r.blocked == 1 ? 'guardado' : 'guardados'} no aparelho até a assinatura ser regularizada');
   }
-  if (r.rejected > 0) partes.add('${r.rejected} recusado(s): veja as pendências');
+  if (r.rejected > 0) partes.add('${r.rejected} ${r.rejected == 1 ? 'recusado' : 'recusados'}: veja as pendências');
   return 'Sincronização concluída: ${partes.join(', ')}.';
 }
 

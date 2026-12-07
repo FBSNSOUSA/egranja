@@ -117,8 +117,8 @@ void main() {
       expect(GravacaoGuiada.config.noiseSuppress, isFalse);
     });
 
-    test('instrucoes de peso pedem o marcador ArUco', () {
-      expect(instrucoesFoto(TipoCaptura.peso).join(' '), contains('ArUco'));
+    test('instrucoes de peso pedem o marcador de referência', () {
+      expect(instrucoesFoto(TipoCaptura.peso).join(' '), contains('marcador de referência'));
       expect(instrucoesFoto(TipoCaptura.cama).join(' '), contains('flash'));
     });
   });
@@ -134,7 +134,7 @@ void main() {
       expect(find.byKey(const Key('precisao_peso')), findsOneWidget);
       expect(find.textContaining('6,1%'), findsOneWidget);
       expect(find.byKey(const Key('tendencia_som')), findsOneWidget);
-      expect(find.textContaining('2 captura(s) na fila'), findsOneWidget);
+      expect(find.textContaining('2 capturas na fila'), findsOneWidget);
       await tester.scrollUntilVisible(find.byKey(const Key('btn_falso_a1')), 200);
       expect(find.byKey(const Key('btn_falso_a1')), findsOneWidget);
     });
@@ -203,7 +203,7 @@ void main() {
     testWidgets('foto de peso mostra o marcador e so envia depois da foto', (tester) async {
       await tester.pumpWidget(_app(const CapturaFotoScreen(loteId: 'l1', tipo: 'peso')));
       await tester.pumpAndSettle();
-      expect(find.textContaining('ArUco'), findsOneWidget);
+      expect(find.textContaining('marcador de referência'), findsOneWidget);
       expect(find.byKey(const Key('campo_regiao')), findsNothing);
       final enviar = tester.widget<FilledButton>(find.byKey(const Key('btn_enviar_captura')));
       expect(enviar.onPressed, isNull);

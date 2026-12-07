@@ -45,16 +45,16 @@ test.describe('Indicadores, gráficos, painel, predição e alertas (produtor A,
 
   test('relatórios: comparativo de lotes, pesagens, mortalidade, conversão e consumo', async ({ entrar }) => {
     const { app } = await entrar('produtorA');
-    await app.abrir('/relatorios', /Tipos de Relat[oó]rio/);
+    await app.abrir('/relatorios', /Tipos de relat[oó]rio/);
     await app.foto('relatorios');
     for (const rel of [/Relat[oó]rio de pesagens/i, /Relat[oó]rio de mortalidade/i, /Convers[aã]o alimentar/i, /Relat[oó]rio de consumo/i]) {
       await app.tocar(rel, { esperar: 2500 });
       await app.naoVer(/Erro ao carregar/);
       await app.foto(`relatorio-${String(rel).replace(/[^a-z]/gi, '')}`);
       await app.voltar();
-      await app.ver(/Tipos de Relat[oó]rio/);
+      await app.ver(/Tipos de relat[oó]rio/);
     }
-    await app.abrir('/relatorios/comparativo', /Selecione os Lotes/);
+    await app.abrir('/relatorios/comparativo', /Selecione os lotes/);
     await app.tocar(/Cobb 500/);
     await app.tocar(/Ross 308/);
     await app.tocar(/Comparar \(2/, { esperar: 3000 });

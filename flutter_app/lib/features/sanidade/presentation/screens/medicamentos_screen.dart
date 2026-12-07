@@ -11,6 +11,7 @@ import 'package:egranja_flutter/core/router/route_names.dart';
 import 'package:egranja_flutter/features/home/presentation/providers/home_provider.dart';
 import '../../domain/entities/medicamento.dart';
 import '../providers/medicamentos_provider.dart';
+import 'vacinacoes_screen.dart' show rotuloViaAdministracao;
 
 /// Tela de listagem de medicamentos do lote.
 ///
@@ -278,7 +279,7 @@ class _MedicamentoCard extends StatelessWidget {
                 if (medicamento.via != null && medicamento.via!.isNotEmpty)
                   _DetailItem(
                     label: 'Via',
-                    value: medicamento.via!,
+                    value: rotuloViaAdministracao(medicamento.via!),
                   ),
                 if (medicamento.periodoCarenciaDias != null)
                   _DetailItem(

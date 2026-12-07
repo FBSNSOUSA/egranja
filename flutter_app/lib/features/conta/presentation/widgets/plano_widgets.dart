@@ -55,11 +55,11 @@ ApresentacaoSituacao apresentarSituacao(EstadoConta e, {DateTime? hoje}) {
     case 'patrocinada':
       final p = e.patrocinio;
       final quem = p == null
-          ? 'um patrocinador'
-          : (p.patrocinadorTipo == 'organizacao' ? 'a organização ${p.patrocinadorNome}' : 'o técnico ${p.patrocinadorNome}');
+          ? 'por um patrocinador'
+          : (p.patrocinadorTipo == 'organizacao' ? 'pela organização ${p.patrocinadorNome}' : 'pelo técnico ${p.patrocinadorNome}');
       return ApresentacaoSituacao(
         'Plano patrocinado',
-        'Seu plano é pago por $quem${p?.desde != null ? ' desde ${formatarData(p!.desde)}' : ''}. Se o patrocínio terminar, você mantém todos os dados e ganha um prazo para assinar por conta própria.',
+        'Seu plano é pago $quem${p?.desde != null ? ' desde ${formatarData(p!.desde)}' : ''}. Se o patrocínio terminar, você mantém todos os dados e ganha um prazo para assinar por conta própria.',
         GxTom.sucesso,
         Icons.handshake_outlined,
         'Patrocinado',

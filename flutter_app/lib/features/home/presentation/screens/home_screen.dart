@@ -85,7 +85,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ),
       ],
       if (podeCriarLote)
-        FABAction(label: 'Novo Lote', icon: Icons.add, onPress: () => context.pushNamed(RouteNames.novoLote)),
+        FABAction(label: 'Novo lote', icon: Icons.add, onPress: () => context.pushNamed(RouteNames.novoLote)),
     ];
 
     return Stack(
@@ -149,7 +149,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               descricao: podeCriarLote
                   ? 'Crie um lote para começar o acompanhamento.'
                   : 'Quando houver lote ativo nas suas granjas, ele aparece aqui.',
-              actionLabel: podeCriarLote ? 'Novo Lote' : null,
+              actionLabel: podeCriarLote ? 'Novo lote' : null,
               actionIcon: podeCriarLote ? Icons.add : null,
               onAction: podeCriarLote ? () => context.pushNamed(RouteNames.novoLote) : null,
             ),

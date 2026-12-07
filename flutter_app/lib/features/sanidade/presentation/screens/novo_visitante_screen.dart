@@ -142,8 +142,8 @@ class _NovoVisitanteScreenState extends ConsumerState<NovoVisitanteScreen> {
           const SizedBox(height: 16),
 
           FormFieldWidget(
-            label: 'Placa do veiculo',
-            placeholder: 'Placa do veiculo (opcional)',
+            label: 'Placa do veículo',
+            placeholder: 'Placa do veículo (opcional)',
             controller: _placaVeiculoController,
             leftIcon: Icons.directions_car_outlined,
           ),

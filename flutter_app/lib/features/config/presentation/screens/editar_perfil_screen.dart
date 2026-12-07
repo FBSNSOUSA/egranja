@@ -403,13 +403,13 @@ class _EditarPerfilScreenState extends ConsumerState<EditarPerfilScreen> {
                 autocorrect: false,
                 style: const TextStyle(fontSize: 16),
                 decoration: const InputDecoration(
-                  labelText: 'Email',
-                  hintText: 'Digite seu email',
+                  labelText: 'E-mail',
+                  hintText: 'Digite seu e-mail',
                   prefixIcon: Icon(Icons.email_outlined),
                 ),
                 validator: (value) {
                   if (value == null || value.trim().isEmpty) {
-                    return 'Informe seu email';
+                    return 'Informe seu e-mail';
                   }
                   final emailRegex = RegExp(
                     r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$',

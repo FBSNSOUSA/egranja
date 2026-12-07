@@ -1,3 +1,4 @@
+import 'package:egranja_flutter/core/utils/number_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -116,8 +117,8 @@ class _ResumoCard extends StatelessWidget {
                 style: theme.textTheme.titleMedium
                     ?.copyWith(fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
-            Text('Aves alojadas: ${resumo.avesAlojadas}'),
-            Text('Aves vivas: ${resumo.avesVivas}',
+            Text('Aves alojadas: ${NumberUtils.formatInt(resumo.avesAlojadas)}'),
+            Text('Aves vivas: ${NumberUtils.formatInt(resumo.avesVivas)}',
                 key: const Key('gta_aves_vivas')),
             Text('Abate previsto: ${_fmt(resumo.dataPrevistaAbate)}'),
           ],
@@ -186,7 +187,7 @@ class _GtaTile extends ConsumerWidget {
     return Card(
       child: ListTile(
         leading: const Icon(Icons.description_outlined),
-        title: Text('${gta.destino} - ${gta.quantidade} aves'),
+        title: Text('${gta.destino} - ${NumberUtils.formatInt(gta.quantidade)} aves'),
         subtitle: Text(
             '${gta.finalidade} | emitida em ${_fmt(gta.dataEmissao)} | abate ${_fmt(gta.dataAbate)}'
             '${gta.numero != null ? ' | n. ${gta.numero}' : ''}'),

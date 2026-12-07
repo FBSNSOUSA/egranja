@@ -89,8 +89,8 @@ class _TrilhaConteudoState extends ConsumerState<TrilhaConteudo> {
                           ?.copyWith(fontWeight: FontWeight.bold)),
                   const SizedBox(height: 4),
                   Text(
-                    'Cada evento do lote tem um SHA-256 encadeado ao anterior. '
-                    'A verificação recalcula todos eles.',
+                    'Cada registro do lote fica ligado ao anterior por um código de conferência. '
+                    'A verificação confere todos eles.',
                     style: theme.textTheme.bodySmall
                         ?.copyWith(color: AppColors.textSecondary),
                   ),
@@ -143,7 +143,7 @@ class _TrilhaConteudoState extends ConsumerState<TrilhaConteudo> {
                 child: ListTile(
                   key: Key('elo_${e.seq}'),
                   leading: CircleAvatar(child: Text('${e.seq}')),
-                  title: Text(e.evento),
+                  title: Text(_rotuloEvento(e.evento)),
                   subtitle: Text(
                       '${e.criadoEm == null ? '-' : DateFormat('dd/MM/yyyy HH:mm').format(e.criadoEm!.toLocal())}  ${e.hashCurto}'),
                 ),
@@ -176,7 +176,7 @@ class _SituacaoTrilha extends StatelessWidget {
         Expanded(
           child: Text(
             integra
-                ? 'Integra: $total elo(s) conferido(s)'
+                ? 'Íntegra: ${total == 1 ? '1 registro conferido' : '$total registros conferidos'}'
                 : 'Integridade comprometida: algum elo foi alterado',
             style: TextStyle(fontWeight: FontWeight.w600, color: cor),
           ),
@@ -205,7 +205,7 @@ class _ResultadoVerificacao extends StatelessWidget {
           for (final p in v.problemas)
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Text('Elo ${p.seq} (${p.evento}): ${p.mensagem}',
+              child: Text('Registro ${p.seq} (${_rotuloEvento(p.evento)}): ${p.mensagem}',
                   key: Key('problema_${p.seq}_${p.codigo}'),
                   style: TextStyle(color: AppColors.danger)),
             ),
@@ -234,8 +234,8 @@ class _CertificadoCard extends StatelessWidget {
                 style: theme.textTheme.titleMedium
                     ?.copyWith(fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
-            Text('${c.totalEventos} evento(s) | ancora externa: '
-                '${c.ancoraExterna ? 'sim' : 'nao'}'),
+            Text('${c.totalEventos == 1 ? '1 evento' : '${c.totalEventos} eventos'} · âncora externa: '
+                '${c.ancoraExterna ? 'sim' : 'não'}'),
             const SizedBox(height: 8),
             Text('O que a trilha garante',
                 style: theme.textTheme.titleSmall
@@ -267,4 +267,10 @@ class _CertificadoCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Nome do evento legível: "alojamento" -> "Alojamento".
+String _rotuloEvento(String e) {
+  final t = e.replaceAll('_', ' ').trim();
+  return t.isEmpty ? t : t[0].toUpperCase() + t.substring(1);
 }

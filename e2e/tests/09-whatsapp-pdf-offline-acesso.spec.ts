@@ -26,7 +26,7 @@ test.describe('WhatsApp (deep link) e relatório PDF', () => {
 
   test('relatório de fechamento gera PDF de verdade', async ({ page, entrar, seed }) => {
     const { app, api } = await entrar('produtorA');
-    await app.abrir('/relatorios', /Tipos de Relat[oó]rio/);
+    await app.abrir('/relatorios', /Tipos de relat[oó]rio/);
     await app.foto('relatorios-lista');
     const [dl] = await Promise.all([
       page.waitForEvent('download', { timeout: 30_000 }).catch(() => null),

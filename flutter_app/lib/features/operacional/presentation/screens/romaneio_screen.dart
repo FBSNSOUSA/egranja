@@ -122,7 +122,7 @@ class _RomaneioState extends ConsumerState<RomaneioConteudo> {
       SecaoCard(
         titulo: 'Total entregue (vai para o fechamento)',
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('${lista.length} romaneio(s)', key: const Key('romaneio_qtd')),
+          Text('${lista.length} ${lista.length == 1 ? 'romaneio' : 'romaneios'}', key: const Key('romaneio_qtd')),
           Text('Aves entregues: ${NumberUtils.formatInt(entregues)}', key: const Key('romaneio_aves_entregues')),
           Text('Peso entregue: ${fmtDec(liquidoG / 1000, 1)} kg', key: const Key('romaneio_peso_entregue')),
           Text('Carregadas ${NumberUtils.formatInt(carregadas)}, mortas na chegada ${NumberUtils.formatInt(mortas)}, '

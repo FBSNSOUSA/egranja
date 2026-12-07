@@ -234,12 +234,12 @@ class _ConfiguracoesScreenState extends ConsumerState<ConfiguracoesScreen> {
                 const Divider(height: 24),
                 // Info rows
                 _InfoRow(
-                  label: 'Email',
-                  valor: user?.login ?? 'Não informado',
+                  label: 'E-mail',
+                  valor: _ouNaoInformado(user?.email, user?.login),
                 ),
                 _InfoRow(
                   label: 'Telefone',
-                  valor: 'Não informado',
+                  valor: _ouNaoInformado(user?.telefone),
                 ),
                 _InfoRow(
                   label: 'Tipo de conta',
@@ -261,7 +261,7 @@ class _ConfiguracoesScreenState extends ConsumerState<ConfiguracoesScreen> {
               leading: const Icon(Icons.tune),
               title: const Text('Preferências de notificação'),
               subtitle: const Text(
-                  'Escolha o que chega por push (ntfy) e por e-mail. A central do app recebe tudo.'),
+                  'Escolha o que chega como notificação no celular e por e-mail. A central do app recebe tudo.'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => context.pushNamed(RouteNames.preferenciasNotificacao),
             ),
@@ -293,7 +293,7 @@ class _ConfiguracoesScreenState extends ConsumerState<ConfiguracoesScreen> {
                       ),
                       Text(
                         '$pendingCount '
-                        '${pendingCount == 1 ? 'operacao' : 'operacoes'}',
+                        '${pendingCount == 1 ? 'operação' : 'operações'}',
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                               fontWeight: FontWeight.bold,
                               color: pendingCount > 0
@@ -473,4 +473,12 @@ class _InfoRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Primeiro valor preenchido, ou "Não informado".
+String _ouNaoInformado(String? a, [String? b]) {
+  for (final v in [a, b]) {
+    if (v != null && v.trim().isNotEmpty) return v;
+  }
+  return 'Não informado';
 }

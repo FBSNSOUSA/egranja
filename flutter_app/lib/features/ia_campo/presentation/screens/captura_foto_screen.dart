@@ -25,7 +25,7 @@ const regioesGalpao = {
 /// Instruções da captura guiada de cada tipo.
 List<String> instrucoesFoto(String tipo) => tipo == TipoCaptura.peso
     ? const [
-        'Coloque o marcador ArUco impresso (quadrado de 20 cm) no chão, entre as aves.',
+        'Coloque o marcador de referência impresso (quadrado de 20 cm) no chão, entre as aves.',
         'Segure o celular na horizontal, com a câmera apontada para baixo, a uns 1,7 m do chão (braço estendido).',
         'O marcador e pelo menos 5 aves inteiras precisam aparecer na foto.',
         'Sem flash e sem sombra forte sobre as aves.',

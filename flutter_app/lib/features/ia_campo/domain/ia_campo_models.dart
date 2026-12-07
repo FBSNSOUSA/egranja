@@ -311,14 +311,14 @@ String precisaoTexto(String tipo, DesempenhoIA d) {
   switch (tipo) {
     case TipoCaptura.peso:
       if (d.mapePct == null) {
-        return 'Precisão ainda não medida: registre pesagens com balança no mesmo dia (${d.paresPeso} comparação(ões)).';
+        return 'Precisão ainda não medida: registre pesagens com balança no mesmo dia (${d.paresPeso} ${d.paresPeso == 1 ? 'comparação' : 'comparações'}).';
       }
-      return 'Erro médio contra a balança neste lote: ${pct(d.mapePct!)}% (${d.paresPeso} comparações).';
+      return 'Erro médio contra a balança neste lote: ${pct(d.mapePct!)}% (${d.paresPeso} ${d.paresPeso == 1 ? 'comparação' : 'comparações'}).';
     case TipoCaptura.cama:
       if (d.concordanciaCamaPct == null) {
         return 'Precisão ainda não medida: peça ao técnico para confirmar ou corrigir as fotos.';
       }
-      return 'Concordância com o técnico (±1 ponto): ${pct(d.concordanciaCamaPct!)}% (${d.rotulosCama} fotos).';
+      return 'Concordância com o técnico (±1 ponto): ${pct(d.concordanciaCamaPct!)}% (${d.rotulosCama} ${d.rotulosCama == 1 ? 'foto' : 'fotos'}).';
     default:
       return 'Índice heurístico, precisão ainda não validada. Alarmes falsos marcados: ${d.falsosPositivos} de ${d.alertasSom}.';
   }
