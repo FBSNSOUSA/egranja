@@ -30,7 +30,7 @@
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 body{margin:0;font:400 17px/1.6 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--tinta);background:var(--papel)}
 h1,h2,h3{font-family:Barlow,Inter,system-ui,sans-serif;margin:0;letter-spacing:-.02em}
-h2{font-size:clamp(2rem,4.5vw,3.25rem);line-height:1.05;font-weight:700;max-width:18ch}
+h2{font-size:clamp(1.75rem,3.4vw,2.5rem);line-height:1.1;font-weight:700;max-width:22ch}
 h3{font-size:1.25rem;line-height:1.2;font-weight:600;letter-spacing:-.01em}
 p{margin:0 0 1em}
 a{color:var(--campo)}
@@ -38,7 +38,7 @@ a{color:var(--campo)}
 .skip{position:absolute;left:-999px}.skip:focus{left:16px;top:16px;z-index:9;background:#fff;padding:8px 12px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 :focus-visible{outline:3px solid var(--ambar);outline-offset:3px}
-section{padding:96px 0;scroll-margin-top:64px}
+section{padding:80px 0;scroll-margin-top:64px}
 @media (max-width:640px){section{padding:64px 0}body{font-size:16px}}
 
 /* ações */
@@ -62,25 +62,22 @@ header.topo{position:sticky;top:0;z-index:5;background:var(--mata);color:#fff;bo
 @media (max-width:420px){.topo nav{gap:16px}.topo nav .btn{padding:0 14px}.topo .logo img{height:24px}}
 
 /* hero */
-.hero{background:var(--mata);color:#fff;position:relative;overflow:hidden;padding:88px 0 0}
+.hero{background:var(--mata);color:#fff;position:relative;overflow:hidden;padding:72px 0 0}
 .hero .wrap{position:relative;z-index:1}
-.hero h1{font-size:clamp(2.75rem,7.4vw,5.6rem);line-height:.96;font-weight:700;max-width:10.5ch}
-.hero .sub{font-size:1.18rem;line-height:1.55;max-width:33em;margin:28px 0 36px;color:#dbe8df}
+.hero h1{font-size:clamp(2.4rem,5.4vw,4rem);line-height:1.02;font-weight:700;max-width:15ch}
+.hero .sub{font-size:1.1rem;line-height:1.6;max-width:32em;margin:22px 0 30px;color:#dbe8df}
 .hero .acoes{display:flex;flex-wrap:wrap;align-items:center;gap:12px 28px}
 .hero .acoes .link{color:#fff}
 .hero .rodape-hero{margin:36px 0 0;color:#a9c3b1;font-size:.95rem}
-.hero .simbolo{position:absolute;right:-90px;top:40px;width:min(640px,58vw);height:auto;z-index:0}
-.hero .simbolo .casa{fill:none;stroke:#2a7a48;stroke-width:1.5;vector-effect:non-scaling-stroke}
-.hero .simbolo .luz{fill:none;stroke:var(--ambar);stroke-width:2;vector-effect:non-scaling-stroke}
-@media (max-width:860px){.hero{padding-top:56px}.hero .simbolo{display:none}}
-.oitoes{height:48px;margin-top:80px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='48'%3E%3Cpath d='M8 48V22L60 3l52 19v26' fill='none' stroke='%231B6E3A' stroke-width='3'/%3E%3C/svg%3E") repeat-x left bottom}
+@media (max-width:860px){.hero{padding-top:56px}}
+.oitoes{height:30px;margin-top:64px;background:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2780%27 height=%2730%27%3E%3Cpath d=%27M6 30V14L40 2l34 12v16%27 fill=%27none%27 stroke=%27%231B6E3A%27 stroke-width=%272.5%27/%3E%3C/svg%3E") repeat-x left bottom}
 
 /* hoje x granjex */
 .comparar{margin-top:48px;border-collapse:collapse;width:100%}
 .comparar thead th{font:600 .9rem/1.2 Inter,sans-serif;text-align:left;color:var(--cinza);padding:0 24px 14px 0;vertical-align:bottom}
 .comparar thead th.gx{color:var(--campo)}
 .comparar td,.comparar tbody th{border-top:1px solid var(--linha);padding:22px 24px 22px 0;vertical-align:top;text-align:left}
-.comparar tbody th{font:600 1.25rem/1.25 Barlow,sans-serif;color:var(--tinta);width:24%;letter-spacing:-.01em}
+.comparar tbody th{font:600 1.1rem/1.3 Barlow,sans-serif;color:var(--tinta);width:24%;letter-spacing:-.01em}
 .comparar td{color:var(--cinza);width:38%}
 .comparar td.gx{color:var(--tinta)}
 .comparar td.gx::before{content:"";display:inline-block;width:14px;height:4px;background:var(--ambar);vertical-align:middle;margin-right:10px;transform:translateY(-2px)}
@@ -96,9 +93,9 @@ header.topo{position:sticky;top:0;z-index:5;background:var(--mata);color:#fff;bo
 .offline .wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:72px;align-items:start}
 .offline h2{color:#fff}
 .passos{list-style:none;padding:0;margin:44px 0 32px}
-.passos li{display:grid;grid-template-columns:64px 1fr;gap:4px 16px;padding:18px 0;border-top:1px solid #24553a}
-.passos .n{grid-row:span 2;font:700 3.2rem/.9 Barlow,sans-serif;color:var(--ambar)}
-.passos strong{font:600 1.3rem/1.25 Barlow,sans-serif}
+.passos li{display:grid;grid-template-columns:44px 1fr;gap:4px 16px;padding:18px 0;border-top:1px solid #24553a}
+.passos .n{grid-row:span 2;font:700 2.2rem/1 Barlow,sans-serif;color:var(--ambar)}
+.passos strong{font:600 1.15rem/1.3 Barlow,sans-serif}
 .passos span:last-child{color:#c4d8ca}
 .nota{color:#c4d8ca;font-size:.95rem;max-width:34em}
 .registro{border-top:3px solid var(--ambar);margin-top:8px}
@@ -127,15 +124,15 @@ header.topo{position:sticky;top:0;z-index:5;background:var(--mata);color:#fff;bo
 }
 
 /* ficha do lote (exemplo em HTML, sem print do app) */
-.ficha{margin-top:72px;background:var(--branco);border-top:6px solid var(--campo);display:grid;grid-template-columns:260px 1fr}
+.ficha{margin-top:56px;background:var(--branco);border-top:6px solid var(--campo);display:grid;grid-template-columns:260px 1fr}
 .ficha .cab{background:var(--verde-claro);padding:28px}
 .ficha .rot{font:600 .8rem/1 Inter,sans-serif;color:var(--ambar-q);background:var(--ambar-claro);display:inline-block;padding:6px 8px;margin-bottom:18px}
-.ficha .cab h3{font-size:1.6rem}
+.ficha .cab h3{font-size:1.35rem}
 .ficha .cab p{color:var(--cinza);margin:6px 0 0;font-size:.95rem}
 .ficha dl{margin:0;display:grid;grid-template-columns:repeat(3,1fr)}
-.ficha dl div{padding:24px 28px;border-left:1px solid var(--linha);border-bottom:1px solid var(--linha)}
+.ficha dl div{padding:18px 22px;border-left:1px solid var(--linha);border-bottom:1px solid var(--linha)}
 .ficha dt{font:600 .875rem/1.3 Inter,sans-serif;color:var(--cinza)}
-.ficha dd{margin:6px 0 0;font:700 2.6rem/1 Barlow,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.ficha dd{margin:6px 0 0;font:700 1.9rem/1.05 Barlow,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 .ficha dd small{font:600 1rem Inter,sans-serif;color:var(--cinza);margin-left:4px;letter-spacing:0}
 .ficha dd.obs{font:400 .9rem/1.3 Inter,sans-serif;color:var(--cinza);letter-spacing:0}
 @media (max-width:900px){.ficha{grid-template-columns:1fr}.ficha dl{grid-template-columns:repeat(2,1fr)}.ficha dl div{border-left:0}.ficha dl div:nth-child(odd){border-right:1px solid var(--linha)}}
@@ -145,7 +142,7 @@ header.topo{position:sticky;top:0;z-index:5;background:var(--mata);color:#fff;bo
 .tecnico{background:var(--branco)}
 .tecnico .wrap{display:grid;grid-template-columns:1fr 1fr;gap:72px}
 .tecnico ol{list-style:none;padding:0;margin:0}
-.tecnico ol li{border-top:1px solid var(--linha);padding:20px 0;font-size:1.08rem}
+.tecnico ol li{border-top:1px solid var(--linha);padding:16px 0;font-size:1rem}
 .tecnico .chamada{margin-top:32px;padding:24px;background:var(--papel);border-left:6px solid var(--campo)}
 .tecnico .chamada p{margin-bottom:16px}
 .ia{margin:28px 0 0;font-size:.97rem;color:var(--cinza);background:var(--ambar-claro);padding:16px 18px}
@@ -154,26 +151,30 @@ header.topo{position:sticky;top:0;z-index:5;background:var(--mata);color:#fff;bo
 @media (max-width:860px){.tecnico .wrap{grid-template-columns:1fr;gap:32px}}
 
 /* preço */
-.preco .wrap>div{min-width:0}
-.preco .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:72px;align-items:end}
-.preco .valor{font:700 clamp(3.4rem,8vw,6rem)/.95 Barlow,sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums;margin:28px 0 0}
-.preco .valor small{font:600 1.1rem Inter,sans-serif;letter-spacing:0;color:var(--cinza)}
-.preco .de{display:block;font:600 1rem Inter,sans-serif;letter-spacing:0;color:var(--cinza);margin-bottom:6px}
-.galpoes{display:flex;flex-wrap:nowrap;overflow:hidden;gap:6px 4px;color:var(--campo);-webkit-mask-image:linear-gradient(90deg,#000 50%,transparent);mask-image:linear-gradient(90deg,#000 50%,transparent);margin-bottom:24px}
-.galpoes svg{width:30px;height:26px}
-.galpoes svg:nth-child(-n+2){color:var(--ambar-q)}
-.preco ul{list-style:none;padding:0;margin:0 0 28px}
-.preco li{border-top:1px solid var(--linha);padding:14px 0;color:var(--cinza)}
-.preco li b{color:var(--tinta);font-weight:600}
-@media (max-width:860px){.preco .wrap{grid-template-columns:1fr;gap:28px}}
+.preco .intro{color:var(--cinza);max-width:40em;margin:14px 0 0;font-size:1.05rem}
+.planos{list-style:none;padding:0;margin:40px 0 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:2px solid var(--campo)}
+.planos li{padding:24px 24px 8px 0;border-right:1px solid var(--linha);padding-left:24px}
+.planos li:first-child{padding-left:0}
+.planos li:last-child{border-right:0}
+.planos .galpoes{display:flex;flex-wrap:nowrap;overflow:hidden;gap:2px;color:var(--campo);min-height:18px;align-content:flex-start;margin-bottom:14px}
+.planos .galpoes svg{flex:none;width:13px;height:12px}
+.planos .sem-fim{-webkit-mask-image:linear-gradient(90deg,#000 40%,transparent);mask-image:linear-gradient(90deg,#000 40%,transparent)}
+.planos h3{font-size:1.15rem}
+.planos .valor{font:700 2rem/1.1 Barlow,sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin:8px 0 6px}
+.planos .valor small{font:600 .9rem Inter,sans-serif;color:var(--cinza);letter-spacing:0;margin-left:3px}
+.planos p:last-child{color:var(--cinza);font-size:.95rem}
+.preco-rodape{margin-top:32px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px 32px;border-top:1px solid var(--linha);padding-top:24px}
+.preco-rodape p{margin:0;color:var(--cinza);max-width:40em}
+@media (max-width:900px){.planos{grid-template-columns:repeat(2,minmax(0,1fr))}.planos li:nth-child(2){border-right:0}.planos li:nth-child(3){padding-left:0}.planos li{border-bottom:1px solid var(--linha)}}
+@media (max-width:520px){.planos{grid-template-columns:1fr}.planos li{border-right:0;padding-left:0}}
 
 /* outras criações */
 .criacoes{background:var(--branco)}
 .criacoes .intro{color:var(--cinza);max-width:36em;margin-top:16px;font-size:1.08rem}
 .criacoes .lista{margin-top:36px;border-bottom:1px solid var(--linha)}
-.criacao{display:grid;grid-template-columns:6px 200px 1fr auto;gap:0 22px;align-items:center;border-top:1px solid var(--linha);min-height:72px}
+.criacao{display:grid;grid-template-columns:4px 180px 1fr auto;gap:0 20px;align-items:center;border-top:1px solid var(--linha);min-height:60px}
 .criacao i{align-self:stretch;background:var(--m)}
-.criacao b{font:600 1.3rem/1.2 Barlow,sans-serif}
+.criacao b{font:600 1.1rem/1.2 Barlow,sans-serif}
 .criacao span{color:var(--cinza)}
 .criacao em{font:600 .8rem Inter,sans-serif;font-style:normal;color:var(--campo);margin-left:10px}
 @media (max-width:700px){
@@ -187,7 +188,7 @@ header.topo{position:sticky;top:0;z-index:5;background:var(--mata);color:#fff;bo
 .perguntas h2{position:sticky;top:96px}
 .faq details{border-top:1px solid var(--linha)}
 .faq details:last-child{border-bottom:1px solid var(--linha)}
-.faq summary{cursor:pointer;list-style:none;padding:22px 48px 22px 0;font:600 1.2rem/1.3 Barlow,sans-serif;position:relative;letter-spacing:-.01em}
+.faq summary{cursor:pointer;list-style:none;padding:18px 44px 18px 0;font:600 1.08rem/1.35 Barlow,sans-serif;position:relative;letter-spacing:-.01em}
 .faq summary::-webkit-details-marker{display:none}
 .faq summary::after{content:"";position:absolute;right:8px;top:50%;width:12px;height:12px;border-right:2.5px solid var(--campo);border-bottom:2.5px solid var(--campo);transform:translateY(-70%) rotate(45deg);transition:transform .15s}
 .faq details[open] summary::after{transform:translateY(-20%) rotate(-135deg)}
@@ -196,7 +197,7 @@ header.topo{position:sticky;top:0;z-index:5;background:var(--mata);color:#fff;bo
 
 /* fim */
 .final{background:var(--mata);color:#fff;padding-bottom:0}
-.final h2{color:#fff;max-width:14ch}
+.final h2{color:#fff}
 .final p{color:#c4d8ca;font-size:1.15rem;margin:20px 0 32px}
 footer{background:var(--mata);color:#a9c3b1;padding:28px 0 40px;font-size:.93rem;border-top:1px solid #1d4d31}
 footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;align-items:center}
@@ -221,7 +222,7 @@ footer .assina{font:600 1.05rem Barlow,sans-serif;color:#fff}
         <a href="#sem-sinal">Sem sinal</a>
         <a href="#lote">O lote</a>
         <a href="#tecnico">Técnicos</a>
-        <a href="#preco">Preço</a>
+        <a href="#preco">Planos</a>
         <a href="#perguntas">Perguntas</a>
       </span>
       <a class="js-entrar" href="https://app.granjex.com.br/#/login">Entrar</a>
@@ -233,10 +234,6 @@ footer .assina{font:600 1.05rem Barlow,sans-serif;color:#fff}
 <main id="conteudo">
 
 <section class="hero" aria-labelledby="titulo">
-  <svg class="simbolo" viewBox="-2 15.7 104 86.3" aria-hidden="true">
-    <path class="casa" d="M76 43.87L50 32.3L0 54.56L0 39.96L50 17.7L76 29.28ZM25 39.1L25 86.67L86.67 86.67L86.67 66.67L100 66.67L100 100L11.67 100L11.67 39.1Z"/>
-    <path class="luz" d="M55 66.67L86.67 66.67L86.67 80L55 80Z"/>
-  </svg>
   <div class="wrap">
     <h1 id="titulo">Funciona onde o sinal não chega.</h1>
     <p class="sub">Pesagem, mortalidade, ração e água anotadas dentro do aviário, mesmo com o celular sem sinal. A CA e o IEP aparecem na hora, e quando a apanha chega o fechamento do lote já está pronto.</p>
@@ -337,19 +334,16 @@ footer .assina{font:600 1.05rem Barlow,sans-serif;color:#fff}
 
 <section class="preco" id="preco" aria-labelledby="t-preco">
   <div class="wrap">
-    <div>
-      <h2 id="t-preco">O preço vai pelo número de galpões</h2>
-      <p class="valor"><span class="de">a partir de</span>R$ 49,90<small> por mês</small></p>
-    </div>
-    <div>
-      <div class="galpoes" aria-hidden="true">
-        <svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg>
-      </div>
-      <ul>
-        <li><b>14 dias grátis</b>, e não pedimos cartão para começar.</li>
-        <li>Paga por PIX, boleto ou cartão, com nota fiscal.</li>
-        <li>Se uma fatura atrasar, seus dados continuam lá para consultar e exportar.</li>
-      </ul>
+    <h2 id="t-preco">O preço vai pelo número de galpões</h2>
+    <p class="intro">Todos os planos têm o app completo. Os primeiros 14 dias são grátis e não pedimos cartão.</p>
+    <ul class="planos">
+      <li><div class="galpoes" aria-hidden="true"><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg></div><h3>Até 2 galpões</h3><p class="valor">R$ 49,90<small>/mês</small></p><p>Para quem está começando ou tem uma granja pequena.</p></li>
+      <li><div class="galpoes" aria-hidden="true"><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg></div><h3>Até 5 galpões</h3><p class="valor">R$ 99,90<small>/mês</small></p><p>Para a granja familiar com vários galpões.</p></li>
+      <li><div class="galpoes" aria-hidden="true"><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg></div><h3>Até 15 galpões</h3><p class="valor">R$ 199,90<small>/mês</small></p><p>Para granjas maiores.</p></li>
+      <li><div class="galpoes sem-fim" aria-hidden="true"><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg></div><h3>Ilimitado</h3><p class="valor">R$ 349,90<small>/mês</small></p><p>Galpões sem limite, para grandes produtores e grupos.</p></li>
+    </ul>
+    <div class="preco-rodape">
+      <p>Paga por PIX, boleto ou cartão, com nota fiscal. Se uma fatura atrasar, seus dados continuam lá para consultar e exportar.</p>
       <a class="btn js-cadastro" href="https://app.granjex.com.br/#/register">Testar 14 dias grátis</a>
     </div>
   </div>
@@ -376,7 +370,7 @@ footer .assina{font:600 1.05rem Barlow,sans-serif;color:#fff}
     <div class="faq">
       <details><summary>Funciona mesmo sem internet no aviário?</summary><p>Sim. O que você anota fica gravado no aparelho e é enviado quando o sinal volta. Só o primeiro acesso e o login por PIN do terminal precisam de internet.</p></details>
       <details><summary>Meu celular é simples. Vai rodar?</summary><p>Roda no Android e no navegador. A letra e os botões são grandes, para usar no galpão com a luz do dia.</p></details>
-      <details><summary>Quanto custa?</summary><p>A partir de R$ 49,90 por mês, conforme o número de galpões. Os primeiros 14 dias são grátis e não pedimos cartão.</p></details>
+      <details><summary>Quanto custa?</summary><p>De R$ 49,90 a R$ 349,90 por mês, conforme o número de galpões. Os primeiros 14 dias são grátis e não pedimos cartão.</p></details>
       <details><summary>A integradora já me dá um sistema. Para que o Granjex?</summary><p>Ele não substitui o sistema da integradora. É o seu registro do dia a dia, feito no galpão, com o histórico de todos os seus lotes. Os números e os PDFs servem para responder ao que a integradora pede.</p></details>
       <details><summary>Compara com a curva da linhagem?</summary><p>Sim, com as curvas de referência de Cobb 500 e Ross 308.</p></details>
       <details><summary>Quem vê os meus dados?</summary><p>Você e quem você convidar, como um colaborador ou o técnico. Dá para retirar o acesso, exportar ou excluir tudo quando quiser.</p></details>

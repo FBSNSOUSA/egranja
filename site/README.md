@@ -11,4 +11,4 @@ Página de apresentação estática, sem build e sem framework, para carregar r�
 Local: `docker compose ... up -d site` publica em http://localhost:18001.
 Produção: servir esta pasta no domínio raiz (`granjex.com.br`) e o app em `app.granjex.com.br`.
 
-Regras de texto: módulos que ainda não existem aparecem só como "Lista de espera", sem dizer que estão em desenvolvimento nem prometer prazo. Preço só como "a partir de" (menor plano da migration `001000_contas_cobranca`); a tabela de faixas e o patrocínio por técnico ou organização ficam no app e na conversa comercial.
+Regras de texto: módulos que ainda não existem aparecem só como "Lista de espera", sem dizer que estão em desenvolvimento nem prometer prazo. Os quatro planos aparecem com preço (valores padrão da migration `001000_contas_cobranca`; atualizar se o admin mudar). O patrocínio por técnico ou organização fica fora da página, para a conversa comercial.
