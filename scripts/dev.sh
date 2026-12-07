@@ -174,9 +174,9 @@ cmd_e2e() {
 
 # Ordem global de IA: ia_ordem gemini|mock (o outro provedor vai em seguida).
 ia_ordem() {
-  cid=$(compose ps -q backend)
-  [ -n "$cid" ] || die "backend nao esta rodando"
-  docker run --rm --network "container:$cid" -v "$ROOT_DOCKER/scripts:/s:ro" \
+  bcid=$(compose ps -q backend)
+  [ -n "$bcid" ] || die "backend nao esta rodando"
+  docker run --rm --network "container:$bcid" -v "$ROOT_DOCKER/scripts:/s:ro" \
     -e API="http://localhost:8080" -e PRIMEIRO="$1" "$PLAYWRIGHT_IMAGE" node /s/ia-gemini-primeiro.mjs
 }
 
