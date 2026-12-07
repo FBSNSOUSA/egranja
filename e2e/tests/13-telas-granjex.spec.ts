@@ -122,7 +122,9 @@ for (const vp of VIEWPORTS) {
       await estavel(page);
       await foto(page, '08-pesagem-ave-a-ave-vazia', vp.id);
       // pesa algumas aves no campo grande (rótulo acessível do campo de peso)
-      const pesos = ['1180', '1215', '1090', '1302', '1150', '1238', '1175', '1260', '1012', '1199', '1221', '1167'];
+      // Pesos coerentes com o lote do seed (1,30 kg aos 24 dias, padrão 1.322 g):
+      // a média fica perto de 1.308 g, "dentro do esperado" como no resumo.
+      const pesos = ['1310', '1285', '1342', '1268', '1330', '1295', '1356', '1274', '1318', '1302', '1289', '1331'];
       const campo = page.locator('input[aria-label*="Peso" i]').first();
       if (await campo.count()) {
         for (const p of pesos) {

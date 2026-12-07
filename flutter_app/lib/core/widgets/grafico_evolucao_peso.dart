@@ -270,7 +270,7 @@ class GraficoCurvaPeso extends StatelessWidget {
   /// Curva diária (dia, g). Vazia quando a linhagem não tem curva.
   final List<(int, double)> curvaPadrao;
 
-  /// Ex.: "Cobb 500 · curva mista · a validar".
+  /// Ex.: "Cobb 500 · curva mista".
   final String? rotuloPadrao;
   final double altura;
 

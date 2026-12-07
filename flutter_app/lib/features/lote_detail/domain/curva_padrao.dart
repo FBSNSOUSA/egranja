@@ -40,8 +40,9 @@ class CurvaPadrao {
   /// Último dia estimado (como `benchmark.DiaMaximo`).
   static const diaMaximo = 56;
 
-  /// Rótulo curto para a tela: "Cobb 500 · curva mista · a validar".
-  String get rotulo => '$linhagem · curva $sexoRotulo · $status';
+  /// Rótulo curto para a tela: "Cobb 500 · curva mista". O [status] interno
+  /// ("a validar") não aparece para o usuário: é controle da equipe.
+  String get rotulo => '$linhagem · curva $sexoRotulo';
 
   String get sexoRotulo => sexo == 'misto' ? 'mista' : sexo;
 

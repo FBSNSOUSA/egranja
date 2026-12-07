@@ -38,7 +38,7 @@ void main() {
       expect(find.text('dias'), findsOneWidget);
       expect(find.textContaining('Peso esperado nesta idade'), findsOneWidget);
       expect(find.textContaining('2.348 g'), findsOneWidget);
-      expect(find.text('Cobb 500 · curva mista · a validar'), findsOneWidget);
+      expect(find.text('Cobb 500 · curva mista'), findsOneWidget);
     });
 
     testWidgets('sem curva: avisa sem quebrar', (tester) async {

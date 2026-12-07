@@ -358,7 +358,7 @@ void main() {
     expect(find.byKey(const Key('lote_contexto_header')), findsOneWidget);
     expect(find.text('Galpão 3'), findsOneWidget);
     expect(find.text('35'), findsOneWidget, reason: 'idade em dias');
-    expect(find.text('Cobb 500 · curva mista · a validar'), findsOneWidget);
+    expect(find.text('Cobb 500 · curva mista'), findsOneWidget);
 
     await adicionar(tester, '2000');
     await adicionar(tester, '2200');

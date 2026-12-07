@@ -32,7 +32,7 @@ void main() {
   });
 
   test('rótulo mostra a linhagem, o sexo da curva e o status', () {
-    expect(CurvaPadrao.daLinhagem('Ross 308')!.rotulo, 'Ross 308 · curva mista · a validar');
+    expect(CurvaPadrao.daLinhagem('Ross 308')!.rotulo, 'Ross 308 · curva mista');
   });
 
   test('idade na data conta dias de calendário desde o alojamento', () {

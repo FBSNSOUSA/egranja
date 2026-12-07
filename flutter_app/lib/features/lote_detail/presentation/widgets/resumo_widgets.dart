@@ -26,9 +26,9 @@ String legendaPesagem(Indicadores i) {
   if (dias != null && dias > 0) {
     buf.write(dias == 1 ? ', há 1 dia' : ', há $dias dias');
   }
+  // curvaStatus ("a validar") é controle interno e não vai para a tela.
   if (i.curvaReferencia != null) {
     buf.write(' · ${i.curvaReferencia}');
-    if (i.curvaStatus != null) buf.write(' (${i.curvaStatus})');
   }
   return buf.toString();
 }
