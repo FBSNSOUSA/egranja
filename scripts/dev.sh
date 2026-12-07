@@ -150,6 +150,8 @@ cmd_e2e() {
   [ -d e2e ] || die "a suite e2e/ ainda nao existe (entregue no P4)"
   info "build do flutter-web com E2E=true e subida do ambiente"
   export WEB_E2E=true
+  # A suite usa a previsao simulada (a Open-Meteo publica tem cota por IP).
+  export CLIMA_PROVEDOR=fixture
   compose up -d --build --wait
   web=$(env_get WEB_PORT 18000)
   cid=$(compose ps -q flutter-web)
