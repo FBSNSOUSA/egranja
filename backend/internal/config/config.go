@@ -333,6 +333,17 @@ func (c *Config) Validate() error {
 		errs = append(errs, fmt.Errorf("LOG_FORMAT invalido %q (json ou text)", c.LogFormat))
 	}
 
+	// Em producao, nada de dado simulado para o usuario: clima de verdade e
+	// cobranca no Asaas (o fake gera PIX e boleto ficticios).
+	if c.AppEnv == EnvProduction {
+		if c.ClimaProvedor == "fixture" {
+			errs = append(errs, errors.New("CLIMA_PROVEDOR=fixture (previsao simulada) nao e aceito em production; use openmeteo"))
+		}
+		if strings.TrimSpace(c.Cobranca.AsaasAPIKey) == "" {
+			errs = append(errs, errors.New("ASAAS_API_KEY e obrigatorio em production (sem ela a cobranca usaria o gateway fake)"))
+		}
+	}
+
 	if !c.IsDevelopment() {
 		if err := ValidateJWTSecret(c.JWTSecret); err != nil {
 			errs = append(errs, err)

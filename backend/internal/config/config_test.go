@@ -93,8 +93,19 @@ func TestValidate_ProductionOK(t *testing.T) {
 	t.Setenv("JWT_SECRET", strings.Repeat("x", 48))
 	t.Setenv("AI_MASTER_KEY", validMasterKey())
 	t.Setenv("CORS_ALLOWED_ORIGINS", "https://app.egranja.com.br")
+	t.Setenv("ASAAS_API_KEY", "chave-de-teste")
 
 	require.NoError(t, Load().Validate())
+}
+
+func TestValidate_ProductionRecusaDadoSimulado(t *testing.T) {
+	cleanEnv(t)
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("CLIMA_PROVEDOR", "fixture")
+	err := Load().Validate()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "CLIMA_PROVEDOR=fixture")
+	assert.Contains(t, err.Error(), "ASAAS_API_KEY")
 }
 
 func TestValidate_RejectsWildcardCORSOutsideDev(t *testing.T) {
