@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Granjex: gestão de granja que funciona sem sinal</title>
+<title>Granjex: gestão do lote que funciona sem sinal</title>
 <meta name="description" content="Granjex Corte: pesagem, mortalidade, ração e água anotadas dentro do aviário, mesmo sem sinal. CA e IEP na hora e fechamento do lote pronto na apanha. 14 dias grátis.">
-<meta name="theme-color" content="#0E3B21">
+<meta name="theme-color" content="#1B6E3A">
 <link rel="icon" href="marca/favicon.ico" sizes="any">
 <link rel="icon" href="marca/favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="marca/apple-touch-icon-180.png">
@@ -14,215 +14,158 @@
 <meta property="og:title" content="Granjex: funciona onde o sinal não chega">
 <meta property="og:description" content="Gestão do lote de frango de corte, anotada no galpão mesmo sem sinal.">
 <meta property="og:image" content="marca/og.png">
-<link rel="preload" href="fontes/Barlow-Bold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fontes/Inter-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-@font-face{font-family:Barlow;font-weight:700;font-display:swap;src:url(fontes/Barlow-Bold.woff2) format("woff2")}
 @font-face{font-family:Barlow;font-weight:600;font-display:swap;src:url(fontes/Barlow-SemiBold.woff2) format("woff2")}
 @font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(fontes/Inter-Regular.woff2) format("woff2")}
 @font-face{font-family:Inter;font-weight:600;font-display:swap;src:url(fontes/Inter-SemiBold.woff2) format("woff2")}
 :root{
-  --campo:#1B6E3A;--mata:#0E3B21;--ambar:#F2A51A;--ambar-q:#8F4A00;--ambar-claro:#FFF1D6;
-  --tinta:#17201B;--cinza:#525D56;--linha:#D3DAD5;--papel:#F6F7F3;--branco:#fff;--verde-claro:#E3F1E6;
-  --max:1160px;
+  --campo:#1B6E3A;--mata:#0E3B21;--ambar:#F2A51A;--ambar-q:#8F4A00;
+  --tinta:#1F2A23;--texto:#3D4842;--suave:#5E6963;--linha:#E1E6E2;--fundo:#FAFBF8;--branco:#fff;--verde-claro:#EEF6F0;
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
-body{margin:0;font:400 17px/1.6 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--tinta);background:var(--papel)}
-h1,h2,h3{font-family:Barlow,Inter,system-ui,sans-serif;margin:0;letter-spacing:-.02em}
-h2{font-size:clamp(1.75rem,3.4vw,2.5rem);line-height:1.1;font-weight:700;max-width:22ch}
-h3{font-size:1.25rem;line-height:1.2;font-weight:600;letter-spacing:-.01em}
+body{margin:0;font:400 17px/1.7 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--texto);background:var(--branco)}
+h1,h2,h3{font-family:Barlow,Inter,system-ui,sans-serif;font-weight:600;color:var(--tinta);margin:0;line-height:1.2}
+h1{font-size:clamp(2.1rem,4.2vw,3rem);letter-spacing:-.015em}
+h2{font-size:clamp(1.55rem,2.6vw,2rem);letter-spacing:-.01em}
+h3{font-size:1.12rem}
 p{margin:0 0 1em}
 a{color:var(--campo)}
-.wrap{max-width:var(--max);margin:0 auto;padding:0 24px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
 .skip{position:absolute;left:-999px}.skip:focus{left:16px;top:16px;z-index:9;background:#fff;padding:8px 12px}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 :focus-visible{outline:3px solid var(--ambar);outline-offset:3px}
-section{padding:80px 0;scroll-margin-top:64px}
-@media (max-width:640px){section{padding:64px 0}body{font-size:16px}}
+section{padding:64px 0;scroll-margin-top:64px}
+section.cinza{background:var(--fundo);border-top:1px solid var(--linha);border-bottom:1px solid var(--linha)}
+.lead{font-size:1.08rem;color:var(--suave);max-width:38em;margin-top:10px}
+@media (max-width:640px){section{padding:48px 0}body{font-size:16px}}
 
-/* ações */
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 28px;border-radius:4px;font:600 1.05rem/1 Inter,system-ui,sans-serif;text-decoration:none;background:var(--ambar);color:var(--tinta)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 24px;border-radius:6px;font:600 1rem/1 Inter,system-ui,sans-serif;text-decoration:none;background:var(--ambar);color:var(--tinta)}
 .btn:hover{background:#ffb932}
-.btn.verde{background:var(--campo);color:#fff}.btn.verde:hover{background:#17602f}
-.link{display:inline-flex;align-items:center;min-height:44px;font-weight:600;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
-.link:hover{text-decoration-color:var(--ambar)}
+.btn.sec{background:transparent;color:var(--campo);box-shadow:inset 0 0 0 2px var(--campo)}
+.btn.sec:hover{background:var(--verde-claro)}
 
 /* topo */
-header.topo{position:sticky;top:0;z-index:5;background:var(--mata);color:#fff;border-bottom:1px solid #1d4d31}
-.topo .wrap{display:flex;align-items:center;justify-content:space-between;height:64px;gap:16px}
-.topo .logo img{height:28px;width:auto;display:block}
-.topo nav{display:flex;align-items:center;gap:26px}
-.topo nav a{color:#fff;text-decoration:none;font-weight:600;font-size:.95rem}
-.topo nav a:hover{text-decoration:underline;text-underline-offset:4px}
-.topo nav .links{display:flex;gap:26px}
-.topo nav .btn{min-height:42px;padding:0 18px;font-size:.95rem;white-space:nowrap}
-.topo nav .btn:hover{text-decoration:none}
-@media (max-width:860px){.topo nav .links{display:none}}
-@media (max-width:420px){.topo nav{gap:16px}.topo nav .btn{padding:0 14px}.topo .logo img{height:24px}}
+header{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.96);border-bottom:1px solid var(--linha);backdrop-filter:blur(6px)}
+header .wrap{display:flex;align-items:center;justify-content:space-between;height:64px;gap:16px}
+header .logo img{height:26px;width:auto;display:block}
+header nav{display:flex;align-items:center;gap:24px}
+header nav a{color:var(--texto);text-decoration:none;font-weight:600;font-size:.94rem}
+header nav a:hover{color:var(--campo)}
+header nav .links{display:flex;gap:24px}
+header nav .btn{min-height:40px;padding:0 16px;font-size:.94rem;color:var(--tinta);white-space:nowrap}
+@media (max-width:860px){header nav .links{display:none}}
+@media (max-width:400px){header nav{gap:14px}header .logo img{height:22px}}
 
-/* hero */
-.hero{background:var(--mata);color:#fff;position:relative;overflow:hidden;padding:72px 0 0}
-.hero .wrap{position:relative;z-index:1}
-.hero h1{font-size:clamp(2.4rem,5.4vw,4rem);line-height:1.02;font-weight:700;max-width:15ch}
-.hero .sub{font-size:1.1rem;line-height:1.6;max-width:32em;margin:22px 0 30px;color:#dbe8df}
-.hero .acoes{display:flex;flex-wrap:wrap;align-items:center;gap:12px 28px}
-.hero .acoes .link{color:#fff}
-.hero .rodape-hero{margin:36px 0 0;color:#a9c3b1;font-size:.95rem}
-@media (max-width:860px){.hero{padding-top:56px}}
-.oitoes{height:30px;margin-top:64px;background:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2780%27 height=%2730%27%3E%3Cpath d=%27M6 30V14L40 2l34 12v16%27 fill=%27none%27 stroke=%27%231B6E3A%27 stroke-width=%272.5%27/%3E%3C/svg%3E") repeat-x left bottom}
-
-/* hoje x granjex */
-.comparar{margin-top:48px;border-collapse:collapse;width:100%}
-.comparar thead th{font:600 .9rem/1.2 Inter,sans-serif;text-align:left;color:var(--cinza);padding:0 24px 14px 0;vertical-align:bottom}
-.comparar thead th.gx{color:var(--campo)}
-.comparar td,.comparar tbody th{border-top:1px solid var(--linha);padding:22px 24px 22px 0;vertical-align:top;text-align:left}
-.comparar tbody th{font:600 1.1rem/1.3 Barlow,sans-serif;color:var(--tinta);width:24%;letter-spacing:-.01em}
-.comparar td{color:var(--cinza);width:38%}
-.comparar td.gx{color:var(--tinta)}
-.comparar td.gx::before{content:"";display:inline-block;width:14px;height:4px;background:var(--ambar);vertical-align:middle;margin-right:10px;transform:translateY(-2px)}
-@media (max-width:700px){
-  .comparar thead{display:none}
-  .comparar tr{display:block;border-top:1px solid var(--linha);padding:18px 0}
-  .comparar td,.comparar tbody th{display:block;border:0;padding:4px 0;width:auto}
-  .comparar td:not(.gx)::before{content:"Hoje: ";font-weight:600}
-}
-
-/* sem sinal */
-.offline{background:var(--mata);color:#fff}
-.offline .wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:72px;align-items:start}
-.offline h2{color:#fff}
-.passos{list-style:none;padding:0;margin:44px 0 32px}
-.passos li{display:grid;grid-template-columns:44px 1fr;gap:4px 16px;padding:18px 0;border-top:1px solid #24553a}
-.passos .n{grid-row:span 2;font:700 2.2rem/1 Barlow,sans-serif;color:var(--ambar)}
-.passos strong{font:600 1.15rem/1.3 Barlow,sans-serif}
-.passos span:last-child{color:#c4d8ca}
-.nota{color:#c4d8ca;font-size:.95rem;max-width:34em}
-.registro{border-top:3px solid var(--ambar);margin-top:8px}
-.registro h3{font:600 .9rem/1 Inter,sans-serif;color:#a9c3b1;margin:16px 0 4px;letter-spacing:0}
-.registro .linha{display:grid;grid-template-columns:28px 1fr auto;gap:14px;align-items:center;padding:16px 0;border-bottom:1px solid #24553a}
-.registro .linha b{font:600 1.1rem/1.3 Barlow,sans-serif}
-.registro .linha small{display:block;color:#a9c3b1;font-size:.88rem}
-.registro .hora{font:600 .95rem Inter,sans-serif;color:#a9c3b1;font-variant-numeric:tabular-nums}
-.sinal{width:22px;height:18px;fill:#2f6346}
-.sinal .b1{fill:#a9c3b1}
-.sinal.on{fill:var(--ambar)}.sinal.on .b1{fill:var(--ambar)}
-@media (max-width:860px){.offline .wrap{grid-template-columns:1fr;gap:24px}}
-
-/* régua do lote */
-.regua{margin:56px 0 0;display:grid;grid-template-columns:repeat(5,1fr);border-top:3px solid var(--campo);list-style:none;padding:0}
-.regua li{position:relative;padding:30px 22px 0 0}
-.regua li::before{content:"";position:absolute;top:-10px;left:0;width:17px;height:17px;background:var(--papel);border:3px solid var(--campo);border-radius:50%}
-.regua li:last-child::before{background:var(--ambar);border-color:var(--ambar)}
-.regua .dia{font:600 .85rem/1 Inter,sans-serif;color:var(--ambar-q);display:block;margin-bottom:8px}
-.regua h3{margin-bottom:8px}
-.regua p{color:var(--cinza);font-size:.97rem;margin:0}
-@media (max-width:900px){
-  .regua{grid-template-columns:1fr;border-top:0;border-left:3px solid var(--campo);margin-left:8px}
-  .regua li{padding:0 0 30px 28px}
-  .regua li::before{top:2px;left:-10px}
-}
+/* abertura */
+.hero{padding:64px 0 56px}
+.hero .wrap{display:grid;grid-template-columns:1.05fr .95fr;gap:56px;align-items:center}
+.hero .lead{font-size:1.12rem;margin:18px 0 28px}
+.hero .acoes{display:flex;flex-wrap:wrap;gap:12px}
+.hero .obs{margin:20px 0 0;font-size:.92rem;color:var(--suave)}
+@media (max-width:900px){.hero{padding:40px 0}.hero .wrap{grid-template-columns:1fr;gap:36px}}
 
 /* ficha do lote (exemplo em HTML, sem print do app) */
-.ficha{margin-top:56px;background:var(--branco);border-top:6px solid var(--campo);display:grid;grid-template-columns:260px 1fr}
-.ficha .cab{background:var(--verde-claro);padding:28px}
-.ficha .rot{font:600 .8rem/1 Inter,sans-serif;color:var(--ambar-q);background:var(--ambar-claro);display:inline-block;padding:6px 8px;margin-bottom:18px}
-.ficha .cab h3{font-size:1.35rem}
-.ficha .cab p{color:var(--cinza);margin:6px 0 0;font-size:.95rem}
+.ficha{background:var(--branco);border:1px solid var(--linha);border-radius:10px;box-shadow:0 10px 30px rgba(14,59,33,.08);overflow:hidden}
+.ficha .cab{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:16px 20px;border-bottom:1px solid var(--linha);background:var(--verde-claro)}
+.ficha .cab b{font:600 1.1rem Barlow,sans-serif;color:var(--tinta)}
+.ficha .cab span{font-size:.85rem;color:var(--suave)}
 .ficha dl{margin:0;display:grid;grid-template-columns:repeat(3,1fr)}
-.ficha dl div{padding:18px 22px;border-left:1px solid var(--linha);border-bottom:1px solid var(--linha)}
-.ficha dt{font:600 .875rem/1.3 Inter,sans-serif;color:var(--cinza)}
-.ficha dd{margin:6px 0 0;font:700 1.9rem/1.05 Barlow,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
-.ficha dd small{font:600 1rem Inter,sans-serif;color:var(--cinza);margin-left:4px;letter-spacing:0}
-.ficha dd.obs{font:400 .9rem/1.3 Inter,sans-serif;color:var(--cinza);letter-spacing:0}
-@media (max-width:900px){.ficha{grid-template-columns:1fr}.ficha dl{grid-template-columns:repeat(2,1fr)}.ficha dl div{border-left:0}.ficha dl div:nth-child(odd){border-right:1px solid var(--linha)}}
-@media (max-width:420px){.ficha dd{font-size:2.1rem}.ficha dl div{padding:18px 16px}}
+.ficha dl div{padding:14px 20px;border-bottom:1px solid var(--linha)}
+.ficha dl div:not(:nth-child(3n)){border-right:1px solid var(--linha)}
+.ficha dt{font-size:.82rem;color:var(--suave)}
+.ficha dd{margin:2px 0 0;font:600 1.45rem/1.2 Barlow,sans-serif;color:var(--tinta);font-variant-numeric:tabular-nums}
+.ficha dd small{font:400 .85rem Inter,sans-serif;color:var(--suave);margin-left:3px}
+.ficha .rodape{padding:10px 20px;font-size:.8rem;color:var(--ambar-q);background:#FFF8EA}
+@media (max-width:480px){.ficha dl{grid-template-columns:repeat(2,1fr)}.ficha dl div{border-right:0!important}.ficha dl div:nth-child(odd){border-right:1px solid var(--linha)!important}.ficha dd{font-size:1.3rem}}
 
-/* técnico */
-.tecnico{background:var(--branco)}
-.tecnico .wrap{display:grid;grid-template-columns:1fr 1fr;gap:72px}
-.tecnico ol{list-style:none;padding:0;margin:0}
-.tecnico ol li{border-top:1px solid var(--linha);padding:16px 0;font-size:1rem}
-.tecnico .chamada{margin-top:32px;padding:24px;background:var(--papel);border-left:6px solid var(--campo)}
-.tecnico .chamada p{margin-bottom:16px}
-.ia{margin:28px 0 0;font-size:.97rem;color:var(--cinza);background:var(--ambar-claro);padding:16px 18px}
-.ia b{color:var(--tinta)}
-.ia a{color:var(--ambar-q);font-weight:600}
-@media (max-width:860px){.tecnico .wrap{grid-template-columns:1fr;gap:32px}}
+/* três colunas */
+.tres{display:grid;grid-template-columns:repeat(3,1fr);gap:32px;margin-top:32px}
+.tres > div{border-top:3px solid var(--campo);padding-top:16px}
+.tres h3{margin-bottom:6px}
+.tres p{margin:0;color:var(--suave)}
+.nota{margin:28px 0 0;font-size:.92rem;color:var(--suave)}
+@media (max-width:800px){.tres{grid-template-columns:1fr;gap:20px}}
 
-/* preço */
-.preco .intro{color:var(--cinza);max-width:40em;margin:14px 0 0;font-size:1.05rem}
-.planos{list-style:none;padding:0;margin:40px 0 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:2px solid var(--campo)}
-.planos li{padding:24px 24px 8px 0;border-right:1px solid var(--linha);padding-left:24px}
-.planos li:first-child{padding-left:0}
-.planos li:last-child{border-right:0}
-.planos .galpoes{display:flex;flex-wrap:nowrap;overflow:hidden;gap:2px;color:var(--campo);min-height:18px;align-content:flex-start;margin-bottom:14px}
-.planos .galpoes svg{flex:none;width:13px;height:12px}
-.planos .sem-fim{-webkit-mask-image:linear-gradient(90deg,#000 40%,transparent);mask-image:linear-gradient(90deg,#000 40%,transparent)}
-.planos h3{font-size:1.15rem}
-.planos .valor{font:700 2rem/1.1 Barlow,sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin:8px 0 6px}
-.planos .valor small{font:600 .9rem Inter,sans-serif;color:var(--cinza);letter-spacing:0;margin-left:3px}
-.planos p:last-child{color:var(--cinza);font-size:.95rem}
-.preco-rodape{margin-top:32px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px 32px;border-top:1px solid var(--linha);padding-top:24px}
-.preco-rodape p{margin:0;color:var(--cinza);max-width:40em}
-@media (max-width:900px){.planos{grid-template-columns:repeat(2,minmax(0,1fr))}.planos li:nth-child(2){border-right:0}.planos li:nth-child(3){padding-left:0}.planos li{border-bottom:1px solid var(--linha)}}
-@media (max-width:520px){.planos{grid-template-columns:1fr}.planos li{border-right:0;padding-left:0}}
-
-/* outras criações */
-.criacoes{background:var(--branco)}
-.criacoes .intro{color:var(--cinza);max-width:36em;margin-top:16px;font-size:1.08rem}
-.criacoes .lista{margin-top:36px;border-bottom:1px solid var(--linha)}
-.criacao{display:grid;grid-template-columns:4px 180px 1fr auto;gap:0 20px;align-items:center;border-top:1px solid var(--linha);min-height:60px}
-.criacao i{align-self:stretch;background:var(--m)}
-.criacao b{font:600 1.1rem/1.2 Barlow,sans-serif}
-.criacao span{color:var(--cinza)}
-.criacao em{font:600 .8rem Inter,sans-serif;font-style:normal;color:var(--campo);margin-left:10px}
-@media (max-width:700px){
-  .criacao{grid-template-columns:6px 1fr;padding:14px 0;gap:0 16px}
-  .criacao i{grid-row:span 3}
-  .criacao .link{min-height:40px}
+/* régua do lote */
+.regua{list-style:none;padding:0;margin:36px 0 0;display:grid;grid-template-columns:repeat(5,1fr);border-top:2px solid var(--campo)}
+.regua li{position:relative;padding:22px 18px 0 0}
+.regua li::before{content:"";position:absolute;top:-8px;left:0;width:14px;height:14px;border-radius:50%;background:var(--branco);border:2px solid var(--campo)}
+.regua li:last-child::before{background:var(--ambar);border-color:var(--ambar)}
+.regua small{display:block;font-weight:600;font-size:.8rem;color:var(--ambar-q);margin-bottom:2px}
+.regua h3{margin-bottom:4px}
+.regua p{margin:0;font-size:.94rem;color:var(--suave)}
+@media (max-width:900px){
+  .regua{grid-template-columns:1fr;border-top:0;border-left:2px solid var(--campo);margin-left:7px}
+  .regua li{padding:0 0 22px 24px}
+  .regua li::before{top:4px;left:-8px}
 }
 
+/* técnico */
+.duas{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:start}
+.lista{list-style:none;padding:0;margin:0}
+.lista li{padding:12px 0 12px 28px;border-bottom:1px solid var(--linha);position:relative}
+.lista li::before{content:"";position:absolute;left:4px;top:24px;width:10px;height:3px;background:var(--ambar)}
+.ia{margin-top:20px;font-size:.92rem;color:var(--suave)}
+@media (max-width:860px){.duas{grid-template-columns:1fr;gap:28px}}
+
+/* planos */
+.planos{list-style:none;padding:0;margin:32px 0 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.planos li{background:var(--branco);border:1px solid var(--linha);border-radius:10px;padding:20px}
+.planos .g{display:flex;gap:2px;height:12px;color:var(--campo);margin-bottom:14px;overflow:hidden}
+.planos .g svg{flex:none;width:13px;height:12px}
+.planos .g.fim{-webkit-mask-image:linear-gradient(90deg,#000 45%,transparent);mask-image:linear-gradient(90deg,#000 45%,transparent)}
+.planos .valor{font:600 1.6rem/1.2 Barlow,sans-serif;color:var(--tinta);margin:6px 0 4px;font-variant-numeric:tabular-nums}
+.planos .valor small{font:400 .88rem Inter,sans-serif;color:var(--suave)}
+.planos p{margin:0;font-size:.92rem;color:var(--suave)}
+.planos-rodape{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px 32px;margin-top:24px}
+.planos-rodape p{margin:0;font-size:.94rem;color:var(--suave);max-width:40em}
+@media (max-width:900px){.planos{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:480px){.planos{grid-template-columns:1fr}}
+
+/* outras criações */
+.criacoes{display:flex;flex-wrap:wrap;gap:10px;margin:28px 0 0;list-style:none;padding:0}
+.criacoes a,.criacoes span{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border:1px solid var(--linha);border-radius:999px;text-decoration:none;color:var(--texto);font-weight:600;font-size:.92rem;background:var(--branco)}
+.criacoes a:hover{border-color:var(--campo);color:var(--campo)}
+.criacoes i{width:10px;height:10px;border-radius:50%;background:var(--m)}
+.criacoes .ativo{border-color:var(--campo);background:var(--verde-claro);color:var(--campo)}
+
 /* perguntas */
-.perguntas .wrap{display:grid;grid-template-columns:.8fr 1.2fr;gap:72px;align-items:start}
-.perguntas h2{position:sticky;top:96px}
-.faq details{border-top:1px solid var(--linha)}
-.faq details:last-child{border-bottom:1px solid var(--linha)}
-.faq summary{cursor:pointer;list-style:none;padding:18px 44px 18px 0;font:600 1.08rem/1.35 Barlow,sans-serif;position:relative;letter-spacing:-.01em}
+.faq{max-width:760px;margin-top:20px}
+.faq details{border-bottom:1px solid var(--linha)}
+.faq summary{cursor:pointer;list-style:none;padding:16px 40px 16px 0;font:600 1.03rem/1.4 Inter,sans-serif;color:var(--tinta);position:relative}
 .faq summary::-webkit-details-marker{display:none}
-.faq summary::after{content:"";position:absolute;right:8px;top:50%;width:12px;height:12px;border-right:2.5px solid var(--campo);border-bottom:2.5px solid var(--campo);transform:translateY(-70%) rotate(45deg);transition:transform .15s}
-.faq details[open] summary::after{transform:translateY(-20%) rotate(-135deg)}
-.faq details p{color:var(--cinza);padding:0 40px 22px 0;margin:0}
-@media (max-width:860px){.perguntas .wrap{grid-template-columns:1fr;gap:24px}.perguntas h2{position:static}}
+.faq summary::after{content:"+";position:absolute;right:4px;top:50%;transform:translateY(-50%);font-size:1.4rem;font-weight:400;color:var(--campo)}
+.faq details[open] summary::after{content:"−"}
+.faq details p{margin:0;padding:0 32px 16px 0;color:var(--suave)}
 
 /* fim */
-.final{background:var(--mata);color:#fff;padding-bottom:0}
-.final h2{color:#fff}
-.final p{color:#c4d8ca;font-size:1.15rem;margin:20px 0 32px}
-footer{background:var(--mata);color:#a9c3b1;padding:28px 0 40px;font-size:.93rem;border-top:1px solid #1d4d31}
-footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;align-items:center}
+footer{background:var(--mata);color:#cfe0d4}
+footer .chamada{padding:48px 24px 40px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:20px}
+footer h2{color:#fff}
+footer .chamada p{margin:6px 0 0;color:#cfe0d4}
+footer .base{border-top:1px solid #24553a;padding:20px 0 28px;font-size:.9rem}
+footer .base .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}
+footer .base img{height:22px;width:auto;display:block}
 footer a{color:#fff}
-footer img{height:24px;width:auto;display:block}
-footer .assina{font:600 1.05rem Barlow,sans-serif;color:#fff}
-@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
 <a class="skip" href="#conteudo">Ir para o conteúdo</a>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="galpao" viewBox="0 0 30 26"><path d="M3 25V11L15 3l12 8v14" fill="none" stroke="currentColor" stroke-width="2.4"/></symbol>
-  <symbol id="sinal" viewBox="0 0 22 18"><rect class="b1" x="0" y="12" width="4" height="6"/><rect x="6" y="8" width="4" height="10"/><rect x="12" y="4" width="4" height="14"/><rect x="18" y="0" width="4" height="18"/></symbol>
+  <symbol id="gp" viewBox="0 0 30 26"><path d="M3 25V11L15 3l12 8v14" fill="none" stroke="currentColor" stroke-width="2.6"/></symbol>
 </svg>
 
-<header class="topo">
+<header>
   <div class="wrap">
-    <a class="logo" href="#" aria-label="Granjex, início"><img src="marca/granjex-horizontal-negativo.svg" alt="Granjex" width="163" height="28"></a>
+    <a class="logo" href="#" aria-label="Granjex, início"><img src="marca/granjex-horizontal.svg" alt="Granjex" width="153" height="26"></a>
     <nav aria-label="Principal">
       <span class="links">
         <a href="#sem-sinal">Sem sinal</a>
         <a href="#lote">O lote</a>
         <a href="#tecnico">Técnicos</a>
-        <a href="#preco">Planos</a>
+        <a href="#planos">Planos</a>
         <a href="#perguntas">Perguntas</a>
       </span>
       <a class="js-entrar" href="https://app.granjex.com.br/#/login">Entrar</a>
@@ -235,50 +178,40 @@ footer .assina{font:600 1.05rem Barlow,sans-serif;color:#fff}
 
 <section class="hero" aria-labelledby="titulo">
   <div class="wrap">
-    <h1 id="titulo">Funciona onde o sinal não chega.</h1>
-    <p class="sub">Pesagem, mortalidade, ração e água anotadas dentro do aviário, mesmo com o celular sem sinal. A CA e o IEP aparecem na hora, e quando a apanha chega o fechamento do lote já está pronto.</p>
-    <div class="acoes">
-      <a class="btn js-cadastro" href="https://app.granjex.com.br/#/register">Testar 14 dias grátis</a>
-      <a class="link" href="#tecnico">Sou técnico ou integradora</a>
-    </div>
-    <p class="rodape-hero">Granjex Corte, para frango de corte. No Android e no navegador.</p>
-  </div>
-  <div class="oitoes" aria-hidden="true"></div>
-</section>
-
-<section aria-labelledby="t-perde">
-  <div class="wrap">
-    <h2 id="t-perde">Onde o lote se perde</h2>
-    <table class="comparar">
-      <thead><tr><th scope="col"><span class="sr">Situação</span></th><th scope="col">Hoje</th><th scope="col" class="gx">Com o Granjex</th></tr></thead>
-      <tbody>
-        <tr><th scope="row">Sem sinal no aviário</th><td>A anotação fica para depois, e depois ninguém lembra.</td><td class="gx">Fica gravada no celular e sobe quando o sinal volta.</td></tr>
-        <tr><th scope="row">Caderno, folha e nota</th><td>Pesagem num caderno, mortalidade noutra folha, ração na nota fiscal.</td><td class="gx">O lote inteiro num lugar só, cada número com a sua data.</td></tr>
-        <tr><th scope="row">A apanha chegou</th><td>Você ainda está somando a ração de 40 e poucos dias.</td><td class="gx">O fechamento usa o romaneio e o que você já lançou.</td></tr>
-        <tr><th scope="row">O técnico perguntou</th><td>A CA da semana está em algum papel lá em casa.</td><td class="gx">Ele acompanha de longe, se você liberar o acesso.</td></tr>
-      </tbody>
-    </table>
-  </div>
-</section>
-
-<section class="offline" id="sem-sinal" aria-labelledby="t-offline">
-  <div class="wrap">
     <div>
-      <h2 id="t-offline">Sem sinal, continua anotando</h2>
-      <ol class="passos">
-        <li><span class="n" aria-hidden="true">1</span><strong>Anota no galpão</strong><span>Fica gravado no celular ou no tablet.</span></li>
-        <li><span class="n" aria-hidden="true">2</span><strong>O sinal volta</strong><span>O app envia sozinho e não lança nada em dobro.</span></li>
-        <li><span class="n" aria-hidden="true">3</span><strong>O número aparece</strong><span>Os indicadores do lote abrem mesmo sem internet.</span></li>
-      </ol>
-      <p class="nota">O primeiro acesso e o login por PIN do terminal de galpão precisam de internet. Depois disso, o dia a dia funciona sem sinal.</p>
+      <h1 id="titulo">Funciona onde o sinal não chega.</h1>
+      <p class="lead">Pesagem, mortalidade, ração e água anotadas dentro do aviário, mesmo com o celular sem sinal. A CA e o IEP aparecem na hora, e quando a apanha chega o fechamento do lote já está pronto.</p>
+      <div class="acoes">
+        <a class="btn js-cadastro" href="https://app.granjex.com.br/#/register">Testar 14 dias grátis</a>
+        <a class="btn sec" href="#tecnico">Sou técnico</a>
+      </div>
+      <p class="obs">Granjex Corte, para frango de corte. Android e navegador.</p>
     </div>
-    <div class="registro" role="img" aria-label="Exemplo de uma manhã: três registros feitos sem sinal ficam no aparelho e são enviados às 11h20, quando o sinal volta">
-      <h3>Exemplo de uma manhã no Aviário 1</h3>
-      <div class="linha"><svg class="sinal"><use href="#sinal"/></svg><div><b>Pesagem</b><small>guardada no aparelho</small></div><span class="hora">06:40</span></div>
-      <div class="linha"><svg class="sinal"><use href="#sinal"/></svg><div><b>Mortalidade</b><small>guardada no aparelho</small></div><span class="hora">06:52</span></div>
-      <div class="linha"><svg class="sinal"><use href="#sinal"/></svg><div><b>Ração</b><small>guardada no aparelho</small></div><span class="hora">07:05</span></div>
-      <div class="linha"><svg class="sinal on"><use href="#sinal"/></svg><div><b>Sinal de volta</b><small>3 registros enviados, nenhum repetido</small></div><span class="hora">11:20</span></div>
+    <div class="ficha" role="group" aria-label="Exemplo de ficha do lote, com números fictícios">
+      <div class="cab"><b>Aviário 1</b><span>Cobb 500 · 24 dias</span></div>
+      <dl>
+        <div><dt>Aves vivas</dt><dd>24.625</dd></div>
+        <div><dt>Mortalidade</dt><dd>1,5<small>%</small></dd></div>
+        <div><dt>Peso médio</dt><dd>1,30<small>kg</small></dd></div>
+        <div><dt>Conversão</dt><dd>1,33</dd></div>
+        <div><dt>IEP</dt><dd>387</dd></div>
+        <div><dt>Apanha em</dt><dd>18<small>dias</small></dd></div>
+      </dl>
+      <div class="rodape">Exemplo com números fictícios</div>
     </div>
+  </div>
+</section>
+
+<section class="cinza" id="sem-sinal" aria-labelledby="t-sinal">
+  <div class="wrap">
+    <h2 id="t-sinal">Sem sinal, continua anotando</h2>
+    <p class="lead">O caderno, a folha de mortalidade e a nota da ração viram um lugar só.</p>
+    <div class="tres">
+      <div><h3>Anota no galpão</h3><p>O registro fica gravado no celular ou no tablet, com a data certa.</p></div>
+      <div><h3>O sinal volta</h3><p>O app envia sozinho e não lança nada em dobro.</p></div>
+      <div><h3>O número aparece</h3><p>Os indicadores do lote abrem mesmo sem internet.</p></div>
+    </div>
+    <p class="nota">O primeiro acesso e o login por PIN do terminal de galpão precisam de internet.</p>
   </div>
 </section>
 
@@ -286,115 +219,87 @@ footer .assina{font:600 1.05rem Barlow,sans-serif;color:#fff}
   <div class="wrap">
     <h2 id="t-lote">Do alojamento ao fechamento</h2>
     <ol class="regua">
-      <li><span class="dia">Dia 1</span><h3>Alojamento</h3><p>Linhagem, aves alojadas e a curva de referência do lote.</p></li>
-      <li><span class="dia">Todo dia</span><h3>Galpão</h3><p>Mortalidade com causa, ração, água e ambiência. A equipe também anota.</p></li>
-      <li><span class="dia">Toda semana</span><h3>Pesagem</h3><p>Média e uniformidade enquanto você pesa, contra o padrão da linhagem.</p></li>
-      <li><span class="dia">No lote todo</span><h3>Sanidade</h3><p>Vacinas, medicamentos com carência e a biosseguridade da granja.</p></li>
-      <li><span class="dia">Na apanha</span><h3>Fechamento</h3><p>Romaneio, resultado do lote e o relatório em PDF para a integradora.</p></li>
+      <li><small>Dia 1</small><h3>Alojamento</h3><p>Linhagem, aves alojadas e a curva de referência.</p></li>
+      <li><small>Todo dia</small><h3>Galpão</h3><p>Mortalidade com causa, ração, água e ambiência.</p></li>
+      <li><small>Toda semana</small><h3>Pesagem</h3><p>Média e uniformidade contra o padrão da linhagem.</p></li>
+      <li><small>No lote todo</small><h3>Sanidade</h3><p>Vacinas, medicamentos com carência e biosseguridade.</p></li>
+      <li><small>Na apanha</small><h3>Fechamento</h3><p>Romaneio, resultado e relatório em PDF.</p></li>
     </ol>
-
-    <div class="ficha" role="group" aria-label="Exemplo de ficha do lote, com números fictícios">
-      <div class="cab">
-        <span class="rot">Exemplo com números fictícios</span>
-        <h3>Aviário 1</h3>
-        <p>Cobb 500, alojado com 25.000 aves</p>
-      </div>
-      <dl>
-        <div><dt>Idade</dt><dd>24<small>dias</small></dd><dd class="obs">apanha prevista em 18 dias</dd></div>
-        <div><dt>Aves vivas</dt><dd>24.625</dd><dd class="obs">viabilidade de 98,5%</dd></div>
-        <div><dt>Mortalidade</dt><dd>1,5<small>%</small></dd><dd class="obs">referência até 2,3% nesta idade</dd></div>
-        <div><dt>Peso médio</dt><dd>1,30<small>kg</small></dd><dd class="obs">padrão 1,32 kg</dd></div>
-        <div><dt>Conversão alimentar</dt><dd>1,33</dd><dd class="obs">kg de ração por kg de ave</dd></div>
-        <div><dt>IEP</dt><dd>387</dd><dd class="obs">calculado na última pesagem</dd></div>
-      </dl>
-    </div>
   </div>
 </section>
 
-<section class="tecnico" id="tecnico" aria-labelledby="t-tec">
-  <div class="wrap">
+<section class="cinza" id="tecnico" aria-labelledby="t-tec">
+  <div class="wrap duas">
     <div>
       <h2 id="t-tec">Para o técnico da integradora ou da cooperativa</h2>
-      <div class="chamada">
-        <p>Atende vários produtores? Temos condições para técnicos, cooperativas e integradoras.</p>
-        <a class="btn verde" href="mailto:suporte@granjex.com.br?subject=Granjex%20para%20t%C3%A9cnicos%20e%20integradoras">Agendar uma conversa</a>
-      </div>
+      <p class="lead">Atende vários produtores? Temos condições para técnicos, cooperativas e integradoras.</p>
+      <a class="btn sec" href="mailto:suporte@granjex.com.br?subject=Granjex%20para%20t%C3%A9cnicos%20e%20integradoras">Agendar uma conversa</a>
     </div>
     <div>
-      <ol>
-        <li>Você cadastra a granja e os galpões e manda o convite para o produtor pelo WhatsApp ou por e-mail.</li>
-        <li>Vê o que foi lançado em cada dia do lote, inclusive nos dias em que não teve visita.</li>
+      <ul class="lista">
+        <li>Cadastra a granja e convida o produtor pelo WhatsApp ou por e-mail.</li>
+        <li>Vê o que foi lançado em cada dia, inclusive nos dias sem visita.</li>
         <li>Sabe qual granja precisa de visita primeiro.</li>
         <li>O produtor continua dono dos dados e decide o que você vê.</li>
-      </ol>
-      <p class="ia"><b>Em teste com produtores:</b> recursos de inteligência artificial para apoiar a avaliação do lote. Eles não substituem a balança, o técnico nem o veterinário. <a href="mailto:suporte@granjex.com.br?subject=Acesso%20aos%20recursos%20em%20teste">Pedir acesso</a></p>
+      </ul>
+      <p class="ia">Em teste com produtores: recursos de inteligência artificial para apoiar a avaliação do lote, sem substituir a balança, o técnico ou o veterinário. <a href="mailto:suporte@granjex.com.br?subject=Acesso%20aos%20recursos%20em%20teste">Pedir acesso</a></p>
     </div>
   </div>
 </section>
 
-<section class="preco" id="preco" aria-labelledby="t-preco">
+<section id="planos" aria-labelledby="t-planos">
   <div class="wrap">
-    <h2 id="t-preco">O preço vai pelo número de galpões</h2>
-    <p class="intro">Todos os planos têm o app completo. Os primeiros 14 dias são grátis e não pedimos cartão.</p>
+    <h2 id="t-planos">O preço vai pelo número de galpões</h2>
+    <p class="lead">Todos os planos têm o app completo. Os primeiros 14 dias são grátis e não pedimos cartão.</p>
     <ul class="planos">
-      <li><div class="galpoes" aria-hidden="true"><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg></div><h3>Até 2 galpões</h3><p class="valor">R$ 49,90<small>/mês</small></p><p>Para quem está começando ou tem uma granja pequena.</p></li>
-      <li><div class="galpoes" aria-hidden="true"><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg></div><h3>Até 5 galpões</h3><p class="valor">R$ 99,90<small>/mês</small></p><p>Para a granja familiar com vários galpões.</p></li>
-      <li><div class="galpoes" aria-hidden="true"><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg></div><h3>Até 15 galpões</h3><p class="valor">R$ 199,90<small>/mês</small></p><p>Para granjas maiores.</p></li>
-      <li><div class="galpoes sem-fim" aria-hidden="true"><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg><svg><use href="#galpao"/></svg></div><h3>Ilimitado</h3><p class="valor">R$ 349,90<small>/mês</small></p><p>Galpões sem limite, para grandes produtores e grupos.</p></li>
+      <li><div class="g" aria-hidden="true"><svg><use href="#gp"/></svg><svg><use href="#gp"/></svg></div><h3>Até 2 galpões</h3><p class="valor">R$ 49,90<small> /mês</small></p><p>Para quem está começando.</p></li>
+      <li><div class="g" aria-hidden="true"><svg><use href="#gp"/></svg><svg><use href="#gp"/></svg><svg><use href="#gp"/></svg><svg><use href="#gp"/></svg><svg><use href="#gp"/></svg></div><h3>Até 5 galpões</h3><p class="valor">R$ 99,90<small> /mês</small></p><p>Para a granja familiar.</p></li>
+      <li><div class="g" aria-hidden="true"><svg><use href="#gp"/></svg><svg><use href="#gp"/></svg><svg><use href="#gp"/></svg><svg><use href="#gp"/></svg><svg><use href="#gp"/></svg><svg><use href="#gp"/></svg><svg><use href="#gp"/></svg><svg><use href="#gp"/></svg><svg><use href="#gp"/></svg><svg><use href="#gp"/></svg><svg><use href="#gp"/></svg><svg><use href="#gp"/></svg><svg><use href="#gp"/></svg><svg><use href="#gp"/></svg><svg><use href="#gp"/></svg></div><h3>Até 15 galpões</h3><p class="valor">R$ 199,90<small> /mês</small></p><p>Para granjas maiores.</p></li>
+      <li><div class="g fim" aria-hidden="true"><svg><use href="#gp"/></svg><svg><use href="#gp"/></svg><svg><use href="#gp"/></svg><svg><use href="#gp"/></svg><svg><use href="#gp"/></svg><svg><use href="#gp"/></svg><svg><use href="#gp"/></svg><svg><use href="#gp"/></svg><svg><use href="#gp"/></svg><svg><use href="#gp"/></svg><svg><use href="#gp"/></svg><svg><use href="#gp"/></svg><svg><use href="#gp"/></svg><svg><use href="#gp"/></svg><svg><use href="#gp"/></svg></div><h3>Ilimitado</h3><p class="valor">R$ 349,90<small> /mês</small></p><p>Para grandes produtores e grupos.</p></li>
     </ul>
-    <div class="preco-rodape">
-      <p>Paga por PIX, boleto ou cartão, com nota fiscal. Se uma fatura atrasar, seus dados continuam lá para consultar e exportar.</p>
+    <div class="planos-rodape">
+      <p>PIX, boleto ou cartão, com nota fiscal. Se uma fatura atrasar, seus dados continuam lá para consultar e exportar.</p>
       <a class="btn js-cadastro" href="https://app.granjex.com.br/#/register">Testar 14 dias grátis</a>
     </div>
   </div>
 </section>
 
-<section class="criacoes" id="criacoes" aria-labelledby="t-cria">
+<section class="cinza" id="perguntas" aria-labelledby="t-faq">
   <div class="wrap">
-    <h2 id="t-cria">Cria outra coisa?</h2>
-    <p class="intro">Hoje o Granjex atende frango de corte. Deixe seu contato e avisamos quando houver novidade para a sua criação.</p>
-    <div class="lista">
-      <div class="criacao" style="--m:#F2A51A"><i></i><b>Corte<em>Disponível</em></b><span>Frango de corte</span><a class="link js-cadastro" href="https://app.granjex.com.br/#/register">Começar</a></div>
-      <div class="criacao" style="--m:#B8532E"><i></i><b>Postura</b><span>Galinhas poedeiras</span><a class="link" href="mailto:suporte@granjex.com.br?subject=Lista%20de%20espera%3A%20Postura">Entrar na lista de espera</a></div>
-      <div class="criacao" style="--m:#7A4A86"><i></i><b>Matrizes</b><span>Matrizes e incubatório</span><a class="link" href="mailto:suporte@granjex.com.br?subject=Lista%20de%20espera%3A%20Matrizes">Entrar na lista de espera</a></div>
-      <div class="criacao" style="--m:#A8436A"><i></i><b>Suínos</b><span>Suinocultura</span><a class="link" href="mailto:suporte@granjex.com.br?subject=Lista%20de%20espera%3A%20Su%C3%ADnos">Entrar na lista de espera</a></div>
-      <div class="criacao" style="--m:#2B67AD"><i></i><b>Leite</b><span>Bovinos de leite</span><a class="link" href="mailto:suporte@granjex.com.br?subject=Lista%20de%20espera%3A%20Leite">Entrar na lista de espera</a></div>
-      <div class="criacao" style="--m:#0E767A"><i></i><b>Piscicultura</b><span>Peixes em tanque</span><a class="link" href="mailto:suporte@granjex.com.br?subject=Lista%20de%20espera%3A%20Piscicultura">Entrar na lista de espera</a></div>
-    </div>
-  </div>
-</section>
-
-<section class="perguntas" id="perguntas" aria-labelledby="t-faq">
-  <div class="wrap">
-    <h2 id="t-faq">Perguntas de quem está no galpão</h2>
+    <h2 id="t-faq">Perguntas frequentes</h2>
     <div class="faq">
       <details><summary>Funciona mesmo sem internet no aviário?</summary><p>Sim. O que você anota fica gravado no aparelho e é enviado quando o sinal volta. Só o primeiro acesso e o login por PIN do terminal precisam de internet.</p></details>
-      <details><summary>Meu celular é simples. Vai rodar?</summary><p>Roda no Android e no navegador. A letra e os botões são grandes, para usar no galpão com a luz do dia.</p></details>
-      <details><summary>Quanto custa?</summary><p>De R$ 49,90 a R$ 349,90 por mês, conforme o número de galpões. Os primeiros 14 dias são grátis e não pedimos cartão.</p></details>
-      <details><summary>A integradora já me dá um sistema. Para que o Granjex?</summary><p>Ele não substitui o sistema da integradora. É o seu registro do dia a dia, feito no galpão, com o histórico de todos os seus lotes. Os números e os PDFs servem para responder ao que a integradora pede.</p></details>
-      <details><summary>Compara com a curva da linhagem?</summary><p>Sim, com as curvas de referência de Cobb 500 e Ross 308.</p></details>
+      <details><summary>Meu celular é simples. Vai rodar?</summary><p>Roda no Android e no navegador, com letra e botões grandes para usar no galpão.</p></details>
+      <details><summary>A integradora já me dá um sistema. Para que o Granjex?</summary><p>Ele não substitui o sistema da integradora. É o seu registro do dia a dia, com o histórico de todos os seus lotes, e os relatórios em PDF servem para responder ao que a integradora pede.</p></details>
       <details><summary>Quem vê os meus dados?</summary><p>Você e quem você convidar, como um colaborador ou o técnico. Dá para retirar o acesso, exportar ou excluir tudo quando quiser.</p></details>
-      <details><summary>E se eu trocar de celular?</summary><p>O que já foi enviado fica na sua conta. É só entrar no aparelho novo. O que ainda não subiu fica no antigo até ele pegar sinal.</p></details>
+      <details><summary>Serve para outras criações?</summary><p>Hoje o Granjex atende frango de corte. Para as outras criações, entre na lista de espera abaixo.</p></details>
     </div>
+    <ul class="criacoes" aria-label="Criações">
+      <li><span class="ativo" style="--m:#F2A51A"><i></i>Corte, disponível</span></li>
+      <li><a style="--m:#B8532E" href="mailto:suporte@granjex.com.br?subject=Lista%20de%20espera%3A%20Postura"><i></i>Postura: lista de espera</a></li>
+      <li><a style="--m:#7A4A86" href="mailto:suporte@granjex.com.br?subject=Lista%20de%20espera%3A%20Matrizes"><i></i>Matrizes: lista de espera</a></li>
+      <li><a style="--m:#A8436A" href="mailto:suporte@granjex.com.br?subject=Lista%20de%20espera%3A%20Su%C3%ADnos"><i></i>Suínos: lista de espera</a></li>
+      <li><a style="--m:#2B67AD" href="mailto:suporte@granjex.com.br?subject=Lista%20de%20espera%3A%20Leite"><i></i>Leite: lista de espera</a></li>
+      <li><a style="--m:#0E767A" href="mailto:suporte@granjex.com.br?subject=Lista%20de%20espera%3A%20Piscicultura"><i></i>Piscicultura: lista de espera</a></li>
+    </ul>
   </div>
-</section>
-
-<section class="final" aria-labelledby="t-final">
-  <div class="wrap">
-    <h2 id="t-final">Teste no próximo alojamento.</h2>
-    <p>14 dias grátis, sem cartão. Se não servir, é só cancelar.</p>
-    <a class="btn js-cadastro" href="https://app.granjex.com.br/#/register">Criar conta grátis</a>
-  </div>
-  <div class="oitoes" aria-hidden="true"></div>
 </section>
 
 </main>
 
 <footer>
-  <div class="wrap">
-    <img src="marca/granjex-horizontal-negativo.svg" alt="Granjex" width="140" height="24" loading="lazy">
-    <span class="assina">Sua granja sob controle.</span>
-    <div><a href="termos/">Termos de uso</a> · <a href="mailto:suporte@granjex.com.br">suporte@granjex.com.br</a> · © <span id="ano">2026</span></div>
+  <div class="wrap chamada">
+    <div>
+      <h2>Teste no próximo alojamento.</h2>
+      <p>14 dias grátis, sem cartão. Se não servir, é só cancelar.</p>
+    </div>
+    <a class="btn js-cadastro" href="https://app.granjex.com.br/#/register">Criar conta grátis</a>
+  </div>
+  <div class="base">
+    <div class="wrap">
+      <img src="marca/granjex-horizontal-negativo.svg" alt="Granjex" width="129" height="22" loading="lazy">
+      <div><a href="termos/">Termos de uso</a> · <a href="mailto:suporte@granjex.com.br">suporte@granjex.com.br</a> · © <span id="ano">2026</span></div>
+    </div>
   </div>
 </footer>
 

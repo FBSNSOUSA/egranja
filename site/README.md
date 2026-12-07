@@ -1,6 +1,6 @@
 # Site do Granjex
 
-Página de apresentação estática, sem build e sem framework, para carregar rápido com sinal fraco (cerca de 480 KB no total; fontes subconjunto em woff2 e prints em webp).
+Página de apresentação estática, sem build e sem framework, para carregar rápido com sinal fraco (cerca de 240 KB no total; fontes subconjunto em woff2).
 
 - `index.html`: a página, com o CSS embutido. Os botões "Criar conta" e "Entrar" apontam para `https://app.granjex.com.br`; em `localhost` apontam para `http://localhost:18000`.
 - `termos/index.html`: Termo de Uso, gerado a partir de `GET /api/v1/termos/uso`. Regere quando a versão do termo mudar. O app abre esta página em `granjex.com.br/termos`.
