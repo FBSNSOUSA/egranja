@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -118,5 +120,49 @@ void main() {
     expect(result, [true]);
     expect(auth.logouts, 1);
     expect(await tester.runAsync(() => store.outbox('u1')), isEmpty);
+  });
+
+  testWidgets('banco ocupado por uma página do pull: sai sem esperar e limpa depois', (tester) async {
+    await tester.runAsync(() => store.applyServerRecord('u1', 'lote', {'id': 'L1', 'updated_at': 'v'}));
+    // Transação longa (página grande do pull no navegador) segurando o banco.
+    final liberar = Completer<void>();
+    late Future<void> transacao;
+    await tester.runAsync(() async {
+      transacao = db.transaction(() => liberar.future);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    });
+    final result = <bool>[];
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        localStoreProvider.overrideWithValue(store),
+        currentUserIdProvider.overrideWithValue('u1'),
+        syncProvider.overrideWith((ref) => SyncNotifier(null)..setOnline(false)),
+        authNotifierProvider.overrideWith((ref) => auth),
+      ],
+      child: MaterialApp(
+        home: Consumer(
+          builder: (context, ref, _) => Scaffold(
+            body: ElevatedButton(
+              onPressed: () async => result.add(
+                  await sairComPendencias(context, ref, bancoTimeout: const Duration(milliseconds: 100))),
+              child: const Text('Sair'),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('Sair'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 400)));
+    await tester.pumpAndSettle();
+    expect(result, [true], reason: 'saiu sem esperar o banco');
+    expect(auth.logouts, 1);
+
+    // Quando a transação termina, a limpeza agendada apaga os dados do usuário.
+    await tester.runAsync(() async {
+      liberar.complete();
+      await transacao;
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    expect(await tester.runAsync(() => store.list('u1', 'lote')), isEmpty);
   });
 }

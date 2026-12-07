@@ -69,6 +69,15 @@ void main() {
       expect(_redirect(s, '/login'), '/');
     });
 
+    test('autenticado: abrir /login ou /register leva ao início, não ao splash', () {
+      for (final u in [_produtor, _tecnico]) {
+        final s = AuthState(status: AuthStatus.authenticated, user: u);
+        expect(_redirect(s, '/login'), '/');
+        expect(_redirect(s, '/register'), '/');
+        expect(_redirect(s, '/forgot-password'), '/');
+      }
+    });
+
     test('from externo ou de rota publica e ignorado (open redirect)', () {
       const s = AuthState(status: AuthStatus.authenticated, user: _produtor);
       expect(_redirect(s, '/login?from=https://malicioso.com'), '/');

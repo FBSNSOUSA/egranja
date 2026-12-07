@@ -70,6 +70,11 @@ class SyncService {
 
   Future<SyncRunResult>? _running;
   Timer? _debounce;
+  bool _parado = false;
+
+  /// `true` depois de [parar]/[dispose]: nenhum ciclo novo começa e o pull
+  /// em andamento para antes da próxima página (logout, troca de usuário).
+  bool get parado => _parado;
 
   SyncService({
     required this.store,
@@ -92,6 +97,7 @@ class SyncService {
 
   /// Executa um ciclo agora. Chamadas simultâneas compartilham o mesmo ciclo.
   Future<SyncRunResult> syncNow() {
+    if (_parado) return Future.value(SyncRunResult(error: StateError('sync parado')));
     return _running ??= _run().whenComplete(() => _running = null);
   }
 
@@ -101,9 +107,14 @@ class SyncService {
     _debounce = Timer(delay, () => unawaited(syncNow()));
   }
 
-  void dispose() {
+  /// Para o sync deste usuário (logout): cancela o pedido agendado e faz o
+  /// ciclo em andamento parar na próxima página, sem gravar mais nada dele.
+  void parar() {
+    _parado = true;
     _debounce?.cancel();
   }
+
+  void dispose() => parar();
 
   /// Espera antes de reenviar uma operação segurada por bloqueio de escrita.
   /// Não é erro: o sync só para de insistir; [SyncNotifier.liberarBloqueadas]
@@ -255,7 +266,9 @@ class SyncService {
     var total = 0;
     List<String>? granjas;
     for (var page = 0; page < 1000; page++) {
+      if (_parado) return total;
       final p = await api.pull(cursor);
+      if (_parado) return total;
       granjas ??= p.granjas;
       // A página inteira numa transação: as telas são avisadas uma vez.
       await store.applyServerPage(userId, [
@@ -268,6 +281,7 @@ class SyncService {
       }
       if (!p.hasMore) break;
     }
+    if (_parado) return total;
     if (granjas != null) {
       await store.purgeOutsideGranjas(userId, granjas.toSet());
     }

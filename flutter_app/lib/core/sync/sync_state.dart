@@ -160,7 +160,7 @@ class SyncNotifier extends StateNotifier<SyncState> {
   /// (sem usuário ou sem rede).
   Future<SyncRunResult?> triggerSync() async {
     final service = _service;
-    if (service == null || !state.isOnline) return null;
+    if (service == null || service.parado || !state.isOnline) return null;
     if (mounted) state = state.copyWith(isSyncing: true);
     final result = await service.syncNow();
     _lastRun = DateTime.now();
@@ -181,6 +181,15 @@ class SyncNotifier extends StateNotifier<SyncState> {
     if (service == null) return null;
     await service.store.releaseBlocked(service.userId);
     return triggerSync();
+  }
+
+  /// Para o sync (logout): timers cancelados e o ciclo em andamento para na
+  /// próxima página, para não gravar dados de quem está saindo.
+  void parar() {
+    _autoSyncTimer?.cancel();
+    _periodic?.cancel();
+    _service?.parar();
+    if (mounted) state = state.copyWith(isSyncing: false);
   }
 
   /// Descarta uma operação recusada ou pendente (confirmada na UI).

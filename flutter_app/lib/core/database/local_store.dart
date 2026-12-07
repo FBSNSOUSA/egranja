@@ -384,41 +384,53 @@ class LocalStore {
     if (changes.isEmpty) return Future.value();
     return db.transaction(() async {
       final pendentes = {for (final o in await outbox(user)) '${o.entity}\u0000${o.entityId}'};
+      // Só os registros com edição local pendente precisam de leitura; o resto
+      // vai num batch (uma ida ao banco por página: no navegador cada comando
+      // separado é uma troca de mensagens com o worker do SQLite).
+      final manterLocal = <String>{};
       for (final c in changes) {
         final rec = c.record;
-        if (rec == null) {
-          await _deleteRecord(user, c.entity, c.id);
-          if (pendentes.contains('${c.entity}\u0000${c.id}')) {
-            await (db.delete(
-              db.syncOutbox,
-            )..where((t) => t.usuarioId.equals(user) & t.entity.equals(c.entity) & t.entityId.equals(c.id))).go();
-          }
-          continue;
-        }
+        if (rec == null) continue;
         final id = rec['id'] as String;
-        final version = rec['updated_at'] as String?;
-        if (pendentes.contains('${c.entity}\u0000$id') && await get(user, c.entity, id) != null) {
-          // Edição local pendente: os dados locais (mais novos) ficam.
-          await (db.update(db.localRecords)
-                ..where((t) => t.usuarioId.equals(user) & t.entity.equals(c.entity) & t.id.equals(id)))
-              .write(LocalRecordsCompanion(serverVersion: Value(version)));
-          continue;
-        }
-        await db
-            .into(db.localRecords)
-            .insertOnConflictUpdate(
-              LocalRecordsCompanion.insert(
-                usuarioId: user,
-                entity: c.entity,
-                id: id,
-                parentId: Value(syncParentIdOf(c.entity, rec)),
-                dataJson: jsonEncode(rec),
-                serverVersion: Value(version),
-                syncStatus: const Value(LocalSyncStatus.synced),
-                updatedAtLocal: _now(),
-              ),
-            );
+        final chave = '${c.entity}\u0000$id';
+        if (pendentes.contains(chave) && await get(user, c.entity, id) != null) manterLocal.add(chave);
       }
+      final agora = _now();
+      await db.batch((b) {
+        for (final c in changes) {
+          final rec = c.record;
+          if (rec == null) {
+            b.deleteWhere(db.localRecords,
+                (t) => t.usuarioId.equals(user) & t.entity.equals(c.entity) & t.id.equals(c.id));
+            if (pendentes.contains('${c.entity}\u0000${c.id}')) {
+              b.deleteWhere(db.syncOutbox,
+                  (t) => t.usuarioId.equals(user) & t.entity.equals(c.entity) & t.entityId.equals(c.id));
+            }
+            continue;
+          }
+          final id = rec['id'] as String;
+          final version = rec['updated_at'] as String?;
+          if (manterLocal.contains('${c.entity}\u0000$id')) {
+            // Edição local pendente: os dados locais (mais novos) ficam.
+            b.update(db.localRecords, LocalRecordsCompanion(serverVersion: Value(version)),
+                where: (t) => t.usuarioId.equals(user) & t.entity.equals(c.entity) & t.id.equals(id));
+            continue;
+          }
+          b.insertAllOnConflictUpdate(
+            db.localRecords,
+            [LocalRecordsCompanion.insert(
+              usuarioId: user,
+              entity: c.entity,
+              id: id,
+              parentId: Value(syncParentIdOf(c.entity, rec)),
+              dataJson: jsonEncode(rec),
+              serverVersion: Value(version),
+              syncStatus: const Value(LocalSyncStatus.synced),
+              updatedAtLocal: agora,
+            )],
+          );
+        }
+      });
     });
   }
 

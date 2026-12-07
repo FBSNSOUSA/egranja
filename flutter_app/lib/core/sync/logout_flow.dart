@@ -22,6 +22,7 @@ Future<bool> sairComPendencias(
   BuildContext context,
   WidgetRef ref, {
   Duration envioTimeout = const Duration(seconds: 30),
+  Duration bancoTimeout = const Duration(seconds: 3),
 }) async {
   // Tudo lido antes do primeiro await: quem chama pode ser um widget que
   // some durante o fluxo (ex.: o drawer).
@@ -41,8 +42,11 @@ Future<bool> sairComPendencias(
     if (user == null || store == null) {
       return OutboxCounts(pending: state.pendingCount, rejected: state.rejectedCount);
     }
+    // O banco pode estar ocupado com uma página grande do pull (transação):
+    // não prende o "Sair"; vale a contagem que a tela já observa da fila.
+    final atual = OutboxCounts(pending: state.pendingCount, rejected: state.rejectedCount);
     try {
-      return await store.counts(user);
+      return await store.counts(user).timeout(bancoTimeout, onTimeout: () => atual);
     } catch (e) {
       debugPrint('[logout] não foi possível ler a fila: $e');
       return OutboxCounts(pending: state.pendingCount, rejected: state.rejectedCount);
@@ -78,8 +82,17 @@ Future<bool> sairComPendencias(
     if (descartar != true) return false;
   }
 
+  // Nada mais deste usuário é gravado (o pull em andamento para na próxima
+  // página) e os dados dele saem do aparelho. Se o banco estiver ocupado, a
+  // limpeza termina sozinha logo depois, sem segurar a saída (e o próximo
+  // login apaga o que for de outro usuário, LGPD-007).
+  notifier.parar();
   try {
-    if (user != null && store != null) await store.clearUser(user);
+    if (user != null && store != null) {
+      await store.clearUser(user).timeout(bancoTimeout, onTimeout: () {
+        debugPrint('[logout] limpeza dos dados locais continua em segundo plano');
+      });
+    }
   } catch (e) {
     debugPrint('[logout] falha ao limpar dados locais: $e');
   }

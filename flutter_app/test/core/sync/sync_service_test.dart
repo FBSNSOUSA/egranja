@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -21,6 +22,9 @@ class FakeSyncApi implements SyncApi {
   final List<SyncChange> pending = [];
   List<String> granjas = const ['G1'];
   int clock = 0;
+
+  /// Segura a resposta do pull (simula rede lenta) até ser completado.
+  Completer<void>? segurarPull;
 
   /// Programa a resposta de uma operação (`rejected`/`error`) por entidade.
   final Map<String, SyncOpResult Function(OutboxOp)> overrides = {};
@@ -64,6 +68,7 @@ class FakeSyncApi implements SyncApi {
   @override
   Future<SyncPullPage> pull(String? cursor, {int limit = 500}) async {
     pullCursors.add(cursor);
+    if (segurarPull != null) await segurarPull!.future;
     final page = List<SyncChange>.from(pending);
     pending.clear();
     return SyncPullPage(changes: page, cursor: 'c${pullCursors.length}', hasMore: false, granjas: granjas);
@@ -278,6 +283,22 @@ void main() {
       await sync.syncNow();
       expect(api.pullCursors.last, 'c1', reason: 'delta a partir do cursor salvo');
       expect(await sync.lastSync(), isNotNull);
+    });
+
+    test('parar (logout) no meio do pull: nada mais é gravado e nenhum ciclo novo começa', () async {
+      api.segurarPull = Completer<void>();
+      api.pending.add(const SyncChange(
+          entity: 'lote', id: 'L1', deleted: false, record: {'id': 'L1', 'galpao_id': 'P1', 'updated_at': 'v5'}));
+      final ciclo = sync.syncNow();
+      await Future<void>.delayed(Duration.zero);
+      sync.parar();
+      api.segurarPull!.complete();
+      await ciclo;
+      expect(await store.get('u1', 'lote', 'L1'), isNull, reason: 'a página que chegou depois do logout não é gravada');
+      expect(await sync.lastSync(), isNull);
+      final depois = await sync.syncNow();
+      expect(depois.ok, isFalse);
+      expect(api.pullCursors, hasLength(1), reason: 'parado, não puxa de novo');
     });
 
     test('dois ciclos simultaneos compartilham a mesma execucao', () async {
