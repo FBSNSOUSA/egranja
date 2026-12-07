@@ -162,11 +162,14 @@ cmd_e2e() {
   # e contexto seguro (WebCrypto/armazenamento seguro funcionam).
   # O Mailpit e visto pelo nome do servico (mailpit:8025); node_modules fica
   # num volume. Filtro opcional: E2E_ARGS="tests/01-auth.spec.ts -g login".
+  # Capturas para revisão (specs 13/14): TELAS_DIR=/telas/<pasta> grava em
+  # docs/refatoracao/telas-granjex/<pasta>.
   # shellcheck disable=SC2086  # E2E_ARGS e dividido de proposito
   docker run --rm --ipc=host --network "container:$cid" \
     -v "$ROOT_DOCKER/e2e:/e2e" -v egranja-e2e-node-modules:/e2e/node_modules -w /e2e \
     -e BASE_URL="http://localhost:$web" -e MAILPIT_URL="http://mailpit:8025" -e CI="${CI:-}" \
     -e E2E_WORKERS="${E2E_WORKERS:-2}" \
+    -v "$ROOT_DOCKER/docs/refatoracao/telas-granjex:/telas" -e TELAS_DIR="${TELAS_DIR:-}" \
     "$PLAYWRIGHT_IMAGE" sh -c "npm ci --silent && npx playwright test ${E2E_ARGS:-}"
   info "relatorio HTML: e2e/playwright-report/index.html"
   info "o flutter-web ficou com E2E=true (so liga a semantica e desliga animacoes)"
