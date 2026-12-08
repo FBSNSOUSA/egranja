@@ -1,5 +1,6 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:egranja_flutter/core/widgets/tabela_relatorio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:egranja_flutter/core/di/provider_cache.dart';
 
@@ -236,7 +237,7 @@ class _RelatorioMortalidadeScreenState
                 Icon(Icons.trending_down, size: 20, color: AppColors.danger),
                 const SizedBox(width: 8),
                 Text(
-                  'Mortalidade Acumulada',
+                  'Mortalidade acumulada',
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
@@ -352,10 +353,8 @@ class _RelatorioMortalidadeScreenState
   }
 
   Widget _buildTable(List<Map<String, dynamic>> pontos, ThemeData theme) {
-    return Card(
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: DataTable(
+    return TabelaRelatorio(
+      tabela: DataTable(
           columnSpacing: 20,
           horizontalMargin: 12,
           headingRowColor: WidgetStateProperty.all(
@@ -393,7 +392,6 @@ class _RelatorioMortalidadeScreenState
             ]);
           }).toList(),
         ),
-      ),
     );
   }
 }

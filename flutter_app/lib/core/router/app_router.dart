@@ -46,6 +46,7 @@ import '../../features/relatorios/presentation/screens/relatorio_consumo_screen.
 import '../../features/ia/presentation/screens/ia_assistente_screen.dart';
 import '../../features/ia/presentation/screens/ia_analise_screen.dart';
 import '../../features/admin_ia/presentation/screens/admin_ia_screen.dart';
+import '../../features/admin_cobranca/presentation/screens/admin_assinaturas_screen.dart';
 import '../../features/galpao/presentation/screens/galpao_form_screen.dart';
 import '../../features/whatsapp/presentation/screens/whatsapp_screen.dart';
 import '../../features/ia_campo/presentation/screens/captura_audio_screen.dart';
@@ -107,6 +108,10 @@ class _HomeSelector extends ConsumerWidget {
     final user = ref.watch(authNotifierProvider).user;
     if (user != null && user.tipo == 'tecnico') {
       return const HomeTecnicoScreen();
+    }
+    // Admin da plataforma não tem granja: o início é a administração das assinaturas.
+    if (user != null && user.tipo == 'admin') {
+      return const AdminAssinaturasScreen();
     }
     return const HomeScreen();
   }

@@ -139,7 +139,10 @@ class _LoteResumoTabState extends ConsumerState<LoteResumoTab> with AutomaticKee
 
     final principais = _principais(indicadores);
     final complementares = _complementares(indicadores);
-    final situacao = _situacao([...principais, ...complementares]);
+    // Lote fechado: valem os números oficiais do abate. Os cartões da última
+    // pesagem (e "mortes hoje", "água do dia") contradiriam o fechamento.
+    final encerrado = indicadores.fechamento != null;
+    final situacao = encerrado ? null : _situacao([...principais, ...complementares]);
     final isProdutor = authState.user?.tipo == 'produtor';
     final podeFinalizar = isProdutor && isAtivo && podeGravarNoLote(ref, widget.loteId, NivelEscrita.escrita);
 
@@ -165,36 +168,38 @@ class _LoteResumoTabState extends ConsumerState<LoteResumoTab> with AutomaticKee
             if (podeRegistrar) ...[AcoesRegistroLote(loteId: widget.loteId), const SizedBox(height: GranjexEspaco.xl)],
 
             // ── Indicadores principais ───────────────────────────────
-            const TituloSecao('Indicadores'),
-            if (indicadores.idadePesagem != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: GranjexEspaco.md),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Padding(
-                      padding: EdgeInsets.only(top: 2),
-                      child: Icon(Icons.scale_outlined, size: 18, color: GranjexCores.cinzaTexto),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        legendaPesagem(indicadores),
-                        key: const Key('legenda_pesagem'),
-                        style: Theme.of(context).textTheme.bodySmall,
+            if (!encerrado) ...[
+              const TituloSecao('Indicadores'),
+              if (indicadores.idadePesagem != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: GranjexEspaco.md),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Padding(
+                        padding: EdgeInsets.only(top: 2),
+                        child: Icon(Icons.scale_outlined, size: 18, color: GranjexCores.cinzaTexto),
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          legendaPesagem(indicadores),
+                          key: const Key('legenda_pesagem'),
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            GradeResponsiva(key: const Key('grade_indicadores'), children: [for (final i in principais) i.card]),
+              GradeResponsiva(key: const Key('grade_indicadores'), children: [for (final i in principais) i.card]),
 
-            if (complementares.isNotEmpty) ...[
+              if (complementares.isNotEmpty) ...[
+                const SizedBox(height: GranjexEspaco.xl),
+                const TituloSecao('Ração, água e galpão'),
+                GradeResponsiva(children: [for (final i in complementares) i.card]),
+              ],
               const SizedBox(height: GranjexEspaco.xl),
-              const TituloSecao('Ração, água e galpão'),
-              GradeResponsiva(children: [for (final i in complementares) i.card]),
             ],
-            const SizedBox(height: GranjexEspaco.xl),
 
             // ── Projeção de peso (REQ-003) ───────────────────────────
             if (indicadores.projecaoPeso != null && isAtivo) ...[

@@ -30,7 +30,7 @@ class AvisoPrivacidade {
   factory AvisoPrivacidade.fromJson(Map<String, dynamic> json) {
     return AvisoPrivacidade(
       versao: json['versao'] as String,
-      titulo: json['titulo'] as String? ?? 'Aviso de Privacidade',
+      titulo: json['titulo'] as String? ?? 'Aviso de privacidade',
       secoes: ((json['secoes'] as List<dynamic>?) ?? const [])
           .map((e) => SecaoAviso.fromJson(e as Map<String, dynamic>))
           .toList(),

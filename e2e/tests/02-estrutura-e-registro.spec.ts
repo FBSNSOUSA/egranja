@@ -8,7 +8,7 @@ test.describe('Granja, galpão e lote (produtor novo)', () => {
     const app = await App.comSessao(page, info, api);
 
     // granja
-    await app.abrir('/granjas/nova', 'Criar Granja');
+    await app.abrir('/granjas/nova', 'Criar granja');
     await app.digitar('Nome da granja', 'Granja Teste Tela');
     await app.digitar('Endereço', 'Linha Teste, km 3');
     await app.digitar('Cidade', 'Chapeco');
@@ -16,7 +16,7 @@ test.describe('Granja, galpão e lote (produtor novo)', () => {
     await app.digitar('Latitude', '-27,1');
     await app.digitar('Longitude', '-52,6');
     await app.foto('granja-preenchida');
-    await app.tocar('Criar Granja', { esperar: 2500 });
+    await app.tocar('Criar granja', { esperar: 2500 });
     const granjas = (await api.get('/granjas')).data as any[];
     expect(granjas.map((g) => g.nome)).toContain('Granja Teste Tela');
     const granja = granjas.find((g) => g.nome === 'Granja Teste Tela');

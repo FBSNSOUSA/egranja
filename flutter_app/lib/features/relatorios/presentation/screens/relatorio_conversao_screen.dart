@@ -148,7 +148,7 @@ class _RelatorioConversaoScreenState
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'ICA (Índice de Conversão Alimentar) = Ração consumida (kg) / Ganho de peso (kg). '
+                      'ICA (índice de conversão alimentar) = Ração consumida (kg) / Ganho de peso (kg). '
                       'Quanto menor o ICA, melhor a eficiência alimentar.',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: AppColors.info,
@@ -166,7 +166,7 @@ class _RelatorioConversaoScreenState
             theme: theme,
             title: 'ICA',
             value: ica != null ? NumberUtils.formatDecimal(ica, 3) : '-',
-            subtitle: 'Índice de Conversão Alimentar',
+            subtitle: 'Índice de conversão alimentar',
             icon: Icons.swap_vert,
             color: ica != null
                 ? (ica < 1.7

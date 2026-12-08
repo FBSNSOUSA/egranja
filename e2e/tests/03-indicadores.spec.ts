@@ -12,7 +12,7 @@ test.describe('Indicadores, gráficos, painel, predição e alertas (produtor A,
     const ind = (await seed.a.get(`/lotes/${seed.loteAtivoA.id}/indicadores`)).data;
     expect(ind).toBeTruthy();
     const texto = await app.conteudo();
-    expect(texto).toContain('24.625');
+    expect(texto).toContain(Number(ind.aves_vivas).toLocaleString('pt-BR'));
 
     for (const aba of ['Pesagens', 'Mortalidade', 'Racao', 'Agua', 'Linha do tempo', 'Resumo']) {
       await app.tocar(new RegExp(`^${aba.replace('Racao', 'Ra[cç][aã]o').replace('Agua', '[AÁ]gua')}$`));

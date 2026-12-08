@@ -100,7 +100,7 @@ class EscritaGuard extends ConsumerWidget {
           selo: semAcesso ? 'Sem acesso' : 'Somente leitura',
           child: EmptyState(
             icon: Icons.lock_outline,
-            titulo: semAcesso ? 'Você não tem acesso a este cadastro' : 'Você só pode consultar este cadastro',
+            titulo: semAcesso ? 'Você não tem acesso a este cadastro' : 'Seu acesso é só de consulta',
             descricao: semAcesso
                 ? 'Este lote ou granja não está na sua conta. Fale com o proprietário da granja.'
                 : 'Seu acesso não permite registrar ou alterar dados aqui. Fale com o proprietário da granja.',

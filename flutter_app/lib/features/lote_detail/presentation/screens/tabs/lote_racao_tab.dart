@@ -75,7 +75,7 @@ class _LoteRacaoTabState extends ConsumerState<LoteRacaoTab>
         titulo: 'Nenhum registro de ração',
         descricao:
             'Adicione recebimentos e consumos de ração para este lote.',
-        actionLabel: pode ? 'Novo Recebimento' : null,
+        actionLabel: pode ? 'Novo recebimento' : null,
         actionIcon: pode ? Icons.add : null,
         onAction: !pode
             ? null

@@ -163,10 +163,12 @@ func TestIA_AdministracaoDeProvedores(t *testing.T) {
 	base := "/api/v1/lotes/" + s(e.seed.LoteAtivoA) + "/ia/"
 	res = e.do("GET", base+"status", atorA, nil)
 	assert.Contains(t, res.data(t)["provedores_externos"], "Ollama local")
-	// D60: sem consentimento "ia_externa", o externo nao recebe dados (falha fechada).
+	// D60: sem consentimento "ia_externa", o externo nao recebe dados e o mock
+	// de desenvolvimento nao responde no lugar dele: o app pede a permissao (428).
+	assert.Equal(t, true, e.do("GET", base+"status", atorA, nil).data(t)["consentimento_necessario"])
 	res = e.do("POST", base+"consultar", atorA, map[string]interface{}{"pergunta": "Qual a conversao?"})
-	require.Equal(t, http.StatusOK, res.Code, string(res.Body))
-	assert.Contains(t, res.data(t)["resposta"], "provedor mock", "sem consentimento cai no provedor interno")
+	require.Equal(t, http.StatusPreconditionRequired, res.Code, string(res.Body))
+	assert.Contains(t, string(res.Body), "CONSENTIMENTO_NECESSARIO")
 	require.NoError(t, e.srv.Consentimentos().Definir(context.Background(), e.seed.Usuarios[seed.Produtor1.Email], consentimento.IAExterna, true, "v1"))
 	res = e.do("POST", base+"consultar", atorA, map[string]interface{}{"pergunta": "Qual a conversao?"})
 	require.Equal(t, http.StatusOK, res.Code, string(res.Body))
@@ -196,7 +198,7 @@ func TestIA_AdministracaoDeProvedores(t *testing.T) {
 	res = e.do("GET", "/api/v1/admin/ai/uso", atorAdmin, nil)
 	require.Equal(t, http.StatusOK, res.Code)
 	tot := res.data(t)["total"].(map[string]interface{})
-	assert.EqualValues(t, 3, tot["chamadas"])
+	assert.EqualValues(t, 2, tot["chamadas"])
 	assert.Greater(t, tot["custo"].(float64), 0.0)
 
 	res = e.do("GET", "/api/v1/admin/ai/auditoria", atorAdmin, nil)

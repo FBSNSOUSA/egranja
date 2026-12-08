@@ -173,8 +173,8 @@ func (s *seeder) run(cost int) error {
 	i := func(v int) *int { return &v }
 	str := func(v string) *string { return &v }
 
-	gA := model.Granja{UsuarioID: pA, Nome: "Granja Boa Vista", Endereco: "Linha São Roque, km 12", Cidade: "Chapecó", Estado: "SC", Latitude: f(-27.0964), Longitude: f(-52.6183)}
-	gB := model.Granja{UsuarioID: pB, Nome: "Granja Santa Rita", Endereco: "Estrada Geral Tamanduá, s/n", Cidade: "Concórdia", Estado: "SC", Latitude: f(-27.2335), Longitude: f(-52.0278)}
+	gA := model.Granja{UsuarioID: pA, Nome: "Granja Boa Vista", Endereco: "Linha São Roque, km 12", Cidade: "Chapecó", Estado: "SC", Latitude: f(-27.0412), Longitude: f(-52.7318)}
+	gB := model.Granja{UsuarioID: pB, Nome: "Granja Santa Rita", Endereco: "Estrada Geral Tamanduá, s/n", Cidade: "Concórdia", Estado: "SC", Latitude: f(-27.1874), Longitude: f(-52.0936)}
 	for _, g := range []*model.Granja{&gA, &gB} {
 		if err := s.create(g); err != nil {
 			return err
@@ -194,15 +194,15 @@ func (s *seeder) run(cost int) error {
 		}
 		return g, s.create(g)
 	}
-	a1, err := galpao(pA, gA.ID, "Aviário 1", -27.09612, -52.61795, 28000, "tunel")
+	a1, err := galpao(pA, gA.ID, "Aviário 1", -27.04097, -52.73142, 28000, "tunel")
 	if err != nil {
 		return err
 	}
-	a2, err := galpao(pA, gA.ID, "Aviário 2", -27.09668, -52.61860, 28000, "dark_house")
+	a2, err := galpao(pA, gA.ID, "Aviário 2", -27.04158, -52.73221, 28000, "dark_house")
 	if err != nil {
 		return err
 	}
-	b1, err := galpao(pB, gB.ID, "Aviário Principal", -27.23331, -52.02755, 22000, "convencional")
+	b1, err := galpao(pB, gB.ID, "Aviário Principal", -27.18722, -52.09331, 22000, "convencional")
 	if err != nil {
 		return err
 	}
@@ -301,6 +301,7 @@ func (s *seeder) registrosDiarios(l *model.Lote, dias int, checklist bool) (uuid
 	var ultimaPesagem uuid.UUID
 	// Codigos de causas_mortalidade (P2-E, D25); Refugo e Descarte sao eliminacao.
 	causas := []string{"Indefinida", "Refugo", "Morte Subita", "Problemas Locomotores", "Ascite", "Onfalite", "Esmagamento", "Natural"}
+	observacoes := []string{"Encontradas na ronda da manhã", "Perto do bebedouro", "Aves pequenas, refugo", "Calor à tarde", "Fundo do galpão"}
 	linhagem := ""
 	if l.Linhagem != nil {
 		linhagem = *l.Linhagem
@@ -345,19 +346,25 @@ func (s *seeder) registrosDiarios(l *model.Lote, dias int, checklist bool) (uuid
 		}
 		mortos := int(math.Round(float64(vivas) * taxa * (0.6 + 0.8*s.rnd.Float64())))
 		if mortos > 0 {
-			obs := "Registro de rotina"
-			m := model.Mortalidade{LoteID: l.ID, Data: data, Quantidade: mortos, Causa: causas[s.rnd.Intn(len(causas))], Observacao: &obs}
+			m := model.Mortalidade{LoteID: l.ID, Data: data, Quantidade: mortos, Causa: causas[s.rnd.Intn(len(causas))]}
+			if s.rnd.Intn(5) == 0 {
+				obs := observacoes[s.rnd.Intn(len(observacoes))]
+				m.Observacao = &obs
+			}
 			if err := s.create(&m); err != nil {
 				return uuid.Nil, err
 			}
 			vivas -= mortos
 		}
 
-		consumoKg := math.Round(consumoDiaG(linhagem, d)*float64(vivas)/1000*100) / 100
+		// Variacao do dia a dia (balanca do silo, calor, manejo): +-4% na racao
+		// e relacao agua:racao entre 1,7 e 2,0, maior nos dias quentes.
+		consumoKg := math.Round(consumoDiaG(linhagem, d)*float64(vivas)/1000*(0.96+0.08*s.rnd.Float64())*10) / 10
+		relAgua := 1.7 + 0.3*s.rnd.Float64()
 		if err := s.create(&model.FeedConsumption{LoteID: l.ID, Data: data, QuantidadeKg: consumoKg}); err != nil {
 			return uuid.Nil, err
 		}
-		if err := s.create(&model.WaterConsumption{LoteID: l.ID, Data: data, QuantidadeLitros: math.Round(consumoKg*1.8*100) / 100}); err != nil {
+		if err := s.create(&model.WaterConsumption{LoteID: l.ID, Data: data, QuantidadeLitros: math.Round(consumoKg*relAgua)}); err != nil {
 			return uuid.Nil, err
 		}
 

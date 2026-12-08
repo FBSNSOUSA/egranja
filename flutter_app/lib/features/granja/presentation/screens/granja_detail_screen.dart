@@ -128,7 +128,7 @@ class _GranjaDetailContent extends StatelessWidget {
                       ),
                       Expanded(
                         child: _InfoTile(
-                          label: 'Lotes Ativos',
+                          label: 'Lotes ativos',
                           value: '${granja.totalLotesAtivos}',
                           icon: Icons.inventory_2_outlined,
                         ),
@@ -232,7 +232,7 @@ class _GranjaDetailContent extends StatelessWidget {
                 ListTile(
                   leading: const Icon(Icons.warehouse_outlined,
                       color: AppColors.primary),
-                  title: const Text('Ver Galpões'),
+                  title: const Text('Ver galpões'),
                   subtitle:
                       Text('${granja.totalGalpaos} galpões nesta granja'),
                   trailing: const Icon(Icons.chevron_right),
@@ -268,7 +268,7 @@ class _GranjaDetailContent extends StatelessWidget {
                 ListTile(
                   leading: const Icon(Icons.edit_outlined,
                       color: AppColors.secondary),
-                  title: const Text('Editar Granja'),
+                  title: const Text('Editar granja'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => context.goNamed(
                     RouteNames.granjaFormEdit,
@@ -290,7 +290,7 @@ class _GranjaDetailContent extends StatelessWidget {
       case 'editor':
         return 'Editor';
       case 'visualizador':
-        return 'Visualizador';
+        return 'Só consulta';
       case 'operador':
         return 'Operador';
       case 'tecnico':

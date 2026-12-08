@@ -100,19 +100,19 @@ test.describe('Granja, galpao e lote', () => {
   test('granja: nome vazio, latitude fora de faixa e virgula decimal', async ({ page }, info) => {
     const { api } = await novoProdutor('valgranja');
     const app = await App.comSessao(page, info, api);
-    await app.abrir('/granjas/nova', 'Criar Granja');
-    await app.tocar('Criar Granja', { esperar: 1200 });
+    await app.abrir('/granjas/nova', 'Criar granja');
+    await app.tocar('Criar granja', { esperar: 1200 });
     await app.foto('granja-vazia');
     await mensagemPtBr(app, /obrigat|informe/i);
 
     await preencher(app, { 'Nome da granja': 'Granja Validacao', Cidade: 'Chapeco', UF: 'SC', Latitude: '95,5', Longitude: '-52,6' });
-    await app.tocar('Criar Granja', { esperar: 1500 });
+    await app.tocar('Criar granja', { esperar: 1500 });
     await app.foto('granja-latitude-fora');
     await mensagemPtBr(app, /m[aá]ximo|fora|inv[aá]lid|entre/i);
     expect((await lista(api, '/granjas')).length, 'nada gravado').toBe(0);
 
     await app.digitar('Latitude', '-27,1');
-    await app.tocar('Criar Granja', { esperar: 3000 });
+    await app.tocar('Criar granja', { esperar: 3000 });
     const granjas = (await api.get('/granjas')).data as any[];
     expect(granjas.length).toBe(1);
     expect(granjas[0].latitude).toBeCloseTo(-27.1, 3); // virgula decimal aceita

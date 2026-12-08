@@ -21,7 +21,7 @@ func TestSimuladorEndpoints(t *testing.T) {
 	prem := r["premissas"].(map[string]interface{})
 	assert.Equal(t, "lote", prem["origem"].(map[string]interface{})["base"])
 	assert.Greater(t, res["receita"].(float64), 0.0)
-	assert.Contains(t, res["aviso"], "nao e garantia")
+	assert.Contains(t, res["aviso"], "não é garantia")
 	assert.Equal(t, false, res["sem_regra_de_remuneracao"])
 
 	// "E se eu abater daqui a 3 dias?": mais idade, peso maior.

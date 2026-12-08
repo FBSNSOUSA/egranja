@@ -222,12 +222,12 @@ void main() {
         expect(find.text('Tarefas do dia'), findsOneWidget);
         expect(find.text('Checklist diário'), findsNothing);
         expect(find.text('Granjas'), findsNothing);
-        expect(find.text('Alertas'), findsNothing);
+        expect(find.text('Notificações'), findsNothing);
 
         await _expandGroup(tester, 'Tarefas do dia');
         expect(find.text('Checklist diário'), findsOneWidget);
         expect(find.text('Granjas'), findsOneWidget);
-        expect(find.text('Alertas'), findsOneWidget);
+        expect(find.text('Notificações'), findsOneWidget);
       },
     );
 
@@ -298,7 +298,7 @@ void main() {
         await _pumpAndSettle(tester);
 
         // Should navigate to Alertas screen
-        expect(find.text('Alertas'), findsWidgets);
+        expect(find.text('Notificações'), findsWidgets);
       },
     );
 
@@ -640,7 +640,7 @@ void main() {
         await _pumpAndSettle(tester);
 
         // Should navigate to Alertas without crash
-        expect(find.text('Alertas'), findsWidgets);
+        expect(find.text('Notificações'), findsWidgets);
       },
     );
 

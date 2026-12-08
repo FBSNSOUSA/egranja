@@ -54,7 +54,7 @@ class _AvisoDialog extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final aviso = ref.watch(avisoPrivacidadeProvider);
     return AlertDialog(
-      title: const Text('Aviso de Privacidade'),
+      title: const Text('Aviso de privacidade'),
       content: SizedBox(
         width: 480,
         child: aviso.when(

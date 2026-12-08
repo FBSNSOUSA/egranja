@@ -131,7 +131,7 @@ class _TrilhaConteudoState extends ConsumerState<TrilhaConteudo> {
             data: (c) => c == null ? const SizedBox.shrink() : _CertificadoCard(c: c),
           ),
           const SizedBox(height: 12),
-          Text('Elos (${c.cadeia.length})',
+          Text('Registros (${c.cadeia.length})',
               style: theme.textTheme.titleMedium
                   ?.copyWith(fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
@@ -145,7 +145,7 @@ class _TrilhaConteudoState extends ConsumerState<TrilhaConteudo> {
                   leading: CircleAvatar(child: Text('${e.seq}')),
                   title: Text(_rotuloEvento(e.evento)),
                   subtitle: Text(
-                      '${e.criadoEm == null ? '-' : DateFormat('dd/MM/yyyy HH:mm').format(e.criadoEm!.toLocal())}  ${e.hashCurto}'),
+                      '${e.criadoEm == null ? '-' : DateFormat('dd/MM/yyyy HH:mm').format(e.criadoEm!.toLocal())} · código de verificação ${e.hashCurto}'),
                 ),
               ),
         ],
@@ -177,7 +177,7 @@ class _SituacaoTrilha extends StatelessWidget {
           child: Text(
             integra
                 ? 'Íntegra: ${total == 1 ? '1 registro conferido' : '$total registros conferidos'}'
-                : 'Integridade comprometida: algum elo foi alterado',
+                : 'Integridade comprometida: algum registro foi alterado',
             style: TextStyle(fontWeight: FontWeight.w600, color: cor),
           ),
         ),

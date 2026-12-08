@@ -14,7 +14,7 @@ import '../widgets/op_widgets.dart';
 /// Papéis de colaborador (valor do servidor, rótulo e explicação pt-BR).
 const Map<String, (String, String)> kPapeisColaborador = {
   'editor': ('Editor', 'Lê, escreve e conversa; vê o financeiro.'),
-  'visualizador': ('Visualizador', 'Só consulta.'),
+  'visualizador': ('Só consulta', 'Vê os dados, sem alterar nada.'),
   'operador': ('Operador', 'Registra o dia a dia e conclui tarefas; sem financeiro, IA ou configuração.'),
 };
 

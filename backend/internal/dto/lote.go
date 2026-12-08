@@ -44,6 +44,8 @@ type LoteResponse struct {
 	// Permissao e o papel de quem pediu (proprietario, editor, tecnico, visualizador,
 	// operador). So vem no detalhe do lote; a UI usa para esconder acoes de escrita.
 	Permissao string `json:"permissao,omitempty"`
+	// ProdutorNome so vem na lista do tecnico (/tecnico/lotes), para agrupar por produtor.
+	ProdutorNome string `json:"produtor_nome,omitempty"`
 }
 
 // LoteIndicadoresResponse representa os indicadores zootecnicos do lote.

@@ -461,7 +461,9 @@ class _PlanosResumo extends ConsumerWidget {
                     children: [
                       const Icon(Icons.check_circle_outline, size: 18, color: GranjexCores.verdeCampo),
                       const SizedBox(width: 8),
-                      Expanded(child: Text('${p.nome} · ${faixaGalpoes(p.maxGalpoes)}')),
+                      Expanded(child: Text(p.nome.trim().toLowerCase() == faixaGalpoes(p.maxGalpoes).trim().toLowerCase()
+                          ? p.nome
+                          : '${p.nome} · ${faixaGalpoes(p.maxGalpoes)}')),
                       Text('${formatarCentavos(p.precoCentavos)}/mês', style: const TextStyle(fontWeight: FontWeight.w700)),
                     ],
                   ),

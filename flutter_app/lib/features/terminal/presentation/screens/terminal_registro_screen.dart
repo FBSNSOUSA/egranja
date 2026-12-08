@@ -184,7 +184,11 @@ class _Painel extends ConsumerWidget {
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
               Icon(icone, size: 48),
               const SizedBox(height: 8),
-              Text(rotulo, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600), textAlign: TextAlign.center),
+              // Reduz a fonte em vez de quebrar a palavra no meio ("Mortalida/de").
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(rotulo, maxLines: 1, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
+              ),
             ]),
           ),
         ),

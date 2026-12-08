@@ -413,6 +413,10 @@ class _FaturasPagador extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tipo = ref.watch(authNotifierProvider.select((s) => s.user?.tipo));
     final async = ref.watch(minhasFaturasProvider);
+    final gestoras = [
+      for (final o in ref.watch(perfilContaProvider).valueOrNull?.organizacoes ?? const <OrganizacaoResumo>[])
+        if (o.papel == 'gestor') o,
+    ];
     return GxPagina(
       onRefresh: () async => ref.invalidate(minhasFaturasProvider),
       children: [
@@ -434,7 +438,26 @@ class _FaturasPagador extends ConsumerWidget {
           error: (e, _) => GxErro(mensagem: mensagemConta(e), onRetry: () => ref.invalidate(minhasFaturasProvider)),
           data: (l) => ListaFaturas(faturas: l),
         ),
+        // Gestor de organização: as faturas da organização ficam aqui também,
+        // não só na tela da organização ("Nenhuma fatura" com uma em aberto).
+        for (final org in gestoras) _FaturasDaOrganizacao(org: org),
       ],
+    );
+  }
+}
+
+class _FaturasDaOrganizacao extends ConsumerWidget {
+  const _FaturasDaOrganizacao({required this.org});
+
+  final OrganizacaoResumo org;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(faturasOrganizacaoProvider(org.id));
+    return async.when(
+      loading: () => const SizedBox.shrink(),
+      error: (e, _) => GxErro(mensagem: mensagemConta(e), onRetry: () => ref.invalidate(faturasOrganizacaoProvider(org.id))),
+      data: (l) => ListaFaturas(faturas: l, titulo: 'Faturas de ${org.nome}', mostrarPagador: true),
     );
   }
 }

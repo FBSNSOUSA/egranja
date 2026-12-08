@@ -148,7 +148,7 @@ void main() {
         RouteNames.chatList: 'Mensagens',
         RouteNames.relatorios: 'Relatórios',
         RouteNames.configuracoes: 'Configurações',
-        RouteNames.notificacoes: 'Alertas',
+        RouteNames.notificacoes: 'Notificações',
         RouteNames.granjaList: 'Granjas',
         RouteNames.mapaGalpoes: 'Mapa de galpões',
       };
@@ -276,11 +276,11 @@ void main() {
 
       // Groups start collapsed
       expect(find.text('Checklist diário'), findsNothing);
-      expect(find.text('Alertas'), findsNothing);
+      expect(find.text('Notificações'), findsNothing);
 
       await _expandGroup(tester, 'Tarefas do dia');
       expect(find.text('Checklist diário'), findsOneWidget);
-      expect(find.text('Alertas'), findsOneWidget);
+      expect(find.text('Notificações'), findsOneWidget);
     });
 
     testWidgets('Drawer navigation works', (tester) async {
@@ -361,7 +361,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
-      expect(find.text('Alertas'), findsWidgets);
+      expect(find.text('Notificações'), findsWidgets);
     });
 
     testWidgets('Unauthenticated redirects to login', (tester) async {

@@ -89,7 +89,7 @@ test.describe('Tentativas de acesso indevido', () => {
     await app.abrir(`/lotes/${seed.loteAtivoA.id}`);
     await app.page.waitForTimeout(3500);
     await app.foto('b-tenta-lote-de-a');
-    expect(await app.conteudo()).not.toContain('24.625');
+    expect(await app.conteudo()).not.toContain('Aviário 1');
     await app.abrir(`/granjas/${seed.granjaA.id}`);
     await app.page.waitForTimeout(3000);
     await app.foto('b-tenta-granja-de-a');

@@ -182,7 +182,7 @@ class _AdminState extends ConsumerState<TerminaisAdminConteudo> {
                       contentPadding: EdgeInsets.zero,
                       minTileHeight: 56,
                       title: Text('${o['nome']}'),
-                      subtitle: Text('${o['permissao']} - ${o['tem_pin'] == true ? 'com PIN' : 'sem PIN'}'),
+                      subtitle: Text('${const {'operador': 'Operador', 'editor': 'Editor', 'proprietario': 'Proprietário'}[o['permissao']] ?? o['permissao']} · ${o['tem_pin'] == true ? 'com PIN' : 'sem PIN'}'),
                       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                         IconButton(
                           key: Key('operador_pin_${o['usuario_id']}'),

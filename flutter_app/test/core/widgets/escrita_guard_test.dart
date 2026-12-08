@@ -47,7 +47,7 @@ void main() {
     await tester.pumpWidget(app('visualizador'));
     await tester.pumpAndSettle();
     expect(find.text('formulario'), findsNothing);
-    expect(find.text('Você só pode consultar este cadastro'), findsOneWidget);
+    expect(find.text('Seu acesso é só de consulta'), findsOneWidget);
   });
 
   testWidgets('dono ve o formulario', (tester) async {

@@ -140,13 +140,13 @@ func (h *BlockchainHandler) Certificado(c *gin.Context) {
 		HashRaiz: res.HashRaiz, HashFinal: res.HashFinal, QRCodeData: string(qr), Resumo: resumo,
 		AncoraExterna: false, Problemas: problemasDTO(res.Problemas),
 		Garantias: []string{
-			"Cada evento do lote tem um SHA-256 encadeado ao do evento anterior.",
-			"Alterar, remover ou reordenar um evento é detectado ao verificar a trilha.",
-			"A inserção é serializada: não existem dois elos concorrentes para o mesmo ponto da cadeia.",
+			"Cada registro fica ligado ao anterior; se alguém alterar um registro antigo, a trilha mostra a quebra.",
+			"Alterar, remover ou trocar a ordem de um registro é detectado ao verificar a trilha.",
+			"Os registros entram um de cada vez, em ordem, sem duplicidade.",
 		},
 		Limitacoes: []string{
-			"Garante integridade interna do registro. Não é uma âncora externa: não há assinatura de terceiro nem carimbo de tempo independente.",
-			"Quem controla o banco de dados por completo poderia reescrever a cadeia inteira de forma consistente.",
+			"Não tem assinatura nem carimbo de tempo de um terceiro: a prova é só do próprio sistema.",
+			"Quem controla o banco de dados por completo poderia reescrever a trilha inteira.",
 			"Este certificado não substitui documentos oficiais, como a GTA emitida pelo órgão sanitário.",
 		},
 	})

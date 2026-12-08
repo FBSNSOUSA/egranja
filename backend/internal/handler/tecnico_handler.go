@@ -71,8 +71,10 @@ func (h *TecnicoHandler) ListLotes(c *gin.Context) {
 	}
 
 	var produtorIDs []uuid.UUID
+	nomes := make(map[uuid.UUID]string, len(produtores))
 	for _, p := range produtores {
 		produtorIDs = append(produtorIDs, p.ID)
+		nomes[p.ID] = p.Nome
 	}
 
 	if len(produtorIDs) == 0 {
@@ -110,6 +112,7 @@ func (h *TecnicoHandler) ListLotes(c *gin.Context) {
 			UltimoPesoMedio:   ultimoPeso,
 			CreatedAt:         l.CreatedAt,
 			UpdatedAt:         l.UpdatedAt,
+			ProdutorNome:      nomes[l.UsuarioID],
 		}
 		response = append(response, resp)
 	}

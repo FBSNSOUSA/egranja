@@ -23,6 +23,7 @@ class LoteModel extends Lote {
     super.avesVivas,
     super.ultimoPesoMedio,
     super.pesoPadraoG,
+    super.produtorNome,
     required super.createdAt,
     required super.updatedAt,
   });
@@ -52,6 +53,7 @@ class LoteModel extends Lote {
       avesVivas: (json['aves_vivas'] as num?)?.toInt(),
       ultimoPesoMedio: (json['ultimo_peso_medio'] as num?)?.toDouble(),
       pesoPadraoG: (json['peso_padrao_g'] as num?)?.toDouble(),
+      produtorNome: json['produtor_nome'] as String?,
       createdAt: json['created_at'] as String,
       updatedAt: json['updated_at'] as String,
     );
@@ -76,6 +78,7 @@ class LoteModel extends Lote {
       if (avesVivas != null) 'aves_vivas': avesVivas,
       if (ultimoPesoMedio != null) 'ultimo_peso_medio': ultimoPesoMedio,
       if (pesoPadraoG != null) 'peso_padrao_g': pesoPadraoG,
+      if (produtorNome != null) 'produtor_nome': produtorNome,
       'created_at': createdAt,
       'updated_at': updatedAt,
     };

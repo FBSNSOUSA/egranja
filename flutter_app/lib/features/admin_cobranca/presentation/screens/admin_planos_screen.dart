@@ -106,7 +106,11 @@ class _PlanoLinha extends StatelessWidget {
                     if (!p.ativo) const GxSelo('Inativo', tom: GxTom.neutro, icone: Icons.visibility_off_outlined),
                   ]),
                   Text(
-                    '${faixaGalpoes(p.maxGalpoes)} · ${p.trialDias} dias de teste · código ${p.codigo}',
+                    [
+                      if (faixaGalpoes(p.maxGalpoes).trim().toLowerCase() != p.nome.trim().toLowerCase())
+                        faixaGalpoes(p.maxGalpoes),
+                      '${p.trialDias} dias de teste',
+                    ].join(' · '),
                     style: const TextStyle(color: GranjexCores.cinzaTexto, fontSize: 13),
                   ),
                 ],

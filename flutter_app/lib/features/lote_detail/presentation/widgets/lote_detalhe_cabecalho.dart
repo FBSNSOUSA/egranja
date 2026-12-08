@@ -64,14 +64,25 @@ class LoteDetalheCabecalho extends StatelessWidget {
       if (alojamento != null) 'alojado em ${_dataBr(alojamento)}',
     ].join(' · ');
 
+    // Lote fechado: idade e aves do abate (os mesmos números do fechamento oficial).
+    final fe = i?.fechamento;
     final fatos = <Widget>[
-      if (idade != null) _Fato(valor: '$idade', rotulo: idade == 1 ? 'dia de vida' : 'dias de vida'),
-      if (vivas != null)
+      if (fe != null) ...[
+        _Fato(valor: '${fe.idadeDias}', rotulo: 'dias no abate'),
         _Fato(
-          valor: NumberUtils.formatInt(vivas),
-          rotulo: 'aves vivas',
+          valor: NumberUtils.formatInt(fe.avesEntregues),
+          rotulo: 'aves entregues',
           dica: alojadas != null ? 'de ${NumberUtils.formatInt(alojadas)} alojadas' : null,
         ),
+      ] else ...[
+        if (idade != null) _Fato(valor: '$idade', rotulo: idade == 1 ? 'dia de vida' : 'dias de vida'),
+        if (vivas != null)
+          _Fato(
+            valor: NumberUtils.formatInt(vivas),
+            rotulo: 'aves vivas',
+            dica: alojadas != null ? 'de ${NumberUtils.formatInt(alojadas)} alojadas' : null,
+          ),
+      ],
       if (apanha != null && !finalizado)
         _Fato(
           valor: '${apanha.day.toString().padLeft(2, '0')}/${apanha.month.toString().padLeft(2, '0')}',

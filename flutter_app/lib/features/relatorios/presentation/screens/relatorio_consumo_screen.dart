@@ -1,5 +1,6 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:egranja_flutter/core/widgets/tabela_relatorio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:egranja_flutter/core/di/provider_cache.dart';
 
@@ -167,7 +168,7 @@ class _RelatorioConsumoScreenState
                   Icon(Icons.restaurant, color: AppColors.secondary, size: 28),
                   const SizedBox(height: 8),
                   Text(
-                    'Total Ração',
+                    'Total de ração',
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: AppColors.textSecondary,
                     ),
@@ -407,10 +408,8 @@ class _RelatorioConsumoScreenState
   }
 
   Widget _buildTable(List<Map<String, dynamic>> pontos, ThemeData theme) {
-    return Card(
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: DataTable(
+    return TabelaRelatorio(
+      tabela: DataTable(
           columnSpacing: 20,
           horizontalMargin: 12,
           headingRowColor: WidgetStateProperty.all(
@@ -436,7 +435,6 @@ class _RelatorioConsumoScreenState
             ]);
           }).toList(),
         ),
-      ),
     );
   }
 }

@@ -153,7 +153,7 @@ class _ProdutoresScreenState extends ConsumerState<ProdutoresScreen> {
     if (_searchQuery.isNotEmpty) {
       final query = _searchQuery.toLowerCase();
       filteredLotes = filteredLotes
-          .where((l) => l.galpaoNome.toLowerCase().contains(query))
+          .where((l) => l.galpaoNome.toLowerCase().contains(query) || (l.produtorNome ?? '').toLowerCase().contains(query))
           .toList();
     }
 
@@ -167,7 +167,8 @@ class _ProdutoresScreenState extends ConsumerState<ProdutoresScreen> {
 
     final grouped = <String, List<Lote>>{};
     for (final lote in filteredLotes) {
-      grouped.putIfAbsent(lote.galpaoNome, () => []).add(lote);
+      // Agrupa por produtor (a tela é "Produtores"); sem o nome, pelo galpão.
+      grouped.putIfAbsent(lote.produtorNome ?? lote.galpaoNome, () => []).add(lote);
     }
     final groupKeys = grouped.keys.toList()..sort();
 
@@ -192,7 +193,7 @@ class _ProdutoresScreenState extends ConsumerState<ProdutoresScreen> {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.warehouse_outlined,
+                  const Icon(Icons.person_outline,
                       size: 18, color: AppColors.textSecondary),
                   const SizedBox(width: 8),
                   Expanded(
@@ -206,7 +207,7 @@ class _ProdutoresScreenState extends ConsumerState<ProdutoresScreen> {
                   ),
                   Text(
                     '${lotes.length} lote${lotes.length != 1 ? 's' : ''}'
-                    ' - ${NumberUtils.formatInt(totalAves)} aves',
+                    ' · ${NumberUtils.formatInt(totalAves)} aves',
                     style: theme.textTheme.labelSmall
                         ?.copyWith(color: AppColors.textSecondary),
                   ),

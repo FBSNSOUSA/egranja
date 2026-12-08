@@ -134,7 +134,7 @@ test.describe('Administração', () => {
 
   test('admin entra e vê só a administração (sem dados das granjas)', async ({ entrar, seed }) => {
     const { app, api } = await entrar('admin');
-    await app.abrir('/', /Administradora/);
+    await app.abrir('/', /Assinaturas/);
     await app.foto('admin-inicio');
     expect((await api.get(`/lotes/${seed.loteAtivoA.id}`)).status).toBe(404);
   });

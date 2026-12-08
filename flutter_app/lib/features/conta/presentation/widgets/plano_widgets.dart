@@ -228,10 +228,12 @@ class SituacaoCard extends StatelessWidget {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          Text(estado.situacao == 'patrocinada' ? 'Pago pelo patrocinador' : 'Mensalidade',
+                          Text(estado.situacao == 'patrocinada' ? 'Quem paga' : 'Mensalidade',
                               style: const TextStyle(color: GranjexCores.cinzaTexto, fontSize: 12)),
                           Text(
-                            estado.situacao == 'patrocinada' ? '—' : formatarCentavos(plano.precoCentavos),
+                            estado.situacao == 'patrocinada'
+                                ? (estado.patrocinio?.patrocinadorNome.isNotEmpty == true ? estado.patrocinio!.patrocinadorNome : 'Patrocinador')
+                                : formatarCentavos(plano.precoCentavos),
                             style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: GranjexCores.tinta),
                           ),
                         ],
@@ -239,7 +241,8 @@ class SituacaoCard extends StatelessWidget {
                     ],
                   ),
                 if (plano != null) const SizedBox(height: 14),
-                UsoGalpoes(emUso: estado.galpoesEmUso, limite: estado.limiteGalpoes),
+                // Patrocinado: o limite individual vem nulo; vale a faixa do plano.
+                UsoGalpoes(emUso: estado.galpoesEmUso, limite: estado.limiteGalpoes ?? plano?.maxGalpoes),
                 if (estado.faturaEmAberto != null && onPagar != null) ...[
                   const SizedBox(height: 14),
                   const Divider(height: 1, color: GranjexCores.linha),

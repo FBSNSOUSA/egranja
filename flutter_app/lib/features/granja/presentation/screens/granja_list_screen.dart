@@ -70,7 +70,7 @@ class _GranjaListScreenState extends ConsumerState<GranjaListScreen> {
         icon: Icons.agriculture_outlined,
         titulo: 'Nenhuma granja cadastrada',
         descricao: 'Cadastre sua primeira granja para começar.',
-        actionLabel: 'Nova Granja',
+        actionLabel: 'Nova granja',
         onAction: () => context.goNamed(RouteNames.granjaForm),
       );
     }
@@ -192,7 +192,7 @@ class _GranjaCard extends StatelessWidget {
                   const SizedBox(width: 24),
                   _IndicadorResumo(
                     icon: Icons.inventory_2_outlined,
-                    label: 'Lotes Ativos',
+                    label: 'Lotes ativos',
                     value: '${granja.totalLotesAtivos}',
                     valueColor: granja.totalLotesAtivos > 0
                         ? AppColors.success
@@ -236,7 +236,7 @@ class _PermissaoBadge extends StatelessWidget {
       case 'visualizador':
         bgColor = AppColors.gray200;
         textColor = AppColors.gray700;
-        label = 'Visualizador';
+        label = 'Só consulta';
       case 'operador':
         bgColor = AppColors.warningLight;
         textColor = AppColors.warning;

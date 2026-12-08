@@ -168,7 +168,7 @@ class _RelatoriosScreenState extends ConsumerState<RelatoriosScreen> {
 
           _ReportCard(
             icon: Icons.swap_vert,
-            title: 'Conversão Alimentar',
+            title: 'Conversão alimentar',
             description:
                 'ICA (conversão alimentar) e ganho de peso diário (GPD).',
             isLoading: false,

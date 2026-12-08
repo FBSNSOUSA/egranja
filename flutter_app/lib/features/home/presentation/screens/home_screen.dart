@@ -78,12 +78,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final acoes = [
       if (podeRegistrar && temLotes) ...[
         FABAction(
-          label: 'Registrar Pesagem',
+          label: 'Registrar pesagem',
           icon: Icons.monitor_weight_outlined,
           onPress: () => _quickAction(context, state, RouteNames.novaPesagem),
         ),
         FABAction(
-          label: 'Registrar Mortalidade',
+          label: 'Registrar mortalidade',
           icon: Icons.heart_broken_outlined,
           onPress: () => _quickAction(context, state, RouteNames.novaMortalidade),
         ),

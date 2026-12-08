@@ -110,7 +110,7 @@ class _AlertasAtivosViewState extends ConsumerState<AlertasAtivosView> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Alertas do Sistema',
+            'Alertas do sistema',
             style: theme.textTheme.titleMedium
                 ?.copyWith(fontWeight: FontWeight.w700),
           ),

@@ -24,6 +24,9 @@ class Lote {
   /// Peso padrão da linhagem na idade da última pesagem (g), quando há curva.
   final double? pesoPadraoG;
 
+  /// Nome do produtor (só na lista do técnico, `/tecnico/lotes`).
+  final String? produtorNome;
+
   // Timestamps
   final String createdAt;
   final String updatedAt;
@@ -45,6 +48,7 @@ class Lote {
     this.avesVivas,
     this.ultimoPesoMedio,
     this.pesoPadraoG,
+    this.produtorNome,
     required this.createdAt,
     required this.updatedAt,
   });

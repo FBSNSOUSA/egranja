@@ -1,5 +1,6 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:egranja_flutter/core/widgets/tabela_relatorio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:egranja_flutter/core/di/provider_cache.dart';
 
@@ -278,10 +279,8 @@ class _RelatorioPesagensScreenState
   }
 
   Widget _buildTable(List<Map<String, dynamic>> pontos, ThemeData theme) {
-    return Card(
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: DataTable(
+    return TabelaRelatorio(
+      tabela: DataTable(
           columnSpacing: 20,
           horizontalMargin: 12,
           headingRowColor: WidgetStateProperty.all(
@@ -307,7 +306,6 @@ class _RelatorioPesagensScreenState
             ]);
           }).toList(),
         ),
-      ),
     );
   }
 }

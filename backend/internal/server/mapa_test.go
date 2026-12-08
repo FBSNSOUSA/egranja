@@ -62,7 +62,7 @@ func TestMapa_ManifestGradeEAuthz(t *testing.T) {
 	d := r.data(t)
 	assert.Equal(t, "baixa", d["qualidade"])
 	assert.Equal(t, false, d["animar"])
-	assert.InDelta(t, -27.0964, d["granja"].(map[string]interface{})["lat"], 1e-6)
+	assert.InDelta(t, -27.0412, d["granja"].(map[string]interface{})["lat"], 1e-6)
 	assert.NotEmpty(t, d["galpoes"], "galpoes da granja viram marcadores")
 	assert.Equal(t, mapa.RotaTileBase, d["base"].(map[string]interface{})["frames"].([]interface{})[0].(map[string]interface{})["url"])
 

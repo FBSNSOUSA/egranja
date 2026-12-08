@@ -209,10 +209,10 @@ func (s *seedContas) run() error {
 	if err != nil {
 		return err
 	}
-	if s.res.GranjaRui, err = s.granja(rui, "Granja Recanto do Sol", "Seara", -27.1490, -52.3105, "Galpão 1", "Galpão 2", "Galpão 3"); err != nil {
+	if s.res.GranjaRui, err = s.granja(rui, "Granja Recanto do Sol", "Seara", -27.1236, -52.2847, "Galpão 1", "Galpão 2", "Galpão 3"); err != nil {
 		return err
 	}
-	if s.res.GranjaLia, err = s.granja(lia, "Sítio Água Boa", "Xavantina", -27.0680, -52.3430, "Galpão Norte", "Galpão Sul"); err != nil {
+	if s.res.GranjaLia, err = s.granja(lia, "Sítio Água Boa", "Xavantina", -27.0915, -52.3712, "Galpão Norte", "Galpão Sul"); err != nil {
 		return err
 	}
 	for _, p := range []uuid.UUID{rui, lia} {
@@ -278,7 +278,7 @@ func (s *seedContas) run() error {
 	if err != nil {
 		return err
 	}
-	if s.res.GranjaBeto, err = s.granja(beto, "Granja Morro Alto", "Videira", -27.0086, -51.1517, "Galpão Único"); err != nil {
+	if s.res.GranjaBeto, err = s.granja(beto, "Granja Morro Alto", "Videira", -26.9741, -51.1938, "Galpão Único"); err != nil {
 		return err
 	}
 	ib := hoje.AddDate(0, 0, -23)

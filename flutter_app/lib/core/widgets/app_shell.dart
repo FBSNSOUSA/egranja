@@ -94,9 +94,9 @@ class AppShell extends ConsumerWidget {
       case RouteNames.editarPerfil:
         return 'Editar perfil';
       case RouteNames.preferenciasNotificacao:
-        return 'Avisos e notificações';
+        return 'Preferências de notificação';
       case RouteNames.notificacoes:
-        return 'Alertas';
+        return 'Notificações';
       case RouteNames.produtores:
         return 'Produtores';
       case RouteNames.novoLote:
@@ -403,7 +403,7 @@ class _AppDrawer extends ConsumerWidget {
 
               _DrawerItem(
                 icon: Icons.notifications_outlined,
-                label: 'Alertas',
+                label: 'Notificações',
                 onTap: () => _navigate(context, RouteNames.notificacoes),
               ),
             ],

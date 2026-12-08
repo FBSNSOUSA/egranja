@@ -256,7 +256,7 @@ class _GalpaoDetalheScreenState extends ConsumerState<GalpaoDetalheScreen> {
                     color: theme.colorScheme.primary),
                 const SizedBox(width: 8),
                 Text(
-                  'Vento e Sol',
+                  'Vento e sol',
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -295,7 +295,7 @@ class _GalpaoDetalheScreenState extends ConsumerState<GalpaoDetalheScreen> {
                 const Icon(Icons.egg_outlined, color: AppColors.success),
                 const SizedBox(width: 8),
                 Text(
-                  'Lote Ativo',
+                  'Lote ativo',
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                     color: AppColors.success,
@@ -356,7 +356,7 @@ class _GalpaoDetalheScreenState extends ConsumerState<GalpaoDetalheScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Histórico de Lotes',
+          'Histórico de lotes',
           style: theme.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.w700,
           ),

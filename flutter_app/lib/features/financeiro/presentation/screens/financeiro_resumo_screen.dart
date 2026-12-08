@@ -180,21 +180,21 @@ class _FinanceiroResumoScreenState extends ConsumerState<FinanceiroResumoScreen>
         children: [
           // -- Cards de resumo -------------------------------------------
           _ResumoCard(
-            label: 'Custo Total',
+            label: 'Custo total',
             valor: NumberUtils.formatCurrency(resumo.custoTotal),
             icon: Icons.arrow_downward,
             color: AppColors.danger,
           ),
           const SizedBox(height: 12),
           _ResumoCard(
-            label: 'Receita Total',
+            label: 'Receita total',
             valor: NumberUtils.formatCurrency(resumo.receitaTotal),
             icon: Icons.arrow_upward,
             color: AppColors.success,
           ),
           const SizedBox(height: 12),
           _ResumoCard(
-            label: 'Resultado Líquido',
+            label: 'Resultado líquido',
             valor: NumberUtils.formatCurrency(resumo.resultadoLiquido),
             icon: resultadoPositivo ? Icons.check_circle_outline : Icons.warning_amber_outlined,
             color: resultadoPositivo ? AppColors.success : AppColors.danger,

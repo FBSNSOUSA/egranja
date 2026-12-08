@@ -55,7 +55,7 @@ func TestTemplates_CatalogoEComponentes(t *testing.T) {
 
 	p := map[string]string{"aviario": "Aviario 1", "lote": "05/11/2026", "peso_medio": "1.234"}
 	txt := tpl.Texto(p)
-	assert.True(t, strings.HasPrefix(txt, "*Pesagem semanal*\nAviário Aviario 1 – Lote 05/11/2026"))
+	assert.True(t, strings.HasPrefix(txt, "*Pesagem semanal*\nGalpão: Aviario 1 – lote alojado em 05/11/2026"))
 	assert.Contains(t, txt, "Peso médio: 1.234 g")
 	assert.Contains(t, txt, "GPD: — g/dia", "parametro sem valor vira travessao")
 	assert.Contains(t, tpl.Faltando(p), "gpd")

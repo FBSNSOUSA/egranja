@@ -516,7 +516,7 @@ class _GranjaFormScreenState extends ConsumerState<GranjaFormScreen> {
                           ),
                         )
                       : Text(
-                          _isEditing ? 'Salvar alterações' : 'Criar Granja',
+                          _isEditing ? 'Salvar alterações' : 'Criar granja',
                           style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w600,

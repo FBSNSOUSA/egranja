@@ -79,7 +79,7 @@ class OrganizacaoScreen extends ConsumerWidget {
                                   const SizedBox(height: 4),
                                   Wrap(spacing: 6, runSpacing: 4, children: [
                                     GxSelo(rotuloTipoOrg(org.tipo), tom: GxTom.info, icone: Icons.apartment_outlined),
-                                    GxSelo('Você: ${rotuloPapel(org.papel)}',
+                                    GxSelo('Você: ${org.papel == 'gestor' ? 'Gestão' : rotuloPapel(org.papel)}',
                                         tom: org.gestor ? GxTom.sucesso : GxTom.neutro, icone: Icons.person_outline),
                                     if (!org.ativo) const GxSelo('Inativa', tom: GxTom.erro),
                                   ]),

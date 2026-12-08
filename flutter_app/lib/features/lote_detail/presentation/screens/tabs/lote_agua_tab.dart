@@ -86,7 +86,7 @@ class _LoteAguaTabState extends ConsumerState<LoteAguaTab>
         icon: Icons.water_drop_outlined,
         titulo: 'Nenhum consumo de água registrado',
         descricao: 'Registre o consumo diário de água do lote.',
-        actionLabel: pode ? 'Novo Consumo' : null,
+        actionLabel: pode ? 'Novo consumo' : null,
         actionIcon: pode ? Icons.add : null,
         onAction: !pode
             ? null

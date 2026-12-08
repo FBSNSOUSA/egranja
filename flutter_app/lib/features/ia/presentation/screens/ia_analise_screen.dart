@@ -240,9 +240,9 @@ class _IAAnaliseScreenState extends ConsumerState<IAAnaliseScreen> {
           _buildSummaryCard(analise, theme),
           const SizedBox(height: 16),
 
-          // Pontos Positivos
+          // Pontos positivos
           _buildSection(
-            title: 'Pontos Positivos',
+            title: 'Pontos positivos',
             items: analise.pontosPositivos,
             icon: Icons.check_circle,
             borderColor: AppColors.success,
@@ -254,7 +254,7 @@ class _IAAnaliseScreenState extends ConsumerState<IAAnaliseScreen> {
 
           // Pontos de Atencao
           _buildSection(
-            title: 'Pontos de Atenção',
+            title: 'Pontos de atenção',
             items: analise.pontosAtencao,
             icon: Icons.warning_amber_rounded,
             borderColor: AppColors.warning,
@@ -266,7 +266,7 @@ class _IAAnaliseScreenState extends ConsumerState<IAAnaliseScreen> {
 
           // Acoes Recomendadas
           _buildSection(
-            title: 'Ações Recomendadas',
+            title: 'Ações recomendadas',
             items: analise.acoesRecomendadas,
             icon: Icons.lightbulb_outline,
             borderColor: AppColors.secondary,
@@ -343,7 +343,7 @@ class _IAAnaliseScreenState extends ConsumerState<IAAnaliseScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Análise do Lote',
+                        'Análise do lote',
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),

@@ -127,18 +127,18 @@ List<RouteBase> operacionalRoutes() => [
 
 /// Títulos da AppBar das rotas do operacional.
 String? tituloOperacional(String routeName) => switch (routeName) {
-      RouteNames.agua => "Cloro e Caixa d'Água",
-      RouteNames.pragas => 'Pragas e Roedores',
+      RouteNames.agua => "Cloro e caixa d'água",
+      RouteNames.pragas => 'Pragas e roedores',
       RouteNames.tarefas => 'Tarefas',
       RouteNames.simulador => 'Simulador do lote',
-      RouteNames.linhaDoTempo => 'Linha do Tempo',
-      RouteNames.caixa => 'Caixa da Propriedade',
-      RouteNames.notasFiscais => 'Notas Fiscais',
-      RouteNames.romaneio => 'Romaneio de Entrega',
+      RouteNames.linhaDoTempo => 'Linha do tempo',
+      RouteNames.caixa => 'Caixa da propriedade',
+      RouteNames.notasFiscais => 'Notas fiscais',
+      RouteNames.romaneio => 'Romaneio de entrega',
       RouteNames.equipe => 'Equipe',
-      RouteNames.cicloGalpao => 'Ciclo do Galpão',
-      RouteNames.registroVoz => 'Registro por Voz',
-      RouteNames.auditoriaSanitaria => 'Auditoria Sanitária',
+      RouteNames.cicloGalpao => 'Ciclo do galpão',
+      RouteNames.registroVoz => 'Registro por voz',
+      RouteNames.auditoriaSanitaria => 'Auditoria sanitária',
       RouteNames.terminaisAdmin => 'Tablets e PIN',
       _ => null,
     };

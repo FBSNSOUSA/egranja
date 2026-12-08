@@ -363,7 +363,7 @@ func TestTrilha_VerificacaoECertificadoHonestos(t *testing.T) {
 	assert.Equal(t, true, c["integra"])
 	assert.Equal(t, false, c["ancora_externa"], "nao ha ancora externa")
 	assert.NotEmpty(t, c["garantias"])
-	assert.Contains(t, strings.ToLower(string(res.Body)), "não é uma âncora externa")
+	assert.Contains(t, strings.ToLower(string(res.Body)), "não tem assinatura nem carimbo de tempo de um terceiro")
 	assert.NotContains(t, strings.ToLower(string(res.Body)), "blockchain")
 
 	// Adulteracao direta no banco: a verificacao e o certificado passam a acusar.

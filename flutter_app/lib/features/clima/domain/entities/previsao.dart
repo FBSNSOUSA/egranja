@@ -298,15 +298,15 @@ class AlertaClimatico {
   static String _tituloFromTipo(String tipo) {
     switch (tipo) {
       case 'temperatura_alta':
-        return 'Temperatura Alta';
+        return 'Temperatura alta';
       case 'temperatura_baixa':
-        return 'Temperatura Baixa';
+        return 'Temperatura baixa';
       case 'vento_forte':
-        return 'Vento Forte';
+        return 'Vento forte';
       case 'chuva_intensa':
-        return 'Chuva Intensa';
+        return 'Chuva intensa';
       default:
-        return 'Alerta Climatico';
+        return 'Alerta climático';
     }
   }
 
