@@ -226,6 +226,7 @@ func (a *API) faturaAutorizada(c *gin.Context) (*Fatura, bool) {
 func (a *API) Fatura(c *gin.Context) {
 	if f, ok := a.faturaAutorizada(c); ok {
 		f.Simulavel = a.Dev && f.Status == FaturaPendente
+		f.AmbienteTeste = GatewayDeTeste(a.S.Gateway())
 		dto.RespondSuccess(c, http.StatusOK, f)
 	}
 }

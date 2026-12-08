@@ -26,6 +26,73 @@ class AppShell extends ConsumerWidget {
   final Widget child;
   final String routeName;
 
+  /// Largura máxima do conteúdo no computador. Formulários, detalhes e
+  /// configurações leem melhor numa coluna de 720; listas e painéis vão a
+  /// 960. Início, lote e mapas usam a largura toda (grades e mapas próprios).
+  static double? larguraMaxima(String routeName) {
+    if (_larguraLivre.contains(routeName)) return null;
+    if (_largura720.contains(routeName)) return 720;
+    return 960;
+  }
+
+  static const _larguraLivre = {
+    RouteNames.home, RouteNames.loteDetail, RouteNames.novaPesagem,
+    RouteNames.mapaGalpoes, RouteNames.climaMapa,
+  };
+
+  static const _largura720 = {
+    RouteNames.novoLote, RouteNames.novaVacinacao, RouteNames.novoMedicamento,
+    RouteNames.novoVisitante, RouteNames.galpaoForm, RouteNames.granjaForm,
+    RouteNames.granjaFormEdit, RouteNames.editarPerfil, RouteNames.iaCampoFoto,
+    RouteNames.iaCampoAudio, RouteNames.iaCampoConfig, RouteNames.whatsapp,
+    RouteNames.agua, RouteNames.pragas, RouteNames.simulador,
+    RouteNames.romaneio, RouteNames.equipe, RouteNames.terminaisAdmin,
+    RouteNames.registroVoz, RouteNames.notasFiscais, RouteNames.cicloGalpao,
+    RouteNames.caixa, RouteNames.gta, RouteNames.vacinasProgramadas,
+    RouteNames.iotConfig, RouteNames.auditoriaSanitaria,
+    RouteNames.configuracoes, RouteNames.privacidade, RouteNames.meusDados,
+    RouteNames.preferenciasNotificacao, RouteNames.galpaoDetalhe,
+    RouteNames.granjaDetail, RouteNames.trilhaAuditoria,
+    RouteNames.relatorioConversao, RouteNames.remuneracao, RouteNames.chat,
+    RouteNames.iaAssistente, RouteNames.checklist, RouteNames.biosseguridade,
+    RouteNames.comparativoLotes, RouteNames.medicamentos, RouteNames.novoCusto,
+    RouteNames.novoCooperado, RouteNames.faturaDetalhe,
+  };
+
+  /// Telas que o menu lateral abre: nelas fica o menu (☰), não a seta.
+  static const _raizes = {
+    RouteNames.home, RouteNames.adminAssinaturas, RouteNames.adminCobranca,
+    RouteNames.adminIA, RouteNames.adminOrganizacoes, RouteNames.adminPlanos,
+    RouteNames.agua, RouteNames.auditoriaSanitaria, RouteNames.biosseguridade,
+    RouteNames.caixa, RouteNames.chatList, RouteNames.checklist,
+    RouteNames.cicloGalpao, RouteNames.clima, RouteNames.configuracoes,
+    RouteNames.cooperados, RouteNames.equipe, RouteNames.financeiroResumo,
+    RouteNames.granjaList, RouteNames.gta, RouteNames.iaAssistente,
+    RouteNames.iotConfig, RouteNames.iotDashboard, RouteNames.linhaDoTempo,
+    RouteNames.mapaGalpoes, RouteNames.medicamentos, RouteNames.meuPlano,
+    RouteNames.notasFiscais, RouteNames.notificacoes, RouteNames.novoLote,
+    RouteNames.painel, RouteNames.patrocinios, RouteNames.pragas,
+    RouteNames.privacidade, RouteNames.produtores, RouteNames.registroVoz,
+    RouteNames.relatorios, RouteNames.romaneio, RouteNames.simulador,
+    RouteNames.tarefas, RouteNames.terminaisAdmin, RouteNames.trilhaAuditoria,
+    RouteNames.vacinacoes, RouteNames.vacinasProgramadas, RouteNames.visitantes,
+  };
+
+  /// Endereço da tela-pai: o prefixo mais longo do caminho atual que é rota
+  /// do app (`/lotes/7/pesagem` → `/lotes/7`; `/lotes/7` → `/`).
+  static String rotaPai(GoRouter router) {
+    final partes =
+        router.routerDelegate.currentConfiguration.uri.pathSegments.toList();
+    while (partes.isNotEmpty) {
+      partes.removeLast();
+      final caminho = '/${partes.join('/')}';
+      if (router.configuration.findMatch(Uri.parse(caminho)).isNotEmpty) {
+        return caminho;
+      }
+    }
+    return '/';
+  }
+
   /// Retorna o titulo da AppBar baseado na rota atual.
   static String _titleForRoute(String routeName) {
     switch (routeName) {
@@ -160,20 +227,27 @@ class AppShell extends ConsumerWidget {
 
     // Tela aberta por cima de outra (push): seta de voltar no lugar do menu.
     // O shell tem navegador próprio, então o AppBar não percebe sozinho.
+    // Tela interna aberta direto (link, recarga da página) não tem pilha,
+    // mas continua sendo subpágina: a seta leva à tela-pai pelo endereço.
     bool podeVoltar = false;
+    String? pai;
     try {
-      podeVoltar = GoRouter.of(context).canPop();
+      final router = GoRouter.of(context);
+      podeVoltar = router.canPop();
+      if (!podeVoltar && !_raizes.contains(routeName)) {
+        pai = rotaPai(router);
+      }
     } catch (_) {
       // Fora de um GoRouter (testes de widget): fica o menu.
     }
 
     return Scaffold(
       appBar: AppBar(
-        leading: podeVoltar
+        leading: podeVoltar || pai != null
             ? IconButton(
                 icon: const Icon(Icons.arrow_back),
                 tooltip: 'Voltar',
-                onPressed: () => context.pop(),
+                onPressed: () => podeVoltar ? context.pop() : context.go(pai!),
               )
             : null,
         title: marca
@@ -199,7 +273,7 @@ class AppShell extends ConsumerWidget {
         child: Column(
           children: [
             PlanoBanner(esconder: routeName == RouteNames.meuPlano),
-            Expanded(child: child),
+            Expanded(child: _LarguraDaTela(largura: larguraMaxima(routeName), child: child)),
           ],
         ),
       ),
@@ -790,6 +864,32 @@ class _DrawerItem extends StatelessWidget {
       onTap: onTap,
       dense: true,
       visualDensity: const VisualDensity(vertical: -1),
+    );
+  }
+}
+
+/// Centraliza o conteúdo numa coluna de no máximo [largura] (null: livre).
+/// Usa margens laterais em vez de Center para manter as restrições justas
+/// que o navegador interno espera.
+class _LarguraDaTela extends StatelessWidget {
+  const _LarguraDaTela({required this.largura, required this.child});
+
+  final double? largura;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final max = largura;
+    if (max == null) return child;
+    return LayoutBuilder(
+      builder: (context, c) {
+        final sobra = c.maxWidth - max;
+        if (sobra <= 0) return child;
+        return Padding(
+          padding: EdgeInsets.symmetric(horizontal: sobra / 2),
+          child: child,
+        );
+      },
     );
   }
 }

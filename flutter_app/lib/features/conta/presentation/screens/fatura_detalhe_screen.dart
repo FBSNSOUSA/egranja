@@ -114,6 +114,14 @@ class _FaturaDetalheScreenState extends ConsumerState<FaturaDetalheScreen> {
     return GxPagina(
       maxWidth: 760,
       children: [
+        // Gateway simulado: boleto e Pix abaixo não são cobranças reais.
+        if (f.ambienteTeste)
+          const GxFaixa(
+            key: Key('fatura_ambiente_teste'),
+            tom: GxTom.info,
+            titulo: 'Ambiente de teste',
+            texto: 'Esta fatura não é uma cobrança real: o boleto e o Pix são de exemplo e nenhum valor será debitado.',
+          ),
         _Resumo(fatura: f),
         if (aberta && f.vencida)
           const GxFaixa(

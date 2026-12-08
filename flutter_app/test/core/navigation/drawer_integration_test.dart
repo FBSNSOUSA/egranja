@@ -336,14 +336,13 @@ void main() {
         expect(find.text('Detalhe do lote'), findsOneWidget);
         expect(find.byType(AppBar), findsOneWidget);
 
-        // The hamburger icon should still be present (ShellRoute)
-        final drawerButton = find.byTooltip('Open navigation menu');
-        expect(drawerButton, findsOneWidget);
+        // Aberta direto (sem pilha), a subpágina mostra a seta de voltar.
+        expect(find.byTooltip('Voltar'), findsOneWidget);
       },
     );
 
     testWidgets(
-      'Open drawer on loteDetail page and navigate back to Home',
+      'Back arrow on loteDetail page navigates back to Home',
       (tester) async {
         _useWideViewport(tester);
         await tester.pumpWidget(_createTestApp(container));
@@ -358,15 +357,8 @@ void main() {
         await _pumpAndSettle(tester);
         expect(find.text('Detalhe do lote'), findsOneWidget);
 
-        // Open drawer from lote detail page
-        await _tapHamburgerIcon(tester);
-
-        // Drawer should show user info and menu items
-        expect(find.text('Produtor Teste'), findsOneWidget);
-        expect(find.text('Início'), findsOneWidget);
-
-        // Tap "Inicio" to go back home
-        await tester.tap(find.text('Início'));
+        // A seta leva à tela-pai (/lotes/:id → início).
+        await tester.tap(find.byTooltip('Voltar'));
         await _pumpAndSettle(tester);
 
         // Verify we are back on Home
@@ -728,11 +720,8 @@ void main() {
 
         expect(find.text('Detalhe do lote'), findsOneWidget);
 
-        // Open drawer from lote detail and go back to Home
-        await _tapHamburgerIcon(tester);
-        expect(find.text('Início'), findsOneWidget);
-
-        await tester.tap(find.text('Início'));
+        // A seta leva à tela-pai (/lotes/:id → início).
+        await tester.tap(find.byTooltip('Voltar'));
         await _pumpAndSettle(tester);
 
         expect(find.text('Granjex'), findsOneWidget);

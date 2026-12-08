@@ -120,6 +120,9 @@ class Fatura {
   /// Só em desenvolvimento com o gateway fake: mostra "Simular pagamento".
   final bool simulavel;
 
+  /// Gateway sem cobrança real (simulado ou sandbox): mostra o aviso de teste.
+  final bool ambienteTeste;
+
   const Fatura({
     required this.id,
     this.competencia,
@@ -142,6 +145,7 @@ class Fatura {
     this.nfseUrl,
     this.pagadorNome = '',
     this.simulavel = false,
+    this.ambienteTeste = false,
   });
 
   factory Fatura.fromJson(Map<String, dynamic> j) => Fatura(
@@ -166,6 +170,7 @@ class Fatura {
         nfseUrl: _sn(j['nfse_url']),
         pagadorNome: _s(j['pagador_nome']),
         simulavel: _b(j['simulavel']),
+        ambienteTeste: _b(j['ambiente_teste']),
       );
 
   static Fatura? tryParse(Object? v) => v is Map ? Fatura.fromJson(_m(v)) : null;

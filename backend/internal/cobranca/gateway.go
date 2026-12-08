@@ -112,3 +112,16 @@ func idEvento(id string, body []byte) string {
 	h := sha256.Sum256(body)
 	return "sha256:" + hex.EncodeToString(h[:])
 }
+
+// GatewayDeTeste informa se o gateway nao faz cobranca real: o simulado
+// (fake) ou o Asaas apontado para fora da producao (sandbox).
+func GatewayDeTeste(g Gateway) bool {
+	switch v := g.(type) {
+	case nil:
+		return true
+	case *Asaas:
+		return !EhURLProducaoAsaas(v.cfg.BaseURL)
+	default:
+		return g.Nome() == "fake"
+	}
+}

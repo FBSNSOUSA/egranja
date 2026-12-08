@@ -44,6 +44,8 @@ type ResultadoSimulacao struct {
 	PesoTotalKg      float64  `json:"peso_total_kg"`
 	ConsumoRacaoKg   float64  `json:"consumo_racao_kg"`
 	CustoRacao       float64  `json:"custo_racao"`
+	CustosPrevistos  float64  `json:"custos_previstos"`
+	CustosLancados   float64  `json:"custos_lancados"`
 	CustoTotal       float64  `json:"custo_total"`
 	Receita          float64  `json:"receita"`
 	Resultado        float64  `json:"resultado"`
@@ -57,7 +59,9 @@ type ResultadoSimulacao struct {
 	PesoPadraoG      *float64 `json:"peso_padrao_g,omitempty"`
 	CAPadrao         *float64 `json:"ca_padrao,omitempty"`
 	SemRegra         bool     `json:"sem_regra_de_remuneracao"`
-	Aviso            string   `json:"aviso"`
+	// Pendencias lista premissas em branco que zeram parte da conta.
+	Pendencias []string `json:"pendencias,omitempty"`
+	Aviso      string   `json:"aviso"`
 }
 
 // Simular calcula o resultado do lote com as premissas. Reutiliza as formulas
@@ -82,7 +86,7 @@ func Simular(p Premissas) (*ResultadoSimulacao, error) {
 
 	r := &ResultadoSimulacao{
 		AvesFinais: aves, PesoTotalKg: Centavos(pesoKg), ConsumoRacaoKg: Centavos(consumo),
-		CustoRacao: custoRacao, CustoTotal: custoTotal, GPDG: Centavos(gpd), ViabilidadePct: Centavos(viab),
+		CustoRacao: custoRacao, CustosPrevistos: Centavos(p.CustosFixos), CustosLancados: Centavos(p.CustosLancados), CustoTotal: custoTotal, GPDG: Centavos(gpd), ViabilidadePct: Centavos(viab),
 		Aviso: RotuloSimulacao,
 	}
 	if iep != nil {
@@ -102,6 +106,12 @@ func Simular(p Premissas) (*ResultadoSimulacao, error) {
 			return nil, err
 		}
 		r.Receita = rec
+	}
+	if p.PrecoRacaoKg == 0 {
+		r.Pendencias = append(r.Pendencias, "Informe o preço da ração: sem ele o custo da ração fica zerado.")
+	}
+	if !r.SemRegra && r.Receita == 0 {
+		r.Pendencias = append(r.Pendencias, "Informe o valor da remuneração: sem ele a receita fica zerada.")
 	}
 	r.Resultado = Centavos(r.Receita - custoTotal)
 	r.MargemPorKg = Centavos(r.Resultado / pesoKg)

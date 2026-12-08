@@ -274,16 +274,25 @@ class _ResultadoCard extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         linha('Receita', fmtMoeda(numDe(r['receita']))),
-        linha('Custo total', fmtMoeda(numDe(r['custo_total']))),
+        // A conta do custo, parcela por parcela, fechando com o total.
         linha('Custo da ração', fmtMoeda(numDe(r['custo_racao']))),
+        linha('Outros custos previstos', fmtMoeda(numDe(r['custos_previstos']))),
+        if (numDe(r['custos_lancados']) > 0)
+          linha('Custos já lançados no lote', fmtMoeda(numDe(r['custos_lancados']))),
+        linha('Custo total', fmtMoeda(numDe(r['custo_total'])), forte: true),
         linha('Margem por kg', fmtMoeda(numDe(r['margem_por_kg']))),
         linha('Margem por ave', fmtMoeda(numDe(r['margem_por_ave']))),
-        linha('Margem', '${fmtDec(numDe(r['margem_pct']), 1)}%'),
+        linha('Margem', numDe(r['receita']) > 0 ? '${fmtDec(numDe(r['margem_pct']), 1)}%' : '—'),
         linha('Aves finais', NumberUtils.formatInt(numDe(r['aves_finais']))),
         linha('Peso total', '${fmtDec(numDe(r['peso_total_kg']), 0)} kg'),
         linha('GPD', '${fmtDec(numDe(r['gpd_g']), 1)} g/dia'),
         linha('Viabilidade', '${fmtDec(numDe(r['viabilidade_pct']), 1)}%'),
         if (r['iep'] != null) linha('IEP', '${fmtDec(numDe(r['iep']), 0)} (${r['classificacao_iep'] ?? '-'})'),
+        for (final p in (r['pendencias'] as List? ?? const []))
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text('$p', style: const TextStyle(color: AppColors.warning)),
+          ),
         if (r['sem_regra_de_remuneracao'] == true)
           const Padding(
             padding: EdgeInsets.only(top: 8),

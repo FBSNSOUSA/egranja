@@ -195,6 +195,9 @@ type Fatura struct {
 	// Simulavel: so em desenvolvimento com o gateway fake, fatura pendente
 	// (o app mostra "Simular pagamento").
 	Simulavel bool `gorm:"-" json:"simulavel,omitempty"`
+	// AmbienteTeste: o gateway nao cobra de verdade (fake ou sandbox do Asaas);
+	// o app avisa que boleto e Pix sao de exemplo.
+	AmbienteTeste bool `gorm:"-" json:"ambiente_teste,omitempty"`
 }
 
 // TableName da tabela.
