@@ -70,7 +70,8 @@ func CalcularCiclo(in CicloEntrada) Ciclo {
 	ref := diaUTC(in.Referencia)
 	switch {
 	case in.HaLoteAtivo:
-		c.Estado, c.PodeAlojar = CicloAlojado, true
+		c.Estado = CicloAlojado
+		c.Motivo = "O galpão está com lote alojado. O próximo só depois da saída, da limpeza e do vazio sanitário."
 	case in.SaidaEm == nil:
 		c.Estado, c.PodeAlojar = CicloPronto, true // galpao novo, sem lote anterior
 	case in.DesinfeccaoEm != nil:
@@ -80,16 +81,16 @@ func CalcularCiclo(in CicloEntrada) Ciclo {
 		if ref.Before(fim) {
 			c.Estado = CicloVazio
 			c.DiasRestantes = int(fim.Sub(ref).Hours() / 24)
-			c.Motivo = "Vazio sanitario em andamento ate " + fim.Format(layoutData) + " (minimo a validar pelo veterinario)."
+			c.Motivo = "Vazio sanitário em andamento até " + fim.Format("02/01/2006") + " (mínimo a validar pelo veterinário)."
 		} else {
 			c.Estado, c.PodeAlojar = CicloPronto, true
 		}
 	case in.LimpezaEm != nil:
 		c.Estado, c.Iniciado = CicloLimpeza, true
-		c.Motivo = "Falta registrar a desinfeccao depois da limpeza."
+		c.Motivo = "Falta registrar a desinfecção depois da limpeza."
 	default:
 		c.Estado = CicloSaida
-		c.Motivo = "O lote saiu e a limpeza e a desinfeccao do galpao ainda nao foram registradas."
+		c.Motivo = "O lote saiu e a limpeza e a desinfecção do galpão ainda não foram registradas."
 	}
 	return c
 }

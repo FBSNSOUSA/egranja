@@ -54,6 +54,8 @@ class _LoteDetailScreenState extends ConsumerState<LoteDetailScreen> with Ticker
     final state = ref.watch(loteDetailProvider(widget.loteId));
     final isAtivo = state.lote?.status == 'ativo';
     final podeRegistrar = podeGravarNoLote(ref, widget.loteId, NivelEscrita.registro);
+    // Visualizador só consulta: sem atalhos (WhatsApp e IA de campo também gravam).
+    final soConsulta = ref.watch(papelNoLoteProvider(widget.loteId)).valueOrNull == 'visualizador';
 
     Widget aba(Widget filho) => LarguraConteudo(child: filho);
 
@@ -107,7 +109,7 @@ class _LoteDetailScreenState extends ConsumerState<LoteDetailScreen> with Ticker
             ),
           ],
         ),
-        if (isAtivo)
+        if (isAtivo && !soConsulta)
           Positioned(
             right: GranjexEspaco.lg,
             bottom: GranjexEspaco.lg,

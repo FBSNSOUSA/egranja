@@ -15,6 +15,7 @@ import 'package:egranja_flutter/features/auth/presentation/providers/auth_provid
 import 'package:egranja_flutter/features/home/domain/entities/lote.dart';
 import 'package:egranja_flutter/features/home/presentation/providers/home_provider.dart';
 import 'package:egranja_flutter/features/home/presentation/widgets/home_widgets.dart';
+import 'package:egranja_flutter/features/conta/presentation/providers/conta_providers.dart';
 
 /// Tela inicial do produtor e do colaborador.
 ///
@@ -31,6 +32,7 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
+  bool _bloqueada = false;
   final ScrollController _scrollController = ScrollController();
 
   @override
@@ -65,8 +67,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     // botão que aparece e some); lista vazia (sem conexão): quem decide é o servidor.
     final papeis = ref.watch(papeisNasGranjasProvider).valueOrNull;
     bool pode(NivelEscrita n) => papeis != null && (papeis.isEmpty || papeis.any((p) => papelPodeEscrever(p, n)));
-    final podeRegistrar = pode(NivelEscrita.registro);
-    final podeCriarLote = pode(NivelEscrita.escrita);
+    // Inadimplência: a assinatura bloqueia novos registros (402 ESCRITA_BLOQUEADA).
+    _bloqueada = ref.watch(estadoContaBannerProvider).valueOrNull?.escritaLiberada == false;
+    final podeRegistrar = pode(NivelEscrita.registro) && !_bloqueada;
+    final podeCriarLote = pode(NivelEscrita.escrita) && !_bloqueada;
 
     final cabecalho = CabecalhoInicio(nome: nome, onMensagens: () => context.goNamed(RouteNames.chatList));
     final temLotes = state.lotesAtivos.isNotEmpty;
@@ -148,6 +152,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               titulo: 'Nenhum lote ativo',
               descricao: podeCriarLote
                   ? 'Crie um lote para começar o acompanhamento.'
+                  : _bloqueada
+                  ? 'Novos lotes voltam a ser liberados quando a fatura em aberto for paga.'
                   : 'Quando houver lote ativo nas suas granjas, ele aparece aqui.',
               actionLabel: podeCriarLote ? 'Novo lote' : null,
               actionIcon: podeCriarLote ? Icons.add : null,

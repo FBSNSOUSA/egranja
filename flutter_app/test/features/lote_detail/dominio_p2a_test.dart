@@ -54,7 +54,7 @@ Map<String, dynamic> _json() => {
         'base_calculo': 'gpd_desde_alojamento',
         'peso_hoje_g': 2743.0,
         'peso_padrao_abate_g': 2857.0,
-        'mensagem': 'Ao ritmo atual (GPD 65,9 g), o lote atingirá 2,81 kg em 1 dias (12/02/2026).',
+        'mensagem': 'Ao ritmo atual (GPD 65,9 g), o lote atingirá 2,81 kg em 1 dia (12/02/2026).',
       },
     };
 

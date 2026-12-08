@@ -12,6 +12,7 @@ func TestCalcularCiclo(t *testing.T) {
 
 	c := CalcularCiclo(CicloEntrada{HaLoteAtivo: true, Referencia: dia("2026-12-04")})
 	assert.Equal(t, CicloAlojado, c.Estado)
+	assert.False(t, c.PodeAlojar, "com lote alojado nao se aloja outro")
 
 	c = CalcularCiclo(CicloEntrada{VazioDias: 14, Referencia: dia("2026-12-04")})
 	assert.Equal(t, CicloPronto, c.Estado, "galpao sem lote anterior")

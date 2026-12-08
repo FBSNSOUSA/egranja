@@ -173,7 +173,8 @@ class ResumoDoDia extends ConsumerWidget {
         _NumeroDoDia(
           key: const Key('resumo_alertas'),
           valor: alertas,
-          rotulo: alertas == 0 ? 'sem alertas' : NumberUtils.pluralizar(alertas, 'alerta', 'alertas'),
+          // Lotes com indicador fora da faixa; o sino conta as notificações.
+          rotulo: NumberUtils.pluralizar(alertas, 'lote pede atenção', 'lotes pedem atenção'),
           icone: alertas == 0 ? GranjexEstado.ok.icone : GranjexEstado.atencao.icone,
           estado: alertas == 0 ? null : GranjexEstado.atencao,
         ),

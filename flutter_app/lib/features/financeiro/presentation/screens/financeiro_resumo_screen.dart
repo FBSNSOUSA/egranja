@@ -214,7 +214,7 @@ class _FinanceiroResumoScreenState extends ConsumerState<FinanceiroResumoScreen>
                         children: [
                           Row(
                             children: [
-                              Icon(Icons.pest_control_outlined, color: theme.colorScheme.primary),
+                              Icon(Icons.payments_outlined, color: theme.colorScheme.onSurfaceVariant),
                               const SizedBox(width: 12),
                               Text('Custo por ave', style: theme.textTheme.titleSmall),
                             ],
@@ -223,7 +223,7 @@ class _FinanceiroResumoScreenState extends ConsumerState<FinanceiroResumoScreen>
                             NumberUtils.formatCurrency(resumo.custoPorAve!),
                             style: theme.textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.w700,
-                              color: theme.colorScheme.primary,
+                              color: theme.colorScheme.onSurface,
                             ),
                           ),
                         ],
@@ -235,7 +235,7 @@ class _FinanceiroResumoScreenState extends ConsumerState<FinanceiroResumoScreen>
                         children: [
                           Row(
                             children: [
-                              Icon(Icons.monitor_weight_outlined, color: theme.colorScheme.primary),
+                              Icon(Icons.monitor_weight_outlined, color: theme.colorScheme.onSurfaceVariant),
                               const SizedBox(width: 12),
                               Text('Custo por kg vivo', style: theme.textTheme.titleSmall),
                             ],
@@ -244,7 +244,7 @@ class _FinanceiroResumoScreenState extends ConsumerState<FinanceiroResumoScreen>
                             NumberUtils.formatCurrency(resumo.custoPorKg!),
                             style: theme.textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.w700,
-                              color: theme.colorScheme.primary,
+                              color: theme.colorScheme.onSurface,
                             ),
                           ),
                         ],

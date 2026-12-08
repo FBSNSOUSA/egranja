@@ -19,7 +19,8 @@ Future<Object?> pedirJustificativaDeVazio(BuildContext context, WidgetRef ref, S
   } catch (_) {
     return null;
   }
-  if (ciclo['pode_alojar'] != false || !context.mounted) return null;
+  // Com lote alojado o servidor recusa o segundo lote; o vazio não se aplica.
+  if (ciclo['estado'] == 'alojado' || ciclo['pode_alojar'] != false || !context.mounted) return null;
   return showDialog<Object?>(
     context: context,
     builder: (_) => _VazioDialog(motivo: '${ciclo['motivo'] ?? 'Vazio sanitário em andamento.'}'),

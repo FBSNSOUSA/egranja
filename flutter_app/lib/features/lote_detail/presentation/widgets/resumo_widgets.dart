@@ -325,10 +325,10 @@ class ProjecaoPesoCard extends StatelessWidget {
                 const SizedBox(height: GranjexEspaco.sm),
                 EstadoSelo(estado: estado, compacto: true),
               ],
-              if (projecao.baseCalculo == 'ritmo_entre_pesagens')
+              if (_notaBase(projecao.baseCalculo) case final nota?)
                 Padding(
                   padding: const EdgeInsets.only(top: GranjexEspaco.xs),
-                  child: Text('Ritmo calculado entre as duas últimas pesagens.', style: theme.textTheme.bodySmall),
+                  child: Text(nota, style: theme.textTheme.bodySmall),
                 ),
             ],
           ),
@@ -409,3 +409,10 @@ class FechamentoOficialCard extends StatelessWidget {
     );
   }
 }
+
+/// Como a projeção foi calculada, em linguagem do produtor.
+String? _notaBase(String? base) => switch (base) {
+  'curva_padrao' => 'Segue a curva da linhagem, com o mesmo desempenho da última pesagem.',
+  'ritmo_entre_pesagens' => 'Ritmo calculado entre as duas últimas pesagens.',
+  _ => null,
+};

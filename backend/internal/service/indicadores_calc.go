@@ -407,15 +407,18 @@ func CalcularIndices(d DadosLote) *dto.LoteIndicadoresResponse {
 	return r
 }
 
+// projetar estima o peso no abate. Com curva da linhagem, segue a curva
+// mantendo a relacao de hoje entre o peso pesado e o padrao da idade: o
+// frango acelera o ganho com a idade, e esticar o ritmo atual em linha reta
+// subestima o abate e acusa "fora do esperado" num lote que vai bem. Sem
+// curva, usa o ritmo entre as pesagens (ou o GPD desde o alojamento).
 func projetar(d DadosLote, ult *PesagemDado, ritmo float64, gpd *float64) *dto.ProjecaoPesoDTO {
 	diasAteAbate := model.DiasEntre(ult.Data, d.DataPrevistaAbate)
 	diasRestantes := model.DiasEntre(d.Hoje, d.DataPrevistaAbate)
 	if diasAteAbate <= 0 || diasRestantes < 0 {
 		return nil
 	}
-	pesoAbate := ult.PesoMedioG + ritmo*float64(diasAteAbate)
 	p := &dto.ProjecaoPesoDTO{
-		PesoEstimadoG: roundTo(pesoAbate, 0),
 		DataEstimada:  d.DataPrevistaAbate,
 		DiasRestantes: diasRestantes,
 		GPDG:          roundTo(ritmo, 1),
@@ -424,17 +427,40 @@ func projetar(d DadosLote, ult *PesagemDado, ritmo float64, gpd *float64) *dto.P
 	if gpd == nil || math.Abs(*gpd-ritmo) > 1e-9 {
 		p.BaseCalculo = "ritmo_entre_pesagens"
 	}
-	if h := model.DiasEntre(ult.Data, d.Hoje); h > 0 {
-		p.PesoHojeG = ptr(roundTo(ult.PesoMedioG+ritmo*float64(h), 0))
-	}
+	pesoAbate := ult.PesoMedioG + ritmo*float64(diasAteAbate)
+	diasHoje := model.DiasEntre(ult.Data, d.Hoje)
+	pesoHoje := ult.PesoMedioG + ritmo*float64(diasHoje)
+
 	if curva := benchmark.GetCurva(d.Linhagem, d.Sexo); curva != nil {
-		if padrao := benchmark.GetPesoPadrao(curva.Linhagem, model.DiasEntre(d.DataAlojamento, d.DataPrevistaAbate)); padrao != nil {
-			p.PesoPadraoAbateG = ptr(roundTo(*padrao, 0))
+		idadeAbate := model.DiasEntre(d.DataAlojamento, d.DataPrevistaAbate)
+		padraoAbate := benchmark.GetPesoPadrao(curva.Linhagem, idadeAbate)
+		if padraoAbate != nil {
+			p.PesoPadraoAbateG = ptr(roundTo(*padraoAbate, 0))
+		}
+		padraoPesagem := benchmark.GetPesoPadrao(curva.Linhagem, model.DiasEntre(d.DataAlojamento, ult.Data))
+		padraoHoje := benchmark.GetPesoPadrao(curva.Linhagem, model.DiasEntre(d.DataAlojamento, d.Hoje))
+		if padraoAbate != nil && padraoPesagem != nil && *padraoPesagem > 0 {
+			rel := ult.PesoMedioG / *padraoPesagem
+			pesoAbate = *padraoAbate * rel
+			if padraoHoje != nil {
+				pesoHoje = *padraoHoje * rel
+			}
+			p.BaseCalculo = "curva_padrao"
 		}
 	}
-	p.Mensagem = fmt.Sprintf("Ao ritmo atual (GPD %s g), o lote atingirá %s kg em %d dias (%s).",
-		strings.Replace(fmt.Sprintf("%.1f", ritmo), ".", ",", 1),
-		formatarKg(pesoAbate), diasRestantes, d.DataPrevistaAbate.Format("02/01/2006"))
+	p.PesoEstimadoG = roundTo(pesoAbate, 0)
+	if diasHoje > 0 {
+		p.PesoHojeG = ptr(roundTo(pesoHoje, 0))
+	}
+	data := d.DataPrevistaAbate.Format("02/01/2006")
+	if p.BaseCalculo == "curva_padrao" {
+		p.Mensagem = fmt.Sprintf("Mantido o desempenho de hoje, o lote deve chegar a %s kg em %s (%s).",
+			formatarKg(pesoAbate), emDias(diasRestantes), data)
+	} else {
+		p.Mensagem = fmt.Sprintf("Ao ritmo atual (GPD %s g), o lote atingirá %s kg em %s (%s).",
+			strings.Replace(fmt.Sprintf("%.1f", ritmo), ".", ",", 1),
+			formatarKg(pesoAbate), emDias(diasRestantes), data)
+	}
 	return p
 }
 
@@ -511,4 +537,12 @@ func CalcularFechamento(d DadosLote, f DadosFechamento) model.LoteFechamento {
 func roundTo(val float64, places int) float64 {
 	p := math.Pow(10, float64(places))
 	return math.Round(val*p) / p
+}
+
+// emDias escreve "1 dia" ou "N dias".
+func emDias(n int) string {
+	if n == 1 {
+		return "1 dia"
+	}
+	return fmt.Sprintf("%d dias", n)
 }

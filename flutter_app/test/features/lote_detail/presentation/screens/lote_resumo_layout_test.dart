@@ -251,18 +251,14 @@ void main() {
       expect(find.byKey(const Key('botao_finalizar_lote')), findsNothing);
     });
 
-    testWidgets('detalhe: ações rápidas sem registro para quem só consulta', (t) async {
+    testWidgets('detalhe: sem ações rápidas para quem só consulta (WhatsApp e IA de campo gravam)', (t) async {
       await _pump(
         t,
         const LoteDetailScreen(loteId: 'l1'),
         state: _carregado(),
         papel: 'visualizador',
       );
-      await t.tap(find.byTooltip('Ações rápidas'));
-      await t.pumpAndSettle();
-      expect(find.text('WhatsApp'), findsOneWidget);
-      expect(find.text('Pesagem'), findsNothing);
-      expect(find.text('Água'), findsOneWidget, reason: 'só a aba Água');
+      expect(find.byTooltip('Ações rápidas'), findsNothing);
     });
 
     for (final largura in [390.0, 1280.0]) {

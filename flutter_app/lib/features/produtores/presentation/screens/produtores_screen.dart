@@ -11,6 +11,7 @@ import 'package:egranja_flutter/core/widgets/loading_skeleton.dart';
 import 'package:egranja_flutter/core/utils/number_utils.dart';
 import 'package:egranja_flutter/core/widgets/lote_card.dart';
 import 'package:egranja_flutter/features/home/domain/entities/lote.dart';
+import 'package:egranja_flutter/features/home/presentation/widgets/home_widgets.dart';
 import 'package:egranja_flutter/features/produtores/presentation/providers/produtores_provider.dart';
 
 /// Tela de produtores vinculados ao tecnico.
@@ -218,7 +219,7 @@ class _ProdutoresScreenState extends ConsumerState<ProdutoresScreen> {
           return Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: LoteCard(
-              data: _loteToCardData(lote),
+              data: loteParaCard(lote),
               onTap: () => context.pushNamed(
                 RouteNames.loteDetail,
                 pathParameters: {'loteId': lote.id},
@@ -257,30 +258,6 @@ class _ProdutoresScreenState extends ConsumerState<ProdutoresScreen> {
     return _GroupedItem.header('');
   }
 
-  LoteCardData _loteToCardData(Lote lote) {
-    DateTime dataAlojamento;
-    try {
-      dataAlojamento = DateTime.parse(lote.dataAlojamento);
-    } catch (_) {
-      try {
-        dataAlojamento =
-            DateFormat('dd/MM/yyyy').parse(lote.dataAlojamento);
-      } catch (_) {
-        dataAlojamento = DateTime.now();
-      }
-    }
-    return LoteCardData(
-      id: lote.id,
-      galpaoNome: lote.galpaoNome,
-      dataAlojamento: dataAlojamento,
-      tipo: lote.tipo,
-      linhagem: lote.linhagem ?? 'N/A',
-      quantidadeOriginal: lote.quantidade,
-      mortalidadeAcumulada: lote.mortalidadeTotal ?? 0,
-      diasDeVida: lote.diasDeVida,
-      avesVivas: lote.avesVivas,
-    );
-  }
 }
 
 class _GroupedItem {

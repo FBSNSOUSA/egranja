@@ -385,7 +385,7 @@ class _LoteResumoTabState extends ConsumerState<LoteResumoTab> with AutomaticKee
           rotulo: 'GPD',
           valor: NumberUtils.formatDecimal(i.gpd!, 1),
           unidade: 'g/dia',
-          comparacao: 'Ganho de peso diário',
+          comparacao: 'Média desde o alojamento',
           icone: Icons.trending_up,
         ),
       );

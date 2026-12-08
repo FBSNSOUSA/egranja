@@ -73,7 +73,7 @@ Situação das contas antigas: João está com assinatura ativa no plano Até 5 
 
 O provedor `Mock (desenvolvimento)` nasce ativo em `APP_ENV=development` (primeiro em todas as capacidades), então o assistente, a análise e o registro por voz respondem sem chave externa. Cadastre outros em Administração > Provedores de IA (conta admin).
 
-Com `GEMINI_API_KEY` no `.env`, o primeiro boot também cria o provedor `Gemini (migrado do .env)`, em segundo lugar. A suíte E2E espera o mock em primeiro (respostas simuladas). Para usar o Gemini à mão depois do `seed-dev` e da E2E, rode `sh scripts/dev.sh ia-gemini-primeiro`: ele põe o Gemini em primeiro e o mock em seguida em `text`, `vision`, `audio` e `embeddings` (a chave nunca é impressa).
+Com `GEMINI_API_KEY` no `.env`, o primeiro boot também cria o provedor `Google Gemini`, em segundo lugar. A suíte E2E espera o mock em primeiro (respostas simuladas). Para usar o Gemini à mão depois do `seed-dev` e da E2E, rode `sh scripts/dev.sh ia-gemini-primeiro`: ele põe o Gemini em primeiro e o mock em seguida em `text`, `vision`, `audio` e `embeddings` (a chave nunca é impressa).
 
 ## Como rodar os testes de uso humano (E2E)
 

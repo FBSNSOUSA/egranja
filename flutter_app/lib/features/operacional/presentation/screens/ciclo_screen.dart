@@ -109,14 +109,15 @@ class CicloConteudo extends ConsumerWidget {
                     trailing: i == pos ? const Chip(label: Text('Agora')) : null,
                   ),
                 const SizedBox(height: 8),
-                Semantics(
-                  label: c['pode_alojar'] == true ? 'Pode alojar' : 'Não pode alojar ainda',
-                  child: Text(
-                    c['pode_alojar'] == true ? 'Pode alojar um novo lote.' : 'Ainda não pode alojar.',
-                    key: const Key('ciclo_pode_alojar'),
-                    style: TextStyle(fontWeight: FontWeight.bold, color: c['pode_alojar'] == true ? AppColors.success : AppColors.danger),
+                if (estado != 'alojado')
+                  Semantics(
+                    label: c['pode_alojar'] == true ? 'Pode alojar' : 'Não pode alojar ainda',
+                    child: Text(
+                      c['pode_alojar'] == true ? 'Pode alojar um novo lote.' : 'Ainda não pode alojar.',
+                      key: const Key('ciclo_pode_alojar'),
+                      style: TextStyle(fontWeight: FontWeight.bold, color: c['pode_alojar'] == true ? AppColors.success : AppColors.danger),
+                    ),
                   ),
-                ),
                 if ('${c['motivo'] ?? ''}'.isNotEmpty) Text('${c['motivo']}'),
                 if (c['vazio_fim_previsto'] != null)
                   Text('Fim do vazio previsto: ${fmtData(c['vazio_fim_previsto'])} (${c['dias_restantes'] == 1 ? 'resta 1 dia' : '${c['dias_restantes']} dias restantes'}).'),

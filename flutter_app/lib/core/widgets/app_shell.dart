@@ -282,6 +282,7 @@ class _AppDrawer extends ConsumerWidget {
     }
 
     final isTecnico = userTipo == 'tecnico';
+    final escritaBloqueada = ref.watch(estadoContaBannerProvider).valueOrNull?.escritaLiberada == false;
     final tipoLabel = isTecnico ? 'Técnico' : 'Produtor';
     final organizacoes =
         ref.watch(perfilContaProvider).valueOrNull?.organizacoes ??
@@ -393,7 +394,7 @@ class _AppDrawer extends ConsumerWidget {
                 onTap: () => _navigate(context, RouteNames.checklist),
               ),
 
-              if (!isTecnico)
+              if (!isTecnico && !escritaBloqueada)
                 _DrawerItem(
                   icon: Icons.inventory_2_outlined,
                   label: 'Novo lote',

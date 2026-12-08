@@ -114,19 +114,40 @@ func TestCasoC_PesagemDefasada(t *testing.T) {
 		assert.NotContains(t, []string{AlertaPesoAbaixo, AlertaPesoMuitoAbaixo}, a.Tipo)
 	}
 
-	// Projecao com uma pesagem: GPD desde o alojamento. 2348 + 65,886 x 7 = 2809,2.
+	// Projecao com curva: pesou exatamente o padrao do dia 35, entao segue a curva ate o padrao do abate (2857 g).
 	require.NotNil(t, r.ProjecaoPeso)
-	assert.Equal(t, 2809.0, r.ProjecaoPeso.PesoEstimadoG)
+	assert.Equal(t, 2857.0, r.ProjecaoPeso.PesoEstimadoG)
 	assert.Equal(t, 1, r.ProjecaoPeso.DiasRestantes)
-	assert.Equal(t, "gpd_desde_alojamento", r.ProjecaoPeso.BaseCalculo)
-	assert.Contains(t, r.ProjecaoPeso.Mensagem, "2,81 kg em 1 dias (12/02/2026)")
+	assert.Equal(t, "curva_padrao", r.ProjecaoPeso.BaseCalculo)
+	assert.Contains(t, r.ProjecaoPeso.Mensagem, "2,86 kg em 1 dia (12/02/2026)")
 }
 
-// REQ-003: com duas pesagens, a projecao usa o ritmo entre elas.
+// REQ-003: com a curva da linhagem, a projecao segue a curva mantendo a
+// relacao de hoje com o padrao. Pesou 2.230 g no dia 35 (padrao 2.348 g,
+// 95%): no abate (padrao 2.857 g) fica 2.857 x 2230/2348 = 2.713 g. Esticar
+// o ritmo entre pesagens em linha reta daria outro numero e acusaria "fora".
+func TestProjecao_SegueCurvaDaLinhagem(t *testing.T) {
+	d := loteBase()
+	d.Hoje = dia(38)
+	d.Pesagens = []PesagemDado{pesagem(28, 1600), pesagem(35, 2230)}
+	r := CalcularIndices(d)
+	require.NotNil(t, r.ProjecaoPeso)
+	p := r.ProjecaoPeso
+	assert.Equal(t, "curva_padrao", p.BaseCalculo)
+	assert.Equal(t, 2713.0, p.PesoEstimadoG)
+	assert.Equal(t, 2857.0, *p.PesoPadraoAbateG)
+	assert.Equal(t, 4, p.DiasRestantes)
+	assert.Equal(t, "Mantido o desempenho de hoje, o lote deve chegar a 2,71 kg em 4 dias (12/02/2026).", p.Mensagem)
+	// Desvio no abate igual ao de hoje: nao pode haver projecao "fora" com o peso de hoje "ok".
+	assert.InDelta(t, *r.DesvioPesoPct, (p.PesoEstimadoG / *p.PesoPadraoAbateG - 1) * 100, 0.1)
+}
+
+// Sem curva da linhagem, a projecao usa o ritmo entre as duas pesagens.
 // Ritmo = (2348 - 1656)/7 = 98,857 g/d; no dia 42: 2348 + 98,857 x 7 = 3040 g.
 // Peso de hoje (dia 38): 2348 + 98,857 x 3 = 2644,6 -> 2645.
-func TestProjecao_RitmoEntrePesagens(t *testing.T) {
+func TestProjecao_RitmoEntrePesagensSemCurva(t *testing.T) {
 	d := loteBase()
+	d.Linhagem = "Linhagem sem curva"
 	d.Hoje = dia(38)
 	d.Pesagens = []PesagemDado{pesagem(28, 1656), pesagem(35, 2348)}
 	r := CalcularIndices(d)
@@ -136,8 +157,7 @@ func TestProjecao_RitmoEntrePesagens(t *testing.T) {
 	assert.Equal(t, 98.9, p.GPDG)
 	assert.Equal(t, "ritmo_entre_pesagens", p.BaseCalculo)
 	assert.Equal(t, 2645.0, *p.PesoHojeG)
-	assert.Equal(t, 2857.0, *p.PesoPadraoAbateG)
-	assert.Equal(t, 4, p.DiasRestantes)
+	assert.Nil(t, p.PesoPadraoAbateG)
 	assert.Equal(t, "Ao ritmo atual (GPD 98,9 g), o lote atingirá 3,04 kg em 4 dias (12/02/2026).", p.Mensagem)
 }
 

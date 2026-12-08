@@ -131,7 +131,7 @@ void main() {
       await _pump(t, const HomeScreen(), home: tresLotes, sync: const SyncState(pendingCount: 2));
       expect(find.textContaining('Joao'), findsOneWidget);
       expect(find.text('lotes ativos'), findsOneWidget);
-      expect(find.text('alerta'), findsOneWidget);
+      expect(find.text('lote pede atenção'), findsOneWidget);
       expect(find.text('para enviar'), findsOneWidget);
       expect(find.byKey(const Key('resumo_para_enviar')), findsOneWidget);
       final card = t.getSize(find.byType(LoteCard).first);
