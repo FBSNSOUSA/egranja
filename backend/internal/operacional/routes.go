@@ -40,6 +40,8 @@ func (a *API) Rotas(p *gin.RouterGroup, log *slog.Logger) {
 
 	// I3: registro por voz (propoe; o usuario confirma e grava pelas rotas normais ou sync)
 	p.POST("/lotes/:id/voz/propostas", az.LoteParam(authz.Registro, log), a.Voz)
+	// D101: foto de anotacao (le a foto e propoe; grava pelas rotas normais ou sync)
+	p.POST("/lotes/:id/foto-anotacao/propostas", az.LoteParam(authz.Registro, log), a.FotoAnotacao)
 
 	// L12: PDF de auditoria sanitaria
 	p.GET("/lotes/:id/auditoria-sanitaria.pdf", az.LoteParam(authz.ReadGestao, log), a.AuditoriaLote)

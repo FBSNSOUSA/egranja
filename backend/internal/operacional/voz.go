@@ -212,6 +212,21 @@ func causaDoTexto(t string, causas []CausaVoz) string {
 	return "Indefinida"
 }
 
+// causaPorNome acha a causa da lista unica pelo codigo ou nome (sem acento
+// nem caixa). Sem correspondencia devolve "Indefinida" e false.
+func causaPorNome(nome string, causas []CausaVoz) (string, bool) {
+	n := normalizar(strings.TrimSpace(nome))
+	if n == "" {
+		return "Indefinida", false
+	}
+	for _, c := range causas {
+		if normalizar(c.Codigo) == n || normalizar(c.Nome) == n {
+			return c.Codigo, true
+		}
+	}
+	return "Indefinida", false
+}
+
 // ── Extracao por IA ─────────────────────────────────────────────────────
 
 const promptVozSistema = `Voce extrai registros diarios de um aviario de corte a partir de uma fala transcrita em portugues do Brasil.
@@ -245,12 +260,7 @@ func InterpretarRespostaIA(texto, data string, causas []CausaVoz) ([]Proposta, e
 	}
 	var out []Proposta
 	if r.Mortalidade != nil && r.Mortalidade.Quantidade > 0 && r.Mortalidade.Quantidade <= 100000 {
-		causa := "Indefinida"
-		for _, c := range causas {
-			if normalizar(c.Codigo) == normalizar(r.Mortalidade.Causa) || normalizar(c.Nome) == normalizar(r.Mortalidade.Causa) {
-				causa = c.Codigo
-			}
-		}
+		causa, _ := causaPorNome(r.Mortalidade.Causa, causas)
 		out = append(out, Proposta{Tipo: PropostaMortalidade, Entidade: "mortalidade", Confianca: "ia",
 			Payload: map[string]interface{}{"data": data, "quantidade": r.Mortalidade.Quantidade, "causa": causa}})
 	}
@@ -274,6 +284,12 @@ func (a *API) causasVoz() []CausaVoz {
 }
 
 func (a *API) erroIA(c *gin.Context, err error) {
+	a.erroIARecurso(c, err, "O registro por voz")
+}
+
+// erroIARecurso traduz os erros do roteador de IA; recurso nomeia a funcao
+// na mensagem de indisponibilidade ("O registro por voz", "A leitura de foto").
+func (a *API) erroIARecurso(c *gin.Context, err error, recurso string) {
 	switch {
 	case errors.Is(err, ai.ErrLimiteDiario):
 		dto.RespondError(c, http.StatusTooManyRequests, "IA_LIMITE_DIARIO", "Limite diário de consultas a IA atingido. Tente novamente amanhã.")
@@ -282,7 +298,7 @@ func (a *API) erroIA(c *gin.Context, err error) {
 	case errors.Is(err, ai.ErrSafety), errors.Is(err, ai.ErrBadRequest):
 		dto.RespondError(c, http.StatusUnprocessableEntity, "IA_RECUSOU", "O provedor de IA recusou o pedido. Digite os valores manualmente.")
 	case errors.Is(err, ai.ErrSemProvedor), errors.Is(err, ai.ErrUnavailable), errors.Is(err, ai.ErrTimeout):
-		dto.RespondError(c, http.StatusServiceUnavailable, "IA_INDISPONIVEL", "O registro por voz está indisponível no momento. Digite os valores manualmente.")
+		dto.RespondError(c, http.StatusServiceUnavailable, "IA_INDISPONIVEL", recurso+" está indisponível no momento. Digite os valores manualmente.")
 	default:
 		a.responderErro(c, err)
 	}

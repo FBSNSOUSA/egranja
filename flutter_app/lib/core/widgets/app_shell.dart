@@ -115,6 +115,8 @@ class AppShell extends ConsumerWidget {
         return 'Consumo de água';
       case RouteNames.finalizarLote:
         return 'Finalizar lote';
+      case RouteNames.fotoAnotacao:
+        return 'Foto de anotação';
       case RouteNames.chat:
         return 'Conversa';
       case RouteNames.novaVacinacao:

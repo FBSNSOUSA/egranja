@@ -2,10 +2,12 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:record/record.dart';
 
 import 'package:egranja_flutter/core/error/exceptions.dart';
+import 'package:egranja_flutter/core/router/route_names.dart';
 import 'package:egranja_flutter/core/sync/synced_records.dart';
 import 'package:egranja_flutter/core/theme/app_colors.dart';
 import 'package:egranja_flutter/core/utils/decimal_input.dart';
@@ -79,7 +81,25 @@ const List<String> kConsentimentosVoz = [TipoConsentimento.audioImagem, TipoCons
 
 /// Garante os consentimentos de áudio e de IA externa. `true` se já havia ou
 /// se o usuário aceitou agora.
-Future<bool> garantirConsentimentosVoz(BuildContext context, WidgetRef ref) async {
+Future<bool> garantirConsentimentosVoz(BuildContext context, WidgetRef ref) => garantirConsentimentosIA(
+      context,
+      ref,
+      chave: 'voz',
+      titulo: 'Registro por voz',
+      texto: 'Para transformar sua fala em registros, o Granjex grava o áudio e o envia a um provedor de IA, '
+          'que pode ficar fora do Brasil. Nada é salvo sem a sua confirmação. '
+          'Você pode revogar quando quiser em Privacidade.',
+    );
+
+/// Garante os consentimentos de áudio/imagem e de IA externa (D60) com um
+/// diálogo próprio de cada recurso ([chave] compõe as chaves dos widgets).
+Future<bool> garantirConsentimentosIA(
+  BuildContext context,
+  WidgetRef ref, {
+  required String chave,
+  required String titulo,
+  required String texto,
+}) async {
   final api = ref.read(privacidadeApiProvider);
   try {
     final st = await api.fetchStatus();
@@ -92,16 +112,12 @@ Future<bool> garantirConsentimentosVoz(BuildContext context, WidgetRef ref) asyn
   final aceito = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      key: const Key('dialog_consentimento_voz'),
-      title: const Text('Registro por voz'),
-      content: const Text(
-        'Para transformar sua fala em registros, o Granjex grava o áudio e o envia a um provedor de IA, '
-        'que pode ficar fora do Brasil. Nada é salvo sem a sua confirmação. '
-        'Você pode revogar quando quiser em Privacidade.',
-      ),
+      key: Key('dialog_consentimento_$chave'),
+      title: Text(titulo),
+      content: Text(texto),
       actions: [
-        TextButton(key: const Key('btn_voz_recusar'), onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Agora não')),
-        FilledButton(key: const Key('btn_voz_aceitar'), onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Aceito')),
+        TextButton(key: Key('btn_${chave}_recusar'), onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Agora não')),
+        FilledButton(key: Key('btn_${chave}_aceitar'), onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Aceito')),
       ],
     ),
   );
@@ -288,7 +304,18 @@ class _VozState extends ConsumerState<VozConteudo> {
         texto: 'Fale algo como: "Hoje morreram doze aves, consumiram 340 quilos de ração e 1.500 litros de água". '
             'A IA só sugere; nada é salvo sem a sua confirmação.',
       ),
-      const SizedBox(height: 12),
+      const SizedBox(height: 8),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          key: const Key('voz_ir_foto'),
+          style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+          onPressed: () => context.pushNamed(RouteNames.fotoAnotacao, pathParameters: {'loteId': widget.loteId}),
+          icon: const Icon(Icons.document_scanner_outlined),
+          label: const Text('Está no papel? Use a foto de anotação'),
+        ),
+      ),
+      const SizedBox(height: 4),
       SecaoCard(
         titulo: 'Gravar',
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

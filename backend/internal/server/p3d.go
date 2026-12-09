@@ -36,6 +36,9 @@ func (s *Server) p3dRoutes(pub, p *gin.RouterGroup, az *authz.Authorizer, sync *
 	if s.aiRouter != nil {
 		api.IA = s.aiRouter
 	}
+	if s.Midias != nil {
+		api.Midias = s.Midias
+	}
 	api.RotasTerminal(pub, p, s.limiter(s.cfg.RateLimitLogin).Middleware())
 	api.Notif = notificadorOperacional{s.Notificacoes}
 	api.Indicadores = ind

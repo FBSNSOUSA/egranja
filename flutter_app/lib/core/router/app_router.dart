@@ -76,6 +76,7 @@ import '../../features/rastreabilidade/presentation/screens/trilha_auditoria_scr
 import '../../features/privacidade/presentation/screens/privacidade_screen.dart';
 import '../../features/privacidade/presentation/screens/meus_dados_screen.dart';
 import '../../features/operacional/operacional_routes.dart';
+import '../../features/operacional/presentation/screens/foto_anotacao_screen.dart';
 import '../../features/conta/conta_routes.dart';
 import '../../features/terminal/terminal_routes.dart';
 import '../widgets/app_shell.dart';
@@ -255,6 +256,20 @@ final goRouterProvider = Provider<GoRouter>((ref) {
                 loteId: state.pathParameters['loteId']!,
                 nivel: NivelEscrita.registro,
                 child: NovoRecebimentoScreen(
+                  loteId: state.pathParameters['loteId']!,
+                ),
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/lotes/:loteId/foto-anotacao',
+            name: RouteNames.fotoAnotacao,
+            pageBuilder: (context, state) => buildFadeSlideTransition(
+              state: state,
+              child: EscritaGuard(
+                loteId: state.pathParameters['loteId']!,
+                nivel: NivelEscrita.registro,
+                child: FotoAnotacaoScreen(
                   loteId: state.pathParameters['loteId']!,
                 ),
               ),

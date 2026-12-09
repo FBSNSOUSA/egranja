@@ -142,6 +142,7 @@ class _QuickActionsFABState extends State<_QuickActionsFAB> with SingleTickerPro
     (label: 'Pesagem', icon: Icons.monitor_weight_outlined, route: RouteNames.novaPesagem),
     (label: 'Ração', icon: Icons.grain, route: RouteNames.novoConsumo),
     (label: 'Água', icon: Icons.water_drop_outlined, route: RouteNames.novoConsumoAgua),
+    (label: 'Foto de anotação', icon: Icons.document_scanner_outlined, route: RouteNames.fotoAnotacao), // D101
   ];
   static const _outras = [
     (label: 'WhatsApp', icon: Icons.share, route: RouteNames.whatsapp), // P2-D (§4.12)
