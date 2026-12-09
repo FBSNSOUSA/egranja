@@ -61,7 +61,7 @@ test.describe('Granja, galpão e lote (produtor novo)', () => {
     await app.ver(/2 Galp[oõ]es/i);
     await app.foto('detalhe-granja-seed');
     await app.abrir(`/galpoes/${seed.galpaoA1}`);
-    await app.ver(/28000 aves/);
+    await app.ver(/28\.000 aves/);
     await app.foto('detalhe-galpao-seed');
   });
 });

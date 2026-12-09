@@ -139,7 +139,7 @@ func TestProjecao_SegueCurvaDaLinhagem(t *testing.T) {
 	assert.Equal(t, 4, p.DiasRestantes)
 	assert.Equal(t, "Mantido o desempenho de hoje, o lote deve chegar a 2,71 kg em 4 dias (12/02/2026).", p.Mensagem)
 	// Desvio no abate igual ao de hoje: nao pode haver projecao "fora" com o peso de hoje "ok".
-	assert.InDelta(t, *r.DesvioPesoPct, (p.PesoEstimadoG / *p.PesoPadraoAbateG - 1) * 100, 0.1)
+	assert.InDelta(t, *r.DesvioPesoPct, (p.PesoEstimadoG / *p.PesoPadraoAbateG - 1)*100, 0.1)
 }
 
 // Sem curva da linhagem, a projecao usa o ritmo entre as duas pesagens.

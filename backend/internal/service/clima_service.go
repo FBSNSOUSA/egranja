@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -324,28 +326,28 @@ func (s *ClimaService) VerificarAlertasClima(previsao *PrevisaoTempo) []AlertaCl
 		if d.TemperaturaMax > LimiteCalor {
 			alertas = append(alertas, AlertaClima{
 				Tipo: "temperatura_alta", Severidade: sev(d.TemperaturaMax > LimiteCalorAlta),
-				Mensagem: fmt.Sprintf("Onda de calor: maxima prevista de %.1f°C em %s. Verifique nebulizacao, ventilacao e agua.", d.TemperaturaMax, d.Data),
+				Mensagem: fmt.Sprintf("Onda de calor: máxima prevista de %s °C em %s. Verifique nebulização, ventilação e água.", numClima(d.TemperaturaMax), dataClima(d.Data)),
 				Valor:    d.TemperaturaMax, Limite: LimiteCalor, Data: d.Data,
 			})
 		}
 		if d.TemperaturaMin < LimiteFrio {
 			alertas = append(alertas, AlertaClima{
 				Tipo: "temperatura_baixa", Severidade: sev(d.TemperaturaMin < LimiteFrioAlta),
-				Mensagem: fmt.Sprintf("Frio intenso: minima prevista de %.1f°C em %s. Ative o aquecimento e verifique os pintinhos.", d.TemperaturaMin, d.Data),
+				Mensagem: fmt.Sprintf("Frio intenso: mínima prevista de %s °C em %s. Ative o aquecimento e verifique os pintinhos.", numClima(d.TemperaturaMin), dataClima(d.Data)),
 				Valor:    d.TemperaturaMin, Limite: LimiteFrio, Data: d.Data,
 			})
 		}
 		if d.VentoMaxKmh > LimiteVento {
 			alertas = append(alertas, AlertaClima{
 				Tipo: "vento_forte", Severidade: sev(d.VentoMaxKmh > LimiteVentoAlta),
-				Mensagem: fmt.Sprintf("Vento forte: %.1f km/h previsto em %s. Reforce as cortinas e verifique a estrutura.", d.VentoMaxKmh, d.Data),
+				Mensagem: fmt.Sprintf("Vento forte: %s km/h previsto em %s. Reforce as cortinas e verifique a estrutura.", numClima(d.VentoMaxKmh), dataClima(d.Data)),
 				Valor:    d.VentoMaxKmh, Limite: LimiteVento, Data: d.Data,
 			})
 		}
 		if d.PrecipitacaoMM > LimiteChuva {
 			alertas = append(alertas, AlertaClima{
 				Tipo: "chuva_intensa", Severidade: sev(d.PrecipitacaoMM > LimiteChuvaAlta),
-				Mensagem: fmt.Sprintf("Chuva forte: %.1f mm previstos em %s. Verifique calhas e cortinas; evite transporte.", d.PrecipitacaoMM, d.Data),
+				Mensagem: fmt.Sprintf("Chuva forte: %s mm previstos em %s. Verifique calhas e cortinas; evite transporte.", numClima(d.PrecipitacaoMM), dataClima(d.Data)),
 				Valor:    d.PrecipitacaoMM, Limite: LimiteChuva, Data: d.Data,
 			})
 		}
@@ -377,7 +379,7 @@ func (s *ClimaService) VerificarAlertasClima(previsao *PrevisaoTempo) []AlertaCl
 		q := quedaPorDia[dia]
 		alertas = append(alertas, AlertaClima{
 			Tipo: "queda_temperatura", Severidade: sev(q > LimiteQuedaAlta),
-			Mensagem: fmt.Sprintf("Queda brusca de temperatura: %.1f°C em 24 h a partir de %s. Prepare o aquecimento e feche as cortinas.", q, dia),
+			Mensagem: fmt.Sprintf("Queda brusca de temperatura: %s °C em 24 h a partir de %s. Prepare o aquecimento e feche as cortinas.", numClima(q), dataClima(dia)),
 			Valor:    q, Limite: LimiteQueda, Data: dia,
 		})
 	}
@@ -402,7 +404,7 @@ func (s *ClimaService) VerificarAlertasClima(previsao *PrevisaoTempo) []AlertaCl
 		v := urMin[dia]
 		alertas = append(alertas, AlertaClima{
 			Tipo: "umidade_baixa", Severidade: sev(v < LimiteUmidadeAlta),
-			Mensagem: fmt.Sprintf("Umidade muito baixa: %.0f%% prevista em %s. Ative a nebulizacao; risco de poeira e desidratacao.", v, dia),
+			Mensagem: fmt.Sprintf("Umidade muito baixa: %.0f%% prevista em %s. Ative a nebulização; risco de poeira e desidratação.", v, dataClima(dia)),
 			Valor:    v, Limite: LimiteUmidade, Data: dia,
 		})
 	}
@@ -469,4 +471,18 @@ func (s *ClimaService) ToAlertasResponse(galpaoID uuid.UUID, alertas []AlertaCli
 	}
 
 	return resp
+}
+
+// numClima formata com uma casa e vírgula decimal (pt-BR): 10.6 → "10,6".
+func numClima(v float64) string {
+	return strings.Replace(strconv.FormatFloat(v, 'f', 1, 64), ".", ",", 1)
+}
+
+// dataClima mostra a data do alerta como "09/12"; se não for AAAA-MM-DD,
+// devolve como veio.
+func dataClima(s string) string {
+	if t, err := time.Parse("2006-01-02", s); err == nil {
+		return t.Format("02/01")
+	}
+	return s
 }

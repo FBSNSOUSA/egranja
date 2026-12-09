@@ -15,7 +15,7 @@ async function loginPelaTela(app: App, email: string, senha: string) {
 test.describe('Autenticação', () => {
   const perfis: Array<[Perfil, RegExp]> = [
     ['produtorA', /Jo[aã]o/], ['produtorB', /Maria/], ['tecnico', /Carlos/], ['visualizadora', /Ana/],
-    ['admin', /Administradora/], ['operador', /Pedro/], ['veterinaria', /Dra\./],
+    ['admin', /Assinaturas/], ['operador', /Pedro/], ['veterinaria', /Dra\./],
   ];
   for (const [perfil, saudacao] of perfis) {
     test(`login pela tela: ${perfil}`, async ({ page }, info) => {
@@ -106,7 +106,7 @@ test.describe('Autenticação', () => {
     await app.abrir('/login', 'Entrar');
     await app.tocar('Esqueceu a senha?');
     await app.ver('Esqueceu sua senha?');
-    await app.digitar('Email', email);
+    await app.digitar('E-mail', email);
     await app.foto('esqueci-senha');
     await app.tocar('Enviar', { esperar: 1500 });
     const msg = await mailpitUltimo(email);

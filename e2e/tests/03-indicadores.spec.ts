@@ -32,11 +32,13 @@ test.describe('Indicadores, gráficos, painel, predição e alertas (produtor A,
     await app.foto('grafico-racao');
   });
 
-  test('painel e comparativo entre granjas', async ({ entrar }) => {
+  test('painel e comparativo entre granjas', async ({ entrar, seed }) => {
     const { app } = await entrar('produtorA');
     await app.abrir('/painel', /Granjas: 1/);
     await app.ver(/Lotes ativos: 1/);
-    await app.ver(/Aves vivas: 24\.625/);
+    // O seed sorteia a mortalidade: o total vem da API, não de um número fixo.
+    const ind = (await seed.a.get(`/lotes/${seed.loteAtivoA.id}/indicadores`)).data;
+    await app.ver(`Aves vivas: ${Number(ind.aves_vivas).toLocaleString('pt-BR')}`);
     await app.ver(/CA médio/);
     await app.foto('painel-resumo');
     await app.tocar(/^Comparativo$/);

@@ -112,3 +112,11 @@ func TestClimaService_CacheEStale(t *testing.T) {
 	assert.True(t, p.Stale)
 	assert.Equal(t, time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC), p.AtualizadoEm)
 }
+
+// Mensagens em pt-BR: vírgula decimal, data DD/MM e acentos.
+func TestVerificarAlertasClima_MensagemPtBR(t *testing.T) {
+	svc := &ClimaService{}
+	al := svc.VerificarAlertasClima(&PrevisaoTempo{Diaria: []PrevisaoDiaria{{Data: "2026-03-10", TemperaturaMax: 36.4, TemperaturaMin: 20}}})
+	require.Len(t, al, 1)
+	assert.Equal(t, "Onda de calor: máxima prevista de 36,4 °C em 10/03. Verifique nebulização, ventilação e água.", al[0].Mensagem)
+}

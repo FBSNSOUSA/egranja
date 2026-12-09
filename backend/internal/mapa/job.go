@@ -207,15 +207,15 @@ func TextoChuva(a *AlertaChuva, now time.Time, loc *time.Location) string {
 func TextoCalor(a *AlertaCalor, now time.Time, loc *time.Location) string {
 	nivel := "Calor"
 	if a.Critico {
-		nivel = "Calor critico"
+		nivel = "Calor crítico"
 	}
 	quando := a.Inicio.In(loc).Format("15:04")
 	if a.Inicio.In(loc).YearDay() != now.In(loc).YearDay() {
-		quando = "amanha as " + quando
+		quando = "amanhã às " + quando
 	} else {
 		quando = "hoje a partir das " + quando
 	}
-	return fmt.Sprintf("%s previsto %s: ITU ate %s e temperatura ate %s °C. Prepare ventilacao, nebulizacao e agua fresca.",
+	return fmt.Sprintf("%s previsto %s: ITU até %s e temperatura até %s °C. Prepare ventilação, nebulização e água fresca.",
 		nivel, quando, decimalBR(a.ITUMax), decimalBR(a.TempMax))
 }
 

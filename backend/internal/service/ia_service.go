@@ -75,10 +75,10 @@ type StatusIA struct {
 	ProvedoresExternos []string `json:"provedores_externos"`
 	// ConsentimentoNecessario: a consulta iria a um provedor externo sem o
 	// consentimento do usuario; o app pergunta antes de enviar.
-	ConsentimentoNecessario bool `json:"consentimento_necessario"`
-	LimiteDiario       int      `json:"limite_diario"`
-	UsadasHoje         int      `json:"usadas_hoje"`
-	Ressalva           string   `json:"ressalva"`
+	ConsentimentoNecessario bool   `json:"consentimento_necessario"`
+	LimiteDiario            int    `json:"limite_diario"`
+	UsadasHoje              int    `json:"usadas_hoje"`
+	Ressalva                string `json:"ressalva"`
 }
 
 func f64(v float64) *float64 { return &v }

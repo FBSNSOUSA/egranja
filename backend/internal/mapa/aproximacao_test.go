@@ -116,7 +116,7 @@ func TestITUeAvaliarCalor(t *testing.T) {
 	require.InDelta(t, 87.3, a.ITUMax, 0.05)
 	require.Equal(t, 34.0, a.TempMax)
 	require.True(t, a.Critico)
-	require.Contains(t, TextoCalor(a, now, time.UTC), "Calor critico previsto hoje a partir das 13:00")
+	require.Contains(t, TextoCalor(a, now, time.UTC), "Calor crítico previsto hoje a partir das 13:00")
 
 	require.Nil(t, AvaliarCalor(horas[:2], now, ConfigPadrao()))
 }
