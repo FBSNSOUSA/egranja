@@ -40,14 +40,15 @@ var (
 )
 
 // expurgadorMidias registra na retencao (D63) o expurgo das midias do storage
-// ligadas aos registros do lote (chat, mortalidade, checklist), pelo prazo da
-// midia do chat. A IA de campo (P3-B) usa o prazo dos audios.
+// ligadas aos registros do lote (chat, mortalidade, checklist e foto de
+// anotacao, D101), pelo prazo da midia do chat. A IA de campo (P3-B) usa o
+// prazo dos audios.
 func expurgadorMidias(m *service.MidiaService) privacidade.Expurgador {
 	return privacidade.Expurgador{
 		Nome: "midias_storage",
 		Dias: func(p privacidade.Politica) int { return p.MidiaChatDias },
 		Expurgar: func(ctx context.Context, _ *gorm.DB, corte time.Time) (int64, error) {
-			return m.ExpurgarAntigas(ctx, []string{service.ContextoChat, service.ContextoMortalidade, service.ContextoChecklist}, corte)
+			return m.ExpurgarAntigas(ctx, []string{service.ContextoChat, service.ContextoMortalidade, service.ContextoChecklist, service.ContextoDocumento}, corte)
 		},
 	}
 }

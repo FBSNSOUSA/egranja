@@ -34,6 +34,9 @@ const (
 	ContextoMortalidade = "mortalidade"
 	ContextoChecklist   = "checklist"
 	ContextoIACampo     = "ia_campo"
+	// ContextoDocumento: foto de anotacao ou ficha de papel lida pela IA
+	// (D101). Nasce pendente e so fica como evidencia se o usuario confirmar.
+	ContextoDocumento = "documento"
 	// Midias fora de lote (000301): foto e biosseguridade da granja, foto de perfil.
 	ContextoGranja        = "granja"
 	ContextoBiosseguranca = "biosseguranca"
@@ -43,7 +46,7 @@ const (
 // ContextoValido informa se o contexto e conhecido.
 func ContextoValido(c string) bool {
 	switch c {
-	case ContextoChat, ContextoMortalidade, ContextoChecklist, ContextoIACampo,
+	case ContextoChat, ContextoMortalidade, ContextoChecklist, ContextoIACampo, ContextoDocumento,
 		ContextoGranja, ContextoBiosseguranca, ContextoPerfil:
 		return true
 	}
@@ -197,6 +200,44 @@ func (s *MidiaService) Enviar(ctx context.Context, usuarioID uuid.UUID, alvo Alv
 	m.ConfirmadoEm = &now
 	body := io.MultiReader(bytes.NewReader(head), io.LimitReader(r, size-int64(n)))
 	if err := s.store.Put(ctx, m.ObjectKey, body, size, mime); err != nil {
+		return nil, fmt.Errorf("gravar no storage: %w", err)
+	}
+	if err := s.db.WithContext(ctx).Create(m).Error; err != nil {
+		_ = s.store.Delete(context.Background(), m.ObjectKey)
+		return nil, err
+	}
+	return m, nil
+}
+
+// GuardarPendente grava no storage bytes ja lidos pelo backend como midia
+// PENDENTE (D101: foto de anotacao). Ela so vira evidencia quando o usuario
+// confirma (POST /midias/:id/confirmar); se nao confirmar, o job
+// midias-pendentes apaga depois do prazo. O tipo vem do conteudo.
+func (s *MidiaService) GuardarPendente(ctx context.Context, usuarioID uuid.UUID, alvo AlvoMidia, contexto string, dados []byte) (*model.Midia, error) {
+	if !s.Habilitado() {
+		return nil, ErrStorageOff
+	}
+	if len(dados) == 0 {
+		return nil, ErrMidiaVazia
+	}
+	head := dados
+	if len(head) > 512 {
+		head = head[:512]
+	}
+	mime, err := DetectarTipoMidia(head, "")
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(dados)) > limiteDe(mime) {
+		return nil, ErrMidiaTamanho
+	}
+	id := uuid.New()
+	m := &model.Midia{
+		ID: id, UsuarioID: usuarioID, LoteID: alvo.LoteID, GranjaID: alvo.GranjaID, Contexto: contexto,
+		ObjectKey:   objectKey(alvo.prefixo(usuarioID), contexto, id, tiposMidia[mime].ext),
+		ContentType: mime, Tamanho: int64(len(dados)), Status: "pendente", CreatedAt: s.now().UTC(),
+	}
+	if err := s.store.Put(ctx, m.ObjectKey, bytes.NewReader(dados), int64(len(dados)), mime); err != nil {
 		return nil, fmt.Errorf("gravar no storage: %w", err)
 	}
 	if err := s.db.WithContext(ctx).Create(m).Error; err != nil {

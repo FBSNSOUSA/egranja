@@ -46,6 +46,8 @@ type API struct {
 	// IA (roteador de provedores) e Consent atendem o registro por voz (I3).
 	IA      VozIA
 	Consent consentimento.Consulta
+	// Midias guarda a foto de anotacao como evidencia pendente (D101); nil = sem evidencia.
+	Midias MidiasDocumento
 }
 
 // New cria a API.

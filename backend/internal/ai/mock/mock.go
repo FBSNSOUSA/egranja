@@ -8,9 +8,13 @@
 package mock
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"hash/fnv"
+	"image"
+	_ "image/jpeg" // largura da foto de anotacao simulada
+	_ "image/png"
 	"net/http"
 	"strings"
 
@@ -89,6 +93,12 @@ func (a *adapter) Chat(_ context.Context, req ai.ChatRequest) (ai.ChatResponse, 
 			}
 		}
 	}
+	if doc, ok := documentoSimulado(req); ok {
+		return ai.ChatResponse{
+			Text: doc, FinishReason: "stop", Model: a.cfg.Modelo,
+			Usage: ai.Usage{InputTokens: tokens(in) + 258*imagens, OutputTokens: tokens(doc)},
+		}, nil
+	}
 	resumo := strings.Join(strings.Fields(ultima), " ")
 	if len(resumo) > 80 {
 		resumo = resumo[:80] + "..."
@@ -106,6 +116,66 @@ func (a *adapter) Chat(_ context.Context, req ai.ChatRequest) (ai.ChatResponse, 
 		Usage:        ai.Usage{InputTokens: tokens(in), OutputTokens: tokens(texto)},
 		Model:        a.cfg.Modelo,
 	}, nil
+}
+
+// Leituras simuladas da foto de anotacao (D101), em JSON como o prompt pede.
+// A escolha e deterministica pela LARGURA da imagem (o servidor reencoda a
+// foto para tirar os metadados, entao bytes extras nao chegam aqui; a largura
+// sobrevive): 11 px = mortalidade, 12 px = racao, 13 px = ilegivel; qualquer
+// outra largura e uma folha de pesagem ave a ave.
+const (
+	LarguraMortalidadeSimulada = 11
+	LarguraRacaoSimulada       = 12
+	LarguraIlegivelSimulada    = 13
+)
+const (
+	DocPesagemSimulada = `{"tipo":"pesagem","certeza_tipo":"alta","legivel":true,` +
+		`"texto":"Pesagem semanal - 2450 2380 2510 2290 2620 2405 1850 2470",` +
+		`"pesagem":{"data":"hoje","unidade":"g","pesos":[2450,2380,2510,2290,2620,2405,1850,2470],"pesos_duvidosos":[6],"grupos":[],"duvidosos":[]},` +
+		`"mortalidades":[],"recebimentos":[]}`
+	DocMortalidadeSimulada = `{"tipo":"mortalidade","certeza_tipo":"alta","legivel":true,` +
+		`"texto":"Mortalidade: ontem 3 ascite; hoje 2 refugo",` +
+		`"pesagem":null,` +
+		`"mortalidades":[{"data":"ontem","quantidade":3,"causa":"ascite","duvidosos":[]},{"data":"hoje","quantidade":2,"causa":"refugo","duvidosos":["quantidade"]}],` +
+		`"recebimentos":[]}`
+	DocRacaoSimulada = `{"tipo":"recebimento_racao","certeza_tipo":"baixa","legivel":true,` +
+		`"texto":"NF 4521 - Racoes Boa Safra - Racao inicial 5.000 kg - lote R-778",` +
+		`"pesagem":null,"mortalidades":[],` +
+		`"recebimentos":[{"data":"hoje","quantidade_kg":5000,"tipo_racao":"inicial","fornecedor":"Racoes Boa Safra","lote_racao":"R-778","numero_nota":"4521","duvidosos":["lote_racao"]}]}`
+	DocIlegivelSimulado = `{"tipo":"desconhecido","certeza_tipo":"baixa","legivel":false,"texto":"",` +
+		`"pesagem":null,"mortalidades":[],"recebimentos":[]}`
+)
+
+// documentoSimulado responde a leitura de documento de campo (pedido com
+// imagem e o prompt da foto de anotacao).
+func documentoSimulado(req ai.ChatRequest) (string, bool) {
+	if !strings.Contains(req.System, "documento de campo") {
+		return "", false
+	}
+	var img []byte
+	for _, m := range req.Messages {
+		for _, p := range m.Parts {
+			if len(p.Data) > 0 && strings.HasPrefix(p.MIMEType, "image/") {
+				img = p.Data
+			}
+		}
+	}
+	if img == nil {
+		return "", false
+	}
+	largura := 0
+	if cfg, _, err := image.DecodeConfig(bytes.NewReader(img)); err == nil {
+		largura = cfg.Width
+	}
+	switch largura {
+	case LarguraIlegivelSimulada:
+		return DocIlegivelSimulado, true
+	case LarguraMortalidadeSimulada:
+		return DocMortalidadeSimulada, true
+	case LarguraRacaoSimulada:
+		return DocRacaoSimulada, true
+	}
+	return DocPesagemSimulada, true
 }
 
 func (a *adapter) Transcribe(_ context.Context, audio ai.Part, _ string) (string, ai.Usage, error) {

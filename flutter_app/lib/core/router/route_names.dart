@@ -24,6 +24,7 @@ class RouteNames {
   static const String novoConsumo = 'novo-consumo';
   static const String novoConsumoAgua = 'novo-consumo-agua';
   static const String finalizarLote = 'finalizar-lote';
+  static const String fotoAnotacao = 'foto-anotacao'; // D101
 
   // ── Chat ──────────────────────────────────────────────────────────────
   static const String chatList = 'chat-list';

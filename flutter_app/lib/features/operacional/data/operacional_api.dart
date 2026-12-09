@@ -139,6 +139,54 @@ class OperacionalApi {
     }
   }
 
+  // ── Foto de anotação (D101) ──
+
+  /// Envia a foto de uma anotação ou ficha e devolve a leitura da IA. Não
+  /// grava registros: a foto fica como mídia pendente até [confirmarMidia].
+  Future<Json> lerFotoAnotacao(String loteId,
+      {required Uint8List bytes, String contentType = 'image/jpeg', String nome = 'anotacao.jpg', String? data}) async {
+    try {
+      final r = await _api.dio.post<dynamic>(
+        '/lotes/$loteId/foto-anotacao/propostas',
+        data: FormData.fromMap({
+          'imagem': MultipartFile.fromBytes(bytes, filename: nome, contentType: DioMediaType.parse(contentType)),
+          'data': ?data,
+        }),
+        options: Options(contentType: 'multipart/form-data', sendTimeout: const Duration(seconds: 90), receiveTimeout: const Duration(seconds: 90)),
+      );
+      final body = r.data;
+      return _map(body is Map ? body['data'] : null);
+    } on DioException catch (e) {
+      throw _erroDio(e, 'Não foi possível ler a foto.');
+    }
+  }
+
+  /// Ativa a mídia pendente (a foto vira evidência do lote).
+  Future<void> confirmarMidia(String midiaId) async {
+    try {
+      await _api.dio.post<dynamic>('/midias/$midiaId/confirmar');
+    } on DioException catch (e) {
+      throw _erroDio(e, 'Não foi possível guardar a foto.');
+    }
+  }
+
+  static Object _erroDio(DioException e, String padrao) {
+    final erro = e.error;
+    if (erro is AuthException) return erro;
+    final corpo = e.response?.data;
+    if (corpo is Map && corpo['error'] is Map) {
+      final err = (corpo['error'] as Map).cast<String, dynamic>();
+      return ServerException(
+        code: '${err['code'] ?? 'SERVER_ERROR'}',
+        message: '${err['message'] ?? padrao}',
+        statusCode: e.response?.statusCode,
+        details: ((err['details'] as Map?) ?? const {}).cast<String, dynamic>(),
+      );
+    }
+    if (e.response == null) return const NetworkException();
+    return ServerException(message: padrao, statusCode: e.response?.statusCode);
+  }
+
   // ── Terminal (L7): administração ──
   Future<List<Json>> operadoresComPin(String granjaId) async =>
       (await _api.apiGet<List<Json>>('/granjas/$granjaId/operadores', fromJson: _list)).data;

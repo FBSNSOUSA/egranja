@@ -13,6 +13,16 @@ import '../../providers/lote_detail_provider.dart';
 import '../../providers/racao_provider.dart';
 import '../../widgets/registro_form_layout.dart';
 
+/// Fases de ração na avicultura de corte. O valor é exatamente o nome em
+/// `tipos_racao` (dados de referência, sem acento): o sync recusa outro nome.
+/// Só o rótulo tem acento. Também usada pela foto de anotação (D101).
+const kTiposRacaoOpcoes = [
+  DropdownOption(value: 'Pre-Inicial', label: 'Pré-inicial (1 a 7 dias)'),
+  DropdownOption(value: 'Inicial', label: 'Inicial (8 a 21 dias)'),
+  DropdownOption(value: 'Crescimento', label: 'Crescimento (22 a 35 dias)'),
+  DropdownOption(value: 'Finalizacao', label: 'Finalização (36 dias até a retirada)'),
+];
+
 /// Registro do recebimento de ração (kg, com milhar pt-BR: "12.000").
 class NovoRecebimentoScreen extends ConsumerStatefulWidget {
   const NovoRecebimentoScreen({super.key, required this.loteId});
@@ -34,15 +44,7 @@ class _NovoRecebimentoScreenState extends ConsumerState<NovoRecebimentoScreen> {
   String? _erroTipo;
   String? _erroOrigem;
 
-  /// Fases de ração na avicultura de corte (nomenclatura do setor). O valor
-  /// enviado à API não muda; só o rótulo tem acento.
-  static const _tiposRacao = [
-    DropdownOption(value: 'Pre-inicial', label: 'Pré-inicial (1 a 7 dias)'),
-    DropdownOption(value: 'Inicial', label: 'Inicial (8 a 21 dias)'),
-    DropdownOption(value: 'Crescimento', label: 'Crescimento (22 a 35 dias)'),
-    DropdownOption(value: 'Final', label: 'Final (36 a 42 dias)'),
-    DropdownOption(value: 'Abate', label: 'Abate (retirada)'),
-  ];
+  static const _tiposRacao = kTiposRacaoOpcoes;
 
   static const _origens = [
     DropdownOption(value: 'compra', label: 'Compra'),

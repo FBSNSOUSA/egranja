@@ -46,8 +46,12 @@ type MidiaResponse struct {
 }
 
 func acaoDoContexto(contexto string) authz.Action {
-	if contexto == service.ContextoChat {
+	switch contexto {
+	case service.ContextoChat:
 		return authz.Chat
+	case service.ContextoDocumento:
+		// Foto de anotacao (D101): quem registra no lote (inclui o operador).
+		return authz.Registro
 	}
 	return authz.Write
 }
@@ -59,6 +63,13 @@ func (h *UploadHandler) autorizarAlvo(c *gin.Context, userID uuid.UUID, loteRaw,
 	if !service.ContextoValido(contexto) {
 		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest,
 			"Contexto inválido (use chat, mortalidade, checklist, ia_campo, granja, biossegurança ou perfil).")
+		return service.AlvoMidia{}, false
+	}
+	if contexto == service.ContextoDocumento {
+		// D101: a foto de anotacao so nasce pela rota da foto (que tira os
+		// metadados); envio direto nao pode criar midia desse contexto.
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest,
+			"A foto de anotação é enviada pela própria tela de foto de anotação.")
 		return service.AlvoMidia{}, false
 	}
 	ctx := c.Request.Context()

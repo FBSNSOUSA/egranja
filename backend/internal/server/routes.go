@@ -124,7 +124,13 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	router.GET("/ws/galpoes/:id", wsH.HandleGalpao)
 
 	api := router.Group("/api/v1")
-	api.Use(s.limiter(cfg.RateLimitGeneral).Middleware(), middleware.BodyLimit(cfg.MaxBodyBytes, map[string]int64{"/api/v1/upload": 9 << 20}))
+	api.Use(s.limiter(cfg.RateLimitGeneral).Middleware(), middleware.BodyLimit(cfg.MaxBodyBytes, map[string]int64{
+		"/api/v1/upload": 9 << 20,
+		// D101: foto de anotacao (o handler limita a imagem a 5 MB).
+		"/api/v1/lotes/:id/foto-anotacao/propostas": 6 << 20,
+		// I3: registro por voz (o handler limita o audio a 5 MB).
+		"/api/v1/lotes/:id/voz/propostas": 6 << 20,
+	}))
 
 	// ── Auth publica (limites proprios, D15) ────────────────────────────
 	pub := api.Group("/auth")

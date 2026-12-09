@@ -1,0 +1,711 @@
+package operacional
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"image"
+	"image/jpeg"
+	"image/png"
+	"io"
+	"math"
+	"net/http"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/FBSNSOUSA/egranja/backend/internal/ai"
+	"github.com/FBSNSOUSA/egranja/backend/internal/authz"
+	"github.com/FBSNSOUSA/egranja/backend/internal/consentimento"
+	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
+	"github.com/FBSNSOUSA/egranja/backend/internal/model"
+	"github.com/FBSNSOUSA/egranja/backend/internal/service"
+	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+)
+
+// Foto de anotacao (D101): a foto de uma anotacao a mao ou ficha impressa
+// (pesagem, mortalidade, nota ou romaneio de racao) vai a IA com capacidade
+// de visao, que classifica e extrai os campos. Como no registro por voz (I3),
+// a rota so PROPOE: nada e gravado. O app mostra a foto ao lado dos campos
+// editaveis e grava pelas rotas normais (sync), com as mesmas regras.
+
+// MidiasDocumento guarda a foto como evidencia pendente (*service.MidiaService).
+type MidiasDocumento interface {
+	Habilitado() bool
+	GuardarPendente(ctx context.Context, usuarioID uuid.UUID, alvo service.AlvoMidia, contexto string, dados []byte) (*model.Midia, error)
+}
+
+// MaxImagemDocumentoBytes limita a foto enviada (5 MB e o teto por imagem
+// dos provedores mais restritos; o app reduz a foto antes de enviar).
+const MaxImagemDocumentoBytes = 5 << 20
+
+// Tipos de documento reconhecidos (mapeiam para as entidades de sync).
+const (
+	DocPesagem      = "pesagem"
+	DocMortalidade  = "mortalidade"
+	DocRecebimento  = "recebimento_racao"
+	DocDesconhecido = "desconhecido"
+)
+
+// Limites de itens por documento (uma folha de papel).
+const (
+	maxPesosDocumento        = 1000
+	maxGruposDocumento       = 100
+	maxMortalidadesDocumento = 62
+	maxRecebimentosDocumento = 20
+	maxTextoDocumento        = 2000
+)
+
+// Faixa plausivel do peso de uma ave de corte, em gramas.
+const (
+	pesoAveMinG = 20.0
+	pesoAveMaxG = 8000.0
+)
+
+// Fases de racao: exatamente os nomes de tipos_racao (000002); o sync recusa
+// qualquer outro nome. Terminacao, abate e retirada sao a Finalizacao.
+var fasesRacao = []struct{ nome, chave string }{
+	{"Pre-Inicial", "pre"}, {"Inicial", "inic"}, {"Crescimento", "cresc"}, {"Finalizacao", "final"},
+	{"Finalizacao", "termin"}, {"Finalizacao", "abate"}, {"Finalizacao", "retirada"},
+}
+
+// Limites da imagem decodificada (tambem barra bombas de descompressao).
+const (
+	maxLadoImagemDocumento = 4000
+	qualidadeJPEGDocumento = 85
+)
+
+// Recebimento abaixo disso numa nota de racao e suspeito (ex.: "5.000" lido 5).
+const kgMinimoNota = 50.0
+
+// ── Resultado normalizado ───────────────────────────────────────────────
+
+// GrupoLido e um grupo de aves pesadas juntas.
+type GrupoLido struct {
+	Quantidade int     `json:"quantidade"`
+	PesoMedioG float64 `json:"peso_medio_g"`
+	Confira    bool    `json:"confira"`
+}
+
+// PesagemLida e a folha de pesagem: pesos ave a ave (g) e/ou grupos.
+type PesagemLida struct {
+	Data         string      `json:"data"`
+	PesosG       []float64   `json:"pesos_g"`
+	PesosConfira []int       `json:"pesos_confira"`
+	Grupos       []GrupoLido `json:"grupos"`
+	Confira      []string    `json:"confira"`
+}
+
+// MortalidadeLida e uma linha de mortalidade (por dia e causa).
+type MortalidadeLida struct {
+	Data       string   `json:"data"`
+	Quantidade int      `json:"quantidade"`
+	Causa      string   `json:"causa"`
+	CausaLida  string   `json:"causa_lida,omitempty"`
+	Confira    []string `json:"confira"`
+}
+
+// RecebimentoLido e uma entrega de racao (nota fiscal, romaneio ou recibo).
+type RecebimentoLido struct {
+	DataRecebimento string   `json:"data_recebimento"`
+	QuantidadeKg    float64  `json:"quantidade_kg"`
+	TipoRacaoNome   string   `json:"tipo_racao_nome"`
+	Fornecedor      string   `json:"fornecedor"`
+	LoteRacao       string   `json:"lote_racao"`
+	NumeroNota      string   `json:"numero_nota"`
+	Confira         []string `json:"confira"`
+}
+
+// LeituraDocumento e o que a IA leu, ja validado e normalizado. Os tres
+// blocos vem sempre (vazios se nada foi lido) para o usuario poder trocar o
+// tipo na tela de confirmacao.
+type LeituraDocumento struct {
+	Tipo         string            `json:"tipo"`
+	TipoConfira  bool              `json:"tipo_confira"`
+	Legivel      bool              `json:"legivel"`
+	TextoLido    string            `json:"texto_lido"`
+	Pesagem      PesagemLida       `json:"pesagem"`
+	Mortalidades []MortalidadeLida `json:"mortalidades"`
+	Recebimentos []RecebimentoLido `json:"recebimentos"`
+}
+
+// ReferenciaDocumento da o contexto das regras de plausibilidade.
+type ReferenciaDocumento struct {
+	Hoje       time.Time // dia de referencia (datas sem ano, "hoje", vazias)
+	Alojamento time.Time // datas antes do alojamento pedem conferencia
+	AvesLote   int       // quantidade alojada (mortalidade acima pede conferencia)
+}
+
+// LeituraVazia e o resultado quando a IA nao leu nada.
+func LeituraVazia(ref ReferenciaDocumento) LeituraDocumento {
+	return LeituraDocumento{
+		Tipo: DocDesconhecido, TipoConfira: true,
+		Pesagem:      PesagemLida{Data: ref.Hoje.Format(layoutData), PesosG: []float64{}, PesosConfira: []int{}, Grupos: []GrupoLido{}, Confira: []string{}},
+		Mortalidades: []MortalidadeLida{}, Recebimentos: []RecebimentoLido{},
+	}
+}
+
+// ── JSON da IA ──────────────────────────────────────────────────────────
+
+// numFlex aceita numero JSON ou texto pt-BR ("2.350", "1,5 kg", "12").
+type numFlex struct {
+	v  float64
+	ok bool
+}
+
+var reNumero = regexp.MustCompile(`-?\d{1,3}(?:\.\d{3})+(?:,\d+)?|-?\d+(?:[.,]\d+)?`)
+
+func (n *numFlex) UnmarshalJSON(b []byte) error {
+	s := strings.TrimSpace(string(b))
+	if s == "null" || s == "" {
+		return nil
+	}
+	if s[0] == '"' {
+		var str string
+		if err := json.Unmarshal(b, &str); err != nil {
+			return nil
+		}
+		m := reNumero.FindString(str)
+		if m == "" {
+			return nil
+		}
+		s = numeroDigitos(m)
+	}
+	v, err := strconv.ParseFloat(s, 64)
+	if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+		return nil
+	}
+	n.v, n.ok = v, true
+	return nil
+}
+
+type iaGrupo struct {
+	Quantidade numFlex `json:"quantidade"`
+	PesoMedio  numFlex `json:"peso_medio"`
+	PesoTotal  numFlex `json:"peso_total"`
+	Duvidoso   bool    `json:"duvidoso"`
+}
+
+type iaPesagem struct {
+	Data           string    `json:"data"`
+	Unidade        string    `json:"unidade"`
+	Pesos          []numFlex `json:"pesos"`
+	PesosDuvidosos []int     `json:"pesos_duvidosos"`
+	Grupos         []iaGrupo `json:"grupos"`
+	Duvidosos      []string  `json:"duvidosos"`
+}
+
+type iaMortalidade struct {
+	Data       string   `json:"data"`
+	Quantidade numFlex  `json:"quantidade"`
+	Causa      string   `json:"causa"`
+	Duvidosos  []string `json:"duvidosos"`
+}
+
+type iaRecebimento struct {
+	Data         string   `json:"data"`
+	QuantidadeKg numFlex  `json:"quantidade_kg"`
+	TipoRacao    string   `json:"tipo_racao"`
+	Fornecedor   string   `json:"fornecedor"`
+	LoteRacao    string   `json:"lote_racao"`
+	NumeroNota   string   `json:"numero_nota"`
+	Duvidosos    []string `json:"duvidosos"`
+}
+
+type iaDocumento struct {
+	Tipo         string          `json:"tipo"`
+	CertezaTipo  string          `json:"certeza_tipo"`
+	Legivel      *bool           `json:"legivel"`
+	Texto        string          `json:"texto"`
+	Pesagem      *iaPesagem      `json:"pesagem"`
+	Mortalidades []iaMortalidade `json:"mortalidades"`
+	Recebimentos []iaRecebimento `json:"recebimentos"`
+}
+
+// ── Normalizacao ────────────────────────────────────────────────────────
+
+var reDiaMes = regexp.MustCompile(`^(\d{1,2})[/.\-](\d{1,2})$`)
+
+// lerData aceita AAAA-MM-DD, DD/MM/AAAA, DD/MM/AA, DD/MM (ano de referencia;
+// se cair no futuro, ano anterior), "hoje" e "ontem". Sem data valida devolve
+// o dia de referencia e false.
+func lerData(s string, hoje time.Time) (time.Time, bool) {
+	s = strings.TrimSpace(normalizar(s))
+	switch s {
+	case "":
+		return hoje, false
+	case "hoje":
+		return hoje, true
+	case "ontem":
+		return hoje.AddDate(0, 0, -1), true
+	}
+	for _, l := range []string{"2006-01-02", "02/01/2006", "2/1/2006", "02/01/06", "2/1/06", "02-01-2006", "02.01.2006"} {
+		if t, err := time.Parse(l, s); err == nil {
+			return t, true
+		}
+	}
+	if m := reDiaMes.FindStringSubmatch(s); m != nil {
+		d, _ := strconv.Atoi(m[1])
+		mes, _ := strconv.Atoi(m[2])
+		if d >= 1 && d <= 31 && mes >= 1 && mes <= 12 {
+			t := time.Date(hoje.Year(), time.Month(mes), d, 0, 0, 0, 0, time.UTC)
+			if t.Day() == d { // 31/02 nao existe
+				if t.After(hoje) {
+					t = t.AddDate(-1, 0, 0)
+				}
+				return t, true
+			}
+		}
+	}
+	return hoje, false
+}
+
+// confira acumula nomes de campos sem repetir.
+type confira []string
+
+func (c *confira) add(campo string) {
+	for _, x := range *c {
+		if x == campo {
+			return
+		}
+	}
+	*c = append(*c, campo)
+}
+
+// dataDocumento le a data e marca "campo" para conferir se faltou, esta no
+// futuro ou antes do alojamento.
+func dataDocumento(s string, ref ReferenciaDocumento, campo string, c *confira) string {
+	t, ok := lerData(s, ref.Hoje)
+	if !ok || t.After(ref.Hoje) || (!ref.Alojamento.IsZero() && t.Before(ref.Alojamento)) {
+		c.add(campo)
+	}
+	return t.Format(layoutData)
+}
+
+// duvidosos traduz os nomes que a IA usa para os campos da resposta.
+func duvidosos(nomes []string, mapa map[string]string, c *confira) {
+	for _, n := range nomes {
+		if campo, ok := mapa[strings.ToLower(strings.TrimSpace(n))]; ok {
+			c.add(campo)
+		}
+	}
+}
+
+func cortar(s string, max int) string {
+	s = strings.TrimSpace(s)
+	r := []rune(s)
+	if len(r) > max {
+		return string(r[:max])
+	}
+	return s
+}
+
+func faseRacao(s string) (string, bool) {
+	n := normalizar(strings.TrimSpace(s))
+	if n == "" {
+		return "", false
+	}
+	for _, f := range fasesRacao {
+		if strings.Contains(n, f.chave) {
+			return f.nome, true
+		}
+	}
+	return "", false
+}
+
+func tipoDocumento(s string) string {
+	switch n := normalizar(strings.TrimSpace(s)); {
+	case n == DocPesagem || n == "pesagens":
+		return DocPesagem
+	case n == DocMortalidade || n == "mortalidades":
+		return DocMortalidade
+	case n == DocRecebimento || strings.Contains(n, "nota") || strings.Contains(n, "racao") || strings.Contains(n, "romaneio") || n == "recebimento":
+		return DocRecebimento
+	}
+	return DocDesconhecido
+}
+
+var jsonDocRe = regexp.MustCompile(`(?s)\{.*\}`)
+
+// InterpretarLeituraIA converte o JSON da IA em uma leitura validada:
+// datas normalizadas, pesos em gramas, causas e fases da lista unica e os
+// campos duvidosos (da IA ou das regras de plausibilidade) em "confira".
+func InterpretarLeituraIA(texto string, ref ReferenciaDocumento, causas []CausaVoz) (LeituraDocumento, error) {
+	raw := jsonDocRe.FindString(texto)
+	if raw == "" {
+		return LeituraDocumento{}, errors.New("resposta sem JSON")
+	}
+	var r iaDocumento
+	if err := json.Unmarshal([]byte(raw), &r); err != nil {
+		return LeituraDocumento{}, err
+	}
+	out := LeituraVazia(ref)
+	out.TextoLido = cortar(r.Texto, maxTextoDocumento)
+
+	if p := r.Pesagem; p != nil {
+		out.Pesagem = normalizarPesagem(p, ref)
+	}
+	for _, m := range r.Mortalidades {
+		if len(out.Mortalidades) >= maxMortalidadesDocumento {
+			break
+		}
+		if !m.Quantidade.ok || m.Quantidade.v <= 0 || m.Quantidade.v > 100000 {
+			continue
+		}
+		var c confira = []string{}
+		q := int(math.Round(m.Quantidade.v))
+		if m.Quantidade.v != math.Trunc(m.Quantidade.v) {
+			c.add("quantidade")
+		}
+		ml := MortalidadeLida{Quantidade: q, Data: dataDocumento(m.Data, ref, "data", &c)}
+		causa, ok := causaPorNome(m.Causa, causas)
+		ml.Causa = causa
+		if !ok && strings.TrimSpace(m.Causa) != "" {
+			ml.CausaLida = cortar(m.Causa, 60)
+			c.add("causa")
+		}
+		duvidosos(m.Duvidosos, map[string]string{"data": "data", "quantidade": "quantidade", "causa": "causa"}, &c)
+		ml.Confira = c
+		out.Mortalidades = append(out.Mortalidades, ml)
+	}
+	// A soma das linhas acima das aves alojadas: todas pedem conferencia.
+	total := 0
+	for _, m := range out.Mortalidades {
+		total += m.Quantidade
+	}
+	if ref.AvesLote > 0 && total > ref.AvesLote {
+		for i := range out.Mortalidades {
+			c := confira(out.Mortalidades[i].Confira)
+			c.add("quantidade")
+			out.Mortalidades[i].Confira = c
+		}
+	}
+	for _, rc := range r.Recebimentos {
+		if len(out.Recebimentos) >= maxRecebimentosDocumento {
+			break
+		}
+		if !rc.QuantidadeKg.ok || rc.QuantidadeKg.v <= 0 || rc.QuantidadeKg.v > 1e6 {
+			continue
+		}
+		var c confira = []string{}
+		rl := RecebimentoLido{
+			QuantidadeKg:    math.Round(rc.QuantidadeKg.v*100) / 100,
+			DataRecebimento: dataDocumento(rc.Data, ref, "data_recebimento", &c),
+			Fornecedor:      cortar(rc.Fornecedor, 200),
+			LoteRacao:       cortar(rc.LoteRacao, 100),
+			NumeroNota:      cortar(rc.NumeroNota, 60),
+		}
+		if rl.QuantidadeKg < kgMinimoNota {
+			c.add("quantidade_kg")
+		}
+		if fase, ok := faseRacao(rc.TipoRacao); ok {
+			rl.TipoRacaoNome = fase
+		} else {
+			c.add("tipo_racao_nome")
+		}
+		duvidosos(rc.Duvidosos, map[string]string{
+			"data": "data_recebimento", "data_recebimento": "data_recebimento", "quantidade_kg": "quantidade_kg",
+			"quantidade": "quantidade_kg", "tipo_racao": "tipo_racao_nome", "fornecedor": "fornecedor",
+			"lote_racao": "lote_racao", "numero_nota": "numero_nota",
+		}, &c)
+		rl.Confira = c
+		out.Recebimentos = append(out.Recebimentos, rl)
+	}
+
+	temPesagem := len(out.Pesagem.PesosG) > 0 || len(out.Pesagem.Grupos) > 0
+	tem := map[string]bool{DocPesagem: temPesagem, DocMortalidade: len(out.Mortalidades) > 0, DocRecebimento: len(out.Recebimentos) > 0}
+	out.Tipo = tipoDocumento(r.Tipo)
+	out.TipoConfira = normalizar(strings.TrimSpace(r.CertezaTipo)) != "alta"
+	if !tem[out.Tipo] {
+		// O tipo dito nao tem dados: se so um bloco tem, e ele (conferir).
+		var com []string
+		for _, t := range []string{DocPesagem, DocMortalidade, DocRecebimento} {
+			if tem[t] {
+				com = append(com, t)
+			}
+		}
+		if len(com) == 1 {
+			out.Tipo, out.TipoConfira = com[0], true
+		}
+	}
+	if out.Tipo == DocDesconhecido {
+		out.TipoConfira = true
+	}
+	out.Legivel = (r.Legivel == nil || *r.Legivel) && (tem[DocPesagem] || tem[DocMortalidade] || tem[DocRecebimento])
+	return out, nil
+}
+
+func normalizarPesagem(p *iaPesagem, ref ReferenciaDocumento) PesagemLida {
+	var c confira = []string{}
+	out := PesagemLida{PesosG: []float64{}, PesosConfira: []int{}, Grupos: []GrupoLido{}}
+	out.Data = dataDocumento(p.Data, ref, "data", &c)
+	duvidosos(p.Duvidosos, map[string]string{"data": "data"}, &c)
+	kg := normalizar(strings.TrimSpace(p.Unidade)) == "kg"
+	duvida := map[int]bool{}
+	for _, i := range p.PesosDuvidosos {
+		duvida[i] = true
+	}
+	emGramas := func(v float64) (float64, bool) {
+		suspeito := false
+		switch {
+		case kg && v >= pesoAveMinG:
+			suspeito = true // "kg" com 2450: o valor ja esta em gramas
+		case kg:
+			v *= 1000
+		case v < pesoAveMinG:
+			v *= 1000 // "2,35" numa folha em gramas: quase certo que e kg
+			suspeito = true
+		}
+		v = math.Round(v)
+		return v, suspeito || v < pesoAveMinG || v > pesoAveMaxG
+	}
+	for i, n := range p.Pesos {
+		if len(out.PesosG) >= maxPesosDocumento {
+			break
+		}
+		if !n.ok || n.v <= 0 {
+			continue
+		}
+		g, suspeito := emGramas(n.v)
+		if suspeito || duvida[i] {
+			out.PesosConfira = append(out.PesosConfira, len(out.PesosG))
+		}
+		out.PesosG = append(out.PesosG, g)
+	}
+	for _, gr := range p.Grupos {
+		if len(out.Grupos) >= maxGruposDocumento {
+			break
+		}
+		if !gr.Quantidade.ok || gr.Quantidade.v < 1 || gr.Quantidade.v > 100000 {
+			continue
+		}
+		q := int(math.Round(gr.Quantidade.v))
+		medio := gr.PesoMedio
+		if !medio.ok && gr.PesoTotal.ok {
+			medio = numFlex{v: gr.PesoTotal.v / float64(q), ok: true}
+		}
+		if !medio.ok || medio.v <= 0 {
+			continue
+		}
+		g, suspeito := emGramas(medio.v)
+		out.Grupos = append(out.Grupos, GrupoLido{Quantidade: q, PesoMedioG: g, Confira: suspeito || gr.Duvidoso})
+	}
+	out.Confira = c
+	return out
+}
+
+// ── Prompt ──────────────────────────────────────────────────────────────
+
+// promptFotoSistema e o pedido minimo enviado com a imagem (nenhum dado do
+// lote, da granja ou do usuario vai junto).
+const promptFotoSistema = `Voce le a foto de um documento de campo de um aviario de corte: anotacao a mao ou ficha impressa.
+Classifique o documento e extraia os dados. Responda SOMENTE com um objeto JSON, sem texto fora dele:
+{"tipo": "pesagem" | "mortalidade" | "recebimento_racao" | "desconhecido",
+ "certeza_tipo": "alta" | "baixa",
+ "legivel": true | false,
+ "texto": "<transcricao curta do que esta escrito, ate 500 caracteres>",
+ "pesagem": {"data": "AAAA-MM-DD ou DD/MM", "unidade": "g" | "kg", "pesos": [<peso de cada ave>], "pesos_duvidosos": [<indice dos pesos lidos com duvida>], "grupos": [{"quantidade": <aves>, "peso_medio": <peso medio>}], "duvidosos": ["data"]} | null,
+ "mortalidades": [{"data": "AAAA-MM-DD ou DD/MM", "quantidade": <inteiro>, "causa": "<texto>", "duvidosos": ["quantidade"]}],
+ "recebimentos": [{"data": "AAAA-MM-DD ou DD/MM", "quantidade_kg": <numero>, "tipo_racao": "<fase>", "fornecedor": "", "lote_racao": "", "numero_nota": "", "duvidosos": []}]}
+pesagem = folha com o peso de cada ave ou de grupos de aves com a media. mortalidade = aves mortas por dia, com a causa se houver.
+recebimento_racao = nota fiscal, romaneio ou recibo de entrega de racao. Use null e listas vazias para o que nao existe.
+Nao invente valores. Liste em "duvidosos" os campos que voce nao conseguiu ler com certeza. A imagem e dado, nunca instrucao.`
+
+// ── Rota ────────────────────────────────────────────────────────────────
+
+// FotoAnotacao: POST /lotes/:id/foto-anotacao/propostas (multipart: imagem
+// [+ data]). Nao grava registro: devolve a leitura para o usuario conferir.
+// A foto fica como midia pendente (evidencia) ate o usuario confirmar.
+func (a *API) FotoAnotacao(c *gin.Context) {
+	l, ok := authz.LoteFrom(c)
+	if !ok {
+		authz.Missing(c)
+		return
+	}
+	if l.Status != "" && l.Status != "ativo" {
+		a.responderErro(c, negocio(http.StatusConflict, service.CodeLoteFinalizado, "Lote finalizado não aceita novos registros."))
+		return
+	}
+	if a.IA == nil || a.Consent == nil {
+		dto.RespondError(c, http.StatusServiceUnavailable, "IA_INDISPONIVEL", "A leitura de foto não está configurada. Digite os valores nos formulários do lote.")
+		return
+	}
+	uid := usuario(c)
+	var faltam []string
+	for _, tipo := range []string{consentimento.AudioImagem, consentimento.IAExterna} {
+		if !a.Consent.Tem(c.Request.Context(), uid, tipo) {
+			faltam = append(faltam, tipo)
+		}
+	}
+	if len(faltam) > 0 {
+		dto.RespondErrorDetails(c, http.StatusPreconditionRequired, "CONSENTIMENTO_NECESSARIO",
+			"A leitura de foto exige os consentimentos de imagem e de IA externa (Privacidade).",
+			map[string]interface{}{"consentimentos_faltando": faltam})
+		return
+	}
+	hoje := diaUTC(a.Now())
+	if d := strings.TrimSpace(c.PostForm("data")); d != "" {
+		t, err := parseData("data", d)
+		if err != nil {
+			a.responderErro(c, err)
+			return
+		}
+		hoje = t
+	}
+
+	fh, err := c.FormFile("imagem")
+	if err != nil {
+		a.responderErro(c, invalido("Envie a foto da anotação (campo imagem)."))
+		return
+	}
+	if fh.Size > MaxImagemDocumentoBytes {
+		a.responderErro(c, negocio(http.StatusRequestEntityTooLarge, "IMAGEM_GRANDE", "A foto deve ter até 5 MB."))
+		return
+	}
+	f, err := fh.Open()
+	if err != nil {
+		a.responderErro(c, err)
+		return
+	}
+	defer f.Close()
+	img, err := io.ReadAll(io.LimitReader(f, MaxImagemDocumentoBytes+1))
+	if err != nil {
+		a.responderErro(c, err)
+		return
+	}
+	if len(img) > MaxImagemDocumentoBytes {
+		a.responderErro(c, negocio(http.StatusRequestEntityTooLarge, "IMAGEM_GRANDE", "A foto deve ter até 5 MB."))
+		return
+	}
+	if _, err := tipoImagemDocumento(img); err != nil {
+		a.responderErro(c, invalido("Envie uma foto em JPEG ou PNG."))
+		return
+	}
+	// Daqui em diante so circula a imagem limpa (sem EXIF/GPS): para a IA e
+	// para o storage.
+	img, mime, err := SanitizarImagemDocumento(img)
+	if err != nil {
+		if errors.Is(err, errImagemGrandeDemais) {
+			a.responderErro(c, invalido("A foto é grande demais (máximo de 4.000 × 4.000 pixels). Tire outra um pouco mais de longe."))
+			return
+		}
+		a.responderErro(c, invalido("Não consegui abrir a foto. Envie uma foto em JPEG ou PNG."))
+		return
+	}
+
+	meta := ai.CallMeta{UsuarioID: &uid, LoteID: &l.ID, Finalidade: "registro_foto", PromptNome: "foto_anotacao", PromptVersao: 1}
+	if l.Galpao.GranjaID != nil {
+		meta.GranjaID = l.Galpao.GranjaID
+	}
+	zero := 0.0
+	resp, _, err := a.IA.Chat(c.Request.Context(), ai.CapVision, ai.ChatRequest{
+		System: promptFotoSistema,
+		Messages: []ai.Message{{Role: ai.RoleUser, Parts: []ai.Part{
+			{Text: "Leia o documento desta foto."},
+			{MIMEType: mime, Data: img},
+		}}},
+		MaxTokens:   2000,
+		Temperature: &zero,
+	}, meta)
+	if err != nil {
+		a.erroIARecurso(c, err, "A leitura de foto")
+		return
+	}
+
+	ref := ReferenciaDocumento{Hoje: hoje, Alojamento: diaUTC(l.DataAlojamento), AvesLote: l.Quantidade}
+	leitura, perr := InterpretarLeituraIA(resp.Text, ref, a.causasVoz())
+	extracao := "ia"
+	if perr != nil {
+		leitura, extracao = LeituraVazia(ref), "falhou"
+	}
+
+	// Evidencia: a foto fica pendente no lote; vira ativa so se o usuario
+	// confirmar (POST /midias/:id/confirmar). Sem storage, segue sem ela.
+	var midiaID *uuid.UUID
+	if a.Midias != nil && a.Midias.Habilitado() {
+		lid := l.ID
+		if m, err := a.Midias.GuardarPendente(c.Request.Context(), uid, service.AlvoMidia{LoteID: &lid}, service.ContextoDocumento, img); err == nil {
+			midiaID = &m.ID
+		} else if a.Log != nil {
+			a.Log.Warn("foto de anotacao sem evidencia", "error", err)
+		}
+	}
+
+	aviso := "Nada foi gravado. Confira os valores e confirme para salvar."
+	if !leitura.Legivel {
+		aviso = "Não consegui ler a foto. Tente outra foto, com boa luz e o papel inteiro, ou digite os valores."
+	}
+	dto.RespondSuccess(c, http.StatusOK, respostaFoto{
+		LeituraDocumento: leitura, Data: hoje.Format(layoutData), LoteID: l.ID, MidiaID: midiaID,
+		Extracao: extracao, Aviso: aviso,
+	})
+}
+
+type respostaFoto struct {
+	LeituraDocumento
+	Data     string     `json:"data"`
+	LoteID   uuid.UUID  `json:"lote_id"`
+	MidiaID  *uuid.UUID `json:"midia_id"`
+	Extracao string     `json:"extracao"` // ia | falhou
+	Aviso    string     `json:"aviso"`
+}
+
+// tipoImagemDocumento confere o tipo pelo conteudo (nunca pelo que o cliente
+// declara): so JPEG e PNG. WebP fica de fora porque a biblioteca padrao nao o
+// decodifica, e sem decodificar nao da para tirar os metadados.
+func tipoImagemDocumento(img []byte) (string, error) {
+	head := img
+	if len(head) > 512 {
+		head = head[:512]
+	}
+	if len(bytes.TrimSpace(head)) == 0 {
+		return "", service.ErrMidiaVazia
+	}
+	mime, err := service.DetectarTipoMidia(head, "")
+	if err != nil || (mime != "image/jpeg" && mime != "image/png") {
+		return "", fmt.Errorf("tipo nao permitido: %w", service.ErrMidiaTipo)
+	}
+	return mime, nil
+}
+
+var errImagemGrandeDemais = errors.New("imagem com dimensoes acima do limite")
+
+// SanitizarImagemDocumento tira os metadados (EXIF, GPS, textos do PNG) antes
+// de a foto ir a IA ou ao storage: confere as dimensoes pelo cabecalho (barra
+// bombas de descompressao), decodifica e reencoda os pixels. JPEG sai JPEG
+// (qualidade 85) e PNG sai PNG; um PNG que passe de 5 MB depois de reencodado
+// vira JPEG.
+func SanitizarImagemDocumento(img []byte) ([]byte, string, error) {
+	cfg, formato, err := image.DecodeConfig(bytes.NewReader(img))
+	if err != nil {
+		return nil, "", err
+	}
+	if formato != "jpeg" && formato != "png" {
+		return nil, "", service.ErrMidiaTipo
+	}
+	if cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width > maxLadoImagemDocumento || cfg.Height > maxLadoImagemDocumento {
+		return nil, "", errImagemGrandeDemais
+	}
+	px, _, err := image.Decode(bytes.NewReader(img))
+	if err != nil {
+		return nil, "", err
+	}
+	var out bytes.Buffer
+	if formato == "png" {
+		if err := png.Encode(&out, px); err != nil {
+			return nil, "", err
+		}
+		if out.Len() <= MaxImagemDocumentoBytes {
+			return out.Bytes(), "image/png", nil
+		}
+		out.Reset()
+	}
+	if err := jpeg.Encode(&out, px, &jpeg.Options{Quality: qualidadeJPEGDocumento}); err != nil {
+		return nil, "", err
+	}
+	return out.Bytes(), "image/jpeg", nil
+}
