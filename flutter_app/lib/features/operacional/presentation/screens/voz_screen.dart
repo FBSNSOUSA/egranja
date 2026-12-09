@@ -129,6 +129,9 @@ Future<bool> garantirConsentimentosIA(
     ref.invalidate(privacidadeStatusProvider);
     return true;
   } catch (_) {
+    if (context.mounted) {
+      mostrarSnack(context, 'Não foi possível registrar sua autorização agora. Confira a internet e tente de novo.', erro: true);
+    }
     return false;
   }
 }

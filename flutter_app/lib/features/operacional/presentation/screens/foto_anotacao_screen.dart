@@ -151,6 +151,18 @@ class _RecEdit {
 
 DateTime _dataDe(String iso, DateTime padrao) => DateTime.tryParse(iso) ?? padrao;
 
+DateTime _dia(DateTime d) => DateTime(d.year, d.month, d.day);
+
+String _fmtDia(DateTime d) =>
+    '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+
+/// Rótulo do tipo no aviso "Ainda há ... lida na foto".
+String _oQueResta(String tipo) => switch (tipo) {
+      TipoDocumento.pesagem => 'pesagem',
+      TipoDocumento.mortalidade => 'mortalidade',
+      _ => 'nota de ração',
+    };
+
 class FotoAnotacaoConteudo extends ConsumerStatefulWidget {
   const FotoAnotacaoConteudo({super.key, required this.loteId});
 
@@ -167,6 +179,12 @@ class _FotoAnotacaoState extends ConsumerState<FotoAnotacaoConteudo> {
   String? _erro;
   String? _erroSalvar;
   bool _salvando = false;
+
+  /// Aviso depois de salvar um tipo quando a foto ainda tem outro tipo lido.
+  String? _aviso;
+
+  /// A foto vira comprovante uma vez só, no primeiro salvamento.
+  bool _midiaConfirmada = false;
 
   /// Tipo escolhido na conferência (null = ainda não identificado).
   String? _tipo;
@@ -263,6 +281,14 @@ class _FotoAnotacaoState extends ConsumerState<FotoAnotacaoConteudo> {
           _erro = 'Sem conexão. A leitura da foto precisa de internet. Digite os valores agora ou tente de novo depois.';
         });
       }
+    } catch (_) {
+      // Sessão expirada, resposta inesperada etc.: nunca fica preso em "lendo".
+      if (mounted) {
+        setState(() {
+          _fase = _Fase.escolher;
+          _erro = 'Não foi possível ler a foto agora. Tente de novo ou digite os valores.';
+        });
+      }
     }
   }
 
@@ -299,6 +325,8 @@ class _FotoAnotacaoState extends ConsumerState<FotoAnotacaoConteudo> {
       _garantirLinha();
       _fase = _Fase.conferir;
       _erroSalvar = null;
+      _aviso = null;
+      _midiaConfirmada = false;
     });
   }
 
@@ -335,7 +363,36 @@ class _FotoAnotacaoState extends ConsumerState<FotoAnotacaoConteudo> {
       _tipo = null;
       _erro = null;
       _erroSalvar = null;
+      _aviso = null;
+      _midiaConfirmada = false;
     });
+  }
+
+  /// Data de alojamento do lote (nenhum registro pode ser anterior a ela).
+  DateTime? _alojamento(String? iso) {
+    final d = iso == null ? null : DateTime.tryParse(iso);
+    return d == null ? null : _dia(d);
+  }
+
+  DateTime? _alojamentoTela() => _alojamento(ref.watch(loteLocalProvider(widget.loteId)).valueOrNull?.dataAlojamento);
+
+  /// Outro tipo que ainda tem valores lidos (ou digitados) para salvar.
+  String? _tipoRestante() {
+    if (_pesos.any((p) => p.c.text.trim().isNotEmpty) || _grupos.any((g) => g.qtd.text.trim().isNotEmpty)) {
+      return TipoDocumento.pesagem;
+    }
+    if (_mortes.any((m) => m.qtd.text.trim().isNotEmpty)) return TipoDocumento.mortalidade;
+    if (_recs.any((r) => r.kg.text.trim().isNotEmpty)) return TipoDocumento.recebimento;
+    return null;
+  }
+
+  void _sair() {
+    final nav = Navigator.of(context);
+    if (nav.canPop()) {
+      nav.pop();
+    } else {
+      _recomecar();
+    }
   }
 
   // ── Salvar ──────────────────────────────────────────────────────────
@@ -349,9 +406,13 @@ class _FotoAnotacaoState extends ConsumerState<FotoAnotacaoConteudo> {
   String? _validar() {
     final hoje = DateTime.now();
     bool futura(DateTime d) => DateTime(d.year, d.month, d.day).isAfter(DateTime(hoje.year, hoje.month, hoje.day));
+    final alojamento = _alojamento(ref.read(loteLocalProvider(widget.loteId)).valueOrNull?.dataAlojamento);
+    bool antes(DateTime d) => alojamento != null && _dia(d).isBefore(alojamento);
+    final antesMsg = alojamento == null ? '' : 'A data não pode ser anterior ao alojamento do lote (${_fmtDia(alojamento)}).';
     switch (_tipo) {
       case TipoDocumento.pesagem:
         if (futura(_dataPesagem)) return 'A data da pesagem não pode ser no futuro.';
+        if (antes(_dataPesagem)) return antesMsg;
         if (_pesos.any((p) => p.c.text.trim().isNotEmpty && (NumberUtils.parseDecimal(p.c.text) ?? 0) <= 0)) {
           return 'Confira os pesos: use só números, em gramas.';
         }
@@ -362,6 +423,7 @@ class _FotoAnotacaoState extends ConsumerState<FotoAnotacaoConteudo> {
         for (final m in _mortes) {
           if ((NumberUtils.parseInt(m.qtd.text) ?? 0) <= 0) return 'Informe a quantidade de aves mortas em todas as linhas.';
           if (futura(m.data)) return 'A data da mortalidade não pode ser no futuro.';
+          if (antes(m.data)) return antesMsg;
         }
         return null;
       case TipoDocumento.recebimento:
@@ -370,6 +432,7 @@ class _FotoAnotacaoState extends ConsumerState<FotoAnotacaoConteudo> {
           if ((NumberUtils.parseGrouped(r.kg.text) ?? 0) <= 0) return 'Informe a quantidade de ração em kg.';
           if (r.tipo == null) return 'Selecione o tipo de ração.';
           if (futura(r.data)) return 'A data do recebimento não pode ser no futuro.';
+          if (antes(r.data)) return antesMsg;
         }
         return null;
     }
@@ -395,7 +458,18 @@ class _FotoAnotacaoState extends ConsumerState<FotoAnotacaoConteudo> {
               data: dataIso(_dataPesagem),
               items: amostrasDaPesagem(_pesosAtuais, _gruposAtuais),
             );
-        if (!falhou) salvos = 1;
+        if (!falhou) {
+          salvos = 1;
+          for (final p in _pesos) {
+            p.c.dispose();
+          }
+          for (final g in _grupos) {
+            g.qtd.dispose();
+            g.medio.dispose();
+          }
+          _pesos.clear();
+          _grupos.clear();
+        }
       case TipoDocumento.mortalidade:
         while (_mortes.isNotEmpty) {
           final m = _mortes.first;
@@ -446,22 +520,30 @@ class _FotoAnotacaoState extends ConsumerState<FotoAnotacaoConteudo> {
     }
     // A foto vira comprovante do lote (precisa de internet; sem ela, os
     // registros ficam salvos e a foto pendente sai sozinha depois).
+    // Uma vez só, mesmo que a folha tenha mais de um tipo.
     final midia = _leitura?.midiaId;
-    if (midia != null) {
+    if (midia != null && !_midiaConfirmada) {
       try {
         await ref.read(operacionalApiProvider).confirmarMidia(midia);
+        _midiaConfirmada = true;
       } catch (_) {}
     }
     ref.invalidate(loteDetailProvider(id));
     if (!mounted) return;
-    setState(() => _salvando = false);
     mostrarSnack(context, msgSalvoNoAparelho(salvos == 1 ? '1 registro salvo' : '$salvos registros salvos'));
-    final nav = Navigator.of(context);
-    if (nav.canPop()) {
-      nav.pop();
-    } else {
-      _recomecar();
+    // A mesma folha pode ter outro tipo (ex.: pesagem e mortalidade): fica na
+    // tela e passa para ele, em vez de perder o que a IA leu.
+    final resta = _tipoRestante();
+    if (resta != null) {
+      setState(() {
+        _salvando = false;
+        _tipo = resta;
+        _aviso = 'Salvo. Ainda há ${_oQueResta(resta)} lida na foto: confira e salve, ou descarte.';
+      });
+      return;
     }
+    setState(() => _salvando = false);
+    _sair();
   }
 
   void _abrirFormulario() {
@@ -555,6 +637,21 @@ class _FotoAnotacaoState extends ConsumerState<FotoAnotacaoConteudo> {
     final l = _leitura!;
     final campos = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (!l.legivel || !l.tipoConhecido) _avisoNaoLeu(l),
+      if (_aviso != null)
+        Container(
+          key: const Key('foto_aviso_restante'),
+          margin: const EdgeInsets.only(bottom: GranjexEspaco.md),
+          padding: const EdgeInsets.all(GranjexEspaco.md),
+          decoration: BoxDecoration(
+            color: GranjexCores.verdeBroto,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(children: [
+            const Icon(Icons.check_circle_outline, color: GranjexCores.verdeCampo),
+            const SizedBox(width: GranjexEspaco.sm),
+            Expanded(child: Text(_aviso!)),
+          ]),
+        ),
       SecaoCard(
         titulo: 'Tipo do registro',
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -593,7 +690,8 @@ class _FotoAnotacaoState extends ConsumerState<FotoAnotacaoConteudo> {
           child: Text(_erroSalvar!, key: const Key('foto_erro_salvar'), style: const TextStyle(color: GranjexCores.erro)),
         ),
       if (_tipo != null) ...[
-        const Text('Nada foi gravado ainda. Confira os valores com a foto antes de salvar.', key: Key('foto_nada_gravado')),
+        if (_aviso == null)
+          const Text('Nada foi gravado ainda. Confira os valores com a foto antes de salvar.', key: Key('foto_nada_gravado')),
         const SizedBox(height: GranjexEspaco.sm),
         OpBotao(
           key: const Key('foto_confirmar'),
@@ -606,6 +704,8 @@ class _FotoAnotacaoState extends ConsumerState<FotoAnotacaoConteudo> {
         const SizedBox(height: GranjexEspaco.sm),
       ],
       Wrap(spacing: GranjexEspaco.sm, runSpacing: GranjexEspaco.sm, children: [
+        if (_aviso != null)
+          OpBotao(key: const Key('foto_descartar'), rotulo: 'Descartar o restante', icone: Icons.close, secundario: true, onPressed: _sair),
         OpBotao(key: const Key('foto_outra'), rotulo: 'Outra foto', icone: Icons.photo_camera_back_outlined, secundario: true, onPressed: _recomecar),
         if (_tipo != null)
           OpBotao(key: const Key('foto_formulario'), rotulo: 'Abrir o formulário completo', icone: Icons.open_in_new, secundario: true, onPressed: _abrirFormulario),
@@ -691,6 +791,7 @@ class _FotoAnotacaoState extends ConsumerState<FotoAnotacaoConteudo> {
           label: 'Data da pesagem',
           value: _dataPesagem,
           required: true,
+          minimumDate: _alojamentoTela(),
           maximumDate: DateTime.now(),
           helperText: confData ? 'Confira a data: a IA não teve certeza.' : null,
           onChange: (d) => setState(() => _dataPesagem = d),
@@ -844,6 +945,7 @@ class _FotoAnotacaoState extends ConsumerState<FotoAnotacaoConteudo> {
         label: 'Data',
         value: m.data,
         required: true,
+        minimumDate: _alojamentoTela(),
         maximumDate: DateTime.now(),
         helperText: m.confira.contains('data') ? 'Confira a data' : null,
         onChange: (d) => setState(() => m.data = d),
@@ -919,6 +1021,7 @@ class _FotoAnotacaoState extends ConsumerState<FotoAnotacaoConteudo> {
         label: 'Data do recebimento',
         value: r.data,
         required: true,
+        minimumDate: _alojamentoTela(),
         maximumDate: DateTime.now(),
         helperText: conf('data_recebimento', 'Confira a data'),
         onChange: (d) => setState(() => r.data = d),

@@ -4,13 +4,15 @@ import { App } from '../support/app';
 import { API, montarLote, novoProdutor } from '../support/api';
 
 // Foto de anotação (D101) com o provedor mock (1º em todas as capacidades em
-// desenvolvimento). O mock escolhe a leitura pela palavra-chave nos bytes da
-// imagem ("mortalidade", "racao", "ilegivel"); sem palavra-chave, lê uma folha
-// de pesagem ave a ave com 8 pesos. Na web o image_picker reencoda a foto
-// (reduz para 2.000 px), então pela tela sempre sai a pesagem.
+// desenvolvimento). O servidor reencoda a foto (tira EXIF/GPS), então o mock
+// escolhe a leitura pela LARGURA da imagem: 11 px = mortalidade, 12 px =
+// ração, 13 px = ilegível; outra largura = folha de pesagem com 8 pesos.
 
-/** PNG válido (cinza) com uma palavra-chave depois do IEND. */
-function pngAnotacao(chave = '', w = 64, h = 48): Buffer {
+const LARGURA: Record<string, number> = { mortalidade: 11, racao: 12, ilegivel: 13 };
+
+/** PNG válido (cinza); a largura escolhe a leitura simulada. */
+function pngAnotacao(chave = '', h = 48): Buffer {
+  const w = LARGURA[chave] ?? 64;
   const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
   const crc = (b: Buffer) => { let c = 0xffffffff; for (const x of b) c = crcTable[(c ^ x) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
   const chunk = (t: string, d: Buffer) => { const l = Buffer.alloc(4); l.writeUInt32BE(d.length); const td = Buffer.concat([Buffer.from(t), d]); const c = Buffer.alloc(4); c.writeUInt32BE(crc(td)); return Buffer.concat([l, td, c]); };
@@ -19,7 +21,6 @@ function pngAnotacao(chave = '', w = 64, h = 48): Buffer {
   for (let y = 0; y < h; y++) raw[y * (w + 1)] = 0;
   return Buffer.concat([
     Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0)),
-    Buffer.from(chave),
   ]);
 }
 

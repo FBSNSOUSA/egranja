@@ -8,9 +8,13 @@
 package mock
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"hash/fnv"
+	"image"
+	_ "image/jpeg" // largura da foto de anotacao simulada
+	_ "image/png"
 	"net/http"
 	"strings"
 
@@ -115,9 +119,15 @@ func (a *adapter) Chat(_ context.Context, req ai.ChatRequest) (ai.ChatResponse, 
 }
 
 // Leituras simuladas da foto de anotacao (D101), em JSON como o prompt pede.
-// A escolha e deterministica pela palavra-chave nos bytes da imagem (os
-// testes anexam "mortalidade", "racao" ou "ilegivel" depois do PNG); sem
-// palavra-chave, a folha e de pesagem ave a ave.
+// A escolha e deterministica pela LARGURA da imagem (o servidor reencoda a
+// foto para tirar os metadados, entao bytes extras nao chegam aqui; a largura
+// sobrevive): 11 px = mortalidade, 12 px = racao, 13 px = ilegivel; qualquer
+// outra largura e uma folha de pesagem ave a ave.
+const (
+	LarguraMortalidadeSimulada = 11
+	LarguraRacaoSimulada       = 12
+	LarguraIlegivelSimulada    = 13
+)
 const (
 	DocPesagemSimulada = `{"tipo":"pesagem","certeza_tipo":"alta","legivel":true,` +
 		`"texto":"Pesagem semanal - 2450 2380 2510 2290 2620 2405 1850 2470",` +
@@ -153,13 +163,16 @@ func documentoSimulado(req ai.ChatRequest) (string, bool) {
 	if img == nil {
 		return "", false
 	}
-	s := strings.ToLower(string(img))
-	switch {
-	case strings.Contains(s, "ilegivel"):
+	largura := 0
+	if cfg, _, err := image.DecodeConfig(bytes.NewReader(img)); err == nil {
+		largura = cfg.Width
+	}
+	switch largura {
+	case LarguraIlegivelSimulada:
 		return DocIlegivelSimulado, true
-	case strings.Contains(s, "mortalidade"):
+	case LarguraMortalidadeSimulada:
 		return DocMortalidadeSimulada, true
-	case strings.Contains(s, "racao"):
+	case LarguraRacaoSimulada:
 		return DocRacaoSimulada, true
 	}
 	return DocPesagemSimulada, true

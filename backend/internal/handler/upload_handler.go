@@ -62,7 +62,14 @@ func acaoDoContexto(contexto string) authz.Action {
 func (h *UploadHandler) autorizarAlvo(c *gin.Context, userID uuid.UUID, loteRaw, granjaRaw, contexto string) (service.AlvoMidia, bool) {
 	if !service.ContextoValido(contexto) {
 		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest,
-			"Contexto inválido (use chat, mortalidade, checklist, ia_campo, documento, granja, biossegurança ou perfil).")
+			"Contexto inválido (use chat, mortalidade, checklist, ia_campo, granja, biossegurança ou perfil).")
+		return service.AlvoMidia{}, false
+	}
+	if contexto == service.ContextoDocumento {
+		// D101: a foto de anotacao so nasce pela rota da foto (que tira os
+		// metadados); envio direto nao pode criar midia desse contexto.
+		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest,
+			"A foto de anotação é enviada pela própria tela de foto de anotação.")
 		return service.AlvoMidia{}, false
 	}
 	ctx := c.Request.Context()

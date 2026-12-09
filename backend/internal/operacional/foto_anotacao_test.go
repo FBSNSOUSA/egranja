@@ -1,10 +1,19 @@
 package operacional
 
 import (
+	"bytes"
+	"encoding/binary"
+	"hash/crc32"
+	"image"
+	"image/jpeg"
+	"image/png"
+	"io/fs"
+	"regexp"
 	"testing"
 	"time"
 
 	"github.com/FBSNSOUSA/egranja/backend/internal/ai/mock"
+	"github.com/FBSNSOUSA/egranja/backend/migrations"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -72,6 +81,13 @@ func TestInterpretarLeitura_PesosEmKgEForaDeFaixa(t *testing.T) {
 	assert.Equal(t, []float64{2450, 2500}, l.Pesagem.PesosG)
 	assert.Empty(t, l.Pesagem.PesosConfira, "unidade kg declarada nao e suspeita")
 	assert.Equal(t, []string{"data"}, l.Pesagem.Confira, "sem data: usa hoje e pede conferencia")
+
+	// "kg" declarado, mas o numero ja esta em gramas: fica em gramas e pede conferencia.
+	kgG := `{"tipo":"pesagem","certeza_tipo":"alta","pesagem":{"data":"hoje","unidade":"kg","pesos":[2450,2.4]}}`
+	l, err = InterpretarLeituraIA(kgG, refTeste, causasFoto)
+	require.NoError(t, err)
+	assert.Equal(t, []float64{2450, 2400}, l.Pesagem.PesosG)
+	assert.Equal(t, []int{0}, l.Pesagem.PesosConfira)
 }
 
 func TestInterpretarLeitura_Mortalidade(t *testing.T) {
@@ -85,7 +101,7 @@ func TestInterpretarLeitura_Mortalidade(t *testing.T) {
 
 	txt := `{"tipo":"mortalidade","certeza_tipo":"alta","mortalidades":[
 	  {"data":"10/11","quantidade":4,"causa":"calor forte"},
-	  {"data":"2026-12-20","quantidade":30000},
+	  {"data":"2026-12-20","quantidade":15},
 	  {"data":"05/12","quantidade":-1},
 	  {"data":"05/12","quantidade":2.5}]}`
 	l, err = InterpretarLeituraIA(txt, refTeste, causasFoto)
@@ -95,9 +111,40 @@ func TestInterpretarLeitura_Mortalidade(t *testing.T) {
 	assert.Equal(t, "Indefinida", m.Causa)
 	assert.Equal(t, "calor forte", m.CausaLida)
 	assert.ElementsMatch(t, []string{"data", "causa"}, m.Confira, "antes do alojamento e causa fora da lista")
-	assert.ElementsMatch(t, []string{"data", "quantidade"}, l.Mortalidades[1].Confira, "data futura e mais aves que o lote")
+	assert.Equal(t, []string{"data"}, l.Mortalidades[1].Confira, "data futura")
 	assert.Equal(t, 3, l.Mortalidades[2].Quantidade)
 	assert.Equal(t, []string{"quantidade"}, l.Mortalidades[2].Confira, "quantidade fracionada")
+
+	// Cada linha cabe no lote, mas a soma passa das aves alojadas: todas pedem conferencia.
+	soma := `{"tipo":"mortalidade","certeza_tipo":"alta","mortalidades":[
+	  {"data":"05/12","quantidade":12000},{"data":"06/12","quantidade":9000}]}`
+	l, err = InterpretarLeituraIA(soma, refTeste, causasFoto)
+	require.NoError(t, err)
+	for _, m := range l.Mortalidades {
+		assert.Equal(t, []string{"quantidade"}, m.Confira)
+	}
+}
+
+// Toda fase que o normalizador devolve existe em tipos_racao (o sync recusa
+// outro nome e o usuario veria "salvo" antes da recusa).
+func TestFasesRacaoExistemNoSeed(t *testing.T) {
+	sqlSeed, err := fs.ReadFile(migrations.FS, "000002_dados_referencia.up.sql")
+	require.NoError(t, err)
+	bloco := regexp.MustCompile(`(?s)INSERT INTO tipos_racao[^;]*;`).FindString(string(sqlSeed))
+	require.NotEmpty(t, bloco)
+	seed := map[string]bool{}
+	for _, m := range regexp.MustCompile(`\('([^']+)',\s*\d+\)`).FindAllStringSubmatch(bloco, -1) {
+		seed[m[1]] = true
+	}
+	require.NotEmpty(t, seed)
+	for _, f := range fasesRacao {
+		assert.True(t, seed[f.nome], "fase %q nao existe em tipos_racao", f.nome)
+	}
+	for in, want := range map[string]string{"pre-inicial": "Pre-Inicial", "Terminação": "Finalizacao", "abate": "Finalizacao", "retirada": "Finalizacao", "FINAL": "Finalizacao"} {
+		got, ok := faseRacao(in)
+		assert.True(t, ok, in)
+		assert.Equal(t, want, got, in)
+	}
 }
 
 func TestInterpretarLeitura_RecebimentoRacao(t *testing.T) {
@@ -120,6 +167,13 @@ func TestInterpretarLeitura_RecebimentoRacao(t *testing.T) {
 	assert.Equal(t, 12000.0, l.Recebimentos[0].QuantidadeKg, "milhar pt-BR")
 	assert.Equal(t, "", l.Recebimentos[0].TipoRacaoNome)
 	assert.Equal(t, []string{"tipo_racao_nome"}, l.Recebimentos[0].Confira)
+
+	// 5.000 lido como numero JSON (5): pequeno demais para uma nota de racao.
+	pouco := `{"tipo":"recebimento_racao","certeza_tipo":"alta","recebimentos":[{"data":"hoje","quantidade_kg":5.000,"tipo_racao":"crescimento"}]}`
+	l, err = InterpretarLeituraIA(pouco, refTeste, causasFoto)
+	require.NoError(t, err)
+	assert.Equal(t, "Crescimento", l.Recebimentos[0].TipoRacaoNome)
+	assert.Equal(t, []string{"quantidade_kg"}, l.Recebimentos[0].Confira)
 }
 
 func TestInterpretarLeitura_TipoEIlegivel(t *testing.T) {
@@ -153,4 +207,74 @@ func TestTipoImagemDocumento(t *testing.T) {
 	assert.Error(t, err, "audio nao passa como foto")
 	_, err = tipoImagemDocumento(nil)
 	assert.Error(t, err)
+	_, err = tipoImagemDocumento([]byte("RIFF\x24\x00\x00\x00WEBPVP8 \x18\x00\x00\x00"))
+	assert.Error(t, err, "WebP nao e aceito (sem decodificador na biblioteca padrao)")
+}
+
+func imagemCinza(w, h int) *image.Gray {
+	img := image.NewGray(image.Rect(0, 0, w, h))
+	for i := range img.Pix {
+		img.Pix[i] = uint8(i * 7)
+	}
+	return img
+}
+
+// chunkPNG monta um chunk PNG com CRC valido.
+func chunkPNG(tipo string, dados []byte) []byte {
+	var b bytes.Buffer
+	_ = binary.Write(&b, binary.BigEndian, uint32(len(dados)))
+	b.WriteString(tipo)
+	b.Write(dados)
+	_ = binary.Write(&b, binary.BigEndian, crc32.ChecksumIEEE(append([]byte(tipo), dados...)))
+	return b.Bytes()
+}
+
+func TestSanitizarImagem_TiraMetadados(t *testing.T) {
+	const segredo = "GPS-SEGREDO-27.1S-52.6W"
+
+	// JPEG com um segmento APP1 (Exif) logo depois do SOI.
+	var j bytes.Buffer
+	require.NoError(t, jpeg.Encode(&j, imagemCinza(40, 30), nil))
+	exif := append([]byte("Exif\x00\x00"), []byte(segredo)...)
+	app1 := append([]byte{0xFF, 0xE1, byte((len(exif) + 2) >> 8), byte(len(exif) + 2)}, exif...)
+	comExif := append(append([]byte{}, j.Bytes()[:2]...), append(app1, j.Bytes()[2:]...)...)
+	require.Contains(t, string(comExif), segredo)
+	limpa, mime, err := SanitizarImagemDocumento(comExif)
+	require.NoError(t, err)
+	assert.Equal(t, "image/jpeg", mime)
+	assert.NotContains(t, string(limpa), segredo)
+	assert.NotContains(t, string(limpa), "Exif")
+	cfg, err := jpeg.DecodeConfig(bytes.NewReader(limpa))
+	require.NoError(t, err)
+	assert.Equal(t, 40, cfg.Width)
+
+	// PNG com um chunk tEXt antes do IEND.
+	var p bytes.Buffer
+	require.NoError(t, png.Encode(&p, imagemCinza(12, 9)))
+	iend := bytes.LastIndex(p.Bytes(), []byte("IEND")) - 4
+	comTexto := append(append(append([]byte{}, p.Bytes()[:iend]...), chunkPNG("tEXt", []byte("Comment\x00"+segredo))...), p.Bytes()[iend:]...)
+	_, err = png.Decode(bytes.NewReader(comTexto))
+	require.NoError(t, err, "o PNG de teste e valido")
+	limpa, mime, err = SanitizarImagemDocumento(comTexto)
+	require.NoError(t, err)
+	assert.Equal(t, "image/png", mime)
+	assert.NotContains(t, string(limpa), segredo)
+	pc, err := png.DecodeConfig(bytes.NewReader(limpa))
+	require.NoError(t, err)
+	assert.Equal(t, 12, pc.Width, "a largura se mantem")
+}
+
+func TestSanitizarImagem_Limites(t *testing.T) {
+	var p bytes.Buffer
+	require.NoError(t, png.Encode(&p, imagemCinza(maxLadoImagemDocumento+1, 1)))
+	_, _, err := SanitizarImagemDocumento(p.Bytes())
+	assert.ErrorIs(t, err, errImagemGrandeDemais)
+
+	p.Reset()
+	require.NoError(t, png.Encode(&p, imagemCinza(1, maxLadoImagemDocumento+1)))
+	_, _, err = SanitizarImagemDocumento(p.Bytes())
+	assert.ErrorIs(t, err, errImagemGrandeDemais)
+
+	_, _, err = SanitizarImagemDocumento(append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, 40)...))
+	assert.Error(t, err, "PNG corrompido")
 }

@@ -6,6 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
+	"image/jpeg"
+	"image/png"
 	"io"
 	"math"
 	"net/http"
@@ -63,11 +66,21 @@ const (
 	pesoAveMaxG = 8000.0
 )
 
-// Fases de racao validas (mesmos nomes de tipos_racao).
+// Fases de racao: exatamente os nomes de tipos_racao (000002); o sync recusa
+// qualquer outro nome. Terminacao, abate e retirada sao a Finalizacao.
 var fasesRacao = []struct{ nome, chave string }{
-	{"Pre-inicial", "pre"}, {"Inicial", "inic"}, {"Crescimento", "cresc"}, {"Final", "final"},
-	{"Final", "termin"}, {"Abate", "abate"}, {"Abate", "retirada"},
+	{"Pre-Inicial", "pre"}, {"Inicial", "inic"}, {"Crescimento", "cresc"}, {"Finalizacao", "final"},
+	{"Finalizacao", "termin"}, {"Finalizacao", "abate"}, {"Finalizacao", "retirada"},
 }
+
+// Limites da imagem decodificada (tambem barra bombas de descompressao).
+const (
+	maxLadoImagemDocumento = 4000
+	qualidadeJPEGDocumento = 85
+)
+
+// Recebimento abaixo disso numa nota de racao e suspeito (ex.: "5.000" lido 5).
+const kgMinimoNota = 50.0
 
 // ── Resultado normalizado ───────────────────────────────────────────────
 
@@ -345,7 +358,7 @@ func InterpretarLeituraIA(texto string, ref ReferenciaDocumento, causas []CausaV
 		}
 		var c confira = []string{}
 		q := int(math.Round(m.Quantidade.v))
-		if m.Quantidade.v != math.Trunc(m.Quantidade.v) || (ref.AvesLote > 0 && q > ref.AvesLote) {
+		if m.Quantidade.v != math.Trunc(m.Quantidade.v) {
 			c.add("quantidade")
 		}
 		ml := MortalidadeLida{Quantidade: q, Data: dataDocumento(m.Data, ref, "data", &c)}
@@ -358,6 +371,18 @@ func InterpretarLeituraIA(texto string, ref ReferenciaDocumento, causas []CausaV
 		duvidosos(m.Duvidosos, map[string]string{"data": "data", "quantidade": "quantidade", "causa": "causa"}, &c)
 		ml.Confira = c
 		out.Mortalidades = append(out.Mortalidades, ml)
+	}
+	// A soma das linhas acima das aves alojadas: todas pedem conferencia.
+	total := 0
+	for _, m := range out.Mortalidades {
+		total += m.Quantidade
+	}
+	if ref.AvesLote > 0 && total > ref.AvesLote {
+		for i := range out.Mortalidades {
+			c := confira(out.Mortalidades[i].Confira)
+			c.add("quantidade")
+			out.Mortalidades[i].Confira = c
+		}
 	}
 	for _, rc := range r.Recebimentos {
 		if len(out.Recebimentos) >= maxRecebimentosDocumento {
@@ -373,6 +398,9 @@ func InterpretarLeituraIA(texto string, ref ReferenciaDocumento, causas []CausaV
 			Fornecedor:      cortar(rc.Fornecedor, 200),
 			LoteRacao:       cortar(rc.LoteRacao, 100),
 			NumeroNota:      cortar(rc.NumeroNota, 60),
+		}
+		if rl.QuantidadeKg < kgMinimoNota {
+			c.add("quantidade_kg")
 		}
 		if fase, ok := faseRacao(rc.TipoRacao); ok {
 			rl.TipoRacaoNome = fase
@@ -423,9 +451,12 @@ func normalizarPesagem(p *iaPesagem, ref ReferenciaDocumento) PesagemLida {
 	}
 	emGramas := func(v float64) (float64, bool) {
 		suspeito := false
-		if kg {
+		switch {
+		case kg && v >= pesoAveMinG:
+			suspeito = true // "kg" com 2450: o valor ja esta em gramas
+		case kg:
 			v *= 1000
-		} else if v < pesoAveMinG {
+		case v < pesoAveMinG:
 			v *= 1000 // "2,35" numa folha em gramas: quase certo que e kg
 			suspeito = true
 		}
@@ -550,9 +581,19 @@ func (a *API) FotoAnotacao(c *gin.Context) {
 		a.responderErro(c, negocio(http.StatusRequestEntityTooLarge, "IMAGEM_GRANDE", "A foto deve ter até 5 MB."))
 		return
 	}
-	mime, err := tipoImagemDocumento(img)
+	if _, err := tipoImagemDocumento(img); err != nil {
+		a.responderErro(c, invalido("Envie uma foto em JPEG ou PNG."))
+		return
+	}
+	// Daqui em diante so circula a imagem limpa (sem EXIF/GPS): para a IA e
+	// para o storage.
+	img, mime, err := SanitizarImagemDocumento(img)
 	if err != nil {
-		a.responderErro(c, invalido("Envie uma foto em JPEG, PNG ou WebP."))
+		if errors.Is(err, errImagemGrandeDemais) {
+			a.responderErro(c, invalido("A foto é grande demais (máximo de 4.000 × 4.000 pixels). Tire outra um pouco mais de longe."))
+			return
+		}
+		a.responderErro(c, invalido("Não consegui abrir a foto. Envie uma foto em JPEG ou PNG."))
 		return
 	}
 
@@ -614,7 +655,8 @@ type respostaFoto struct {
 }
 
 // tipoImagemDocumento confere o tipo pelo conteudo (nunca pelo que o cliente
-// declara): so JPEG, PNG e WebP.
+// declara): so JPEG e PNG. WebP fica de fora porque a biblioteca padrao nao o
+// decodifica, e sem decodificar nao da para tirar os metadados.
 func tipoImagemDocumento(img []byte) (string, error) {
 	head := img
 	if len(head) > 512 {
@@ -624,8 +666,46 @@ func tipoImagemDocumento(img []byte) (string, error) {
 		return "", service.ErrMidiaVazia
 	}
 	mime, err := service.DetectarTipoMidia(head, "")
-	if err != nil || !strings.HasPrefix(mime, "image/") {
+	if err != nil || (mime != "image/jpeg" && mime != "image/png") {
 		return "", fmt.Errorf("tipo nao permitido: %w", service.ErrMidiaTipo)
 	}
 	return mime, nil
+}
+
+var errImagemGrandeDemais = errors.New("imagem com dimensoes acima do limite")
+
+// SanitizarImagemDocumento tira os metadados (EXIF, GPS, textos do PNG) antes
+// de a foto ir a IA ou ao storage: confere as dimensoes pelo cabecalho (barra
+// bombas de descompressao), decodifica e reencoda os pixels. JPEG sai JPEG
+// (qualidade 85) e PNG sai PNG; um PNG que passe de 5 MB depois de reencodado
+// vira JPEG.
+func SanitizarImagemDocumento(img []byte) ([]byte, string, error) {
+	cfg, formato, err := image.DecodeConfig(bytes.NewReader(img))
+	if err != nil {
+		return nil, "", err
+	}
+	if formato != "jpeg" && formato != "png" {
+		return nil, "", service.ErrMidiaTipo
+	}
+	if cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width > maxLadoImagemDocumento || cfg.Height > maxLadoImagemDocumento {
+		return nil, "", errImagemGrandeDemais
+	}
+	px, _, err := image.Decode(bytes.NewReader(img))
+	if err != nil {
+		return nil, "", err
+	}
+	var out bytes.Buffer
+	if formato == "png" {
+		if err := png.Encode(&out, px); err != nil {
+			return nil, "", err
+		}
+		if out.Len() <= MaxImagemDocumentoBytes {
+			return out.Bytes(), "image/png", nil
+		}
+		out.Reset()
+	}
+	if err := jpeg.Encode(&out, px, &jpeg.Options{Quality: qualidadeJPEGDocumento}); err != nil {
+		return nil, "", err
+	}
+	return out.Bytes(), "image/jpeg", nil
 }

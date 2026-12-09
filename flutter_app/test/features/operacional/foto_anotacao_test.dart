@@ -235,6 +235,53 @@ void main() {
     await finish(tester);
   });
 
+  testWidgets('folha com pesagem e mortalidade: salva uma, passa para a outra e confirma a foto uma vez só', (tester) async {
+    api.leitura = _base(TipoDocumento.pesagem)
+      ..['pesagem'] = {'data': _hoje(), 'pesos_g': _pesos, 'pesos_confira': [], 'grupos': [], 'confira': []}
+      ..['mortalidades'] = [
+        {'data': _hoje(), 'quantidade': 4, 'causa': 'Ascite', 'confira': []},
+      ];
+    await pump(tester);
+    await lerFoto(tester);
+    await confirmar(tester);
+
+    expect(await payloads(tester, SyncEntity.pesagem), hasLength(1));
+    expect(find.byKey(const Key('foto_aviso_restante')), findsOneWidget);
+    expect(find.textContaining('Ainda há mortalidade lida na foto'), findsOneWidget);
+    expect(find.byKey(const Key('foto_mort_qtd_0')), findsOneWidget, reason: 'passou para a mortalidade');
+    expect(find.byKey(const Key('foto_descartar')), findsOneWidget);
+    expect(api.confirmadas, ['m1']);
+
+    await confirmar(tester);
+    final m = await payloads(tester, SyncEntity.mortalidade);
+    expect(m, hasLength(1));
+    expect(m.single['quantidade'], 4);
+    expect(await payloads(tester, SyncEntity.pesagem), hasLength(1), reason: 'a pesagem não é gravada de novo');
+    expect(api.confirmadas, ['m1'], reason: 'a foto vira comprovante uma vez só');
+    expect(find.byKey(const Key('foto_galeria')), findsOneWidget, reason: 'nada mais a salvar: sai da conferência');
+    await finish(tester);
+  });
+
+  testWidgets('folha com dois tipos: descartar o restante sai sem gravar o segundo', (tester) async {
+    api.leitura = _base(TipoDocumento.mortalidade)
+      ..['pesagem'] = {'data': _hoje(), 'pesos_g': _pesos, 'pesos_confira': [], 'grupos': [], 'confira': []}
+      ..['mortalidades'] = [
+        {'data': _hoje(), 'quantidade': 2, 'causa': 'Ascite', 'confira': []},
+      ];
+    await pump(tester);
+    await lerFoto(tester);
+    await confirmar(tester);
+    expect(find.textContaining('Ainda há pesagem lida na foto'), findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(const Key('foto_descartar')));
+    await tester.tap(find.byKey(const Key('foto_descartar')));
+    await tester.pumpAndSettle();
+    expect(await payloads(tester, SyncEntity.mortalidade), hasLength(1));
+    expect(await payloads(tester, SyncEntity.pesagem), isEmpty);
+    expect(find.byKey(const Key('foto_galeria')), findsOneWidget);
+    await finish(tester);
+  });
+
   testWidgets('nota de ração: marca o tipo e os campos a conferir e grava o recebimento', (tester) async {
     api.leitura = _base(TipoDocumento.recebimento, tipoConfira: true)
       ..['recebimentos'] = [
