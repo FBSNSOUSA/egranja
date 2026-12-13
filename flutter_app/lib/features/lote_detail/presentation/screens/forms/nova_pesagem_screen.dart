@@ -20,17 +20,19 @@ import 'package:egranja_flutter/features/config/presentation/providers/whatsapp_
 import 'package:egranja_flutter/features/lote_detail/domain/entities/lote.dart';
 import '../../providers/balanca_provider.dart';
 import '../../providers/lote_detail_provider.dart';
+import '../../providers/pesagem_padrao_provider.dart';
 import '../../providers/pesagens_provider.dart';
 import '../../widgets/ave_rapida_tile.dart';
 import '../../widgets/lote_contexto_header.dart';
 import '../../widgets/pesagem_painel.dart';
 
 /// Como a pesagem é feita. Um modo por vez (DOM-018: pesos em gramas).
+/// "Por lote" vem primeiro e é o padrão: é o jeito mais usado no galpão.
 enum ModoPesagem {
-  aveAAve('Ave a ave', Icons.scale_outlined,
-      'Uma ave por vez. Dá média, CV e uniformidade.'),
   porLote('Por lote', Icons.groups_outlined,
       'Grupos de aves pesados juntos. Dá só o peso médio.'),
+  aveAAve('Ave a ave', Icons.scale_outlined,
+      'Uma ave por vez. Dá média, CV e uniformidade.'),
   balanca('Balança', Icons.sensors,
       'Leituras de hoje da balança automática do galpão.');
 
@@ -65,13 +67,32 @@ class NovaPesagemScreen extends ConsumerStatefulWidget {
 
 class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
   final _formKey = GlobalKey<FormState>();
-  ModoPesagem _modo = ModoPesagem.aveAAve;
+  ModoPesagem _modo = ModoPesagem.porLote;
 
   /// Ave a ave: peso de cada ave em gramas.
   final List<double> _aves = [];
 
-  /// Por lote: grupos (nº de aves + peso total do grupo).
+  /// Por lote: grupos (nº de aves + peso na balança).
   final List<_GrupoData> _grupos = [_GrupoData()];
+
+  /// Por lote: tara e aves por pesagem, guardadas no aparelho para as
+  /// próximas pesagens de qualquer lote.
+  final _taraController = TextEditingController();
+  final _avesPadraoController = TextEditingController();
+  Timer? _padraoTimer;
+  late final PesagemPadraoStore _padraoStore;
+
+  /// Aves por pesagem antes da última mudança (para os grupos acompanharem).
+  int _avesUltimo = 0;
+
+  double get _taraG => NumberUtils.parseGrouped(_taraController.text) ?? 0;
+  int get _avesPadrao => NumberUtils.parseInt(_avesPadraoController.text) ?? 0;
+
+  _GrupoData _novoGrupo() {
+    final g = _GrupoData();
+    if (_avesPadrao > 0) g.quantidadeController.text = _avesPadrao.toString();
+    return g;
+  }
 
   final _aveController = TextEditingController();
   final _aveFocus = FocusNode();
@@ -85,7 +106,8 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
   bool _isSaved = false;
   Timer? _saveTimer;
 
-  bool get _temGrupos => _grupos.any((g) => g.quantidade > 0 || g.pesoG > 0);
+  /// Um grupo só conta quando tem peso: a quantidade vem preenchida do padrão.
+  bool get _temGrupos => _grupos.any((g) => g.pesoG > 0);
 
   bool get _hasData =>
       _modo == ModoPesagem.porLote ? _temGrupos : _aves.isNotEmpty;
@@ -99,16 +121,19 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
         _ => null,
       };
 
-  List<(int, double)> get _gruposValores =>
-      [for (final g in _grupos) (g.quantidade, g.pesoG)];
+  List<(int, double)> get _gruposValores => [
+        for (final g in _grupos)
+          if (g.pesoG > 0) (g.quantidade, g.pesoLiquido(_taraG))
+      ];
 
-  /// Amostras no formato do provider: peso TOTAL da amostra em g.
+  /// Amostras no formato do provider: peso TOTAL da amostra em g, já sem a
+  /// tara.
   List<({int quantidade, double pesoG})> get _amostras =>
       _modo == ModoPesagem.porLote
           ? [
               for (final g in _grupos)
-                if (g.quantidade > 0 || g.pesoG > 0)
-                  (quantidade: g.quantidade, pesoG: g.pesoG)
+                if (g.pesoG > 0)
+                  (quantidade: g.quantidade, pesoG: g.pesoLiquido(_taraG))
             ]
           : [for (final p in _aves) (quantidade: 1, pesoG: p)];
 
@@ -117,12 +142,68 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
   @override
   void initState() {
     super.initState();
-    _loadDraft();
+    _padraoStore = ref.read(pesagemPadraoStoreProvider);
+    _iniciar();
+  }
+
+  /// O padrão vem antes do rascunho: o rascunho guarda o peso sem a tara e a
+  /// tela mostra o peso na balança (com a tara).
+  Future<void> _iniciar() async {
+    final padrao = await _padraoStore.ler();
+    if (!mounted) return;
+    setState(() {
+      if (padrao.taraG > 0) {
+        _taraController.text =
+            NumberUtils.formatGroupedInput(padrao.taraG, maxDecimals: 1);
+      }
+      if (padrao.avesPorPesagem > 0) {
+        _avesPadraoController.text = padrao.avesPorPesagem.toString();
+        _avesUltimo = padrao.avesPorPesagem;
+        for (final g in _grupos) {
+          if (g.quantidadeController.text.isEmpty) {
+            g.quantidadeController.text = padrao.avesPorPesagem.toString();
+          }
+        }
+      }
+    });
+    await _loadDraft();
+  }
+
+  /// Tara ou aves por pesagem mudaram: vale para esta e para as próximas.
+  void _padraoMudou({bool aves = false}) {
+    final avesAgora = _avesPadrao;
+    final avesAntes = _avesUltimo;
+    _avesUltimo = avesAgora;
+    setState(() {
+      _erroSalvar = null;
+      // Grupos ainda no padrão antigo (ou vazios) acompanham o novo.
+      if (aves) {
+        for (final g in _grupos) {
+          final t = g.quantidadeController.text;
+          if (t.isEmpty || NumberUtils.parseInt(t) == avesAntes) {
+            g.quantidadeController.text = avesAgora > 0 ? avesAgora.toString() : '';
+          }
+        }
+      }
+    });
+    _padraoTimer?.cancel();
+    _padraoTimer = Timer(const Duration(milliseconds: 400), () {
+      _padraoStore.salvar(
+          PesagemPadrao(taraG: _taraG, avesPorPesagem: _avesPadrao));
+    });
+    _scheduleSave();
   }
 
   @override
   void dispose() {
     _saveTimer?.cancel();
+    if (_padraoTimer?.isActive ?? false) {
+      _padraoTimer!.cancel();
+      _padraoStore.salvar(
+          PesagemPadrao(taraG: _taraG, avesPorPesagem: _avesPadrao));
+    }
+    _taraController.dispose();
+    _avesPadraoController.dispose();
     _aveController.dispose();
     _aveFocus.dispose();
     for (final g in _grupos) {
@@ -163,8 +244,9 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
               _GrupoData()
                 ..quantidadeController.text =
                     i.quantidade > 0 ? i.quantidade.toString() : ''
+                // O rascunho guarda o peso sem a tara; o campo é o da balança.
                 ..pesoController.text = i.peso > 0
-                    ? NumberUtils.formatGroupedInput(i.peso, maxDecimals: 1)
+                    ? NumberUtils.formatGroupedInput(i.peso + _taraG, maxDecimals: 1)
                     : '',
           ]);
       }
@@ -245,7 +327,7 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
 
   String _descricaoDados() {
     if (_modo == ModoPesagem.porLote) {
-      final n = _grupos.where((g) => g.quantidade > 0 || g.pesoG > 0).length;
+      final n = _grupos.where((g) => g.pesoG > 0).length;
       return n == 1 ? 'O grupo informado será descartado.' : 'Os $n grupos informados serão descartados.';
     }
     final n = _aves.length;
@@ -287,7 +369,7 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
       }
       _grupos
         ..clear()
-        ..add(_GrupoData());
+        ..add(_novoGrupo());
       _aveController.clear();
       _aveErro = null;
       _erroSalvar = null;
@@ -393,7 +475,7 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
   // ── Por lote ─────────────────────────────────────────────────────────
 
   void _addGrupo() {
-    setState(() => _grupos.add(_GrupoData()));
+    setState(() => _grupos.add(_novoGrupo()));
     _scheduleSave();
   }
 
@@ -401,7 +483,7 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
     setState(() {
       _grupos[index].dispose();
       _grupos.removeAt(index);
-      if (_grupos.isEmpty) _grupos.add(_GrupoData());
+      if (_grupos.isEmpty) _grupos.add(_novoGrupo());
     });
     _scheduleSave();
   }
@@ -718,11 +800,20 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
             painelCompacto,
             const SizedBox(height: GranjexEspaco.lg),
           ],
+          _PadraoPorLote(
+            taraController: _taraController,
+            avesController: _avesPadraoController,
+            habilitado: !somenteLeitura,
+            onTaraChanged: () => _padraoMudou(),
+            onAvesChanged: () => _padraoMudou(aves: true),
+          ),
+          const SizedBox(height: GranjexEspaco.md),
           for (var i = 0; i < _grupos.length; i++)
             _GrupoWidget(
               key: ObjectKey(_grupos[i]),
               index: i,
               grupo: _grupos[i],
+              taraG: _taraG,
               canRemove: _grupos.length > 1,
               habilitado: !somenteLeitura,
               onRemove: () => _removerGrupo(i),
@@ -1275,12 +1366,106 @@ class _GrupoData {
   final pesoController = TextEditingController();
 
   int get quantidade => NumberUtils.parseInt(quantidadeController.text) ?? 0;
+  /// Peso lido na balança (com a tara, se houver).
   double get pesoG => NumberUtils.parseGrouped(pesoController.text) ?? 0;
-  double get mediaG => quantidade > 0 ? pesoG / quantidade : 0;
+
+  /// Peso só das aves: o da balança menos a tara.
+  double pesoLiquido(double taraG) => (pesoG - taraG).clamp(0, double.infinity);
+
+  double mediaG(double taraG) => quantidade > 0 ? pesoLiquido(taraG) / quantidade : 0;
 
   void dispose() {
     quantidadeController.dispose();
     pesoController.dispose();
+  }
+}
+
+/// Tara e aves por pesagem: informadas uma vez, valem para as próximas
+/// pesagens de qualquer lote, até o produtor trocar.
+class _PadraoPorLote extends StatelessWidget {
+  const _PadraoPorLote({
+    required this.taraController,
+    required this.avesController,
+    required this.habilitado,
+    required this.onTaraChanged,
+    required this.onAvesChanged,
+  });
+
+  final TextEditingController taraController;
+  final TextEditingController avesController;
+  final bool habilitado;
+  final VoidCallback onTaraChanged;
+  final VoidCallback onAvesChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tara = FormFieldWidget(
+      key: const Key('pesagem_tara'),
+      label: 'Tara (caixa ou gaiola)',
+      placeholder: 'Ex.: 1.200',
+      keyboardType: NumericInput.decimalKeyboard,
+      inputFormatters: NumericInput.grouped(decimalDigits: 1),
+      suffix: 'g',
+      controller: taraController,
+      disabled: !habilitado,
+      onChanged: (_) => onTaraChanged(),
+      validator: (v) => (v == null || v.trim().isEmpty)
+          ? null
+          : Validators.decimal(grouped: true, unit: 'g')(v),
+    );
+    final aves = FormFieldWidget(
+      key: const Key('pesagem_aves_padrao'),
+      label: 'Aves por pesagem',
+      placeholder: 'Ex.: 10',
+      keyboardType: NumericInput.integerKeyboard,
+      inputFormatters: NumericInput.integer(),
+      controller: avesController,
+      disabled: !habilitado,
+      onChanged: (_) => onAvesChanged(),
+      validator: (v) => (v == null || v.trim().isEmpty)
+          ? null
+          : Validators.integer(max: 1000, unit: 'aves')(v),
+    );
+    return Container(
+      key: const Key('pesagem_padrao'),
+      padding: const EdgeInsets.fromLTRB(
+          GranjexEspaco.lg, GranjexEspaco.md, GranjexEspaco.lg, GranjexEspaco.md),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(GranjexEspaco.raioMedio),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Padrão da pesagem', style: theme.textTheme.titleMedium),
+          const SizedBox(height: GranjexEspaco.xs),
+          Text(
+            'Fica guardado para as próximas pesagens, em qualquer lote. '
+            'A tara é descontada do peso de cada grupo.',
+            style: theme.textTheme.bodySmall,
+          ),
+          const SizedBox(height: GranjexEspaco.md),
+          LayoutBuilder(builder: (context, c) {
+            if (c.maxWidth < 420) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [tara, const SizedBox(height: GranjexEspaco.md), aves],
+              );
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: tara),
+                const SizedBox(width: GranjexEspaco.md),
+                Expanded(child: aves),
+              ],
+            );
+          }),
+        ],
+      ),
+    );
   }
 }
 
@@ -1289,6 +1474,7 @@ class _GrupoWidget extends StatelessWidget {
     super.key,
     required this.index,
     required this.grupo,
+    required this.taraG,
     required this.canRemove,
     required this.habilitado,
     required this.onRemove,
@@ -1297,6 +1483,9 @@ class _GrupoWidget extends StatelessWidget {
 
   final int index;
   final _GrupoData grupo;
+
+  /// Tara descontada do peso da balança (0 = sem tara).
+  final double taraG;
   final bool canRemove;
   final bool habilitado;
   final VoidCallback onRemove;
@@ -1305,7 +1494,7 @@ class _GrupoWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final media = grupo.mediaG;
+    final media = grupo.mediaG(taraG);
     return Container(
       margin: const EdgeInsets.only(bottom: GranjexEspaco.md),
       padding: const EdgeInsets.fromLTRB(
@@ -1361,11 +1550,14 @@ class _GrupoWidget extends StatelessWidget {
                   );
               final peso = FormFieldWidget(
                     key: Key('pesagem_grupo_${index}_peso'),
-                    label: 'Peso total do grupo',
+                    label: taraG > 0 ? 'Peso na balança' : 'Peso total do grupo',
                     placeholder: 'Ex.: 23.500',
                     keyboardType: NumericInput.decimalKeyboard,
                     inputFormatters: NumericInput.grouped(decimalDigits: 1),
                     suffix: 'g',
+                    helperText: taraG > 0 && grupo.pesoG > taraG
+                        ? 'Só as aves: ${NumberUtils.formatInt(grupo.pesoLiquido(taraG))} g'
+                        : null,
                     controller: grupo.pesoController,
                     disabled: !habilitado,
                     required: true,
@@ -1373,7 +1565,10 @@ class _GrupoWidget extends StatelessWidget {
                     validator: (v) {
                       final base = Validators.decimal(grouped: true, unit: 'g')(v);
                       if (base != null) return base;
-                      final m = grupo.mediaG;
+                      if (taraG > 0 && grupo.pesoG <= taraG) {
+                        return 'Menor que a tara (${NumberUtils.formatInt(taraG)} g): confira o peso ou a tara';
+                      }
+                      final m = grupo.mediaG(taraG);
                       if (grupo.quantidade > 0 && (m < _pesoMinimoG || m > _pesoMaximoG)) {
                         return 'Dá ${NumberUtils.formatInt(m)} g por ave: confira se o peso está em gramas';
                       }

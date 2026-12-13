@@ -120,6 +120,8 @@ for (const vp of VIEWPORTS) {
       const { app } = await App.como(page, info, 'produtorA');
       await app.abrir(`/lotes/${s.loteAtivoA.id}/pesagem`);
       await estavel(page);
+      await app.tocar('Ave a ave', { esperar: 800 }).catch(() => undefined); // "Por lote" é o padrão
+      await estavel(page);
       await foto(page, '08-pesagem-ave-a-ave-vazia', vp.id);
       // pesa algumas aves no campo grande (rótulo acessível do campo de peso)
       // Pesos coerentes com o lote do seed (1,30 kg aos 24 dias, padrão 1.322 g):
@@ -147,8 +149,10 @@ for (const vp of VIEWPORTS) {
       await app.tocar(/Por lote/, { esperar: 1000 }).catch(() => undefined);
       await estavel(page);
       await foto(page, '10-pesagem-por-lote', vp.id);
-      await app.digitar('Aves no grupo', '10').catch(() => undefined);
-      await app.digitar('Peso total do grupo', '13.150').catch(() => undefined);
+      // tara e aves por pesagem: ficam guardadas para as próximas pesagens
+      await app.digitar('Tara (caixa ou gaiola)', '1.200').catch(() => undefined);
+      await app.digitar('Aves por pesagem', '10').catch(() => undefined);
+      await app.digitar('Peso na balança', '14.350').catch(() => undefined);
       await estavel(page);
       await foto(page, '10b-pesagem-por-lote-preenchida', vp.id);
       await app.tocar(/Balan[cç]a/, { esperar: 1000 }).catch(() => undefined);

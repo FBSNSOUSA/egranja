@@ -158,6 +158,7 @@ test.describe('Registro diario', () => {
     for (const [valor, dica] of [['2,35', /fora do esperado/i], ['0', /Informe o peso da ave/i], ['abc', /Informe o peso da ave/i], ['90000', /fora do esperado/i]] as const) {
       // recarrega a cada valor: o valor e o erro da tentativa anterior continuariam na tela
       await app.recarregar();
+      await app.tocar('Ave a ave', { esperar: 800 }); // "Por lote" é o padrão
       if (valor !== 'abc') await app.digitar('Peso da ave', valor);
       else { await app.campo('Peso da ave').click(); await app.page.keyboard.type(valor, { delay: 20 }); }
       await app.page.keyboard.press('Enter');

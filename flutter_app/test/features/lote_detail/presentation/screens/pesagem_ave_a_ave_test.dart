@@ -12,20 +12,38 @@ import 'package:egranja_flutter/core/theme/app_theme.dart';
 import 'package:egranja_flutter/core/theme/granjex_tokens.dart';
 import 'package:egranja_flutter/core/widgets/escrita_guard.dart';
 import 'package:egranja_flutter/features/lote_detail/presentation/providers/balanca_provider.dart';
+import 'package:egranja_flutter/features/lote_detail/presentation/providers/pesagem_padrao_provider.dart';
 import 'package:egranja_flutter/features/lote_detail/presentation/screens/forms/nova_pesagem_screen.dart';
 
 import '../../../../helpers/offline_test_helpers.dart';
 
-/// Nova pesagem (pacote Granjex): um modo por vez, entrada ave a ave grande,
-/// painel ao vivo com o padrão da curva, rascunho, fila de sync e modo
-/// somente leitura.
+/// Padrão da pesagem em memória (no app fica no aparelho).
+class _PadraoEmMemoria extends PesagemPadraoStore {
+  PesagemPadrao valor = PesagemPadrao.vazio;
+  int gravacoes = 0;
+
+  @override
+  Future<PesagemPadrao> ler() async => valor;
+
+  @override
+  Future<void> salvar(PesagemPadrao p) async {
+    valor = p;
+    gravacoes++;
+  }
+}
+
+/// Nova pesagem (pacote Granjex): um modo por vez ("Por lote" é o padrão),
+/// entrada ave a ave grande, painel ao vivo com o padrão da curva, tara e
+/// aves por pesagem guardadas, rascunho, fila de sync e somente leitura.
 void main() {
   late AppDatabase db;
   late LocalStore store;
+  late _PadraoEmMemoria padrao;
 
   setUp(() {
     db = memoryDb();
     store = LocalStore(db);
+    padrao = _PadraoEmMemoria();
   });
   tearDown(() => db.close());
 
@@ -57,6 +75,7 @@ void main() {
     Size size = const Size(600, 2000),
     bool somenteLeitura = false,
     List<Override> extras = const [],
+    ModoPesagem modo = ModoPesagem.aveAAve,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -75,11 +94,21 @@ void main() {
     ]);
     await tester.pumpWidget(ProviderScope(
       // Rascunho (DAO de pesagens) no mesmo banco em memória.
-      overrides: [...offlineOverrides(store), databaseProvider.overrideWithValue(db), ...extras],
+      overrides: [
+        ...offlineOverrides(store),
+        databaseProvider.overrideWithValue(db),
+        pesagemPadraoStoreProvider.overrideWithValue(padrao),
+        ...extras,
+      ],
       child: MaterialApp.router(routerConfig: router, theme: theme ?? AppTheme.lightTheme),
     ));
     router.push('/form');
     await tester.pumpAndSettle();
+    // "Por lote" é o padrão; os testes ave a ave escolhem o modo.
+    if (modo != ModoPesagem.porLote && !somenteLeitura) {
+      await tester.tap(find.byKey(Key('pesagem_modo_${modo.name}')));
+      await tester.pumpAndSettle();
+    }
   }
 
   Future<void> finish(WidgetTester tester) async {
@@ -237,20 +266,23 @@ void main() {
   });
 
   testWidgets('seletor: um modo por vez e troca com dados pede confirmação', (tester) async {
-    await pump(tester);
-    // Ave a ave é o padrão: só a entrada ave a ave aparece.
-    expect(find.byKey(const Key('pesagem_entrada_rapida')), findsOneWidget);
-    expect(find.byKey(const Key('pesagem_grupo_0_quantidade')), findsNothing);
-
-    // Sem dados: troca direto.
-    await tester.tap(find.byKey(const Key('pesagem_modo_porLote')));
-    await tester.pumpAndSettle();
+    await pump(tester, modo: ModoPesagem.porLote);
+    // Por lote é o padrão: só os grupos aparecem.
     expect(find.byKey(const Key('pesagem_entrada_rapida')), findsNothing);
     expect(find.byKey(const Key('pesagem_grupo_0_quantidade')), findsOneWidget);
     expect(find.textContaining('só o peso médio'), findsOneWidget);
 
-    // Com dados: pede confirmação; cancelar mantém o grupo.
+    // Sem dados: troca direto e volta.
+    await tester.tap(find.byKey(const Key('pesagem_modo_aveAAve')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('pesagem_entrada_rapida')), findsOneWidget);
+    expect(find.byKey(const Key('pesagem_grupo_0_quantidade')), findsNothing);
+    await tester.tap(find.byKey(const Key('pesagem_modo_porLote')));
+    await tester.pumpAndSettle();
+
+    // Com dados (um peso): pede confirmação; cancelar mantém o grupo.
     await tester.enterText(find.byKey(const Key('pesagem_grupo_0_quantidade')), '10');
+    await tester.enterText(find.byKey(const Key('pesagem_grupo_0_peso')), '23500');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('pesagem_modo_aveAAve')));
     await tester.pumpAndSettle();
@@ -269,10 +301,76 @@ void main() {
     await finish(tester);
   });
 
-  testWidgets('por lote: média por grupo e envio como grupo com milhar pt-BR', (tester) async {
-    await pump(tester);
-    await tester.tap(find.byKey(const Key('pesagem_modo_porLote')));
+  testWidgets('por lote: tara e aves por pesagem ficam guardadas e a tara é descontada',
+      (tester) async {
+    await pump(tester, modo: ModoPesagem.porLote);
+    expect(find.byKey(const Key('pesagem_padrao')), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('pesagem_tara')), '1200');
+    await tester.enterText(find.byKey(const Key('pesagem_aves_padrao')), '10');
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(padrao.valor, const PesagemPadrao(taraG: 1200, avesPorPesagem: 10));
+    // O grupo já vem com as aves por pesagem.
+    expect(find.descendant(of: find.byKey(const Key('pesagem_grupo_0_quantidade')), matching: find.text('10')),
+        findsOneWidget);
+
+    // Peso na balança 24.700 g − tara 1.200 g = 23.500 g de aves.
+    await tester.enterText(find.byKey(const Key('pesagem_grupo_0_peso')), '24700');
     await tester.pumpAndSettle();
+    expect(find.textContaining('Peso na balança', findRichText: true), findsOneWidget);
+    expect(find.text('Só as aves: 23.500 g'), findsOneWidget);
+    expect(find.text('Média 2.350 g'), findsOneWidget);
+
+    // Novo grupo também vem com 10 aves.
+    await tester.tap(find.byKey(const Key('pesagem_adicionar_grupo')));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: find.byKey(const Key('pesagem_grupo_1_quantidade')), matching: find.text('10')),
+        findsOneWidget);
+    await tester.tap(find.byTooltip('Remover grupo 2'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('pesagem_salvar')));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pumpAndSettle();
+    final ops = await tester.runAsync(() => store.outbox('u1'));
+    final p = jsonDecode(ops!.first.payloadJson!) as Map<String, dynamic>;
+    expect(p['items'], [
+      {'quantidade': 10, 'peso_g': 23500}
+    ], reason: 'o peso enviado é só o das aves');
+    await finish(tester);
+  });
+
+  testWidgets('por lote: a próxima pesagem (de qualquer lote) já abre com o padrão guardado',
+      (tester) async {
+    padrao.valor = const PesagemPadrao(taraG: 1200, avesPorPesagem: 12);
+    await pump(tester, modo: ModoPesagem.porLote);
+    expect(find.descendant(of: find.byKey(const Key('pesagem_tara')), matching: find.text('1.200')),
+        findsOneWidget);
+    expect(find.descendant(of: find.byKey(const Key('pesagem_aves_padrao')), matching: find.text('12')),
+        findsOneWidget);
+    expect(find.descendant(of: find.byKey(const Key('pesagem_grupo_0_quantidade')), matching: find.text('12')),
+        findsOneWidget);
+
+    // Trocar as aves por pesagem atualiza o grupo que estava no padrão e guarda.
+    await tester.enterText(find.byKey(const Key('pesagem_aves_padrao')), '8');
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.descendant(of: find.byKey(const Key('pesagem_grupo_0_quantidade')), matching: find.text('8')),
+        findsOneWidget);
+    expect(padrao.valor.avesPorPesagem, 8);
+    expect(padrao.valor.taraG, 1200);
+
+    // Peso menor que a tara: avisa antes de salvar.
+    await tester.enterText(find.byKey(const Key('pesagem_grupo_0_peso')), '900');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('pesagem_salvar')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Menor que a tara'), findsOneWidget);
+    expect(await tester.runAsync(() => store.outbox('u1')), isEmpty);
+    await finish(tester);
+  });
+
+  testWidgets('por lote: média por grupo e envio como grupo com milhar pt-BR', (tester) async {
+    await pump(tester, modo: ModoPesagem.porLote);
     await tester.enterText(find.byKey(const Key('pesagem_grupo_0_quantidade')), '10');
     await tester.enterText(find.byKey(const Key('pesagem_grupo_0_peso')), '23500');
     await tester.pumpAndSettle();
@@ -375,7 +473,11 @@ void main() {
   testWidgets('somente leitura: campos e salvar desabilitados', (tester) async {
     await pump(tester, somenteLeitura: true);
     expect(find.byKey(const Key('pesagem_somente_leitura')), findsOneWidget);
-    expect(tester.widget<TextField>(find.byKey(const Key('pesagem_ave_peso'))).enabled, isFalse);
+    // Abre em "Por lote" (o padrão), com tudo desabilitado.
+    for (final k in ['pesagem_tara', 'pesagem_aves_padrao', 'pesagem_grupo_0_peso']) {
+      expect(tester.widget<TextField>(find.descendant(of: find.byKey(Key(k)), matching: find.byType(TextField))).enabled,
+          isFalse, reason: k);
+    }
     expect(tester.widget<ButtonStyleButton>(find.byKey(const Key('pesagem_salvar'))).onPressed, isNull);
     expect(find.text('Somente leitura'), findsOneWidget);
     await tester.tap(find.byKey(const Key('pesagem_salvar')), warnIfMissed: false);

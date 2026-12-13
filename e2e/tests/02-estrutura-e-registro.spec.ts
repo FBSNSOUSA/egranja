@@ -74,7 +74,8 @@ test.describe('Registro diário completo', () => {
 
     // pesagem ave a ave
     await app.abrir(`/lotes/${lote.id}/pesagem`, 'Como vai pesar?');
-    // pesagem rapida (modo padrao ave a ave): digita e Enter; confere o contador e repete se a ave nao entrou
+    await app.tocar('Ave a ave', { esperar: 800 }); // "Por lote" é o padrão
+    // pesagem rapida (ave a ave): digita e Enter; confere o contador e repete se a ave nao entrou
     const campoAve = app.campo('Peso da ave');
     let n = 0;
     for (const peso of ['450', '470', '455', '480', '460']) {
