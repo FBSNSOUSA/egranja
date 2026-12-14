@@ -1,6 +1,6 @@
 # Resumo da conversa: refatoração eGranja → Granjex
 
-Registro do trabalho feito com o Claude Code na branch `refactor/egranja-v2` (até 2026-12-07). Detalhes técnicos estão em `RELATORIO_FINAL.md`, as decisões em `DECISOES.md` e as contas de teste em `CREDENCIAIS_TESTE.md`.
+Registro do trabalho feito com o Claude Code na branch `refactor/egranja-v2` (até 2026-12-14). Detalhes técnicos estão em `RELATORIO_FINAL.md`, as decisões em `DECISOES.md` e as contas de teste em `CREDENCIAIS_TESTE.md`.
 
 ## Objetivo
 
@@ -74,3 +74,31 @@ Contas `@granjex.dev`: veja `CREDENCIAIS_TESTE.md` (só para desenvolvimento).
 - Asaas no sandbox real; tema escuro desligado; build Android não verificado.
 - A lista de organizações do menu só atualiza numa nova sessão.
 - Deploy na Hostinger: Caddy com HTTPS, compose e `.env` de produção (`CLIMA_PROVEDOR=openmeteo`), firewall, backups, script de deploy, assinatura do Android. Falta o usuário contratar o VPS e o domínio.
+
+## Continuação (2026-12-08 a 2026-12-14)
+
+### Entregue
+- **Largura no computador:** formulários e configurações numa coluna centralizada (720 px), listas em 960 px; início, detalhe do lote e mapas usam a tela toda (`AppShell.larguraMaxima`).
+- **Seta de voltar** nas telas internas, inclusive quando abertas direto por link ou após recarregar (`AppShell.rotaPai`).
+- **Simulador:** conta detalhada (ração + outros custos + custos já lançados no lote) e aviso do que falta (preço da ração, valor da remuneração).
+- **Fatura:** faixa "Ambiente de teste" enquanto a cobrança não for real (`GatewayDeTeste`).
+- **Alertas de clima em pt-BR:** vírgula decimal, data DD/MM e acentos (clima e mapa).
+- **Foto de anotação (D101):** no lote, Ações rápidas → Foto de anotação. A IA (visão) lê ficha manuscrita de pesagem, mortalidade ou nota de ração, mostra os valores ao lado da foto para conferir e só salva depois da confirmação. A foto vai sem EXIF/GPS e fica como comprovante do lote e da data. Pede os consentimentos `audio_imagem` e `ia_externa` (428 `CONSENTIMENTO_NECESSARIO`).
+- **Pesagem "Por lote" como padrão**, com **tara** (caixa ou gaiola) e **aves por pesagem** guardadas no aparelho: valem para as próximas pesagens de qualquer lote até o produtor trocar. O peso enviado é o da balança menos a tara.
+
+### Estado
+- Flutter: **828 testes passando**, `flutter analyze` limpo; `go vet` ok.
+- E2E: 164/171 na rodada completa; ao repetir as falhas, 24/26. As 2 restantes eram alertas de clima antigos gravados antes da correção, apagados no reset. A rodada completa não foi refeita porque a máquina ficou sem memória (o sistema encerrou os comandos).
+- Tudo enviado para `origin/refactor/egranja-v2`. Ambientes desligados ao final.
+
+### Observações
+- O Granjex **não tem relação técnica com a vivver**: não usar SMTP, infra ou contas dela. O SMTP de produção ainda será definido.
+- `CONFIRM=1 sh scripts/dev.sh reset` deixa só o postgres de pé: rode o `compose up -d --wait` de novo antes do `seed-dev`/`ia-gemini-primeiro`.
+
+### Pendências novas
+- Testar a foto de anotação com uma ficha manuscrita real no Gemini.
+- Rodar o E2E `15-foto-anotacao.spec.ts` e a rodada completa com o banco zerado, com memória livre.
+- Foto de anotação: ligar a foto a cada registro (hoje fica no lote e data) e não perdê-la ao salvar sem internet.
+- A tara e as aves por pesagem ficam por aparelho; a foto de anotação não desconta tara.
+- `TestSyncRecebimentoRacaoPorNomeDoTipo` falha entre 00:00 e 03:00 UTC (fuso).
+- Chave do sandbox do Asaas no `.env` e escolha do provedor de SMTP de produção.
