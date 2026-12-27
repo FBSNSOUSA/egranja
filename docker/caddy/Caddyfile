@@ -1,0 +1,48 @@
+# =============================================================
+# Granjex - Caddy (HTTPS automatico com Let's Encrypt)
+# DOMINIO vem do .env: granjex.com.br, ou provisoriamente
+# <ip-com-tracos>.sslip.io enquanto o dominio nao existe.
+# =============================================================
+{
+	email {$ACME_EMAIL}
+}
+
+(seguranca) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+	encode zstd gzip
+}
+
+# Site de apresentacao
+{$DOMINIO}, www.{$DOMINIO} {
+	import seguranca
+	@www host www.{$DOMINIO}
+	redir @www https://{$DOMINIO}{uri} permanent
+	reverse_proxy site:80
+}
+
+# App (Flutter web) + API + WebSocket (o nginx do app encaminha /api e /ws)
+app.{$DOMINIO} {
+	import seguranca
+	request_body {
+		max_size 25MB
+	}
+	reverse_proxy flutter-web:{$WEB_PORT}
+}
+
+# Fotos e audios (URLs pre-assinadas do MinIO; o Host precisa chegar intacto)
+midia.{$DOMINIO} {
+	import seguranca
+	request_body {
+		max_size 25MB
+	}
+	reverse_proxy minio:9000
+}
+
+# Notificacoes push (ntfy)
+push.{$DOMINIO} {
+	import seguranca
+	reverse_proxy ntfy:80
+}

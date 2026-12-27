@@ -29,7 +29,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     LDFLAGS="-s -w -X main.version=${VERSION}"; \
     mkdir -p /out; \
     go build -trimpath -ldflags="$LDFLAGS" -o /out/egranja ./cmd/server; \
-    for cmd in seed migrate; do \
+    for cmd in seed migrate criar-admin; do \
       if [ -d "./cmd/$cmd" ]; then \
         go build -trimpath -ldflags="$LDFLAGS" -o "/out/egranja-$cmd" "./cmd/$cmd"; \
       fi; \

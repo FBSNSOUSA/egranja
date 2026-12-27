@@ -156,7 +156,7 @@ make up PROFILES="ia-local clima-local"      # + Open-Meteo auto-hospedado
 - ntfy com `deny-all`: só usuários autenticados publicam ou assinam.
 - **Este compose não é de produção.** Produção exige: TLS (MQTT 8883, HTTPS), nenhuma porta de
   banco/storage/broker publicada, segredos gerados, backup (pg_dump + espelho do bucket) e
-  imagens publicadas num registry próprio. Um `docker-compose.prod.yml` fica para depois.
+  imagens publicadas num registry próprio. Produção: veja `docs/DEPLOY.md` (`docker/docker-compose.prod.yml`).
 
 ### MinIO: por que é compilado
 
