@@ -32,7 +32,7 @@ services:
       - flutter-web
       - site
     environment:
-      DOMINIO: ${DOMINIO:?defina DOMINIO no .env (ex.: granjex.com.br)}
+      DOMINIO: ${DOMINIO:?defina DOMINIO no .env (ex. granjex.com.br)}
       ACME_EMAIL: ${ACME_EMAIL:?defina ACME_EMAIL no .env (avisos do Let's Encrypt)}
       WEB_PORT: ${WEB_PORT:-18000}
     ports:
