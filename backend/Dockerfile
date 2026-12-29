@@ -11,8 +11,8 @@ ARG RUNTIME_IMAGE=alpine:3.22
 
 # ---- Stage 1: build ----
 FROM --platform=$BUILDPLATFORM ${GO_IMAGE} AS builder
-ARG TARGETOS=linux
-ARG TARGETARCH=amd64
+ARG TARGETOS
+ARG TARGETARCH
 ARG VERSION=dev
 
 WORKDIR /src
