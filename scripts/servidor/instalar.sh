@@ -36,6 +36,16 @@ sysctl -q vm.swappiness=10
 grep -q '^vm.swappiness' /etc/sysctl.conf || echo 'vm.swappiness=10' >> /etc/sysctl.conf
 
 echo "==> firewall"
+# Imagens Ubuntu da Oracle Cloud trazem regras iptables proprias (netfilter-persistent)
+# que rejeitam tudo menos a porta 22, antes das regras do ufw. Troca pelo ufw.
+if [ -f /etc/iptables/rules.v4 ] && systemctl list-unit-files netfilter-persistent.service >/dev/null 2>&1; then
+  systemctl disable --now netfilter-persistent >/dev/null 2>&1 || true
+  mv /etc/iptables/rules.v4 /etc/iptables/rules.v4.oracle 2>/dev/null || true
+  mv /etc/iptables/rules.v6 /etc/iptables/rules.v6.oracle 2>/dev/null || true
+  # remove so os REJECT da Oracle (sem apagar as cadeias que o Docker ja criou)
+  while iptables -D INPUT -j REJECT --reject-with icmp-host-prohibited 2>/dev/null; do :; done
+  while iptables -D FORWARD -j REJECT --reject-with icmp-host-prohibited 2>/dev/null; do :; done
+fi
 ufw default deny incoming >/dev/null
 ufw default allow outgoing >/dev/null
 ufw allow 22/tcp >/dev/null
