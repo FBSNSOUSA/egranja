@@ -19,6 +19,15 @@ String semaforoCloro(double ppm, {double min = kCloroMinPadraoPpm, double max = 
   return 'vermelho';
 }
 
+/// Faixa padrão do pH da água (D120), **a validar pelo veterinário**; a faixa
+/// por granja vem do resumo de água do galpão.
+const double kPhMinPadrao = 6.0;
+const double kPhMaxPadrao = 7.5;
+
+/// Semáforo do pH: a mesma regra de margem do cloro (D120).
+String semaforoPh(double ph, {double min = kPhMinPadrao, double max = kPhMaxPadrao}) =>
+    semaforoCloro(ph, min: min, max: max);
+
 /// Situação de um ponto de pragas: `em_dia`, `atrasado`, `inativo`.
 String situacaoPonto({
   required bool ativo,

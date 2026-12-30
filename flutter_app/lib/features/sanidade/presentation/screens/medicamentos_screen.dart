@@ -11,6 +11,7 @@ import 'package:egranja_flutter/core/router/route_names.dart';
 import 'package:egranja_flutter/features/home/presentation/providers/home_provider.dart';
 import '../../domain/entities/medicamento.dart';
 import '../providers/medicamentos_provider.dart';
+import 'package:egranja_flutter/features/operacional/presentation/widgets/op_widgets.dart' show SyncBadge;
 import 'vacinacoes_screen.dart' show rotuloViaAdministracao;
 
 /// Tela de listagem de medicamentos do lote.
@@ -232,13 +233,24 @@ class _MedicamentoCard extends StatelessWidget {
               children: [
                 if (medicamento.emCarencia)
                   _StatusBadge(
-                    label: 'EM CARÊNCIA',
+                    label: medicamento.liberacaoEm == null
+                        ? 'EM CARÊNCIA (em tratamento)'
+                        : 'EM CARÊNCIA até ${formatDate(medicamento.liberacaoEm!.toIso8601String())}',
                     color: AppColors.danger,
                     backgroundColor: AppColors.dangerLight,
                   ),
+                if (medicamento.validadeVencida)
+                  const _StatusBadge(
+                    key: Key('medicamento_validade_vencida'),
+                    label: 'VALIDADE VENCIDA',
+                    color: AppColors.warning,
+                    backgroundColor: AppColors.warningLight,
+                  ),
+                if (medicamento.syncStatus != null && medicamento.syncStatus != 'synced')
+                  SyncBadge(status: medicamento.syncStatus),
               ],
             ),
-            if (medicamento.emCarencia) const SizedBox(height: 8),
+            if (medicamento.emCarencia || medicamento.validadeVencida) const SizedBox(height: 8),
 
             // Nome do medicamento
             Text(
@@ -292,6 +304,18 @@ class _MedicamentoCard extends StatelessWidget {
                     label: 'Responsável',
                     value: medicamento.responsavel!,
                   ),
+                if (medicamento.quantidadeTexto != null)
+                  _DetailItem(label: 'Quantidade', value: medicamento.quantidadeTexto!),
+                if (medicamento.partida != null)
+                  _DetailItem(label: 'Partida', value: medicamento.partida!),
+                if (medicamento.validade != null)
+                  _DetailItem(label: 'Validade', value: formatDate(medicamento.validade)),
+                if (medicamento.liberacaoEm != null)
+                  _DetailItem(label: 'Liberação', value: formatDate(medicamento.liberacaoEm!.toIso8601String())),
+                if (medicamento.veterinarioTexto != null)
+                  _DetailItem(label: 'Veterinário', value: medicamento.veterinarioTexto!),
+                if (medicamento.prescricao != null)
+                  _DetailItem(label: 'Prescrição', value: medicamento.prescricao!),
               ],
             ),
 
@@ -315,6 +339,7 @@ class _MedicamentoCard extends StatelessWidget {
 
 class _StatusBadge extends StatelessWidget {
   const _StatusBadge({
+    super.key,
     required this.label,
     required this.color,
     required this.backgroundColor,

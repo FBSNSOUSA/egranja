@@ -11,6 +11,7 @@ import '../providers/lote_detail_provider.dart';
 import '../utils/permissao_lote.dart';
 import '../widgets/lote_detalhe_cabecalho.dart';
 import 'tabs/lote_agua_tab.dart';
+import 'tabs/lote_ambiente_tab.dart';
 import 'tabs/lote_ficha_tab.dart';
 import 'tabs/lote_mortalidade_tab.dart';
 import 'tabs/lote_pesagens_tab.dart';
@@ -19,7 +20,7 @@ import 'tabs/lote_resumo_tab.dart';
 
 /// Detalhe de um lote: cabeçalho informativo (galpão, linhagem e sexo,
 /// idade, aves vivas, alojamento e apanha) e as abas Resumo, Pesagens,
-/// Mortalidade, Ração, Ficha (página 2 da ficha da integradora), Água e Linha do tempo. As abas carregam os dados ao
+/// Mortalidade, Ração, Ficha (páginas 2 e 3 da ficha da integradora), Água, Ambiente e Linha do tempo. As abas carregam os dados ao
 /// abrir. O botão de ações rápidas só oferece registro para quem pode
 /// registrar no lote.
 class LoteDetailScreen extends ConsumerStatefulWidget {
@@ -37,7 +38,7 @@ class _LoteDetailScreenState extends ConsumerState<LoteDetailScreen> with Ticker
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 7, vsync: this);
+    _tabController = TabController(length: 8, vsync: this);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(loteDetailProvider(widget.loteId).notifier).fetchIndicadores();
@@ -90,6 +91,7 @@ class _LoteDetailScreenState extends ConsumerState<LoteDetailScreen> with Ticker
                       Tab(text: 'Ração'),
                       Tab(text: 'Ficha'),
                       Tab(text: 'Água'),
+                      Tab(text: 'Ambiente'),
                       Tab(text: 'Linha do tempo'),
                     ],
                   ),
@@ -106,6 +108,7 @@ class _LoteDetailScreenState extends ConsumerState<LoteDetailScreen> with Ticker
                   aba(LoteRacaoTab(loteId: widget.loteId)),
                   aba(LoteFichaTab(loteId: widget.loteId)),
                   aba(LoteAguaTab(loteId: widget.loteId)),
+                  aba(LoteAmbienteTab(loteId: widget.loteId)),
                   aba(LinhaDoTempoConteudo(loteId: widget.loteId)),
                 ],
               ),

@@ -22,6 +22,9 @@ class Lote {
 
   /// Perfil de pesagem da ficha (leve ou pesado), quando informado (D115).
   final String? perfilPesagem;
+
+  /// Observações do parceiro (D125), texto livre do fim da ficha.
+  final String? observacoesParceiro;
   final String createdAt;
   final String updatedAt;
 
@@ -43,6 +46,7 @@ class Lote {
     this.mortalidadeTotal,
     this.dataFinalizacao,
     this.perfilPesagem,
+    this.observacoesParceiro,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -66,6 +70,7 @@ class Lote {
       mortalidadeTotal: (json['mortalidade_total'] as num?)?.toInt(),
       dataFinalizacao: json['data_finalizacao'] as String?,
       perfilPesagem: json['perfil_pesagem'] as String?,
+      observacoesParceiro: json['observacoes_parceiro'] as String?,
       createdAt: json['created_at'] as String,
       updatedAt: json['updated_at'] as String,
     );
@@ -90,6 +95,7 @@ class Lote {
       if (mortalidadeTotal != null) 'mortalidade_total': mortalidadeTotal,
       if (dataFinalizacao != null) 'data_finalizacao': dataFinalizacao,
       if (perfilPesagem != null) 'perfil_pesagem': perfilPesagem,
+      if (observacoesParceiro != null) 'observacoes_parceiro': observacoesParceiro,
       'created_at': createdAt,
       'updated_at': updatedAt,
     };

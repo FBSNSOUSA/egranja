@@ -12,11 +12,14 @@ import '../../providers/ficha_provider.dart';
 import '../../providers/lote_detail_provider.dart';
 import '../../providers/mortalidade_provider.dart';
 import '../../utils/permissao_lote.dart';
+import '../../widgets/ficha_pagina3_cards.dart';
 import '../../widgets/ficha_widgets.dart';
 import '../../widgets/lote_contexto_header.dart' show loteParaContexto;
 import '../../widgets/registro_form_layout.dart';
 
-/// Aba "Ficha": a página 2 da Ficha de Acompanhamento do Lote (Onda B1).
+/// Aba "Ficha": as páginas 2 (Onda B1) e 3 (Onda B2) da Ficha de
+/// Acompanhamento do Lote. Página 3: água, cloro e pH, produtos químicos,
+/// medicamentos, intervalo entre lotes e observações do parceiro.
 /// A grade semanal de mortalidade e os frangos para consumo próprio vêm do
 /// aparelho (funcionam sem rede); o balanço de ração e a pesagem programada
 /// × realizada vêm do servidor.
@@ -243,6 +246,21 @@ class _LoteFichaTabState extends ConsumerState<LoteFichaTab> with AutomaticKeepA
                         () => ref.invalidate(planoPesagemProvider(widget.loteId))),
                   ]),
             ),
+        // Página 3 (Onda B2).
+        if (lote != null && alojamento != null) ...[
+          AguaGradeCard(loteId: widget.loteId, alojamento: alojamento),
+          CloroPhCard(galpaoId: lote.galpaoId),
+          ProdutosQuimicosCard(loteId: widget.loteId, podeRegistrar: podeRegistrar, alojamento: alojamento),
+          MedicamentosFichaCard(loteId: widget.loteId, podeRegistrar: podeRegistrar, hoje: widget.hoje),
+          IntervaloLotesCard(loteId: widget.loteId),
+          ObservacoesParceiroCard(
+            loteId: widget.loteId,
+            texto: lote.observacoesParceiro,
+            podeEditar: podeGerir,
+            onSalvo: () =>
+                ref.read(loteDetailProvider(widget.loteId).notifier).fetchIndicadores(forceRefresh: true),
+          ),
+        ],
       ],
     );
   }

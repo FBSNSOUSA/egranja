@@ -9,6 +9,8 @@ import 'package:egranja_flutter/core/database/app_database.dart';
 import 'package:egranja_flutter/core/database/local_store.dart';
 import 'package:egranja_flutter/core/theme/app_theme.dart';
 import 'package:egranja_flutter/features/lote_detail/data/ficha_api.dart';
+import 'package:egranja_flutter/features/lote_detail/presentation/providers/ficha_b2_provider.dart';
+import 'package:egranja_flutter/features/operacional/presentation/providers/operacional_providers.dart';
 import 'package:egranja_flutter/features/lote_detail/presentation/screens/forms/nova_mortalidade_screen.dart';
 import 'package:egranja_flutter/features/lote_detail/presentation/screens/forms/novo_recebimento_screen.dart';
 import 'package:egranja_flutter/features/lote_detail/presentation/screens/tabs/lote_ficha_tab.dart';
@@ -228,6 +230,9 @@ void main() {
       await pumpTela(tester, const LoteFichaTab(loteId: 'lote-1'), extras: [
         balancoRacaoProvider.overrideWith((ref, id) async => balanco),
         planoPesagemProvider.overrideWith((ref, id) async => plano),
+        // Página 3 (Onda B2): rotas online sem rede.
+        intervaloLotesProvider.overrideWith((ref, id) async => throw Exception('sem rede')),
+        resumoAguaProvider.overrideWith((ref, id) async => throw Exception('sem rede')),
       ]);
 
       expect(find.text('Total: 10 aves (0,1% das 10.000 alojadas)'), findsOneWidget);

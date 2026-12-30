@@ -154,7 +154,7 @@ class CicloConteudo extends ConsumerWidget {
                     ListTile(
                       contentPadding: EdgeInsets.zero,
                       minTileHeight: 48,
-                      title: Text('${_rotuloEtapa('${e['etapa']}')} - ${fmtData(e['data'])}'),
+                      title: Text('${_rotuloEtapa('${e['etapa']}', e['alvo'] as String?)} - ${fmtData(e['data'])}'),
                       subtitle: Text([if (e['produto'] != null) '${e['produto']}', if (e['observacao'] != null) '${e['observacao']}'].join(' - ')),
                     ),
                 ]);
@@ -166,9 +166,11 @@ class CicloConteudo extends ConsumerWidget {
     );
   }
 
-  static String _rotuloEtapa(String e) => switch (e) {
-        'limpeza' => 'Limpeza',
-        'desinfeccao' => 'Desinfecção',
+  static String _rotuloEtapa(String e, [String? alvo]) => switch ((e, alvo)) {
+        ('limpeza', _) => 'Limpeza',
+        ('desinfeccao', 'silo') => 'Desinfecção do silo',
+        ('desinfeccao', 'caixa_agua') => "Desinfecção da caixa d'água",
+        ('desinfeccao', _) => 'Desinfecção do galpão',
         _ => 'Liberação com justificativa',
       };
 }
@@ -187,6 +189,9 @@ class _EtapaDialogState extends State<_EtapaDialog> {
   final _obs = TextEditingController();
   DateTime _data = DateTime.now();
 
+  /// D125: o que foi desinfetado (só a desinfecção do galpão conta para o vazio).
+  String _alvo = 'galpao';
+
   @override
   void dispose() {
     _produto.dispose();
@@ -201,6 +206,19 @@ class _EtapaDialogState extends State<_EtapaDialog> {
       title: Text(limpeza ? 'Registrar limpeza' : 'Registrar desinfecção'),
       content: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (!limpeza) ...[
+            SegmentedButton<String>(
+              key: const Key('etapa_alvo'),
+              segments: const [
+                ButtonSegment(value: 'galpao', label: Text('Galpão')),
+                ButtonSegment(value: 'silo', label: Text('Silo')),
+                ButtonSegment(value: 'caixa_agua', label: Text("Caixa d'água")),
+              ],
+              selected: {_alvo},
+              onSelectionChanged: (s) => setState(() => _alvo = s.first),
+            ),
+            const SizedBox(height: 8),
+          ],
           DatePickerField(key: const Key('etapa_data'), label: 'Data', value: _data, maximumDate: DateTime.now(), onChange: (d) => setState(() => _data = d)),
           const SizedBox(height: 8),
           FormFieldWidget(key: const Key('etapa_produto'), label: limpeza ? 'Produto (opcional)' : 'Desinfetante usado', controller: _produto),
@@ -214,6 +232,7 @@ class _EtapaDialogState extends State<_EtapaDialog> {
           key: const Key('etapa_salvar'),
           onPressed: () => Navigator.pop(context, {
             'data': hojeIso(_data),
+            if (!limpeza) 'alvo': _alvo,
             if (_produto.text.trim().isNotEmpty) 'produto': _produto.text.trim(),
             if (_obs.text.trim().isNotEmpty) 'observacao': _obs.text.trim(),
           }),

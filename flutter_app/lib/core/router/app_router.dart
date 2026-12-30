@@ -392,7 +392,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
               state: state,
               child: EscritaGuard(
                 loteId: state.uri.queryParameters['loteId'] ?? '',
-                nivel: NivelEscrita.escrita,
+                nivel: NivelEscrita.registro, // D121: o operador registra
                 child: NovoMedicamentoScreen(
                   loteId: state.uri.queryParameters['loteId'] ?? '',
                 ),

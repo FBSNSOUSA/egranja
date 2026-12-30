@@ -9,6 +9,7 @@ import 'package:egranja_flutter/core/sync/sync_entities.dart';
 import 'package:egranja_flutter/core/sync/sync_state.dart';
 import 'package:egranja_flutter/core/sync/synced_records.dart';
 import 'package:egranja_flutter/features/lote_detail/domain/entities/agua.dart';
+import 'package:egranja_flutter/features/lote_detail/domain/ficha_pagina3.dart';
 
 // ── Estado ──────────────────────────────────────────────────────────────
 
@@ -102,24 +103,46 @@ class AguaNotifier extends StateNotifier<AguaState> {
   /// A lista local já está completa.
   Future<void> loadMore() async {}
 
-  /// Registra o consumo de água no aparelho (funciona sem rede).
+  /// Registra o consumo de água no aparelho (funciona sem rede): em litros
+  /// ([quantidadeLitros]) ou pela leitura do hidrômetro ([leituraM3] e
+  /// [lidoEm], D118). Na leitura, o consumo local é derivado da leitura
+  /// anterior do aparelho só para exibir; o servidor recalcula e devolve.
   Future<bool> criar({
     required String data,
-    required double quantidadeLitros,
+    double? quantidadeLitros,
+    double? leituraM3,
+    DateTime? lidoEm,
+    bool trocaHidrometro = false,
   }) async {
     state = state.copyWith(isSaving: true, errorMessage: null);
     try {
       final id = _repo.newId();
-      final payload = <String, dynamic>{
-        'lote_id': _loteId,
-        'data': data,
-        'quantidade_litros': quantidadeLitros,
-      };
+      final Map<String, dynamic> payload;
+      double? derivado;
+      if (leituraM3 != null) {
+        final quando = (lidoEm ?? DateTime.now()).toUtc();
+        payload = {
+          'lote_id': _loteId,
+          'data': data,
+          'leitura_hidrometro_m3': leituraM3,
+          'lido_em': quando.toIso8601String(),
+          if (trocaHidrometro) 'troca_hidrometro': true,
+        };
+        final anteriores = await _repo.list(SyncEntity.consumoAgua, parentId: _loteId);
+        derivado = consumoDerivadoLitros(leituraAnterior(anteriores, quando), leituraM3, troca: trocaHidrometro);
+      } else {
+        payload = {'lote_id': _loteId, 'data': data, 'quantidade_litros': quantidadeLitros};
+      }
       await _repo.save(
         entity: SyncEntity.consumoAgua,
         id: id,
         payload: payload,
-        record: {...payload, 'id': id, 'created_at': nowIsoUtc()},
+        record: {
+          ...payload,
+          if (leituraM3 != null) 'quantidade_litros': derivado,
+          'id': id,
+          'created_at': nowIsoUtc(),
+        },
       );
       if (!mounted) return true;
       state = state.copyWith(isSaving: false, successMessage: msgSalvoNoAparelho('Consumo de água salvo'));

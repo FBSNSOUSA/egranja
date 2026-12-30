@@ -73,6 +73,32 @@ void main() {
     await finish(tester);
   });
 
+  testWidgets('cloro com pH fora da faixa (D120): pede a ação corretiva e grava pH e ação', (tester) async {
+    tester.view.physicalSize = const Size(800, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pump(tester, const AguaConteudo(galpaoId: 'GP1'));
+    Finder campo(String k) => find.descendant(of: find.byKey(Key(k)), matching: find.byType(TextField));
+
+    await tester.enterText(campo('cloro_ppm'), '2,5');
+    await tester.pump();
+    expect(find.byKey(const Key('cloro_acao_corretiva')), findsNothing, reason: 'tudo na faixa');
+
+    await tester.enterText(campo('cloro_ph'), '8,9');
+    await tester.pump();
+    expect(find.byKey(const Key('cloro_ph_semaforo')), findsOneWidget);
+    expect(find.byKey(const Key('cloro_acao_corretiva')), findsOneWidget);
+    await tester.enterText(campo('cloro_acao_corretiva'), 'Ajustado o acidificante');
+
+    await tester.tap(find.byKey(const Key('cloro_salvar')));
+    await settle(tester);
+    final sent = (await payloads(tester, SyncEntity.medicaoCloro)).single;
+    expect(sent['ppm'], 2.5);
+    expect(sent['ph'], 8.9);
+    expect(sent['acao_corretiva'], 'Ajustado o acidificante');
+    await finish(tester);
+  });
+
   testWidgets('cloro fora da faixa: 0,2 ppm mostra vermelho', (tester) async {
     await pump(tester, const AguaConteudo(galpaoId: 'GP1'));
     await tester.enterText(find.byKey(const Key('cloro_ppm')).first, '0,2');

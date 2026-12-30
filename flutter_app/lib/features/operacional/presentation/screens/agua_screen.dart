@@ -47,14 +47,19 @@ class _AguaConteudoState extends ConsumerState<AguaConteudo> {
   final _form = GlobalKey<FormState>();
   final _ppm = TextEditingController();
   final _obs = TextEditingController();
+  final _ph = TextEditingController();
+  final _acao = TextEditingController();
   String _ponto = 'caixa';
   double? _ppmPrevia;
+  double? _phPrevia;
   bool _salvando = false;
 
   @override
   void dispose() {
     _ppm.dispose();
     _obs.dispose();
+    _ph.dispose();
+    _acao.dispose();
     super.dispose();
   }
 
@@ -66,38 +71,44 @@ class _AguaConteudoState extends ConsumerState<AguaConteudo> {
     );
   }
 
+  /// Faixa de pH da granja (D120); sem o resumo, o padrão a validar.
+  ({double min, double max}) _faixaPh(AsyncValue<Map<String, dynamic>> resumo) {
+    final r = resumo.valueOrNull;
+    final min = r?['faixa_min_ph'] as num?;
+    final max = r?['faixa_max_ph'] as num?;
+    return (min: min?.toDouble() ?? kPhMinPadrao, max: max?.toDouble() ?? kPhMaxPadrao);
+  }
+
   Future<void> _registrar() async {
     if (!_form.currentState!.validate()) return;
     final ppm = NumberUtils.parseDecimal(_ppm.text)!;
+    final ph = NumberUtils.parseDecimal(_ph.text);
     setState(() => _salvando = true);
     try {
       final repo = ref.read(syncedRecordsProvider);
       final id = repo.newId();
       final agora = nowIsoUtc();
       final obs = _obs.text.trim().isEmpty ? null : _obs.text.trim();
-      await repo.save(
-        entity: SyncEntity.medicaoCloro,
-        id: id,
-        record: {
-          'galpao_id': widget.galpaoId,
-          'ponto': _ponto,
-          'ppm': ppm,
-          'medido_em': agora,
-          'origem': 'manual',
-          'observacao': obs,
-        },
-        payload: {
-          'galpao_id': widget.galpaoId,
-          'ponto': _ponto,
-          'ppm': ppm,
-          'medido_em': agora,
-          'origem': 'manual',
-          'observacao': obs,
-        },
-      );
+      final acao = _acao.text.trim().isEmpty ? null : _acao.text.trim();
+      final dados = {
+        'galpao_id': widget.galpaoId,
+        'ponto': _ponto,
+        'ppm': ppm,
+        'medido_em': agora,
+        'origem': 'manual',
+        'observacao': obs,
+        'ph': ?ph,
+        'acao_corretiva': ?acao,
+      };
+      await repo.save(entity: SyncEntity.medicaoCloro, id: id, record: dados, payload: dados);
       _ppm.clear();
       _obs.clear();
-      setState(() => _ppmPrevia = null);
+      _ph.clear();
+      _acao.clear();
+      setState(() {
+        _ppmPrevia = null;
+        _phPrevia = null;
+      });
       if (mounted) mostrarSnack(context, msgSalvoNoAparelho('Medição de cloro salva'));
     } catch (e) {
       if (mounted) mostrarSnack(context, 'Não foi possível salvar: ${mensagemDoErro(e)}', erro: true);
@@ -132,6 +143,11 @@ class _AguaConteudoState extends ConsumerState<AguaConteudo> {
             .valueOrNull ??
         const <Map<String, dynamic>>[];
     final r = resumo.valueOrNull;
+    final faixaPh = _faixaPh(resumo);
+    final foraDaFaixa = (_ppmPrevia != null && semaforoCloro(_ppmPrevia!, min: faixa.min, max: faixa.max) != 'verde') ||
+        (_phPrevia != null && semaforoPh(_phPrevia!, min: faixaPh.min, max: faixaPh.max) != 'verde');
+    String textoMedicao(Map<String, dynamic> m) =>
+        '${fmtDec(numDe(m['ppm']), 2)} ppm${m['ph'] != null ? ' · pH ${fmtDec(numDe(m['ph']), 1)}' : ''}';
 
     return ListView(padding: const EdgeInsets.all(16), children: [
       const AvisoVeterinario(),
@@ -173,6 +189,40 @@ class _AguaConteudoState extends ConsumerState<AguaConteudo> {
             const SizedBox(height: 8),
             if (_ppmPrevia != null)
               SemaforoChip(semaforo: semaforoCloro(_ppmPrevia!, min: faixa.min, max: faixa.max)),
+            const SizedBox(height: 12),
+            FormFieldWidget(
+              key: const Key('cloro_ph'),
+              label: 'pH da água (opcional)',
+              helperText: 'Faixa da granja: ${fmtDec(faixaPh.min, 1)} a ${fmtDec(faixaPh.max, 1)}',
+              controller: _ph,
+              keyboardType: NumericInput.decimalKeyboard,
+              inputFormatters: NumericInput.decimal(decimalDigits: 2),
+              onChanged: (t) => setState(() => _phPrevia = NumberUtils.parseDecimal(t)),
+              validator: (t) {
+                if (t == null || t.trim().isEmpty) return null;
+                final v = NumberUtils.parseDecimal(t);
+                if (v == null || v < 0 || v > 14) return 'pH entre 0 e 14';
+                return null;
+              },
+            ),
+            if (_phPrevia != null) ...[
+              const SizedBox(height: 8),
+              SemaforoChip(
+                  key: const Key('cloro_ph_semaforo'),
+                  semaforo: semaforoPh(_phPrevia!, min: faixaPh.min, max: faixaPh.max)),
+            ],
+            if (foraDaFaixa) ...[
+              const SizedBox(height: 12),
+              FormFieldWidget(
+                key: const Key('cloro_acao_corretiva'),
+                label: 'Ação corretiva',
+                placeholder: 'Ex.: ajustado o dosador de cloro',
+                helperText: 'A medição está fora da faixa. Anote o que foi feito.',
+                controller: _acao,
+                multiline: true,
+                numberOfLines: 2,
+              ),
+            ],
             const SizedBox(height: 8),
             FormFieldWidget(key: const Key('cloro_obs'), label: 'Observação', controller: _obs, multiline: true, numberOfLines: 2),
             const SizedBox(height: 12),
@@ -190,7 +240,7 @@ class _AguaConteudoState extends ConsumerState<AguaConteudo> {
                 contentPadding: EdgeInsets.zero,
                 minTileHeight: 48,
                 title: Text(ponto == 'caixa' ? 'Caixa' : 'Ponta de linha'),
-                subtitle: Text(m == null ? 'Sem medição' : '${fmtDec(numDe(m['ppm']), 2)} ppm em ${fmtDataHora(m['medido_em'])}'),
+                subtitle: Text(m == null ? 'Sem medição' : '${textoMedicao(m)} em ${fmtDataHora(m['medido_em'])}'),
                 trailing: SemaforoChip(
                   key: Key('semaforo_$ponto'),
                   semaforo: m == null ? null : semaforoCloro(numDe(m['ppm']), min: faixa.min, max: faixa.max),
@@ -209,8 +259,10 @@ class _AguaConteudoState extends ConsumerState<AguaConteudo> {
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     minTileHeight: 48,
-                    title: Text('${fmtDec(numDe(m['ppm']), 2)} ppm  -  ${m['ponto'] == 'caixa' ? 'Caixa' : 'Ponta de linha'}'),
-                    subtitle: Text(fmtDataHora(m['medido_em'])),
+                    title: Text('${textoMedicao(m)}  -  ${m['ponto'] == 'caixa' ? 'Caixa' : 'Ponta de linha'}'),
+                    subtitle: Text(m['acao_corretiva'] == null
+                        ? fmtDataHora(m['medido_em'])
+                        : '${fmtDataHora(m['medido_em'])}\nAção: ${m['acao_corretiva']}'),
                     trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                       SyncBadge(status: m['sync_status'] as String?),
                       const SizedBox(width: 8),
