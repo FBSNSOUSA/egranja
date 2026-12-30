@@ -65,23 +65,9 @@ func (h *RacaoHandler) ListReceipts(c *gin.Context) {
 		return
 	}
 
-	var response []dto.FeedReceiptResponse
-	for _, r := range receipts {
-		resp := dto.FeedReceiptResponse{
-			ID:              r.ID,
-			LoteID:          r.LoteID,
-			TipoRacaoID:     r.TipoRacaoID,
-			QuantidadeKg:    r.QuantidadeKg,
-			DataRecebimento: r.DataRecebimento,
-			Fornecedor:      r.Fornecedor,
-			LoteRacao:       r.LoteRacao,
-			Origem:          r.Origem,
-			CreatedAt:       r.CreatedAt,
-		}
-		if r.TipoRacao != nil {
-			resp.TipoRacaoNome = r.TipoRacao.Nome
-		}
-		response = append(response, resp)
+	response := make([]dto.FeedReceiptResponse, 0, len(receipts))
+	for i := range receipts {
+		response = append(response, service.FeedReceiptResponse(&receipts[i]))
 	}
 
 	meta := dto.NewPaginationMeta(page, perPage, total)
@@ -139,47 +125,28 @@ func (h *RacaoHandler) CreateReceipt(c *gin.Context) {
 		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Data inválida. Use formato YYYY-MM-DD.")
 		return
 	}
-	if req.Origem == "sobra_final" {
-		// A sobra e lancada pelo fechamento do lote (D22), nunca avulsa.
-		dto.RespondError(c, http.StatusUnprocessableEntity, dto.CodeValidation, "A sobra final e registrada ao finalizar o lote.")
-		return
-	}
 	if !validarRegistro(c, h.dominio, lote, dataRecebimento, h.logger) {
 		return
 	}
-
-	receipt := model.FeedReceipt{
-		LoteID:          lote.ID,
-		TipoRacaoID:     req.TipoRacaoID,
-		QuantidadeKg:    req.QuantidadeKg,
-		DataRecebimento: dataRecebimento,
-		Fornecedor:      req.Fornecedor,
-		LoteRacao:       req.LoteRacao,
-		Origem:          req.Origem,
+	// D111/D112: tipo do movimento, NF digitada, contraparte e tipo de racao.
+	receipt, err := service.NormalizarMovimentoRacao(h.loteRepo.DB(), &req)
+	if err != nil {
+		if !respondErroDominio(c, err) {
+			h.logger.Error("Erro ao validar movimento de racao", slog.Any("error", err))
+			dto.RespondInternalError(c, "Erro ao validar o movimento de ração.")
+		}
+		return
 	}
-	if receipt.Origem == "" {
-		receipt.Origem = "compra"
-	}
+	receipt.LoteID = lote.ID
+	receipt.DataRecebimento = dataRecebimento
 
-	if err := h.feedRepo.CreateReceipt(&receipt); err != nil {
+	if err := h.feedRepo.CreateReceipt(receipt); err != nil {
 		h.logger.Error("Erro ao registrar recebimento de racao", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao registrar recebimento de ração.")
 		return
 	}
 
-	resp := dto.FeedReceiptResponse{
-		ID:              receipt.ID,
-		LoteID:          receipt.LoteID,
-		TipoRacaoID:     receipt.TipoRacaoID,
-		QuantidadeKg:    receipt.QuantidadeKg,
-		DataRecebimento: receipt.DataRecebimento,
-		Fornecedor:      receipt.Fornecedor,
-		LoteRacao:       receipt.LoteRacao,
-		Origem:          receipt.Origem,
-		CreatedAt:       receipt.CreatedAt,
-	}
-
-	dto.RespondSuccess(c, http.StatusCreated, resp)
+	dto.RespondSuccess(c, http.StatusCreated, service.FeedReceiptResponse(receipt))
 }
 
 // ListConsumptions godoc
@@ -219,6 +186,7 @@ func (h *RacaoHandler) ListConsumptions(c *gin.Context) {
 			LoteID:       fc.LoteID,
 			Data:         fc.Data,
 			QuantidadeKg: fc.QuantidadeKg,
+			TipoRacaoID:  fc.TipoRacaoID,
 			CreatedAt:    fc.CreatedAt,
 		})
 	}
@@ -286,6 +254,7 @@ func (h *RacaoHandler) CreateConsumption(c *gin.Context) {
 		LoteID:       lote.ID,
 		Data:         data,
 		QuantidadeKg: req.QuantidadeKg,
+		TipoRacaoID:  req.TipoRacaoID,
 	}
 
 	if err := h.feedRepo.CreateConsumption(&consumption); err != nil {
@@ -299,6 +268,7 @@ func (h *RacaoHandler) CreateConsumption(c *gin.Context) {
 		LoteID:       consumption.LoteID,
 		Data:         consumption.Data,
 		QuantidadeKg: consumption.QuantidadeKg,
+		TipoRacaoID:  consumption.TipoRacaoID,
 		CreatedAt:    consumption.CreatedAt,
 	}
 

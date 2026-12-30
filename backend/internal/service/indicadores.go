@@ -104,17 +104,21 @@ func (s *IndicadoresService) carregarDados(db *gorm.DB, lote *model.Lote) (Dados
 		Data        time.Time
 		Mortes      int
 		Eliminacoes int
+		Retiradas   int
 	}
-	// D25: a categoria vem de causas_mortalidade (P2-E); eliminacao entra no total.
-	if err := db.Raw(`SELECT m.data,
-			COALESCE(SUM(m.quantidade) FILTER (WHERE c.categoria IS DISTINCT FROM 'eliminacao'), 0) AS mortes,
-			COALESCE(SUM(m.quantidade) FILTER (WHERE c.categoria = 'eliminacao'), 0) AS eliminacoes
-		FROM mortalidades m LEFT JOIN causas_mortalidade c ON c.codigo = m.causa
-		WHERE m.lote_id = ? AND m.deleted_at IS NULL GROUP BY m.data ORDER BY m.data`, lote.ID).Scan(&baixas).Error; err != nil {
+	// D110: o tipo de baixa e do registro; eliminacao entra no total (D25).
+	// D113: retiradas para consumo proprio entram so nas aves vivas.
+	if err := db.Raw(`SELECT data, SUM(mortes) AS mortes, SUM(eliminacoes) AS eliminacoes, SUM(retiradas) AS retiradas FROM (
+			SELECT data, CASE WHEN tipo_baixa = 'eliminado' THEN 0 ELSE quantidade END AS mortes,
+			       CASE WHEN tipo_baixa = 'eliminado' THEN quantidade ELSE 0 END AS eliminacoes, 0 AS retiradas
+			  FROM mortalidades WHERE lote_id = ? AND deleted_at IS NULL
+			UNION ALL
+			SELECT data, 0, 0, quantidade FROM retiradas_aves WHERE lote_id = ? AND deleted_at IS NULL
+		) b GROUP BY data ORDER BY data`, lote.ID, lote.ID).Scan(&baixas).Error; err != nil {
 		return d, loc, err
 	}
 	for _, b := range baixas {
-		d.Baixas = append(d.Baixas, BaixaDia{Data: b.Data, Mortes: b.Mortes, Eliminacoes: b.Eliminacoes})
+		d.Baixas = append(d.Baixas, BaixaDia{Data: b.Data, Mortes: b.Mortes, Eliminacoes: b.Eliminacoes, Retiradas: b.Retiradas})
 	}
 
 	diario := func(sql string) ([]DiaValor, error) {
@@ -142,13 +146,22 @@ func (s *IndicadoresService) carregarDados(db *gorm.DB, lote *model.Lote) (Dados
 		Recebido float64
 		Sobra    float64
 	}
+	// D112: recebido liquido = entradas (fabrica, sobra anterior, de outro
+	// criador) menos o transferido para outro criador.
 	if err := db.Raw(`SELECT
-			COALESCE(SUM(quantidade_kg) FILTER (WHERE origem <> 'sobra_final'), 0) AS recebido,
-			COALESCE(SUM(quantidade_kg) FILTER (WHERE origem = 'sobra_final'), 0) AS sobra
+			COALESCE(SUM(CASE WHEN movimento = 'transferido_criador' THEN -quantidade_kg ELSE quantidade_kg END)
+			         FILTER (WHERE movimento <> 'sobra_final'), 0) AS recebido,
+			COALESCE(SUM(quantidade_kg) FILTER (WHERE movimento = 'sobra_final'), 0) AS sobra
 		FROM feed_receipts WHERE lote_id = ? AND deleted_at IS NULL`, lote.ID).Scan(&rec).Error; err != nil {
 		return d, loc, err
 	}
 	d.RecebidoRacaoKg, d.SobraRacaoKg = rec.Recebido, rec.Sobra
+	if d.EntradasRacao, err = diario(`SELECT data_recebimento AS data,
+			SUM(CASE WHEN movimento = 'transferido_criador' THEN -quantidade_kg ELSE quantidade_kg END) AS valor
+		FROM feed_receipts WHERE lote_id = ? AND deleted_at IS NULL AND movimento <> 'sobra_final'
+		GROUP BY data_recebimento ORDER BY data_recebimento`); err != nil {
+		return d, loc, err
+	}
 
 	var pes []model.Pesagem
 	if err := db.Where("lote_id = ?", lote.ID).Order("data DESC, created_at DESC").Find(&pes).Error; err != nil {
@@ -156,7 +169,7 @@ func (s *IndicadoresService) carregarDados(db *gorm.DB, lote *model.Lote) (Dados
 	}
 	for _, p := range pes {
 		d.Pesagens = append(d.Pesagens, PesagemDado{
-			Data: p.Data, CriadaEm: p.CreatedAt, PesoMedioG: p.PesoMedio, Quantidade: p.QuantidadeTotal,
+			Data: p.Data, CriadaEm: p.CreatedAt, PesoMedioG: p.PesoMedio, Quantidade: p.QuantidadeTotal, IdadeProgramada: p.IdadeProgramada,
 			Metodo: p.Metodo, CVPct: p.CVPct, UniformidadePct: p.UniformidadePct,
 		})
 	}

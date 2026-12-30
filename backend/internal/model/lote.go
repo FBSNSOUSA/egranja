@@ -9,21 +9,21 @@ import (
 
 // Lote representa um lote de aves em um galpao.
 type Lote struct {
-	ID                 uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	UsuarioID          uuid.UUID  `gorm:"type:uuid;not null;index:idx_lotes_usuario;index:idx_lotes_status" json:"usuario_id" validate:"required"`
-	GalpaoID           uuid.UUID  `gorm:"type:uuid;not null" json:"galpao_id" validate:"required"`
-	DataAlojamento     time.Time  `gorm:"type:date;not null" json:"data_alojamento" validate:"required"`
-	DataPrevistaAbate  time.Time  `gorm:"type:date;not null" json:"data_prevista_abate" validate:"required"`
-	Quantidade         int        `gorm:"type:integer;not null" json:"quantidade" validate:"required,gt=0"`
-	Tipo               string     `gorm:"type:varchar(10);not null" json:"tipo" validate:"required,oneof=Femea Macho Misto"`
-	Linhagem           *string    `gorm:"type:varchar(50)" json:"linhagem,omitempty"`
-	PesoInicialG       float64    `gorm:"type:numeric(8,2);not null;default:42.0" json:"peso_inicial_g"`
-	Status             string     `gorm:"type:varchar(20);not null;default:'ativo';index:idx_lotes_status" json:"status" validate:"oneof=ativo finalizado"`
-	DataFinalizacao    *time.Time `gorm:"type:date" json:"data_finalizacao,omitempty"`
-	AvesEntregues      *int       `gorm:"type:integer" json:"aves_entregues,omitempty"`
-	PesoEntregueG      *int64     `gorm:"column:peso_entregue_g;type:bigint" json:"peso_entregue_g,omitempty"`
-	CreatedAt          time.Time  `gorm:"not null;default:now()" json:"created_at"`
-	UpdatedAt          time.Time  `gorm:"not null;default:now()" json:"updated_at"`
+	ID                uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	UsuarioID         uuid.UUID  `gorm:"type:uuid;not null;index:idx_lotes_usuario;index:idx_lotes_status" json:"usuario_id" validate:"required"`
+	GalpaoID          uuid.UUID  `gorm:"type:uuid;not null" json:"galpao_id" validate:"required"`
+	DataAlojamento    time.Time  `gorm:"type:date;not null" json:"data_alojamento" validate:"required"`
+	DataPrevistaAbate time.Time  `gorm:"type:date;not null" json:"data_prevista_abate" validate:"required"`
+	Quantidade        int        `gorm:"type:integer;not null" json:"quantidade" validate:"required,gt=0"`
+	Tipo              string     `gorm:"type:varchar(10);not null" json:"tipo" validate:"required,oneof=Femea Macho Misto"`
+	Linhagem          *string    `gorm:"type:varchar(50)" json:"linhagem,omitempty"`
+	PesoInicialG      float64    `gorm:"type:numeric(8,2);not null;default:42.0" json:"peso_inicial_g"`
+	Status            string     `gorm:"type:varchar(20);not null;default:'ativo';index:idx_lotes_status" json:"status" validate:"oneof=ativo finalizado"`
+	DataFinalizacao   *time.Time `gorm:"type:date" json:"data_finalizacao,omitempty"`
+	AvesEntregues     *int       `gorm:"type:integer" json:"aves_entregues,omitempty"`
+	PesoEntregueG     *int64     `gorm:"column:peso_entregue_g;type:bigint" json:"peso_entregue_g,omitempty"`
+	CreatedAt         time.Time  `gorm:"not null;default:now()" json:"created_at"`
+	UpdatedAt         time.Time  `gorm:"not null;default:now()" json:"updated_at"`
 
 	// D22 (P2-A): a sobra de racao do fechamento vai para o proximo lote do galpao.
 	SobraTransferir        bool       `gorm:"not null;default:false" json:"sobra_transferir"`
@@ -33,6 +33,11 @@ type Lote struct {
 	CodigoIntegradora *string    `gorm:"type:varchar(40)" json:"codigo_integradora,omitempty"`
 	TecnicoID         *uuid.UUID `gorm:"type:uuid" json:"tecnico_id,omitempty"`
 	CamaCiclo         *int       `gorm:"type:integer" json:"cama_ciclo,omitempty"`
+
+	// Ficha do lote, pagina 2 (D112, D115): inicio da racao final informado
+	// (sem ele, derivado dos movimentos e consumos) e perfil de pesagem.
+	DataInicioRacaoFinal *time.Time `gorm:"type:date" json:"data_inicio_racao_final,omitempty"`
+	PerfilPesagem        *string    `gorm:"type:varchar(10)" json:"perfil_pesagem,omitempty"`
 
 	// Relacionamentos
 	Usuario           Usuario            `gorm:"foreignKey:UsuarioID" json:"-"`

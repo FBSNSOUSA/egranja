@@ -22,7 +22,7 @@ func TestSyncRecebimentoRacaoPorNomeDoTipo(t *testing.T) {
 	id := uuid.New()
 	r := e.push(atorA, dev, op("recebimento_racao", "upsert", id, map[string]interface{}{
 		"lote_id": lote.String(), "data_recebimento": dia, "quantidade_kg": 12000,
-		"tipo_racao_nome": "inicial", "fornecedor": "Cooperativa E2E", "origem": "compra"}))[0]
+		"tipo_racao_nome": "inicial", "fornecedor": "Cooperativa E2E", "movimento": "recebimento_fabrica"}))[0]
 	require.Equal(t, "applied", r.Status, r.Error)
 	assert.EqualValues(t, 1, e.count(`SELECT count(*) FROM feed_receipts fr JOIN tipos_racao t ON t.id = fr.tipo_racao_id
 		WHERE fr.id = ? AND lower(t.nome) = 'inicial' AND fr.fornecedor = 'Cooperativa E2E'`, id))
@@ -30,7 +30,7 @@ func TestSyncRecebimentoRacaoPorNomeDoTipo(t *testing.T) {
 	// nome que nao existe continua sendo rejeitado como erro de validacao
 	ruim := e.push(atorA, dev, op("recebimento_racao", "upsert", uuid.New(), map[string]interface{}{
 		"lote_id": lote.String(), "data_recebimento": dia, "quantidade_kg": 100,
-		"tipo_racao_nome": "racao que nao existe", "origem": "compra"}))[0]
+		"tipo_racao_nome": "racao que nao existe", "movimento": "recebimento_fabrica"}))[0]
 	require.Equal(t, "rejected", ruim.Status)
 	assert.Equal(t, "VALIDATION_ERROR", ruim.Error.Code)
 }

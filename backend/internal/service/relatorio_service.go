@@ -146,20 +146,20 @@ func (s *RelatorioService) ExportarCSV(lote *model.Lote) ([]byte, error) {
 	_ = w.Write([]string{})
 
 	_ = w.Write([]string{"MORTALIDADE"})
-	_ = w.Write([]string{"Data", "Quantidade", "Categoria", "Causa", "Observacao"})
+	_ = w.Write([]string{"Data", "Quantidade", "Tipo de baixa", "Causa", "Observacao"})
 	if morts, err := s.registrosBaixa(lote.ID); err == nil {
 		for _, m := range morts {
-			cat := "mortalidade"
+			cat := model.TipoBaixaNatural
 			if m.Eliminacao {
-				cat = model.CategoriaEliminacao
+				cat = model.TipoBaixaElimin
 			}
 			_ = w.Write([]string{m.Data.Format("2006-01-02"), strconv.Itoa(m.Quantidade), cat, m.Causa, m.Observacao})
 		}
 	}
 	_ = w.Write([]string{})
 
-	_ = w.Write([]string{"RECEBIMENTOS DE RACAO"})
-	_ = w.Write([]string{"Data", "Quantidade (kg)", "Fornecedor", "Origem"})
+	_ = w.Write([]string{"MOVIMENTOS DE RACAO"})
+	_ = w.Write([]string{"Data", "Quantidade (kg)", "Fornecedor", "Movimento", "NF"})
 	var recs []model.FeedReceipt
 	if err := db.Where("lote_id = ?", lote.ID).Order("data_recebimento, created_at").Find(&recs).Error; err == nil {
 		for _, r := range recs {
@@ -167,7 +167,7 @@ func (s *RelatorioService) ExportarCSV(lote *model.Lote) ([]byte, error) {
 			if r.Fornecedor != nil {
 				forn = *r.Fornecedor
 			}
-			_ = w.Write([]string{r.DataRecebimento.Format("2006-01-02"), fmt.Sprintf("%.3f", r.QuantidadeKg), forn, r.Origem})
+			_ = w.Write([]string{r.DataRecebimento.Format("2006-01-02"), fmt.Sprintf("%.3f", r.QuantidadeKg), forn, r.Movimento, deref(r.NFNumero)})
 		}
 	}
 	_ = w.Write([]string{})
@@ -335,13 +335,13 @@ type RegistroBaixa struct {
 	Observacao string
 }
 
-// registrosBaixa le as baixas do lote em ordem, com a categoria de
-// causas_mortalidade (P2-E).
+// registrosBaixa le as baixas do lote em ordem, com o tipo de baixa do
+// registro (D110).
 func (s *RelatorioService) registrosBaixa(loteID interface{}) ([]RegistroBaixa, error) {
 	var regs []RegistroBaixa
 	err := s.loteRepo.DB().Raw(`SELECT m.data, m.quantidade, m.causa,
-			COALESCE(c.categoria = 'eliminacao', false) AS eliminacao, COALESCE(m.observacao, '') AS observacao
-		FROM mortalidades m LEFT JOIN causas_mortalidade c ON c.codigo = m.causa
+			(m.tipo_baixa = 'eliminado') AS eliminacao, COALESCE(m.observacao, '') AS observacao
+		FROM mortalidades m
 		WHERE m.lote_id = ? AND m.deleted_at IS NULL ORDER BY m.data, m.created_at`, loteID).Scan(&regs).Error
 	return regs, err
 }
@@ -473,7 +473,7 @@ func EvolucaoCA(d DadosLote) []CAPonto {
 	for _, p := range pes {
 		idade := model.DiasEntre(d.DataAlojamento, p.Data)
 		consumo := somaAte(racao, p.Data)
-		vivas := d.Quantidade - baixasAte(d.Baixas, p.Data)
+		vivas := vivasAte(d, p.Data)
 		pt := CAPonto{Data: diaChave(p.Data), DiasVida: idade, Semana: benchmark.SemanaDeVida(idade),
 			PesoMedio: roundTo(p.PesoMedioG, 1), ConsumoKg: roundTo(consumo, 3)}
 		if ca := CalcularCA(consumo, p.PesoMedioG, vivas); ca != nil {
@@ -538,7 +538,7 @@ func (s *RelatorioService) RelatorioConsumo(lote *model.Lote) (*ConsumoResumo, e
 		if r > 0 && a > 0 {
 			p.RelacaoAR = ptr(roundTo(a/r, 2))
 		}
-		if vivas := d.Quantidade - baixasAte(d.Baixas, t); vivas > 0 && a > 0 {
+		if vivas := vivasAte(d, t); vivas > 0 && a > 0 {
 			p.AguaMlAve = ptr(roundTo(a*1000/float64(vivas), 1))
 		}
 		res.Pontos = append(res.Pontos, p)

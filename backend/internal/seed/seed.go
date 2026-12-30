@@ -299,7 +299,7 @@ func consumoDiaG(linhagem string, dia int) float64 {
 func (s *seeder) registrosDiarios(l *model.Lote, dias int, checklist bool) (uuid.UUID, error) {
 	vivas := l.Quantidade
 	var ultimaPesagem uuid.UUID
-	// Codigos de causas_mortalidade (P2-E, D25); Refugo e Descarte sao eliminacao.
+	// Codigos de causas_mortalidade (P2-E, D25); Refugo e eliminado (D110).
 	causas := []string{"Indefinida", "Refugo", "Morte Subita", "Problemas Locomotores", "Ascite", "Onfalite", "Esmagamento", "Natural"}
 	observacoes := []string{"Encontradas na ronda da manhã", "Perto do bebedouro", "Aves pequenas, refugo", "Calor à tarde", "Fundo do galpão"}
 	linhagem := ""
@@ -330,7 +330,8 @@ func (s *seeder) registrosDiarios(l *model.Lote, dias int, checklist bool) (uuid
 			tipoID = &tipo.ID
 		}
 		forn, lr := "Cooperativa Alfa Rações", fmt.Sprintf("RC-%s-%02d", l.ID.String()[:4], e.dia)
-		fr := model.FeedReceipt{LoteID: l.ID, TipoRacaoID: tipoID, QuantidadeKg: e.kg, DataRecebimento: l.DataAlojamento.AddDate(0, 0, e.dia), Fornecedor: &forn, LoteRacao: &lr, Origem: "compra"}
+		nf := fmt.Sprintf("%06d", 4100+int(l.ID[0])*40+e.dia) // NF da fabrica (D112), sem mexer no sorteio
+		fr := model.FeedReceipt{LoteID: l.ID, TipoRacaoID: tipoID, QuantidadeKg: e.kg, DataRecebimento: l.DataAlojamento.AddDate(0, 0, e.dia), Fornecedor: &forn, LoteRacao: &lr, Movimento: model.MovRecebimentoFabrica, NFNumero: &nf}
 		if err := s.create(&fr); err != nil {
 			return uuid.Nil, err
 		}
@@ -347,6 +348,9 @@ func (s *seeder) registrosDiarios(l *model.Lote, dias int, checklist bool) (uuid
 		mortos := int(math.Round(float64(vivas) * taxa * (0.6 + 0.8*s.rnd.Float64())))
 		if mortos > 0 {
 			m := model.Mortalidade{LoteID: l.ID, Data: data, Quantidade: mortos, Causa: causas[s.rnd.Intn(len(causas))]}
+			if m.Causa == "Refugo" { // D110: refugo e sempre eliminado
+				m.TipoBaixa = model.TipoBaixaElimin
+			}
 			if s.rnd.Intn(5) == 0 {
 				obs := observacoes[s.rnd.Intn(len(observacoes))]
 				m.Observacao = &obs
@@ -364,7 +368,7 @@ func (s *seeder) registrosDiarios(l *model.Lote, dias int, checklist bool) (uuid
 		if err := s.create(&model.FeedConsumption{LoteID: l.ID, Data: data, QuantidadeKg: consumoKg}); err != nil {
 			return uuid.Nil, err
 		}
-		if err := s.create(&model.WaterConsumption{LoteID: l.ID, Data: data, QuantidadeLitros: math.Round(consumoKg*relAgua)}); err != nil {
+		if err := s.create(&model.WaterConsumption{LoteID: l.ID, Data: data, QuantidadeLitros: math.Round(consumoKg * relAgua)}); err != nil {
 			return uuid.Nil, err
 		}
 
@@ -440,7 +444,7 @@ func (s *seeder) finalizar(l *model.Lote, idade int, dono uuid.UUID) error {
 	// Ajusta a ultima entrega (ou complementa) para fechar com uma sobra realista.
 	if excesso := tot.Recebido - tot.Consumo - sobraSeed; excesso > 0 {
 		var ult model.FeedReceipt
-		if err := s.tx.Where("lote_id = ? AND origem = 'compra'", l.ID).Order("data_recebimento DESC").First(&ult).Error; err != nil {
+		if err := s.tx.Where("lote_id = ? AND movimento = 'recebimento_fabrica'", l.ID).Order("data_recebimento DESC").First(&ult).Error; err != nil {
 			return err
 		}
 		if antigo := ult.QuantidadeKg; antigo > excesso {
@@ -453,7 +457,12 @@ func (s *seeder) finalizar(l *model.Lote, idade int, dono uuid.UUID) error {
 	}
 	if falta := tot.Consumo + sobraSeed - tot.Recebido; falta > 0.0005 {
 		forn := "Cooperativa Alfa Rações"
-		fr := model.FeedReceipt{LoteID: l.ID, QuantidadeKg: math.Round(falta*1000) / 1000, DataRecebimento: l.DataAlojamento.AddDate(0, 0, 36), Fornecedor: &forn, Origem: "compra"}
+		var finalID *uuid.UUID
+		var tf model.TipoRacao
+		if err := s.tx.Where("final").First(&tf).Error; err == nil {
+			finalID = &tf.ID
+		}
+		fr := model.FeedReceipt{LoteID: l.ID, QuantidadeKg: math.Round(falta*1000) / 1000, DataRecebimento: l.DataAlojamento.AddDate(0, 0, 36), Fornecedor: &forn, Movimento: model.MovRecebimentoFabrica, TipoRacaoID: finalID}
 		if err := s.create(&fr); err != nil {
 			return err
 		}

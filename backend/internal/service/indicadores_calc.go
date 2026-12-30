@@ -31,11 +31,14 @@ type DiaValor struct {
 	Valor float64
 }
 
-// BaixaDia soma as baixas de um dia por tipo (D25).
+// BaixaDia soma as baixas de um dia por tipo (D25, D110). Retiradas sao aves
+// vivas retiradas para consumo proprio (D113): reduzem as aves vivas, mas nao
+// entram em Total() nem na mortalidade.
 type BaixaDia struct {
 	Data        time.Time
 	Mortes      int
 	Eliminacoes int
+	Retiradas   int
 }
 
 // Total devolve mortes + eliminacoes.
@@ -47,6 +50,7 @@ type PesagemDado struct {
 	CriadaEm        time.Time
 	PesoMedioG      float64
 	Quantidade      int
+	IdadeProgramada *int // idade da ficha (D115)
 	Metodo          string
 	CVPct           *float64
 	UniformidadePct *float64
@@ -65,8 +69,9 @@ type DadosLote struct {
 	Sexo              string
 	Baixas            []BaixaDia
 	ConsumoRacao      []DiaValor // kg por dia
-	RecebidoRacaoKg   float64    // compra + remanescente_anterior
-	SobraRacaoKg      float64    // origem sobra_final
+	RecebidoRacaoKg   float64    // entradas - transferido entre criadores (D112)
+	SobraRacaoKg      float64    // movimento sobra_final
+	EntradasRacao     []DiaValor // entradas liquidas por data (sem a sobra final)
 	Agua              []DiaValor // litros por dia
 	Pesagens          []PesagemDado
 	AreaM2            *float64
@@ -131,6 +136,26 @@ func baixasAte(b []BaixaDia, ate time.Time) int {
 		}
 	}
 	return n
+}
+
+// retiradasAte soma as aves retiradas (consumo proprio) ate a data.
+func retiradasAte(b []BaixaDia, ate time.Time) int {
+	n := 0
+	for _, x := range b {
+		if !x.Data.After(ate) {
+			n += x.Retiradas
+		}
+	}
+	return n
+}
+
+// vivasAte: alojadas menos baixas e retiradas ate a data (nunca negativo).
+func vivasAte(d DadosLote, ate time.Time) int {
+	v := d.Quantidade - baixasAte(d.Baixas, ate) - retiradasAte(d.Baixas, ate)
+	if v < 0 {
+		return 0
+	}
+	return v
 }
 
 func baixasEntre(b []BaixaDia, de, ate time.Time) int {
@@ -261,13 +286,12 @@ func CalcularIndices(d DadosLote) *dto.LoteIndicadoresResponse {
 		r.Eliminacoes += b.Eliminacoes
 	}
 	r.MortalidadeTotal = r.Mortes + r.Eliminacoes
-	r.AvesVivas = d.Quantidade - r.MortalidadeTotal
-	if r.AvesVivas < 0 {
-		r.AvesVivas = 0
-	}
+	r.AvesRetiradas = retiradasAte(d.Baixas, ref)
+	r.AvesVivas = vivasAte(d, ref)
 	if d.Quantidade > 0 {
 		r.MortalidadePct = roundTo(float64(r.MortalidadeTotal)/float64(d.Quantidade)*100, 2)
-		r.Viabilidade = roundTo(float64(r.AvesVivas)/float64(d.Quantidade)*100, 2)
+		// D113: retirada para consumo proprio nao e perda de viabilidade.
+		r.Viabilidade = roundTo(float64(d.Quantidade-r.MortalidadeTotal)/float64(d.Quantidade)*100, 2)
 	}
 	r.MortesHoje = baixasEntre(d.Baixas, d.Hoje, d.Hoje)
 	r.SemanaDeVida = benchmark.SemanaDeVida(r.DiasDeVida)
@@ -339,14 +363,11 @@ func CalcularIndices(d DadosLote) *dto.LoteIndicadoresResponse {
 			r.GPD = ptr(roundTo(*gpd, 1))
 		}
 
-		vivasP := d.Quantidade - baixasAte(d.Baixas, ult.Data)
-		if vivasP < 0 {
-			vivasP = 0
-		}
+		vivasP := vivasAte(d, ult.Data)
 		r.AvesVivasNaPesagem = ptr(vivasP)
 		viabP := 0.0
 		if d.Quantidade > 0 {
-			viabP = float64(vivasP) / float64(d.Quantidade) * 100
+			viabP = float64(d.Quantidade-baixasAte(d.Baixas, ult.Data)) / float64(d.Quantidade) * 100
 			r.ViabilidadeNaPesagem = ptr(roundTo(viabP, 2))
 		}
 		consumoP := somaAte(racao, ult.Data)
@@ -393,7 +414,7 @@ func CalcularIndices(d DadosLote) *dto.LoteIndicadoresResponse {
 		ultimo := agua[n-1]
 		r.DataAgua = ptr(ultimo.Data)
 		r.ConsumoAguaDiaL = ptr(roundTo(ultimo.Valor, 3))
-		vivasDia := d.Quantidade - baixasAte(d.Baixas, ultimo.Data)
+		vivasDia := vivasAte(d, ultimo.Data)
 		if vivasDia > 0 {
 			r.ConsumoAguaMlAve = ptr(roundTo(ultimo.Valor*1000/float64(vivasDia), 1))
 		}

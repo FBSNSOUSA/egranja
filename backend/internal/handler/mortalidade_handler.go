@@ -3,7 +3,6 @@ package handler
 import (
 	"errors"
 	"net/http"
-	"strings"
 	"time"
 
 	"log/slog"
@@ -97,6 +96,7 @@ func (h *MortalidadeHandler) List(c *gin.Context) {
 			Data:       m.Data,
 			Quantidade: m.Quantidade,
 			Causa:      m.Causa,
+			TipoBaixa:  m.TipoBaixa,
 			Observacao: m.Observacao,
 			FotoURL:    m.FotoURL,
 			CreatedAt:  m.CreatedAt,
@@ -159,11 +159,15 @@ func (h *MortalidadeHandler) Create(c *gin.Context) {
 		return
 	}
 
-	// D25 / DOM-006: a causa e o codigo de causas_mortalidade (P2-E); a FK
-	// fk_mortalidades_causa recusa as demais (23503 -> 422 abaixo).
-	causa := strings.TrimSpace(req.Causa)
-	if causa == "" {
-		causa = model.CausaIndefinida
+	// D25 / DOM-006 / D110: a causa e o codigo de causas_mortalidade (P2-E) e o
+	// tipo de baixa precisa ser aceito por ela.
+	causa, tipoBaixa, grupo, err := service.ValidarBaixa(h.loteRepo.DB(), req.Causa, req.TipoBaixa)
+	if err != nil {
+		if !respondErroDominio(c, err) {
+			h.logger.Error("Erro ao validar a causa", slog.Any("error", err))
+			dto.RespondInternalError(c, "Erro ao validar o registro.")
+		}
+		return
 	}
 
 	if h.dominio != nil {
@@ -181,6 +185,7 @@ func (h *MortalidadeHandler) Create(c *gin.Context) {
 		Data:       data,
 		Quantidade: req.Quantidade,
 		Causa:      causa,
+		TipoBaixa:  tipoBaixa,
 		Observacao: req.Observacao,
 		FotoURL:    req.FotoURL,
 	}
@@ -197,6 +202,7 @@ func (h *MortalidadeHandler) Create(c *gin.Context) {
 			"data":       data.Format("2006-01-02"),
 			"quantidade": req.Quantidade,
 			"causa":      mortalidade.Causa,
+			"tipo_baixa": mortalidade.TipoBaixa,
 		})
 	})
 	if err != nil {
@@ -214,15 +220,13 @@ func (h *MortalidadeHandler) Create(c *gin.Context) {
 		return
 	}
 
-	var categoria string
-	_ = h.loteRepo.DB().Raw(`SELECT categoria FROM causas_mortalidade WHERE codigo = ?`, causa).Scan(&categoria).Error
-
 	resp := dto.MortalidadeResponse{
 		ID:         mortalidade.ID,
 		LoteID:     mortalidade.LoteID,
 		Data:       mortalidade.Data,
 		Quantidade: mortalidade.Quantidade,
-		Categoria:  categoria,
+		TipoBaixa:  mortalidade.TipoBaixa,
+		Grupo:      grupo,
 		Causa:      mortalidade.Causa,
 		Observacao: mortalidade.Observacao,
 		FotoURL:    mortalidade.FotoURL,

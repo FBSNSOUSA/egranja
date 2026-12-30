@@ -137,7 +137,8 @@ type ProgramarVacinaRequest struct {
 
 // CausaMortalidadeResponse e uma causa da lista unica (D25).
 type CausaMortalidadeResponse struct {
-	Codigo    string `json:"codigo"`
-	Nome      string `json:"nome"`
-	Categoria string `json:"categoria"` // mortalidade | eliminacao
+	Codigo       string `json:"codigo"`
+	Nome         string `json:"nome"`
+	GrupoFicha   string `json:"grupo_ficha"`   // natural | locomotor | refugo_caquetico | outros (D110)
+	TiposAceitos string `json:"tipos_aceitos"` // natural | eliminado | ambos
 }

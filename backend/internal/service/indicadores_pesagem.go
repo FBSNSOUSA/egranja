@@ -22,7 +22,7 @@ const (
 // MontarPesagem converte o pedido da API numa pesagem com itens, metodo,
 // peso medio, CV e uniformidade (D24). Pesos em gramas.
 func MontarPesagem(loteID uuid.UUID, data time.Time, req dto.CreatePesagemRequest) (*model.Pesagem, error) {
-	p := &model.Pesagem{LoteID: loteID, Data: data}
+	p := &model.Pesagem{LoteID: loteID, Data: data, IdadeProgramada: req.IdadeProgramada}
 	invalida := func(msg string, det map[string]interface{}) error {
 		return erroDominio(http.StatusUnprocessableEntity, CodePesagemInvalida, msg, det)
 	}

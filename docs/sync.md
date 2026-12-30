@@ -106,9 +106,9 @@ Uma operação recusada **não** fica registrada em `sync_ops`. Corrigida no apa
 | `galpao` | galpaos | granja (`granja_id`) | não, só pull | não |
 | `lote` | lotes | galpão (`galpao_id`) | sim | não |
 | `pesagem` | pesagens (+ itens) | lote | sim (substitui os itens) | sim |
-| `mortalidade` | mortalidades | lote | sim | sim |
-| `recebimento_racao` | feed_receipts | lote | sim (`tipo_racao_id` ou `tipo_racao_nome`) | sim |
-| `consumo_racao` | feed_consumptions | lote | sim | sim |
+| `mortalidade` | mortalidades | lote | sim (`tipo_baixa` natural ou eliminado, D110) | sim |
+| `recebimento_racao` | feed_receipts | lote | sim (movimento de ração, D112: `movimento`, `tipo_racao_id` ou `tipo_racao_nome`, NF, contraparte) | sim |
+| `consumo_racao` | feed_consumptions | lote | sim (`tipo_racao_id` opcional) | sim |
 | `consumo_agua` | water_consumptions | lote | sim | sim |
 | `ambiencia` | registros_ambientais | lote | sim | sim |
 | `checklist` | checklists | lote | sim (um por dia) | não |
@@ -118,6 +118,11 @@ Uma operação recusada **não** fica registrada em `sync_ops`. Corrigida no apa
 | `inspecao_praga` | inspecoes_pragas | galpão (`ponto_id` no payload) | sim | sim |
 | `tarefa` | tarefas | granja | sim (operador só conclui) | sim |
 | `romaneio` | romaneios | lote | sim | sim |
+| `lote_origem` | lote_origens | lote | sim (ação Write, D103) | sim |
+| `lote_recebimento` | lote_recebimentos | lote | sim (ação Write, D108) | sim |
+| `vacinacao` | vacinacoes | lote | sim (ação Write, D105) | sim |
+| `gta` | gtas | lote | sim (ação Write, D106) | sim |
+| `retirada_aves` | retiradas_aves | lote | sim (consumo próprio, D113) | sim |
 
 As entidades do P3-D (`internal/operacional/sync.go`) se registram com `SyncService.Register` e usam `Registro: true`, de modo que o papel `operador` também grava. Financeiro (caixa, NF-e, simulações) não entra no sync.
 

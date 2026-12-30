@@ -2,7 +2,6 @@ package service
 
 import (
 	"errors"
-	"strings"
 	"time"
 )
 
@@ -48,15 +47,14 @@ func (a *ApplyCtx) ValidarMortalidade(data time.Time, quantidade int) error {
 	return dominioParaRejeicao(a.dominio.ValidarMortalidadeEm(a.Tx, a.Lote, data, quantidade, ignorar))
 }
 
-// validarCausa confere a causa na lista unica (D25, tabela do P2-E).
-func (a *ApplyCtx) validarCausa(causa string) error {
-	var ok bool
-	if err := a.Tx.Raw(`SELECT EXISTS (SELECT 1 FROM causas_mortalidade WHERE codigo = ?)`, strings.TrimSpace(causa)).Row().Scan(&ok); err != nil {
+// ValidarRetirada aplica a retirada de aves (D113) as regras do registro e
+// "retiradas nao passam das aves vivas", com a linha do lote travada.
+func (a *ApplyCtx) ValidarRetirada(data time.Time, quantidade int) error {
+	if a.dominio == nil || a.Lote == nil {
+		return nil
+	}
+	if err := a.Tx.Exec(`SELECT 1 FROM lotes WHERE id = ? FOR UPDATE`, a.Lote.ID).Error; err != nil {
 		return err
 	}
-	if !ok {
-		return &opRejected{code: CodeCausaInvalida, message: "Causa de mortalidade fora da lista. Consulte GET /causas-mortalidade.",
-			details: map[string]interface{}{"causa": causa}}
-	}
-	return nil
+	return dominioParaRejeicao(a.dominio.ValidarRetiradaEm(a.Tx, a.Lote, data, quantidade, a.ID))
 }

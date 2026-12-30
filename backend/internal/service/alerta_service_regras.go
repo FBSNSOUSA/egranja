@@ -86,7 +86,7 @@ func AvaliarAlertas(e EntradaAlertas) []Alerta {
 	// 1. Mortalidade do dia > 0,5% das aves vivas no inicio do dia.
 	mortesHoje := baixasEntre(d.Baixas, hoje, hoje)
 	if mortesHoje > 0 {
-		vivasInicio := d.Quantidade - baixasAte(d.Baixas, ontem)
+		vivasInicio := vivasAte(d, ontem)
 		if vivasInicio > 0 {
 			pct := float64(mortesHoje) / float64(vivasInicio) * 100
 			if pct > LimiteMortalidadeDiaPct {

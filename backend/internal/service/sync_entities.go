@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,7 +12,6 @@ import (
 	"time"
 
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
-	"github.com/FBSNSOUSA/egranja/backend/internal/model"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -158,7 +156,7 @@ func DefaultSyncRegistry() *SyncRegistry {
 		RecordSQL: `to_jsonb(x) || jsonb_build_object('galpao_nome', (SELECT g.nome FROM galpaos g WHERE g.id = x.galpao_id),
 		              'tecnico_nome', (SELECT u.nome FROM usuarios u WHERE u.id = x.tecnico_id),
 		              'intervalo_dias', ` + SQLIntervaloDias + `)`,
-		Upsert:    upsertLote,
+		Upsert: upsertLote,
 	})
 	r.Register(SyncEntity{
 		Name: SyncEntityPesagem, Table: "pesagens", Parent: SyncParentLote, ParentColumn: "lote_id", Deletable: true,
@@ -200,6 +198,10 @@ type lotePayload struct {
 	CodigoIntegradora *string    `json:"codigo_integradora" validate:"omitempty,max=40"`
 	TecnicoID         *uuid.UUID `json:"tecnico_id"`
 	CamaCiclo         *int       `json:"cama_ciclo" validate:"omitempty,gte=1,lte=99"`
+	// Ficha (D112, D115): perfil de pesagem e inicio da racao final informado.
+	// Ausentes na edicao, mantem o valor gravado.
+	PerfilPesagem        *string `json:"perfil_pesagem" validate:"omitempty,oneof=leve pesado"`
+	DataInicioRacaoFinal *string `json:"data_inicio_racao_final"`
 }
 
 // HookAlojamento e a regra de vazio sanitario (I1) aplicada na criacao de lote
@@ -210,6 +212,14 @@ var HookAlojamento func(a *ApplyCtx, alojamento time.Time, justificativa *string
 // HookFormacaoLote recalcula quantidade, tipo e linhagem do lote a partir das
 // origens (D103) depois de uma edicao do lote. Injetado pelo operacional.
 var HookFormacaoLote func(tx *gorm.DB, loteID uuid.UUID) error
+
+// HookLoteCriado roda na transacao da criacao do lote (REST e sync): gera os
+// lembretes das pesagens programadas (D117). Injetado pelo operacional.
+var HookLoteCriado func(tx *gorm.DB, loteID uuid.UUID) error
+
+// HookPesagemRegistrada roda na transacao da pesagem: conclui o lembrete da
+// idade programada (D117). Injetado pelo operacional.
+var HookPesagemRegistrada func(tx *gorm.DB, loteID uuid.UUID, idadeProgramada *int, userID uuid.UUID) error
 
 // upsertLote: lote criado offline (SYNC-007) ou edicao dos dados basicos de
 // um lote ativo. A finalizacao continua na rota REST (P2-A). Com origens
@@ -229,6 +239,14 @@ func upsertLote(a *ApplyCtx) error {
 	}
 	if !abate.After(aloj) {
 		return a.Reject(syncCodeValidation, "A data prevista de abate deve ser depois do alojamento.")
+	}
+	var inicioFinal *time.Time
+	if p.DataInicioRacaoFinal != nil && strings.TrimSpace(*p.DataInicioRacaoFinal) != "" {
+		t, err := parseSyncDate("data_inicio_racao_final", *p.DataInicioRacaoFinal)
+		if err != nil {
+			return err
+		}
+		inicioFinal = &t
 	}
 	if err := ValidarTecnico(a.Tx, p.TecnicoID); err != nil {
 		if errors.Is(err, ErrTecnicoInvalido) {
@@ -259,9 +277,15 @@ func upsertLote(a *ApplyCtx) error {
 		}
 		if err := a.Tx.Exec(`UPDATE lotes SET data_alojamento = ?, data_prevista_abate = ?, quantidade = ?, tipo = ?,
 		                  linhagem = ?, peso_inicial_g = ?, codigo_integradora = ?, tecnico_id = ?,
-		                  cama_ciclo = COALESCE(?, cama_ciclo), op_id = ? WHERE id = ?`,
-			aloj, abate, p.Quantidade, p.Tipo, p.Linhagem, peso, codigo, p.TecnicoID, p.CamaCiclo, a.OpID, a.ID).Error; err != nil {
+		                  cama_ciclo = COALESCE(?, cama_ciclo), perfil_pesagem = COALESCE(?, perfil_pesagem),
+		                  data_inicio_racao_final = COALESCE(?, data_inicio_racao_final), op_id = ? WHERE id = ?`,
+			aloj, abate, p.Quantidade, p.Tipo, p.Linhagem, peso, codigo, p.TecnicoID, p.CamaCiclo, p.PerfilPesagem, inicioFinal, a.OpID, a.ID).Error; err != nil {
 			return err
+		}
+		if HookLoteCriado != nil { // alojamento ou perfil mudou: refaz os lembretes pendentes
+			if err := HookLoteCriado(a.Tx, a.ID); err != nil {
+				return err
+			}
 		}
 		if HookFormacaoLote != nil {
 			return HookFormacaoLote(a.Tx, a.ID)
@@ -282,10 +306,17 @@ func upsertLote(a *ApplyCtx) error {
 		cama = &n
 	}
 	if err := a.Tx.Exec(`INSERT INTO lotes (id, usuario_id, galpao_id, data_alojamento, data_prevista_abate,
-	                     quantidade, tipo, linhagem, peso_inicial_g, codigo_integradora, tecnico_id, cama_ciclo, op_id)
-	                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		a.ID, a.Galpao.UsuarioID, a.ParentID, aloj, abate, p.Quantidade, p.Tipo, p.Linhagem, peso, codigo, p.TecnicoID, cama, a.OpID).Error; err != nil {
+	                     quantidade, tipo, linhagem, peso_inicial_g, codigo_integradora, tecnico_id, cama_ciclo, perfil_pesagem,
+	                     data_inicio_racao_final, op_id)
+	                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		a.ID, a.Galpao.UsuarioID, a.ParentID, aloj, abate, p.Quantidade, p.Tipo, p.Linhagem, peso, codigo, p.TecnicoID, cama,
+		p.PerfilPesagem, inicioFinal, a.OpID).Error; err != nil {
 		return err
+	}
+	if HookLoteCriado != nil {
+		if err := HookLoteCriado(a.Tx, a.ID); err != nil {
+			return err
+		}
 	}
 	a.Event(a.ID, "alojamento", map[string]interface{}{
 		"quantidade": p.Quantidade, "tipo": p.Tipo, "linhagem": p.Linhagem,
@@ -318,8 +349,8 @@ func upsertPesagem(a *ApplyCtx) error {
 	}
 	if a.Exists {
 		if err := a.Tx.Exec(`UPDATE pesagens SET data = ?, quantidade_total = ?, peso_total_g = ?, peso_medio_g = ?,
-		                     metodo = ?, cv_pct = ?, uniformidade_pct = ?, op_id = ? WHERE id = ?`,
-			data, p.QuantidadeTotal, int64(math.Round(p.PesoTotal)), p.PesoMedio, p.Metodo, p.CVPct, p.UniformidadePct, a.OpID, a.ID).Error; err != nil {
+		                     metodo = ?, cv_pct = ?, uniformidade_pct = ?, idade_programada = ?, op_id = ? WHERE id = ?`,
+			data, p.QuantidadeTotal, int64(math.Round(p.PesoTotal)), p.PesoMedio, p.Metodo, p.CVPct, p.UniformidadePct, req.IdadeProgramada, a.OpID, a.ID).Error; err != nil {
 			return err
 		}
 		if err := a.Tx.Exec(`DELETE FROM pesagem_items WHERE pesagem_id = ?`, a.ID).Error; err != nil {
@@ -327,9 +358,9 @@ func upsertPesagem(a *ApplyCtx) error {
 		}
 	} else {
 		if err := a.Tx.Exec(`INSERT INTO pesagens (id, lote_id, data, quantidade_total, peso_total_g, peso_medio_g,
-		                     metodo, cv_pct, uniformidade_pct, op_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		                     metodo, cv_pct, uniformidade_pct, idade_programada, op_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			a.ID, a.ParentID, data, p.QuantidadeTotal, int64(math.Round(p.PesoTotal)), p.PesoMedio,
-			p.Metodo, p.CVPct, p.UniformidadePct, a.OpID).Error; err != nil {
+			p.Metodo, p.CVPct, p.UniformidadePct, req.IdadeProgramada, a.OpID).Error; err != nil {
 			return err
 		}
 		a.Event(a.ParentID, "pesagem", map[string]interface{}{
@@ -345,6 +376,9 @@ func upsertPesagem(a *ApplyCtx) error {
 			return err
 		}
 	}
+	if HookPesagemRegistrada != nil {
+		return HookPesagemRegistrada(a.Tx, a.ParentID, req.IdadeProgramada, a.UserID)
+	}
 	return nil
 }
 
@@ -354,6 +388,7 @@ type mortalidadePayload struct {
 	Data       string  `json:"data" validate:"required"`
 	Quantidade int     `json:"quantidade" validate:"required,gt=0"`
 	Causa      string  `json:"causa" validate:"omitempty,max=60"`
+	TipoBaixa  string  `json:"tipo_baixa" validate:"omitempty,oneof=natural eliminado"`
 	Observacao *string `json:"observacao" validate:"omitempty,max=2000"`
 	FotoURL    *string `json:"foto_url" validate:"omitempty,max=1000"`
 }
@@ -367,43 +402,35 @@ func upsertMortalidade(a *ApplyCtx) error {
 	if err != nil {
 		return err
 	}
-	if p.Causa == "" {
-		p.Causa = model.CausaIndefinida
+	// D110: causa da lista unica e tipo de baixa aceito pela causa.
+	causa, tipo, _, err := ValidarBaixa(a.Tx, p.Causa, p.TipoBaixa)
+	if err != nil {
+		return dominioParaRejeicao(err)
 	}
-	if err := a.validarCausa(p.Causa); err != nil {
-		return err
-	}
+	p.Causa, p.TipoBaixa = causa, tipo
 	if err := a.ValidarMortalidade(data, p.Quantidade); err != nil {
 		return err
 	}
 	if a.Exists {
-		return a.Tx.Exec(`UPDATE mortalidades SET data = ?, quantidade = ?, causa = ?, observacao = ?, foto_url = ?, op_id = ? WHERE id = ?`,
-			data, p.Quantidade, p.Causa, p.Observacao, p.FotoURL, a.OpID, a.ID).Error
+		return a.Tx.Exec(`UPDATE mortalidades SET data = ?, quantidade = ?, causa = ?, tipo_baixa = ?, observacao = ?, foto_url = ?, op_id = ? WHERE id = ?`,
+			data, p.Quantidade, p.Causa, p.TipoBaixa, p.Observacao, p.FotoURL, a.OpID, a.ID).Error
 	}
-	if err := a.Tx.Exec(`INSERT INTO mortalidades (id, lote_id, data, quantidade, causa, observacao, foto_url, op_id)
-	                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, a.ID, a.ParentID, data, p.Quantidade, p.Causa, p.Observacao, p.FotoURL, a.OpID).Error; err != nil {
+	if err := a.Tx.Exec(`INSERT INTO mortalidades (id, lote_id, data, quantidade, causa, tipo_baixa, observacao, foto_url, op_id)
+	                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, a.ID, a.ParentID, data, p.Quantidade, p.Causa, p.TipoBaixa, p.Observacao, p.FotoURL, a.OpID).Error; err != nil {
 		return err
 	}
 	a.Event(a.ParentID, "mortalidade", map[string]interface{}{
-		"data": data.Format(syncDateLayout), "quantidade": p.Quantidade, "causa": p.Causa,
+		"data": data.Format(syncDateLayout), "quantidade": p.Quantidade, "causa": p.Causa, "tipo_baixa": p.TipoBaixa,
 	})
 	return nil
 }
 
 // ── Racao ───────────────────────────────────────────────────────────────
 
-type recebimentoRacaoPayload struct {
-	TipoRacaoID     *uuid.UUID `json:"tipo_racao_id"`
-	TipoRacaoNome   *string    `json:"tipo_racao_nome" validate:"omitempty,max=100"`
-	QuantidadeKg    float64    `json:"quantidade_kg" validate:"required,gt=0"`
-	DataRecebimento string     `json:"data_recebimento" validate:"required"`
-	Fornecedor      *string    `json:"fornecedor" validate:"omitempty,max=200"`
-	LoteRacao       *string    `json:"lote_racao" validate:"omitempty,max=100"`
-	Origem          string     `json:"origem" validate:"omitempty,oneof=compra remanescente_anterior"`
-}
-
+// upsertRecebimentoRacao grava um movimento de racao (D111, D112). O payload
+// e o do POST /lotes/:id/feed_receipts (dto.CreateFeedReceiptRequest).
 func upsertRecebimentoRacao(a *ApplyCtx) error {
-	var p recebimentoRacaoPayload
+	var p dto.CreateFeedReceiptRequest
 	if err := a.Decode(&p); err != nil {
 		return err
 	}
@@ -411,40 +438,32 @@ func upsertRecebimentoRacao(a *ApplyCtx) error {
 	if err != nil {
 		return err
 	}
-	// A sobra final e lancada pelo fechamento do lote (D22), nunca avulsa.
 	if err := a.ValidarRegistro(data); err != nil {
 		return err
 	}
-	if p.Origem == "" {
-		p.Origem = "compra"
-	}
-	tipo := p.TipoRacaoID
-	if tipo == nil && p.TipoRacaoNome != nil && strings.TrimSpace(*p.TipoRacaoNome) != "" {
-		// Row().Scan: o Scan do GORM trata uuid.UUID ([16]byte) como array de uint8 e falha.
-		var id uuid.UUID
-		err := a.Tx.Raw(`SELECT id FROM tipos_racao WHERE lower(nome) = lower(?)`, strings.TrimSpace(*p.TipoRacaoNome)).Row().Scan(&id)
-		if errors.Is(err, sql.ErrNoRows) {
-			return &opRejected{code: syncCodeValidation, message: "Tipo de racao desconhecido.",
-				details: map[string]interface{}{"tipo_racao_nome": "oneof"}}
-		}
-		if err != nil {
-			return err
-		}
-		tipo = &id
+	// A sobra final e lancada pelo fechamento do lote (D22), nunca avulsa.
+	fr, err := NormalizarMovimentoRacao(a.Tx, &p)
+	if err != nil {
+		return dominioParaRejeicao(err)
 	}
 	if a.Exists {
 		return a.Tx.Exec(`UPDATE feed_receipts SET tipo_racao_id = ?, quantidade_kg = ?, data_recebimento = ?, fornecedor = ?,
-		                  lote_racao = ?, origem = ?, op_id = ? WHERE id = ?`,
-			tipo, p.QuantidadeKg, data, p.Fornecedor, p.LoteRacao, p.Origem, a.OpID, a.ID).Error
+		                  lote_racao = ?, movimento = ?, nf_numero = ?, nf_serie = ?, contraparte_nome = ?, contraparte_codigo = ?,
+		                  observacao = ?, op_id = ? WHERE id = ?`,
+			fr.TipoRacaoID, fr.QuantidadeKg, data, fr.Fornecedor, fr.LoteRacao, fr.Movimento, fr.NFNumero, fr.NFSerie,
+			fr.ContraparteNome, fr.ContraparteCodigo, fr.Observacao, a.OpID, a.ID).Error
 	}
-	return a.Tx.Exec(`INSERT INTO feed_receipts (id, lote_id, tipo_racao_id, quantidade_kg, data_recebimento, fornecedor, lote_racao, origem, op_id)
-	                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		a.ID, a.ParentID, tipo, p.QuantidadeKg, data, p.Fornecedor, p.LoteRacao, p.Origem, a.OpID).Error
+	return a.Tx.Exec(`INSERT INTO feed_receipts (id, lote_id, tipo_racao_id, quantidade_kg, data_recebimento, fornecedor, lote_racao,
+	                  movimento, nf_numero, nf_serie, contraparte_nome, contraparte_codigo, observacao, op_id)
+	                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		a.ID, a.ParentID, fr.TipoRacaoID, fr.QuantidadeKg, data, fr.Fornecedor, fr.LoteRacao, fr.Movimento, fr.NFNumero,
+		fr.NFSerie, fr.ContraparteNome, fr.ContraparteCodigo, fr.Observacao, a.OpID).Error
 }
 
 type consumoRacaoPayload struct {
-	Data         string  `json:"data" validate:"required"`
-	QuantidadeKg float64 `json:"quantidade_kg" validate:"required,gt=0"`
+	Data         string     `json:"data" validate:"required"`
+	QuantidadeKg float64    `json:"quantidade_kg" validate:"required,gt=0"`
+	TipoRacaoID  *uuid.UUID `json:"tipo_racao_id"` // racao consumida (opcional, D112)
 }
 
 func upsertConsumoRacao(a *ApplyCtx) error {
@@ -460,11 +479,11 @@ func upsertConsumoRacao(a *ApplyCtx) error {
 		return err
 	}
 	if a.Exists {
-		return a.Tx.Exec(`UPDATE feed_consumptions SET data = ?, quantidade_kg = ?, op_id = ? WHERE id = ?`,
-			data, p.QuantidadeKg, a.OpID, a.ID).Error
+		return a.Tx.Exec(`UPDATE feed_consumptions SET data = ?, quantidade_kg = ?, tipo_racao_id = ?, op_id = ? WHERE id = ?`,
+			data, p.QuantidadeKg, p.TipoRacaoID, a.OpID, a.ID).Error
 	}
-	return a.Tx.Exec(`INSERT INTO feed_consumptions (id, lote_id, data, quantidade_kg, op_id) VALUES (?, ?, ?, ?, ?)`,
-		a.ID, a.ParentID, data, p.QuantidadeKg, a.OpID).Error
+	return a.Tx.Exec(`INSERT INTO feed_consumptions (id, lote_id, data, quantidade_kg, tipo_racao_id, op_id) VALUES (?, ?, ?, ?, ?, ?)`,
+		a.ID, a.ParentID, data, p.QuantidadeKg, p.TipoRacaoID, a.OpID).Error
 }
 
 // ── Agua ────────────────────────────────────────────────────────────────

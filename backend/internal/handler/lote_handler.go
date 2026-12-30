@@ -225,8 +225,13 @@ func (h *LoteHandler) Create(c *gin.Context) {
 				return err
 			}
 		}
-		_, err := service.TransferirSobraPendenteTx(tx, &lote)
-		return err
+		if _, err := service.TransferirSobraPendenteTx(tx, &lote); err != nil {
+			return err
+		}
+		if service.HookLoteCriado != nil { // lembretes das pesagens programadas (D117)
+			return service.HookLoteCriado(tx, lote.ID)
+		}
+		return nil
 	})
 	if err != nil {
 		h.logger.Error("Erro ao criar lote", slog.Any("error", err))

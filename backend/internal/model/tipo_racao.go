@@ -12,6 +12,7 @@ type TipoRacao struct {
 	ID        uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
 	Nome      string    `gorm:"type:varchar(100);not null;uniqueIndex" json:"nome" validate:"required,max=100"`
 	Ordem     int       `gorm:"type:integer;not null;default:0" json:"ordem"`
+	Final     bool      `gorm:"not null;default:false" json:"final"` // racao final (D112)
 	CreatedAt time.Time `gorm:"not null;default:now()" json:"created_at"`
 }
 

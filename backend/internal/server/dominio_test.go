@@ -34,12 +34,12 @@ func TestDominio_RegistroDeMortalidade(t *testing.T) {
 	res := e.do("POST", url, atorA, map[string]interface{}{"data": data, "quantidade": 3, "causa": "Natural"})
 	require.Equal(t, http.StatusCreated, res.Code, string(res.Body))
 	assert.Equal(t, "Natural", res.data(t)["causa"])
-	assert.Equal(t, "mortalidade", res.data(t)["categoria"])
+	assert.Equal(t, "natural", res.data(t)["tipo_baixa"])
 
 	res = e.do("POST", url, atorA, map[string]interface{}{"data": data, "quantidade": 2, "causa": "Descarte"})
 	require.Equal(t, http.StatusCreated, res.Code, string(res.Body))
 	assert.Equal(t, "Descarte", res.data(t)["causa"])
-	assert.Equal(t, model.CategoriaEliminacao, res.data(t)["categoria"], "descarte e eliminacao (D25)")
+	assert.Equal(t, model.TipoBaixaElimin, res.data(t)["tipo_baixa"], "descarte e eliminado (D25, D110)")
 
 	// Eliminacao entra na mortalidade total e na viabilidade (D25).
 	ind := e.do("GET", "/api/v1/lotes/"+s(l.ID)+"/indicadores", atorA, nil).data(t)
@@ -155,7 +155,7 @@ func TestDominio_FinalizarLote(t *testing.T) {
 	assert.Equal(t, "finalizado", fin.Status)
 	assert.True(t, fin.SobraTransferir)
 	var sobras, ativos int64
-	e.db.Model(&model.FeedReceipt{}).Where("lote_id = ? AND origem = 'sobra_final'", l.ID).Count(&sobras)
+	e.db.Model(&model.FeedReceipt{}).Where("lote_id = ? AND movimento = 'sobra_final'", l.ID).Count(&sobras)
 	e.db.Model(&model.AlertaRegistro{}).Where("lote_id = ? AND status = 'ativo'", l.ID).Count(&ativos)
 	assert.Equal(t, int64(1), sobras)
 	assert.Zero(t, ativos, "fechamento resolve os alertas")
@@ -171,7 +171,7 @@ func TestDominio_FinalizarLote(t *testing.T) {
 	require.Equal(t, http.StatusOK, res.Code)
 	assert.NotNil(t, res.data(t)["fechamento"])
 
-	// Novo lote no mesmo galpao recebe a sobra como remanescente_anterior.
+	// Novo lote no mesmo galpao recebe a sobra como sobra_lote_anterior.
 	res = e.do("POST", "/api/v1/lotes", atorA, map[string]interface{}{
 		"galpao_id": s(l.GalpaoID), "data_alojamento": ymd(time.Now()), "data_prevista_abate": ymd(time.Now().AddDate(0, 0, 42)),
 		"quantidade": 20000, "tipo": "Misto", "linhagem": "Cobb 500",
@@ -179,7 +179,7 @@ func TestDominio_FinalizarLote(t *testing.T) {
 	require.Equal(t, http.StatusCreated, res.Code, string(res.Body))
 	novoID := res.data(t)["id"]
 	var rem model.FeedReceipt
-	require.NoError(t, e.db.Where("lote_id = ? AND origem = 'remanescente_anterior'", novoID).First(&rem).Error)
+	require.NoError(t, e.db.Where("lote_id = ? AND movimento = 'sobra_lote_anterior'", novoID).First(&rem).Error)
 	assert.Equal(t, 800.5, rem.QuantidadeKg)
 	assert.Equal(t, novoID, s(*e.lote(l.ID).SobraTransferidaLoteID))
 

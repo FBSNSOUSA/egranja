@@ -407,6 +407,8 @@ func TestSyncLoteCriadoOffline(t *testing.T) {
 	assert.Equal(t, float64(9200), res[2].Record["peso_total_g"])
 	assert.Equal(t, "grupo", res[2].Record["metodo"])
 	assert.Len(t, res[2].Record["items"], 2)
+	// D117: o lote criado offline ja nasce com os lembretes das pesagens (perfil pesado: abate aos 42 d).
+	assert.EqualValues(t, 8, e.count(`SELECT count(*) FROM tarefas WHERE lote_id = ? AND titulo LIKE 'Pesagem programada:%'`, lote))
 
 	r := e.do("GET", "/api/v1/lotes/"+s(lote), atorA, nil)
 	require.Equal(t, http.StatusOK, r.Code, string(r.Body))
@@ -540,7 +542,7 @@ func TestSyncRegrasDeDominio(t *testing.T) {
 		{"causa fora da lista", op("mortalidade", "upsert", uuid.New(), map[string]interface{}{
 			"lote_id": lote.String(), "data": dia, "quantidade": 1, "causa": "Inventada"}), "CAUSA_MORTALIDADE_INVALIDA"},
 		{"sobra avulsa", op("recebimento_racao", "upsert", uuid.New(), map[string]interface{}{
-			"lote_id": lote.String(), "data_recebimento": dia, "quantidade_kg": 100, "origem": "sobra_final"}), "VALIDATION_ERROR"},
+			"lote_id": lote.String(), "data_recebimento": dia, "quantidade_kg": 100, "movimento": "sobra_final"}), "VALIDATION_ERROR"},
 		{"lote finalizado", op("consumo_racao", "upsert", uuid.New(), map[string]interface{}{
 			"lote_id": e.seed.LoteFinalA.String(), "data": "2026-01-10", "quantidade_kg": 1}), "LOTE_FINALIZADO"},
 	}

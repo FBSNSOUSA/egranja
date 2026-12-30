@@ -14,8 +14,8 @@ import (
 	"github.com/FBSNSOUSA/egranja/backend/internal/service"
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
-	"gorm.io/gorm"
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 )
 
 // PesagemHandler gerencia os endpoints de pesagens.
@@ -153,6 +153,11 @@ func (h *PesagemHandler) Create(c *gin.Context) {
 		if err := repository.NewPesagemRepository(tx).Create(&pesagem); err != nil {
 			return err
 		}
+		if service.HookPesagemRegistrada != nil {
+			if err := service.HookPesagemRegistrada(tx, lote.ID, pesagem.IdadeProgramada, userID); err != nil {
+				return err
+			}
+		}
 		if h.blockchain == nil {
 			return nil
 		}
@@ -230,6 +235,7 @@ func buildPesagemResponse(lote *model.Lote, p *model.Pesagem) dto.PesagemRespons
 		PesoMedioG:      p.PesoMedio,
 		CVPct:           p.CVPct,
 		UniformidadePct: p.UniformidadePct,
+		IdadeProgramada: p.IdadeProgramada,
 		PesoPadraoG:     padrao,
 		DesvioPct:       desvio,
 		CreatedAt:       p.CreatedAt,

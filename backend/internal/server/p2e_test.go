@@ -132,17 +132,19 @@ func TestCausasMortalidade_ListaUnicaEFK(t *testing.T) {
 	porCodigo := map[string]string{}
 	for _, it := range list(t, res) {
 		m := it.(map[string]interface{})
-		porCodigo[m["codigo"].(string)] = m["categoria"].(string)
+		porCodigo[m["codigo"].(string)] = m["tipos_aceitos"].(string)
 	}
-	assert.Len(t, porCodigo, 12)
+	assert.Len(t, porCodigo, 14) // + Caquetico e Eliminado Outros (D110)
 	// As 9 do Flutter (Descarte e Outros entram como Descarte e Outra) e as 8 da especificacao.
 	for _, c := range []string{"Natural", "Descarte", "Morte Subita", "Ascite", "Problemas Locomotores", "Desidratacao", "Esmagamento", "Onfalite", "Outra",
 		"Indefinida", "Refugo", "Infecciosa"} {
 		assert.Contains(t, porCodigo, c)
 	}
-	assert.Equal(t, "eliminacao", porCodigo["Refugo"])
-	assert.Equal(t, "eliminacao", porCodigo["Descarte"])
-	assert.Equal(t, "mortalidade", porCodigo["Natural"])
+	assert.Equal(t, "eliminado", porCodigo["Refugo"])
+	assert.Equal(t, "eliminado", porCodigo["Descarte"])
+	assert.Equal(t, "eliminado", porCodigo["Caquetico"])
+	assert.Equal(t, "ambos", porCodigo["Problemas Locomotores"])
+	assert.Equal(t, "natural", porCodigo["Natural"])
 
 	// FK: o banco aceita as causas da lista e recusa as demais.
 	ins := func(causa string) error {

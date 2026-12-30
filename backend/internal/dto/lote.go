@@ -9,7 +9,7 @@ import (
 // CreateLoteRequest representa o payload de criacao de um novo lote.
 type CreateLoteRequest struct {
 	GalpaoID          uuid.UUID `json:"galpao_id" validate:"required"`
-	DataAlojamento    string    `json:"data_alojamento" validate:"required"` // formato: YYYY-MM-DD
+	DataAlojamento    string    `json:"data_alojamento" validate:"required"`     // formato: YYYY-MM-DD
 	DataPrevistaAbate string    `json:"data_prevista_abate" validate:"required"` // formato: YYYY-MM-DD
 	Quantidade        int       `json:"quantidade" validate:"required,gt=0"`
 	Tipo              string    `json:"tipo" validate:"required,oneof=Femea Macho Misto"`
@@ -72,6 +72,7 @@ type LoteIndicadoresResponse struct {
 	MortalidadeTotal int       `json:"mortalidade_total"` // mortes + eliminacoes (D25)
 	Mortes           int       `json:"mortes"`
 	Eliminacoes      int       `json:"eliminacoes"`
+	AvesRetiradas    int       `json:"aves_retiradas"` // consumo proprio (D113), fora da mortalidade
 	MortesHoje       int       `json:"mortes_hoje"`
 	MortalidadePct   float64   `json:"mortalidade_pct"`
 	Viabilidade      float64   `json:"viabilidade"`
@@ -142,7 +143,7 @@ type ProjecaoPesoDTO struct {
 
 // FinalizarLoteRequest representa o payload para finalizar um lote (D22, D26).
 type FinalizarLoteRequest struct {
-	DataFinalizacao       string   `json:"data_finalizacao" validate:"required"` // formato: YYYY-MM-DD
+	DataFinalizacao string `json:"data_finalizacao" validate:"required"` // formato: YYYY-MM-DD
 	// Omitidos (0) usam a soma dos romaneios do lote (I2, D22).
 	AvesEntregues         int      `json:"aves_entregues" validate:"gte=0"`
 	PesoEntregueG         int64    `json:"peso_entregue_g" validate:"gte=0"`

@@ -13,6 +13,7 @@ import (
 
 	"github.com/FBSNSOUSA/egranja/backend/internal/authz"
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
+	"github.com/FBSNSOUSA/egranja/backend/internal/service"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -365,6 +366,8 @@ type ConfirmarNotaInput struct {
 		Categoria  string     `json:"categoria" validate:"omitempty,oneof=mao_de_obra energia aquecimento cama manutencao depreciacao agua insumos outros"`
 		LoteID     *uuid.UUID `json:"lote_id"`
 		ItemIndice int        `json:"item_indice" validate:"gte=0"`
+		// TipoRacaoID e obrigatorio no recebimento de racao (D112).
+		TipoRacaoID *uuid.UUID `json:"tipo_racao_id"`
 	} `json:"vinculo"`
 }
 
@@ -439,9 +442,22 @@ func (a *API) ConfirmarNota(c *gin.Context) {
 				if n == 0 {
 					return invalido("O lote informado nao pertence a esta granja.")
 				}
+				if v.TipoRacaoID == nil {
+					return negocio(http.StatusUnprocessableEntity, service.CodeTipoRacaoObrigatorio, "Informe o tipo de ração recebida.")
+				}
+				var tipoOK bool
+				if err := tx.Raw(`SELECT EXISTS (SELECT 1 FROM tipos_racao WHERE id = ?)`, *v.TipoRacaoID).Row().Scan(&tipoOK); err != nil {
+					return err
+				}
+				if !tipoOK {
+					return invalido("Tipo de ração desconhecido.")
+				}
+				// D112: o recebimento guarda o numero, a serie e a nota de origem.
 				rid := uuid.New()
-				if err := tx.Exec(`INSERT INTO feed_receipts (id, lote_id, quantidade_kg, data_recebimento, fornecedor, origem)
-				                   VALUES (?, ?, ?, ?, ?, 'compra')`, rid, *v.LoteID, *itens[v.ItemIndice].PesoKg, data, doc.EmitenteNome).Error; err != nil {
+				if err := tx.Exec(`INSERT INTO feed_receipts (id, lote_id, tipo_racao_id, quantidade_kg, data_recebimento, fornecedor,
+				                   movimento, nf_numero, nf_serie, documento_fiscal_id)
+				                   VALUES (?, ?, ?, ?, ?, ?, 'recebimento_fabrica', ?, ?, ?)`, rid, *v.LoteID, *v.TipoRacaoID,
+					*itens[v.ItemIndice].PesoKg, data, doc.EmitenteNome, doc.Numero, doc.Serie, doc.ID).Error; err != nil {
 					return err
 				}
 				doc.FeedReceiptID = &rid

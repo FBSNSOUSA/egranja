@@ -6,6 +6,7 @@ import (
 
 	"github.com/FBSNSOUSA/egranja/backend/internal/operacional"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestNFeImportacaoEConfirmacao(t *testing.T) {
@@ -40,11 +41,20 @@ func TestNFeImportacaoEConfirmacao(t *testing.T) {
 	id := doc["id"].(string)
 	lote := s(e.seed.LoteAtivoA)
 	antes := e.count(`SELECT count(*) FROM feed_receipts WHERE lote_id = ?`, e.seed.LoteAtivoA)
+	// D112: sem tipo de racao o recebimento e recusado.
+	sem := expect(t, e.do("POST", "/api/v1/notas/"+id+"/confirmar", atorA, map[string]interface{}{
+		"vinculo": map[string]interface{}{"tipo": "recebimento_racao", "lote_id": lote, "item_indice": 0}}), http.StatusUnprocessableEntity)
+	assert.Equal(t, "TIPO_RACAO_OBRIGATORIO", sem.errCode(t))
+	var tipo string
+	require.NoError(t, e.db.Raw(`SELECT id::text FROM tipos_racao WHERE nome = 'Crescimento'`).Row().Scan(&tipo))
 	c := expect(t, e.do("POST", "/api/v1/notas/"+id+"/confirmar", atorA, map[string]interface{}{
-		"vinculo": map[string]interface{}{"tipo": "recebimento_racao", "lote_id": lote, "item_indice": 0}}), http.StatusOK).data(t)
+		"vinculo": map[string]interface{}{"tipo": "recebimento_racao", "lote_id": lote, "item_indice": 0, "tipo_racao_id": tipo}}), http.StatusOK).data(t)
 	assert.Equal(t, "confirmado", c["status"])
 	assert.NotNil(t, c["feed_receipt_id"])
 	assert.EqualValues(t, antes+1, e.count(`SELECT count(*) FROM feed_receipts WHERE lote_id = ? AND quantidade_kg = 5000`, e.seed.LoteAtivoA)+antes)
+	// A NF-e confirmada grava numero, tipo de racao, movimento e a nota de origem.
+	assert.EqualValues(t, 1, e.count(`SELECT count(*) FROM feed_receipts WHERE id = ? AND nf_numero IS NOT NULL
+		AND tipo_racao_id::text = ? AND movimento = 'recebimento_fabrica' AND documento_fiscal_id::text = ?`, c["feed_receipt_id"], tipo, id))
 	expect(t, e.do("POST", "/api/v1/notas/"+id+"/confirmar", atorA, nil), http.StatusConflict)
 
 	// Vinculo ao caixa gera a despesa.

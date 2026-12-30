@@ -37,6 +37,7 @@ func paraRejeicao(a *service.ApplyCtx, err error) error {
 // montagem do servidor com o SyncService.Register.
 func RegistrarSync(reg func(service.SyncEntity)) {
 	registrarSyncAlojamento(reg)
+	registrarSyncFicha(reg) // Onda B1: retiradas de aves e lembretes de pesagem
 	// I1: o lote criado offline passa pela mesma regra de vazio sanitario da REST.
 	service.HookAlojamento = func(a *service.ApplyCtx, alojamento time.Time, justificativa *string) error {
 		return paraRejeicao(a, VerificarVazio(a.Tx, a.ParentID, alojamento, justificativa, a.UserID))
@@ -189,7 +190,7 @@ func registrarSyncAlojamento(reg func(service.SyncEntity)) {
 	})
 	reg(service.SyncEntity{
 		Name: SyncVacinacao, Table: "vacinacoes", Parent: service.SyncParentLote, ParentColumn: "lote_id",
-		Deletable: true,
+		Deletable:   true,
 		AfterDelete: func(a *service.ApplyCtx) error { return exigirEscrita(a) },
 		Upsert: func(a *service.ApplyCtx) error {
 			if err := exigirEscrita(a); err != nil {
@@ -219,7 +220,7 @@ func registrarSyncAlojamento(reg func(service.SyncEntity)) {
 	})
 	reg(service.SyncEntity{
 		Name: SyncGTA, Table: "gtas", Parent: service.SyncParentLote, ParentColumn: "lote_id",
-		Deletable: true,
+		Deletable:   true,
 		AfterDelete: func(a *service.ApplyCtx) error { return exigirEscrita(a) },
 		Upsert: func(a *service.ApplyCtx) error {
 			if err := exigirEscrita(a); err != nil {

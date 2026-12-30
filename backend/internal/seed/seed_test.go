@@ -90,14 +90,14 @@ func TestSeedCriaContasEDadosRealistas(t *testing.T) {
 	require.NotNil(t, fe.CA)
 	assert.InDelta(t, 1.65, *fe.CA, 0.25, "CA oficial realista")
 	var sobras int64
-	db.Model(&model.FeedReceipt{}).Where("lote_id = ? AND origem = 'sobra_final'", res.LoteFinalA).Count(&sobras)
+	db.Model(&model.FeedReceipt{}).Where("lote_id = ? AND movimento = 'sobra_final'", res.LoteFinalA).Count(&sobras)
 	assert.Equal(t, int64(1), sobras)
 
 	var comCV int64
 	db.Model(&model.Pesagem{}).Where("lote_id = ? AND metodo = 'ave_a_ave' AND cv_pct IS NOT NULL AND uniformidade_pct IS NOT NULL", res.LoteAtivoA).Count(&comCV)
 	assert.Equal(t, pesagens, comCV, "todas as pesagens do lote ativo com CV e uniformidade")
 	var elim int64
-	db.Model(&model.Mortalidade{}).Joins("JOIN causas_mortalidade c ON c.codigo = mortalidades.causa").Where("c.categoria = 'eliminacao'").Count(&elim)
+	db.Model(&model.Mortalidade{}).Where("tipo_baixa = 'eliminado'").Count(&elim)
 	assert.Greater(t, elim, int64(0), "eliminacoes (refugo) registradas separadamente")
 
 	_, err = seed.Run(context.Background(), db, seed.Options{BcryptCost: bcrypt.MinCost})

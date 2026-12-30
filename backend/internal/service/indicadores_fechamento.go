@@ -98,7 +98,7 @@ func (s *IndicadoresService) FinalizarLote(ctx context.Context, lote *model.Lote
 				"A data de finalizacao deve estar entre o alojamento e hoje.",
 				map[string]interface{}{"data_minima": l.DataAlojamento.Format("2006-01-02"), "data_maxima": hoje.Format("2006-01-02")})
 		}
-		vivas := l.Quantidade - baixasAte(d.Baixas, data)
+		vivas := vivasAte(d, data)
 		if req.AvesEntregues > vivas {
 			return erroDominio(http.StatusUnprocessableEntity, CodeEntreguesExcede,
 				fmt.Sprintf("Aves entregues (%d) maior que as aves vivas registradas (%d).", req.AvesEntregues, vivas),
@@ -117,7 +117,7 @@ func (s *IndicadoresService) FinalizarLote(ctx context.Context, lote *model.Lote
 		}
 
 		if sobra > 0 {
-			fr := model.FeedReceipt{LoteID: l.ID, QuantidadeKg: sobra, DataRecebimento: data, Origem: "sobra_final"}
+			fr := model.FeedReceipt{LoteID: l.ID, QuantidadeKg: sobra, DataRecebimento: data, Movimento: model.MovSobraFinal}
 			if err := tx.Create(&fr).Error; err != nil {
 				return err
 			}
@@ -199,7 +199,7 @@ func transferirSobra(tx *gorm.DB, origem, destino *model.Lote, kg float64) error
 		data = *origem.DataFinalizacao
 	}
 	fr := model.FeedReceipt{LoteID: destino.ID, QuantidadeKg: kg, DataRecebimento: data,
-		Fornecedor: &forn, LoteRacao: &ref, Origem: "remanescente_anterior"}
+		Fornecedor: &forn, LoteRacao: &ref, Movimento: model.MovSobraLoteAnterior}
 	if err := tx.Create(&fr).Error; err != nil {
 		return err
 	}
@@ -231,7 +231,7 @@ func TransferirSobraPendenteTx(tx *gorm.DB, novo *model.Lote) (bool, error) {
 			return q.Error
 		}
 		var sobra float64
-		if err := tx.Raw(`SELECT COALESCE(SUM(quantidade_kg), 0) FROM feed_receipts WHERE lote_id = ? AND origem = 'sobra_final' AND deleted_at IS NULL`, origem.ID).Scan(&sobra).Error; err != nil {
+		if err := tx.Raw(`SELECT COALESCE(SUM(quantidade_kg), 0) FROM feed_receipts WHERE lote_id = ? AND movimento = 'sobra_final' AND deleted_at IS NULL`, origem.ID).Scan(&sobra).Error; err != nil {
 			return err
 		}
 		if sobra <= 0 {

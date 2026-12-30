@@ -337,7 +337,7 @@ func mortalidadeAcimaDoNormal(d DadosLote) *Anomalia {
 	if ult == nil || !recente(d, ult.Data) {
 		return nil
 	}
-	vivas := d.Quantidade - baixasAte(d.Baixas, ult.Data.AddDate(0, 0, -1))
+	vivas := vivasAte(d, ult.Data.AddDate(0, 0, -1))
 	if vivas <= 0 {
 		return nil
 	}

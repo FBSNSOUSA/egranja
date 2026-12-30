@@ -25,6 +25,7 @@ type Pesagem struct {
 	Metodo          string         `gorm:"type:varchar(10);not null;default:grupo" json:"metodo"`
 	CVPct           *float64       `gorm:"column:cv_pct;type:numeric(6,2)" json:"cv_pct,omitempty"`
 	UniformidadePct *float64       `gorm:"column:uniformidade_pct;type:numeric(6,2)" json:"uniformidade_pct,omitempty"`
+	IdadeProgramada *int           `gorm:"type:smallint" json:"idade_programada,omitempty"` // idade da ficha (D115)
 	CreatedAt       time.Time      `gorm:"not null;default:now()" json:"created_at"`
 	UpdatedAt       time.Time      `gorm:"not null;default:now()" json:"updated_at"`
 	DeletedAt       gorm.DeletedAt `gorm:"column:deleted_at" json:"-"` // tombstone do sync (D30)

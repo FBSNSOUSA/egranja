@@ -22,7 +22,7 @@ func NewCausasHandler(db *gorm.DB, logger *slog.Logger) *CausasHandler {
 
 // List godoc
 // @Summary      Causas de mortalidade
-// @Description  Lista unica e ordenada. Categoria "eliminacao" (refugo, descarte) e registrada separadamente e entra na mortalidade total.
+// @Description  Lista unica e ordenada. Cada causa traz o grupo da ficha da integradora e os tipos de baixa aceitos (natural, eliminado ou ambos, D110).
 // @Tags         mortalidade
 // @Produce      json
 // @Security     BearerAuth
@@ -31,7 +31,7 @@ func NewCausasHandler(db *gorm.DB, logger *slog.Logger) *CausasHandler {
 func (h *CausasHandler) List(c *gin.Context) {
 	var causas []dto.CausaMortalidadeResponse
 	err := h.db.WithContext(c.Request.Context()).
-		Raw(`SELECT codigo, nome, categoria FROM causas_mortalidade WHERE ativo ORDER BY ordem`).Scan(&causas).Error
+		Raw(`SELECT codigo, nome, grupo_ficha, tipos_aceitos FROM causas_mortalidade WHERE ativo ORDER BY ordem`).Scan(&causas).Error
 	if err != nil {
 		h.logger.Error("Erro ao listar causas de mortalidade", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao listar causas de mortalidade.")

@@ -171,7 +171,8 @@ func maiusculo(p *string) *string {
 // na chegada (DOA) ja estao fora de lotes.quantidade (D104).
 func avesVivasTx(tx *gorm.DB, lote *model.Lote) (int, error) {
 	var mortas int
-	err := tx.Raw(`SELECT COALESCE(SUM(quantidade), 0) FROM mortalidades WHERE lote_id = ? AND deleted_at IS NULL`, lote.ID).Row().Scan(&mortas)
+	err := tx.Raw(`SELECT (SELECT COALESCE(SUM(quantidade), 0) FROM mortalidades WHERE lote_id = ? AND deleted_at IS NULL)
+		+ (SELECT COALESCE(SUM(quantidade), 0) FROM retiradas_aves WHERE lote_id = ? AND deleted_at IS NULL)`, lote.ID, lote.ID).Row().Scan(&mortas)
 	return lote.Quantidade - mortas, err
 }
 

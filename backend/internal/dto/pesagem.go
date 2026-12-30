@@ -25,6 +25,8 @@ type CreatePesagemRequest struct {
 	Metodo string               `json:"metodo,omitempty" validate:"omitempty,oneof=ave_a_ave grupo"`
 	PesosG []int                `json:"pesos_g,omitempty" validate:"omitempty,max=2000,dive,gt=0"`
 	Items  []PesagemItemRequest `json:"items,omitempty" validate:"omitempty,max=500,dive"`
+	// IdadeProgramada e a idade da ficha a que a pesagem corresponde (D115).
+	IdadeProgramada *int `json:"idade_programada,omitempty" validate:"omitempty,gte=1,lte=70"`
 }
 
 // PesagemItemResponse representa um item na resposta de pesagem.
@@ -47,6 +49,7 @@ type PesagemResponse struct {
 	PesoMedioG      float64               `json:"peso_medio_g"`
 	CVPct           *float64              `json:"cv_pct,omitempty"`
 	UniformidadePct *float64              `json:"uniformidade_pct,omitempty"`
+	IdadeProgramada *int                  `json:"idade_programada,omitempty"`
 	PesoPadraoG     *float64              `json:"peso_padrao_g,omitempty"`
 	DesvioPct       *float64              `json:"desvio_pct,omitempty"`
 	Items           []PesagemItemResponse `json:"items,omitempty"`

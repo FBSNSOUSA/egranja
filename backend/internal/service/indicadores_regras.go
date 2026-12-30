@@ -68,11 +68,40 @@ func (s *IndicadoresService) ValidarMortalidadeEm(db *gorm.DB, lote *model.Lote,
 	if err := s.ValidarRegistro(lote, data); err != nil {
 		return err
 	}
-	var baixas int64
-	if err := db.Raw(`SELECT COALESCE(SUM(quantidade), 0) FROM mortalidades WHERE lote_id = ? AND deleted_at IS NULL AND id <> ?`, lote.ID, ignorar).Scan(&baixas).Error; err != nil {
+	vivas, err := AvesVivasEm(db, lote, ignorar)
+	if err != nil {
 		return err
 	}
-	vivas := lote.Quantidade - int(baixas)
+	if quantidade > vivas {
+		return erroDominio(http.StatusUnprocessableEntity, CodeMortalidadeExcede,
+			fmt.Sprintf("Quantidade maior que as aves vivas do lote (%d).", vivas),
+			map[string]interface{}{"aves_vivas": vivas})
+	}
+	return nil
+}
+
+// AvesVivasEm: alojadas menos mortalidade/eliminacao e retiradas para
+// consumo proprio (D113), sem o registro ignorar (edicao). Tombstones nao contam.
+func AvesVivasEm(db *gorm.DB, lote *model.Lote, ignorar uuid.UUID) (int, error) {
+	var saidas int64
+	if err := db.Raw(`SELECT (SELECT COALESCE(SUM(quantidade), 0) FROM mortalidades WHERE lote_id = ? AND deleted_at IS NULL AND id <> ?)
+		+ (SELECT COALESCE(SUM(quantidade), 0) FROM retiradas_aves WHERE lote_id = ? AND deleted_at IS NULL AND id <> ?)`,
+		lote.ID, ignorar, lote.ID, ignorar).Row().Scan(&saidas); err != nil {
+		return 0, err
+	}
+	return lote.Quantidade - int(saidas), nil
+}
+
+// ValidarRetiradaEm aplica a uma retirada de aves (D113) as regras do registro
+// diario e "retiradas nao passam das aves vivas".
+func (s *IndicadoresService) ValidarRetiradaEm(db *gorm.DB, lote *model.Lote, data time.Time, quantidade int, ignorar uuid.UUID) error {
+	if err := s.ValidarRegistro(lote, data); err != nil {
+		return err
+	}
+	vivas, err := AvesVivasEm(db, lote, ignorar)
+	if err != nil {
+		return err
+	}
 	if quantidade > vivas {
 		return erroDominio(http.StatusUnprocessableEntity, CodeMortalidadeExcede,
 			fmt.Sprintf("Quantidade maior que as aves vivas do lote (%d).", vivas),
@@ -90,8 +119,9 @@ func (s *IndicadoresService) PercentualBaixasDia(lote *model.Lote, dia time.Time
 	}
 	if err := s.db.Raw(`SELECT
 			COALESCE(SUM(quantidade) FILTER (WHERE data = ?), 0) AS no_dia,
-			COALESCE(SUM(quantidade) FILTER (WHERE data < ?), 0) AS antes
-		FROM mortalidades WHERE lote_id = ? AND deleted_at IS NULL`, dia, dia, lote.ID).Scan(&r).Error; err != nil {
+			COALESCE(SUM(quantidade) FILTER (WHERE data < ?), 0)
+			  + (SELECT COALESCE(SUM(quantidade), 0) FROM retiradas_aves WHERE lote_id = ? AND data < ? AND deleted_at IS NULL) AS antes
+		FROM mortalidades WHERE lote_id = ? AND deleted_at IS NULL`, dia, dia, lote.ID, dia, lote.ID).Scan(&r).Error; err != nil {
 		return nil, err
 	}
 	vivas := lote.Quantidade - r.Antes

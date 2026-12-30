@@ -249,6 +249,9 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	l.GET("/feed_consumptions", loteR, racaoH.ListConsumptions)
 	l.POST("/feed_consumptions", loteReg, racaoH.CreateConsumption)
 	l.GET("/racao/saldo", loteR, racaoH.Saldo)
+	l.GET("/racao/balanco", loteR, relH.BalancoRacao)                       // D112: balanco da ficha
+	l.GET("/relatorio/mortalidade-semanal", loteR, relH.MortalidadeSemanal) // D111: grade da ficha
+	l.GET("/relatorio/pesagem-programada", loteR, relH.PlanoPesagem)        // D116
 	l.GET("/water_consumptions", loteR, aguaH.List)
 	l.POST("/water_consumptions", loteReg, aguaH.Create)
 	l.GET("/ambiencia", loteR, ambH.List)
