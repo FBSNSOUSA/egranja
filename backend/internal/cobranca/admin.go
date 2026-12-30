@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/go-pdf/fpdf"
+	"github.com/FBSNSOUSA/egranja/backend/internal/marca"
 	"github.com/google/uuid"
 )
 
@@ -129,32 +129,20 @@ func (s *Service) AdminAssinaturas(ctx context.Context, q string) ([]AssinaturaA
 	return rows, nil
 }
 
-// DemonstrativoPDF gera o demonstrativo da fatura (go-pdf/fpdf, MIT). O
-// documento fiscal e a NFS-e emitida pelo gateway (nfse_url).
+// DemonstrativoPDF gera o demonstrativo da fatura (go-pdf/fpdf, MIT), na
+// identidade visual do Granjex (D140, pacote marca). O documento fiscal e a
+// NFS-e emitida pelo gateway (nfse_url).
 func DemonstrativoPDF(f *Fatura) ([]byte, error) {
-	pdf := fpdf.New("P", "mm", "A4", "")
-	pdf.SetTitle("Fatura Granjex", true)
-	pdf.SetAuthor("Granjex", true)
-	pdf.SetMargins(18, 18, 18)
-	tr := pdf.UnicodeTranslatorFromDescriptor("")
-	pdf.AddPage()
-
-	pdf.SetFillColor(0x1B, 0x6E, 0x3A)
-	pdf.Rect(0, 0, 210, 28, "F")
-	pdf.SetTextColor(255, 255, 255)
-	pdf.SetFont("Helvetica", "B", 20)
-	pdf.SetXY(18, 9)
-	pdf.CellFormat(0, 10, "Granjex", "", 1, "L", false, 0, "")
-	pdf.SetTextColor(0x0E, 0x3B, 0x21)
-	pdf.SetXY(18, 36)
-	pdf.SetFont("Helvetica", "B", 15)
-	pdf.CellFormat(0, 8, tr("Demonstrativo da fatura"), "", 1, "L", false, 0, "")
-	pdf.SetFont("Helvetica", "", 10)
-	pdf.SetTextColor(60, 60, 60)
+	pdf := marca.NovoPDF("Fatura Granjex", f.CreatedAt)
+	marca.AplicarDocumento(pdf, marca.Documento{Titulo: "Demonstrativo da fatura", Margem: 18,
+		Subtitulo: "Vencimento " + DataBR(f.Vencimento.Time),
+		Aviso:     "Gerado pelo Granjex — demonstrativo sem valor fiscal."})
+	tr := func(s string) string { return s } // fontes UTF-8: sem traducao
+	marca.Tinta.Escrever(pdf)
 	linha := func(rot, val string) {
-		pdf.SetFont("Helvetica", "B", 10)
+		marca.Fonte(pdf, marca.Texto, "B", 10)
 		pdf.CellFormat(50, 7, tr(rot), "", 0, "L", false, 0, "")
-		pdf.SetFont("Helvetica", "", 10)
+		marca.Fonte(pdf, marca.Texto, "", 10)
 		pdf.CellFormat(0, 7, tr(val), "", 1, "L", false, 0, "")
 	}
 	pdf.Ln(2)
@@ -166,12 +154,12 @@ func DemonstrativoPDF(f *Fatura) ([]byte, error) {
 		linha("Paga em", DataBR(*f.PagaEm))
 	}
 	pdf.Ln(4)
-	pdf.SetFillColor(0xF2, 0xF5, 0xF0)
-	pdf.SetFont("Helvetica", "B", 10)
+	marca.VerdeBroto.Preencher(pdf)
+	marca.Fonte(pdf, marca.Texto, "B", 10)
 	pdf.CellFormat(110, 8, tr("Descrição"), "B", 0, "L", true, 0, "")
 	pdf.CellFormat(25, 8, tr("Galpões"), "B", 0, "R", true, 0, "")
 	pdf.CellFormat(39, 8, "Valor", "B", 1, "R", true, 0, "")
-	pdf.SetFont("Helvetica", "", 10)
+	marca.Fonte(pdf, marca.Texto, "", 10)
 	for _, it := range f.Itens {
 		desc := it.Descricao
 		if it.ProdutorNome != "" {
@@ -188,11 +176,11 @@ func DemonstrativoPDF(f *Fatura) ([]byte, error) {
 		pdf.CellFormat(25, 7, g, "", 0, "R", false, 0, "")
 		pdf.CellFormat(39, 7, tr(v), "", 1, "R", false, 0, "")
 	}
-	pdf.SetFont("Helvetica", "B", 12)
+	marca.Fonte(pdf, marca.Texto, "B", 12)
 	pdf.CellFormat(135, 10, "Total", "T", 0, "R", false, 0, "")
 	pdf.CellFormat(39, 10, tr(Reais(f.ValorCentavos)), "T", 1, "R", false, 0, "")
 	pdf.Ln(4)
-	pdf.SetFont("Helvetica", "", 9)
+	marca.Fonte(pdf, marca.Texto, "", 9)
 	if f.LinhaDigitavel != nil {
 		pdf.MultiCell(0, 5, tr("Linha digitável: "+*f.LinhaDigitavel), "", "L", false)
 	}
@@ -200,7 +188,7 @@ func DemonstrativoPDF(f *Fatura) ([]byte, error) {
 		pdf.MultiCell(0, 5, tr("PIX copia e cola: "+*f.PixCopiaCola), "", "L", false)
 	}
 	pdf.Ln(2)
-	pdf.SetTextColor(110, 110, 110)
+	marca.CinzaTexto.Escrever(pdf)
 	pdf.MultiCell(0, 4.5, tr("Este demonstrativo não é documento fiscal. A nota fiscal de serviço (NFS-e) é emitida após a confirmação do pagamento."), "", "L", false)
 	var buf bytes.Buffer
 	if err := pdf.Output(&buf); err != nil {

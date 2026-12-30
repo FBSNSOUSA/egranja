@@ -7,10 +7,10 @@ import (
 	"time"
 
 	"github.com/FBSNSOUSA/egranja/backend/internal/authz"
+	"github.com/FBSNSOUSA/egranja/backend/internal/marca"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
 	"github.com/FBSNSOUSA/egranja/backend/internal/sanidade"
 	"github.com/gin-gonic/gin"
-	"github.com/go-pdf/fpdf"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
@@ -270,43 +270,38 @@ func sp(s *string) string {
 	return *s
 }
 
-// RenderizarAuditoriaPDF monta o PDF com go-pdf/fpdf (MIT), como o relatorio de fechamento.
+// RenderizarAuditoriaPDF monta o PDF com go-pdf/fpdf (MIT), como o relatorio de
+// fechamento, na identidade visual do Granjex (D140, pacote marca).
 func RenderizarAuditoriaPDF(a *Auditoria) ([]byte, error) {
-	pdf := fpdf.New("P", "mm", "A4", "")
-	pdf.SetTitle(a.Titulo, true)
-	pdf.SetAuthor("Granjex", true)
-	pdf.SetMargins(15, 15, 15)
-	pdf.SetAutoPageBreak(true, 15)
-	tr := pdf.UnicodeTranslatorFromDescriptor("")
-	pdf.AddPage()
-
-	pdf.SetFont("Helvetica", "B", 16)
-	pdf.CellFormat(0, 9, tr(a.Titulo), "", 1, "L", false, 0, "")
-	pdf.SetFont("Helvetica", "", 9)
-	pdf.SetTextColor(90, 90, 90)
-	pdf.CellFormat(0, 5, tr(fmt.Sprintf("Granja: %s - gerado em %s (UTC) - período dos registros da granja: %s a %s",
-		a.Granja, a.GeradoEm.Format("02/01/2006 15:04"), dmy(a.De), dmy(a.Ate))), "", 1, "L", false, 0, "")
-	pdf.MultiCell(0, 4.5, tr("Documento de apoio: reúne apenas o que foi registrado no Granjex. Não atesta conformidade sanitária; os limiares de cloro, vazio e pragas estão a validar pelo veterinário."), "", "L", false)
-	pdf.SetTextColor(0, 0, 0)
+	pdf := marca.NovoPDF(a.Titulo, a.GeradoEm)
+	marca.AplicarDocumento(pdf, marca.Documento{Titulo: a.Titulo, Margem: 15,
+		Subtitulo: fmt.Sprintf("Granja: %s  ·  registros de %s a %s  ·  gerado em %s (UTC)",
+			a.Granja, dmy(a.De), dmy(a.Ate), a.GeradoEm.Format("02/01/2006 15:04")),
+		Aviso: "Gerado pelo Granjex — documento de apoio; não atesta conformidade sanitária."})
+	tr := func(s string) string { return s } // fontes UTF-8: sem traducao
+	marca.Fonte(pdf, marca.Texto, "", 8.5)
+	marca.CinzaTexto.Escrever(pdf)
+	pdf.MultiCell(0, 4.3, tr("Documento de apoio: reúne apenas o que foi registrado no Granjex. Não atesta conformidade sanitária; os limiares de cloro, vazio e pragas estão a validar pelo veterinário."), "", "L", false)
+	marca.Tinta.Escrever(pdf)
 
 	secao := func(nome string) {
 		pdf.Ln(3)
-		pdf.SetFont("Helvetica", "B", 11)
-		pdf.SetFillColor(230, 240, 230)
-		pdf.CellFormat(0, 7, tr(nome), "", 1, "L", true, 0, "")
-		pdf.SetFont("Helvetica", "", 9)
+		marca.Secao(pdf, nome)
+		pdf.Ln(0.5)
 	}
 	linha := func(cols ...string) {
 		w := 180.0 / float64(len(cols))
+		marca.Linha.Tracar(pdf)
 		for _, c := range cols {
-			pdf.CellFormat(w, 5.5, tr(c), "B", 0, "L", false, 0, "")
+			pdf.CellFormat(w, 5.5, marca.Caber(pdf, tr(c), w-1.5), "B", 0, "L", false, 0, "")
 		}
+		pdf.SetDrawColor(0, 0, 0)
 		pdf.Ln(-1)
 	}
 	vazio := func(msg string) {
-		pdf.SetFont("Helvetica", "I", 9)
+		marca.Fonte(pdf, marca.Texto, "I", 9)
 		pdf.CellFormat(0, 6, tr(msg), "", 1, "L", false, 0, "")
-		pdf.SetFont("Helvetica", "", 9)
+		marca.Fonte(pdf, marca.Texto, "", 9)
 	}
 
 	if a.Truncado {
@@ -314,18 +309,18 @@ func RenderizarAuditoriaPDF(a *Auditoria) ([]byte, error) {
 	}
 	for _, l := range a.Lotes {
 		secao(fmt.Sprintf("Lote do %s - alojado em %s (%d aves, %s)", l.Galpao, dmy(l.Alojamento), l.AvesAlojadas, l.Status))
-		pdf.SetFont("Helvetica", "B", 9)
+		marca.Fonte(pdf, marca.Texto, "B", 9)
 		pdf.CellFormat(0, 6, tr("Vacinas"), "", 1, "L", false, 0, "")
-		pdf.SetFont("Helvetica", "", 9)
+		marca.Fonte(pdf, marca.Texto, "", 9)
 		if len(l.Vacinas) == 0 {
 			vazio("Nenhuma vacinação registrada.")
 		}
 		for _, v := range l.Vacinas {
 			linha(dmy(v.Data), v.Vacina, "lote: "+sp(v.LoteProduto), "resp.: "+sp(v.Responsavel))
 		}
-		pdf.SetFont("Helvetica", "B", 9)
+		marca.Fonte(pdf, marca.Texto, "B", 9)
 		pdf.CellFormat(0, 6, tr("Medicamentos e carência (data de referência "+dmy(l.DataReferencia)+")"), "", 1, "L", false, 0, "")
-		pdf.SetFont("Helvetica", "", 9)
+		marca.Fonte(pdf, marca.Texto, "", 9)
 		if len(l.Medicamentos) == 0 {
 			vazio("Nenhum medicamento registrado.")
 		}
@@ -340,13 +335,13 @@ func RenderizarAuditoriaPDF(a *Auditoria) ([]byte, error) {
 			linha(m.Nome, dmy(m.Inicio)+" a "+dmyp(m.Fim), lib)
 		}
 		if l.EmCarencia {
-			pdf.SetTextColor(170, 0, 0)
+			marca.Erro.Escrever(pdf)
 			vazio("Atenção: há medicamento em carência na data de referência.")
-			pdf.SetTextColor(0, 0, 0)
+			marca.Tinta.Escrever(pdf)
 		}
-		pdf.SetFont("Helvetica", "B", 9)
+		marca.Fonte(pdf, marca.Texto, "B", 9)
 		pdf.CellFormat(0, 6, tr(fmt.Sprintf("Mortalidade registrada: %d aves", l.MortalidadeTot)), "", 1, "L", false, 0, "")
-		pdf.SetFont("Helvetica", "", 9)
+		marca.Fonte(pdf, marca.Texto, "", 9)
 		for _, c := range l.PorCausa {
 			linha(c.Causa, fmt.Sprintf("%d aves", c.Aves))
 		}

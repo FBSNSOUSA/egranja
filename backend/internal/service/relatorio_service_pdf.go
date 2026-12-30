@@ -5,45 +5,38 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/go-pdf/fpdf"
+	"github.com/FBSNSOUSA/egranja/backend/internal/marca"
 )
 
 // RenderizarFechamentoPDF monta o PDF do relatorio de fechamento (REQ-004)
-// com github.com/go-pdf/fpdf (MIT). As fontes padrao do PDF usam cp1252; o
-// tradutor converte os acentos do texto em UTF-8.
+// com github.com/go-pdf/fpdf (MIT), na identidade visual do Granjex (D140:
+// logotipo, cores e fontes UTF-8 Inter/Barlow do pacote marca).
 func RenderizarFechamentoPDF(d *FechamentoData) ([]byte, error) {
-	pdf := fpdf.New("P", "mm", "A4", "")
-	pdf.SetTitle("Relatório de fechamento de lote", true)
-	pdf.SetAuthor("Granjex", true)
-	pdf.SetMargins(15, 15, 15)
-	pdf.SetAutoPageBreak(true, 15)
-	tr := pdf.UnicodeTranslatorFromDescriptor("")
-	pdf.AddPage()
-
-	pdf.SetFont("Helvetica", "B", 16)
 	titulo := "Relatório de Fechamento de Lote"
 	if d.Provisorio {
 		titulo = "Relatório Parcial do Lote (lote em andamento)"
 	}
-	pdf.CellFormat(0, 9, tr(titulo), "", 1, "L", false, 0, "")
-	pdf.SetFont("Helvetica", "", 9)
-	pdf.SetTextColor(90, 90, 90)
-	pdf.CellFormat(0, 5, tr("Granjex - gerado em "+d.GeradoEm.Format("02/01/2006 15:04")+" (UTC)"), "", 1, "L", false, 0, "")
-	pdf.SetTextColor(0, 0, 0)
-	pdf.Ln(3)
+	pdf := marca.NovoPDF("Relatório de fechamento de lote", d.GeradoEm)
+	sub := "Gerado em " + d.GeradoEm.Format("02/01/2006 15:04") + " (UTC)"
+	if d.Granja != "" {
+		sub = d.Granja + "  ·  " + d.Galpao + "  ·  " + sub
+	}
+	marca.AplicarDocumento(pdf, marca.Documento{Titulo: titulo, Subtitulo: sub, Margem: 15,
+		Aviso: "Gerado pelo Granjex — relatório de apoio à gestão do lote."})
+	tr := func(s string) string { return s } // fontes UTF-8: sem traducao
 
 	secao := func(nome string) {
 		pdf.Ln(2)
-		pdf.SetFont("Helvetica", "B", 11)
-		pdf.SetFillColor(230, 240, 230)
-		pdf.CellFormat(0, 7, tr(nome), "", 1, "L", true, 0, "")
-		pdf.SetFont("Helvetica", "", 10)
+		marca.Secao(pdf, nome)
+		pdf.Ln(0.5)
 	}
 	linha := func(rotulo, valor string) {
-		pdf.SetFont("Helvetica", "", 10)
-		pdf.CellFormat(75, 6, tr(rotulo), "B", 0, "L", false, 0, "")
-		pdf.SetFont("Helvetica", "B", 10)
-		pdf.CellFormat(0, 6, tr(valor), "B", 1, "R", false, 0, "")
+		marca.Linha.Tracar(pdf)
+		marca.Fonte(pdf, marca.Texto, "", 9.5)
+		pdf.CellFormat(75, 5.5, tr(rotulo), "B", 0, "L", false, 0, "")
+		marca.Fonte(pdf, marca.Texto, "B", 9.5)
+		pdf.CellFormat(0, 5.5, tr(valor), "B", 1, "R", false, 0, "")
+		pdf.SetDrawColor(0, 0, 0)
 	}
 	num := func(v float64, casas int) string {
 		s := fmt.Sprintf("%.*f", casas, v)
@@ -114,7 +107,7 @@ func RenderizarFechamentoPDF(d *FechamentoData) ([]byte, error) {
 		}
 		if f.CarenciaJustificativa != nil {
 			linha("Abate em carência - justificativa", "ver abaixo")
-			pdf.SetFont("Helvetica", "I", 9)
+			marca.Fonte(pdf, marca.Texto, "I", 9)
 			pdf.MultiCell(0, 5, tr(*f.CarenciaJustificativa), "", "L", false)
 		}
 	}
@@ -162,8 +155,8 @@ func RenderizarFechamentoPDF(d *FechamentoData) ([]byte, error) {
 	linha("Resultado", "R$ "+num(d.Resultado, 2))
 
 	pdf.Ln(4)
-	pdf.SetFont("Helvetica", "I", 8)
-	pdf.SetTextColor(90, 90, 90)
+	marca.Fonte(pdf, marca.Texto, "I", 8)
+	marca.CinzaTexto.Escrever(pdf)
 	pdf.MultiCell(0, 4, tr("Fórmulas (especificação §5.1): CA = ração consumida / peso vivo total; GPD = (peso médio - peso inicial) / idade; "+
 		"IEP = GPD x viabilidade / (CA x 10). No fechamento, CA e IEP usam aves e peso entregues e o consumo líquido (recebida - sobra)."), "", "L", false)
 

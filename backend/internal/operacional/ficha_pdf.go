@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/FBSNSOUSA/egranja/backend/internal/marca"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
 	"github.com/FBSNSOUSA/egranja/backend/internal/service"
 	"github.com/go-pdf/fpdf"
@@ -16,12 +17,14 @@ import (
 // Acompanhamento do Lote da integradora (modelo de referencia PLAN_AGR_9014
 // rev. 12), na mesma ordem, blocos e rotulos do papel; o que nao foi lancado
 // sai em branco, com a linha para preencher a mao. Sem logotipo nem nome da
-// integradora: e um espelho gerado pelo Granjex.
+// integradora: e um espelho gerado pelo Granjex, com a identidade visual do
+// Granjex (D140: logotipo, cores, Inter/Barlow; pacote internal/marca).
 //
 // Determinismo (D135): o PDF canonico (sem o bloco de ciencias, que depende do
 // proprio hash) e identico para o mesmo conteudo: data de criacao fixa (a do
-// alojamento), catalogo ordenado (SetCatalogSort) e nenhum carimbo de hora
-// "gerado em" dentro do documento. O hash do dossie e o SHA-256 desses bytes.
+// alojamento), catalogo ordenado (SetCatalogSort), imagens e fontes embutidas
+// fixas e nenhum carimbo de hora "gerado em" dentro do documento. O hash do
+// dossie e o SHA-256 desses bytes.
 
 const (
 	fichaMargem   = 8.0
@@ -49,16 +52,12 @@ type fichaPDF struct {
 
 // RenderizarFichaPDF monta o PDF de 4 paginas.
 func RenderizarFichaPDF(d *FichaDados, op OpcoesFichaPDF) ([]byte, error) {
-	pdf := fpdf.New("P", "mm", "A4", "")
-	pdf.SetTitle("Ficha do lote", true)
-	pdf.SetAuthor("Granjex", true)
-	pdf.SetCreator("Granjex", true)
-	pdf.SetCreationDate(time.Date(d.Alojamento.Year(), d.Alojamento.Month(), d.Alojamento.Day(), 12, 0, 0, 0, time.UTC))
-	pdf.SetModificationDate(time.Date(d.Alojamento.Year(), d.Alojamento.Month(), d.Alojamento.Day(), 12, 0, 0, 0, time.UTC))
-	pdf.SetCatalogSort(true)
+	criado := time.Date(d.Alojamento.Year(), d.Alojamento.Month(), d.Alojamento.Day(), 12, 0, 0, 0, time.UTC)
+	pdf := marca.NovoPDF("Ficha do lote", criado)
 	pdf.SetMargins(fichaMargem, fichaMargem, fichaMargem)
 	pdf.SetAutoPageBreak(false, 0)
-	f := &fichaPDF{pdf: pdf, tr: pdf.UnicodeTranslatorFromDescriptor(""), d: d, op: op}
+	// Fontes UTF-8 da marca (D140): o texto vai sem traducao para cp1252.
+	f := &fichaPDF{pdf: pdf, tr: func(s string) string { return s }, d: d, op: op}
 	pdf.SetFooterFunc(f.rodape)
 	pdf.SetLineWidth(0.2)
 
@@ -79,7 +78,7 @@ func RenderizarFichaPDF(d *FichaDados, op OpcoesFichaPDF) ([]byte, error) {
 
 // ── Utilitarios de desenho ──────────────────────────────────────────────
 
-func (f *fichaPDF) fonte(estilo string, tam float64) { f.pdf.SetFont("Helvetica", estilo, tam) }
+func (f *fichaPDF) fonte(estilo string, tam float64) { marca.Fonte(f.pdf, marca.Texto, estilo, tam) }
 
 // caber corta o texto para caber na largura (com reticencias).
 func (f *fichaPDF) caber(s string, w float64) string {
@@ -163,26 +162,29 @@ func (f *fichaPDF) campo(x, y, w, h float64, rotulo, valor string) {
 	}
 }
 
-// titulo e a faixa cinza com o nome do bloco.
+// titulo e a faixa do nome do bloco, na cor da marca (D140).
 func (f *fichaPDF) titulo(x, y, w, h float64, s string) {
-	f.pdf.SetFillColor(225, 225, 225)
-	f.pdf.Rect(x, y, w, h, "FD")
-	f.rotulo(x, y, w, h, s, "C", 7.5)
+	marca.Faixa(f.pdf, x, y, w, h, s, "C", 8.2)
 }
 
 // celula desenha a borda e o valor centralizado.
 func (f *fichaPDF) celula(x, y, w, h float64, valor, alinha string, tam float64) {
 	f.pdf.Rect(x, y, w, h, "D")
 	if valor != "" {
-		f.fonte("", tam)
 		pad := 0.6
+		// A Inter e mais larga que a Helvetica: reduz ate 80% antes de cortar.
+		f.fonte("", tam)
+		for min := tam * 0.8; tam > min && f.pdf.GetStringWidth(valor) > w-2*pad-1; {
+			tam -= 0.2
+			f.fonte("", tam)
+		}
 		f.texto(x+pad, y, w-2*pad, h, valor, alinha)
 	}
 }
 
 // cabecalhoTabela desenha a linha de rotulos (fundo claro).
 func (f *fichaPDF) cabecalhoTabela(x, y, h float64, larguras []float64, rotulos []string, tam float64) {
-	f.pdf.SetFillColor(242, 242, 242)
+	marca.VerdeBroto.Preencher(f.pdf)
 	for i, w := range larguras {
 		f.pdf.Rect(x, y, w, h, "FD")
 		f.rotuloDuasLinhas(x, y, w, h, rotulos[i], tam)
@@ -214,31 +216,56 @@ func (f *fichaPDF) linhasManuscritas(x, y, w, passo float64, n int) {
 	f.pdf.SetDrawColor(0, 0, 0)
 }
 
+// cabecalho desenha o cabecalho da marca (D140): logotipo Granjex a esquerda,
+// titulo da ficha ao centro e a identificacao do lote com a pagina a direita.
 func (f *fichaPDF) cabecalho(pagina int) float64 {
 	p := f.pdf
 	p.AddPage()
 	x, y := fichaMargem, fichaMargem
-	p.SetLineWidth(0.35)
-	p.Rect(x, y, fichaLargura, 12, "D")
-	p.Line(x+34, y, x+34, y+12)
-	p.Line(x+160, y, x+160, y+12)
+	marca.Logo(p, x, y+1.5, 8.6)
+
+	// Centro: titulo da ficha (Barlow, verde mata) e o modelo de referencia.
+	cx, cw := x+53.5, 101.0 // entre o logotipo (ate x+50,4) e o quadro do lote (x+158)
+	marca.CinzaTexto.Escrever(p)
+	f.fonte("B", 5.4)
+	f.texto(cx, y+0.3, cw, 3, "PLANILHA  ·  ESPELHO DA FICHA DO LOTE", "C")
+	titulo := "FRANGOS DE CORTE – FICHA DE ACOMPANHAMENTO DO LOTE"
+	marca.Ajustar(p, marca.Titulo, "B", 11, 7, titulo, cw-1)
+	marca.VerdeMata.Escrever(p)
+	p.SetXY(cx, y+3.3)
+	p.CellFormat(cw, 4.8, titulo, "", 0, "C", false, 0, "")
+	marca.CinzaTexto.Escrever(p)
+	f.fonte("", 5.6)
+	f.texto(cx, y+8.3, cw, 3, "Modelo de referência: "+fichaModelo, "C")
+	marca.Tinta.Escrever(p)
+
+	// Direita: lote, alojamento e a pagina num selo verde.
+	bx, bw, bh := x+fichaLargura-36, 36.0, 11.4
+	marca.VerdeCampo.Tracar(p)
+	p.SetLineWidth(0.3)
+	p.RoundedRect(bx, y, bw, bh, 1.2, "1234", "D")
+	marca.VerdeCampo.Preencher(p)
+	p.RoundedRect(bx+bw-12, y, 12, bh, 1.2, "23", "F")
 	p.SetLineWidth(0.2)
-	f.fonte("B", 10)
-	f.texto(x, y+1.5, 34, 5, "GRANJEX", "C")
-	f.fonte("", 5.5)
-	f.texto(x, y+6, 34, 3, "espelho da ficha", "C")
-	f.texto(x, y+8.4, 34, 3, "do lote", "C")
-	f.fonte("", 6.5)
-	f.texto(x+34, y+0.8, 126, 3.2, "PLANILHA", "C")
-	f.fonte("B", 9.5)
-	f.texto(x+34, y+3.8, 126, 4.4, "FRANGOS DE CORTE - FICHA DE ACOMPANHAMENTO DO LOTE", "C")
-	f.fonte("", 6.5)
-	f.texto(x+34, y+8.2, 126, 3.2, "Modelo de referência: "+fichaModelo, "C")
-	f.fonte("", 6)
-	f.texto(x+160, y+1, 34, 3, "Lote: "+f.d.Ident.Lote, "C")
-	f.texto(x+160, y+4, 34, 3, "Alojamento: "+fdata(f.d.Alojamento), "C")
-	f.fonte("B", 9)
-	f.texto(x+160, y+7.3, 34, 4, fmt.Sprintf("%d/%d", pagina, fichaPaginas), "C")
+	p.SetDrawColor(0, 0, 0)
+	f.fonte("B", 4.6)
+	marca.CinzaTexto.Escrever(p)
+	f.texto(bx+1, y+0.6, bw-14, 2.4, "LOTE", "L")
+	f.texto(bx+1, y+5.9, bw-14, 2.4, "ALOJAMENTO", "L")
+	marca.Tinta.Escrever(p)
+	f.fonte("B", 7)
+	f.texto(bx+1, y+2.6, bw-14, 3.4, f.d.Ident.Lote, "L")
+	f.fonte("", 6.6)
+	f.texto(bx+1, y+7.9, bw-14, 3.2, fdata(f.d.Alojamento), "L")
+	marca.Branco.Escrever(p)
+	f.fonte("B", 4.4)
+	f.texto(bx+bw-12, y+1.4, 12, 2.4, "PÁGINA", "C")
+	marca.Fonte(p, marca.Titulo, "B", 11)
+	p.SetXY(bx+bw-12, y+4)
+	p.CellFormat(12, 5.6, fmt.Sprintf("%d/%d", pagina, fichaPaginas), "", 0, "C", false, 0, "")
+	marca.Tinta.Escrever(p)
+
+	marca.Filete(p, x, y+12.2, fichaLargura)
 	if pagina == 1 {
 		return y + 13.5
 	}
@@ -250,21 +277,20 @@ func (f *fichaPDF) cabecalho(pagina int) float64 {
 		linha += "   ·   Aviário nº " + id.NumeroAviario
 	}
 	linha += "   ·   " + id.Localizacao
-	f.texto(x, y+12.6, fichaLargura, 4, linha, "L")
+	f.texto(x, y+12.9, fichaLargura, 4, linha, "L")
 	return y + 17.5
 }
 
+// rodape: simbolo Granjex, o aviso de espelho, a pagina e o codigo de
+// conferencia (os 12 primeiros caracteres do codigo do documento; vazio no
+// canonico, que e o que se hasheia).
 func (f *fichaPDF) rodape() {
-	p := f.pdf
-	p.SetY(-9)
-	p.SetDrawColor(160, 160, 160)
-	p.Line(fichaMargem, p.GetY(), fichaMargem+fichaLargura, p.GetY())
-	p.SetDrawColor(0, 0, 0)
-	p.SetTextColor(90, 90, 90)
-	f.fonte("I", 6.5)
-	f.texto(fichaMargem, p.GetY()+0.6, 140, 4, fichaRodape, "L")
-	f.texto(fichaMargem+140, p.GetY(), 54, 4, fmt.Sprintf("%s · página %d/%d", fichaModelo, p.PageNo(), fichaPaginas), "R")
-	p.SetTextColor(0, 0, 0)
+	direita := fmt.Sprintf("Página %d/%d", f.pdf.PageNo(), fichaPaginas)
+	if !f.op.Canonico && len(f.op.Hash) >= 12 {
+		h := strings.ToUpper(f.op.Hash[:12])
+		direita += "   ·   Conferência " + h[:4] + " " + h[4:8] + " " + h[8:12]
+	}
+	marca.Rodape(f.pdf, fichaMargem, fichaLargura, 297-8.5, fichaRodape, direita)
 }
 
 // ── Formatacao ──────────────────────────────────────────────────────────
@@ -463,7 +489,7 @@ func (f *fichaPDF) pagina1() {
 	f.titulo(x, y, fichaLargura, 4.2, "FORMAÇÃO DO LOTE")
 	y += 4.2
 	larg := []float64{30, 13, 30, 13, 18, 18, 18, 20, 12, 22}
-	p.SetFillColor(242, 242, 242)
+	marca.VerdeBroto.Preencher(p)
 	p.Rect(x, y, 86, 3.6, "FD")
 	f.rotulo(x, y, 86, 3.6, "ORIGEM", "C", 6)
 	p.Rect(x+86, y, 36, 3.6, "FD")
@@ -616,7 +642,7 @@ func (f *fichaPDF) pagina2() {
 	// Mortalidade diaria (coluna esquerda, 106 mm).
 	f.titulo(x, y0, 106, 4.2, "MORTALIDADE DIÁRIA")
 	y := y0 + 4.2
-	p.SetFillColor(242, 242, 242)
+	marca.VerdeBroto.Preencher(p)
 	p.Rect(x, y, 8, 8, "FD")
 	f.rotulo(x, y, 8, 8, "SEMANA", "C", 4.4)
 	p.Rect(x+8, y, 26, 8, "FD")
@@ -816,7 +842,7 @@ func (f *fichaPDF) pagina2() {
 	f.titulo(x, y, w, 4.2, "PESAGEM DO LOTE")
 	y += 4.2
 	lp := []float64{9, 9, 10, 16, 20, 22}
-	p.SetFillColor(242, 242, 242)
+	marca.VerdeBroto.Preencher(p)
 	p.Rect(x, y, 28, 3.6, "FD")
 	f.rotulo(x, y, 28, 3.6, "IDADE", "C", 5.4)
 	cx := x + 28
@@ -881,7 +907,9 @@ func (f *fichaPDF) pagina3() {
 		hora = d.Ident.HoraLeituraAgua
 	}
 	f.fonte("", 5.6)
-	f.texto(x+124, y, 70, 4.2, "A leitura deve ser feita diariamente, às "+hora+" horas", "R")
+	marca.Branco.Escrever(p) // sobre a faixa verde do bloco
+	f.texto(x+124, y, 69, 4.2, "A leitura deve ser feita diariamente, às "+hora+" horas", "R")
+	marca.Tinta.Escrever(p)
 	y += 4.2
 	gw := fichaLargura / 7
 	cols := []float64{6, 11.5, gw - 17.5}
@@ -971,7 +999,7 @@ func (f *fichaPDF) pagina3() {
 		alt = 3.6
 	}
 	for ri, rot := range rotMed {
-		p.SetFillColor(242, 242, 242)
+		marca.VerdeBroto.Preencher(p)
 		p.Rect(x2, y, lw, alt, "FD")
 		f.fonte("B", 5.2)
 		f.texto(x2+0.4, y, lw-0.8, alt, rot, "R")
@@ -1008,7 +1036,7 @@ func (f *fichaPDF) pagina3() {
 	labW := 17.0
 	dwid := (fichaLargura - labW) / float64(d.DiasFicha)
 	for _, e := range equip {
-		p.SetFillColor(242, 242, 242)
+		marca.VerdeBroto.Preencher(p)
 		p.Rect(x, y, labW, 3.4, "FD")
 		f.rotulo(x+0.3, y, labW-0.6, 3.4, e.rot, "L", 4.8)
 		for di := 1; di <= d.DiasFicha; di++ {
@@ -1128,7 +1156,7 @@ func (f *fichaPDF) grafico(y float64, titulo string, vmin, vmax, passo, altura f
 		for i := len(inf) - 1; i >= 0; i-- {
 			poly = append(poly, inf[i])
 		}
-		p.SetFillColor(214, 236, 214)
+		marca.VerdeBroto.Preencher(p)
 		p.Polygon(poly, "F")
 	}
 	// Grade.
@@ -1145,13 +1173,17 @@ func (f *fichaPDF) grafico(y float64, titulo string, vmin, vmax, passo, altura f
 	p.Rect(x0, y0, x1-x0, y1-y0, "D")
 	f.fonte("", 4.8)
 	for v := vmin; v <= vmax+0.001; v += passo {
-		f.texto(x, py(v)-1.4, 6.5, 2.8, brNum(v, 0), "R")
+		ly := py(v) - 1.4
+		if ly < y0-0.3 { // o rotulo do topo nao invade a faixa do titulo
+			ly = y0 - 0.3
+		}
+		f.texto(x, ly, 6.5, 2.8, brNum(v, 0), "R")
 	}
 	for di := 0; di <= d.DiasFicha; di += 2 {
 		f.texto(px(float64(di))-2, y1+0.2, 4, 2.6, fmt.Sprint(di), "C")
 	}
 	if temperatura {
-		p.SetDrawColor(60, 120, 60)
+		marca.VerdeCampo.Tracar(p)
 		p.SetLineWidth(0.35)
 		for di := 0; di < d.DiasFicha; di++ {
 			lo, hi := service.FaixaConforto(di)
@@ -1160,10 +1192,10 @@ func (f *fichaPDF) grafico(y float64, titulo string, vmin, vmax, passo, altura f
 			p.Line(px(float64(di)), py(lo), px(float64(di+1)), py(lo2))
 		}
 		f.fonte("B", 5.5)
-		p.SetTextColor(60, 110, 60)
+		marca.VerdeCampo.Escrever(p)
 		_, hi40 := service.FaixaConforto(40)
 		f.texto(px(36), py(hi40)+0.6, 50, 3, "FAIXA DE CONFORTO DAS AVES", "L")
-		p.SetTextColor(0, 0, 0)
+		marca.Tinta.Escrever(p)
 	} else if d.Ambiente != nil {
 		p.SetDrawColor(60, 60, 60)
 		p.SetLineWidth(0.45)
@@ -1248,7 +1280,7 @@ func (f *fichaPDF) pagina4() {
 	cw := (fichaLargura - lw) / float64(n)
 	lh := 4.1
 	linha := func(rot string, valor func(FichaVisita) string, destaque bool) {
-		p.SetFillColor(242, 242, 242)
+		marca.VerdeBroto.Preencher(p)
 		p.Rect(x, y, lw, lh, "FD")
 		f.rotulo(x+0.4, y, lw-0.8, lh, rot, "L", 5.4)
 		for c := 0; c < n; c++ {
@@ -1389,7 +1421,7 @@ func (f *fichaPDF) pagina4() {
 	f.fonte("", 5.6)
 	cod := "Código do documento (SHA-256 da versão canônica desta ficha, sem este quadro):"
 	f.texto(x, y, fichaLargura, 3, cod, "L")
-	f.pdf.SetFont("Courier", "", 6.4)
+	f.fonte("", 6.4)
 	hash := ""
 	if !f.op.Canonico {
 		hash = f.op.Hash
