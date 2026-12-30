@@ -37,6 +37,10 @@ const (
 	// ContextoDocumento: foto de anotacao ou ficha de papel lida pela IA
 	// (D101). Nasce pendente e so fica como evidencia se o usuario confirmar.
 	ContextoDocumento = "documento"
+	// ContextoVisita: fotos da visita tecnica e dos itens avaliados (D127).
+	ContextoVisita = "visita"
+	// ContextoFechamento: foto do papel da ficha assinado (comprovante, D133).
+	ContextoFechamento = "fechamento"
 	// Midias fora de lote (000301): foto e biosseguridade da granja, foto de perfil.
 	ContextoGranja        = "granja"
 	ContextoBiosseguranca = "biosseguranca"
@@ -46,7 +50,7 @@ const (
 // ContextoValido informa se o contexto e conhecido.
 func ContextoValido(c string) bool {
 	switch c {
-	case ContextoChat, ContextoMortalidade, ContextoChecklist, ContextoIACampo, ContextoDocumento,
+	case ContextoChat, ContextoMortalidade, ContextoChecklist, ContextoIACampo, ContextoDocumento, ContextoVisita, ContextoFechamento,
 		ContextoGranja, ContextoBiosseguranca, ContextoPerfil:
 		return true
 	}

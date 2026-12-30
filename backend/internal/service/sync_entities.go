@@ -51,6 +51,10 @@ type SyncEntity struct {
 	Deletable bool
 	// Registro: registro de campo, que o operador (L3) tambem pode gravar.
 	Registro bool
+	// acaoNoLote troca a acao exigida no lote pai (padrao: Registro); ver
+	// ComAcaoLote.
+	acaoNoLote       authz.Action
+	acaoLoteDefinida bool
 	// Upsert grava a operacao (insert quando !Exists, update quando Exists).
 	// nil = entidade so de leitura (vai no pull, recusa push).
 	Upsert func(*ApplyCtx) error
@@ -617,6 +621,21 @@ func upsertChecklist(a *ApplyCtx) error {
 
 // acao e a acao de authz exigida para escrever na entidade: Registro (editor,
 // dono e operador) para registros de campo, Write nos demais.
+// ComAcaoLote define a acao exigida no lote pai. Ex.: a visita tecnica pede
+// authz.Visita (D129); a entidade que autoriza com authz.Read confere o papel
+// no proprio Upsert (ciencia da orientacao, D130).
+func (e SyncEntity) ComAcaoLote(a authz.Action) SyncEntity {
+	e.acaoNoLote, e.acaoLoteDefinida = a, true
+	return e
+}
+
+func (e *SyncEntity) acaoLote() authz.Action {
+	if e.acaoLoteDefinida {
+		return e.acaoNoLote
+	}
+	return authz.Registro
+}
+
 func (e *SyncEntity) acao() authz.Action {
 	if e.Registro {
 		return authz.Registro

@@ -17,6 +17,7 @@ type Mensagem struct {
 	MidiaURL          *string    `gorm:"type:text;column:midia_url" json:"midia_url,omitempty"`
 	MidiaThumbnailURL *string    `gorm:"type:text;column:midia_thumbnail_url" json:"midia_thumbnail_url,omitempty"`
 	MidiaID           *uuid.UUID `gorm:"type:uuid;column:midia_id" json:"midia_id,omitempty"`
+	VisitaID          *uuid.UUID `gorm:"type:uuid;column:visita_id" json:"visita_id,omitempty"` // card da visita tecnica (D128)
 	SolicitacaoStatus *string    `gorm:"type:varchar(20)" json:"solicitacao_status,omitempty" validate:"omitempty,oneof=pendente respondida expirada"`
 	SolicitacaoPrazo  *time.Time `gorm:"type:timestamptz" json:"solicitacao_prazo,omitempty"`
 	Lida              bool       `gorm:"not null;default:false" json:"lida"`

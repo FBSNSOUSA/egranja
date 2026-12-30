@@ -210,6 +210,7 @@ type ApplyCtx struct {
 	Resolution  string          // resolucao de conflito feita pela propria entidade
 	Overwritten json.RawMessage // versao sobrescrita nessa resolucao
 	event       *syncEvent
+	depois      []func(context.Context)
 }
 
 // Decode le o payload na struct e valida as tags `validate`.
@@ -240,6 +241,12 @@ func (a *ApplyCtx) Reject(code, msg string) error { return reject(code, msg) }
 // Event agenda um evento de rastreabilidade para depois do commit.
 func (a *ApplyCtx) Event(loteID uuid.UUID, evento string, dados map[string]interface{}) {
 	a.event = &syncEvent{loteID: loteID, evento: evento, dados: dados}
+}
+
+// DepoisDoCommit agenda f para depois que a operacao for gravada (ex.: avisar
+// o chat ao vivo e notificar, D128). Nao roda se a operacao for recusada.
+func (a *ApplyCtx) DepoisDoCommit(f func(context.Context)) {
+	a.depois = append(a.depois, f)
 }
 
 // Record le a versao atual de uma linha desta entidade.
@@ -301,6 +308,7 @@ func (s *SyncService) applyOp(ctx context.Context, userID uuid.UUID, deviceID *u
 		version   *time.Time
 		event     *syncEvent
 		rejection *opRejected
+		depois    []func(context.Context)
 	)
 	err := s.repo.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		inserted, err := s.repo.InsertOp(tx, op.OpID, userID, deviceID, spec.Name, op.ID, op.Action)
@@ -388,6 +396,7 @@ func (s *SyncService) applyOp(ctx context.Context, userID uuid.UUID, deviceID *u
 				conflict, overwritten = true, actx.Overwritten
 			}
 			event = actx.event
+			depois = actx.depois
 		}
 
 		rec, err := s.repo.Record(tx, table, resultID)
@@ -437,6 +446,9 @@ func (s *SyncService) applyOp(ctx context.Context, userID uuid.UUID, deviceID *u
 		if err := s.events.RegistrarEvento(event.loteID, event.evento, event.dados); err != nil {
 			s.logger.Warn("sync: falha ao registrar evento de rastreabilidade", slog.Any("error", err))
 		}
+	}
+	for _, f := range depois {
+		f(context.WithoutCancel(ctx))
 	}
 	res.Status = SyncStatusApplied
 	res.ID = resultID
@@ -491,7 +503,7 @@ func (s *SyncService) authorize(ctx context.Context, userID uuid.UUID, spec *Syn
 	var err error
 	switch spec.Parent {
 	case SyncParentLote:
-		actx.Lote, actx.Decision, err = s.az.Lote(ctx, userID, parentID, authz.Registro)
+		actx.Lote, actx.Decision, err = s.az.Lote(ctx, userID, parentID, spec.acaoLote())
 	case SyncParentGalpao:
 		actx.Galpao, actx.Decision, err = s.az.Galpao(ctx, userID, parentID, spec.acao())
 	case SyncParentGranja, SyncParentNone:

@@ -7,7 +7,7 @@
 //	dono          le, escreve, conversa e administra
 //	editor        le, escreve e conversa       (granja_colaboradores)
 //	visualizador  so le                        (granja_colaboradores)
-//	tecnico       le e conversa                (tecnico_produtores, acesso "leitura")
+//	tecnico       le, conversa e registra visita (tecnico_produtores, acesso "leitura"; D129)
 //	tecnico gestor le, escreve, registra e conversa (tecnico_produtores, acesso
 //	              "gestao": cooperado criado pelo tecnico, D82). Enquanto o
 //	              produtor nao aceita o convite (situacao "convidado"), tambem
@@ -52,6 +52,10 @@ const (
 	// ReadGestao le dados de gestao (financeiro, IA, configuracao): tudo o
 	// que Read permite, menos o operador.
 	ReadGestao
+	// Visita registra a visita tecnica, as orientacoes e o visto do tecnico
+	// (D129): o tecnico vinculado, mesmo com acesso "leitura", e o dono. Como
+	// o Chat, nao depende da cobranca do dono.
+	Visita
 )
 
 func (a Action) String() string {
@@ -68,6 +72,8 @@ func (a Action) String() string {
 		return "registro"
 	case ReadGestao:
 		return "read_gestao"
+	case Visita:
+		return "visita"
 	}
 	return "unknown"
 }
@@ -117,6 +123,8 @@ func (d Decision) Can(a Action) bool {
 		return d.Colaborador == PermEditor || d.Colaborador == PermOperador || d.TecnicoGestao
 	case ReadGestao:
 		return d.TecnicoAtivo || (d.Colaborador != "" && d.Colaborador != PermOperador)
+	case Visita:
+		return d.TecnicoAtivo
 	default: // Manage: so o dono; antes do aceite do convite, o tecnico gestor
 		return d.TecnicoGestao && d.DonoConvidado
 	}

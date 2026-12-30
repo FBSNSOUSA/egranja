@@ -21,6 +21,7 @@ import (
 	"github.com/FBSNSOUSA/egranja/backend/internal/benchmark"
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
+	"github.com/FBSNSOUSA/egranja/backend/internal/operacional"
 	"github.com/FBSNSOUSA/egranja/backend/internal/privacidade"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
 	"github.com/FBSNSOUSA/egranja/backend/internal/service"
@@ -540,6 +541,9 @@ func (s *seeder) apoio(la, lb *model.Lote, gA, gB, pA, tec uuid.UUID) error {
 	if err := s.fichaPagina3(la, pA); err != nil {
 		return fmt.Errorf("ficha pagina 3: %w", err)
 	}
+	if err := s.assistenciaTecnica(la, pA, tec); err != nil {
+		return fmt.Errorf("assistencia tecnica: %w", err)
+	}
 
 	// Trilha de auditoria: evento de alojamento dos lotes ativos (como faz o POST /lotes).
 	bc := trilha.New(s.tx, slog.New(slog.NewTextHandler(io.Discard, nil)))
@@ -651,6 +655,95 @@ func (s *seeder) fichaPagina3(la *model.Lote, dono uuid.UUID) error {
 		if err := s.tx.Exec(`INSERT INTO acoes_ambiente (id, lote_id, data, equipamento, motivo, responsavel_id) VALUES (?, ?, ?, ?, 'temperatura_alta', ?)`,
 			uuid.New(), la.ID, aloj.AddDate(0, 0, a.dia), a.equipamento, dono).Error; err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// assistenciaTecnica (Onda C1, D126 a D130): duas visitas do tecnico no lote
+// de exemplo, com a avaliacao dos 19 itens da ficha, o visto, o card no chat
+// e as orientacoes por data (uma virou tarefa do produtor, outra ja tem
+// ciencia), como na pagina 4 do papel.
+func (s *seeder) assistenciaTecnica(la *model.Lote, dono, tec uuid.UUID) error {
+	tx := s.tx
+	aloj := la.DataAlojamento
+	type visita struct {
+		dia, hora   int
+		obs         string
+		diferencas  map[string]string // item -> resultado (os demais OK)
+		observacoes map[string]string
+	}
+	visitas := []visita{
+		{3, 10, "Pintos ativos, boa distribuição na pinteira.",
+			map[string]string{"ventiladores_exaustores": "na", "nebulizacao": "na", "compostagem": "atencao"},
+			map[string]string{"sistema_aquecimento": "31 °C na pinteira", "compostagem": "Composteira sem cobertura"}},
+		{12, 8, "Lote uniforme; cama solta.",
+			map[string]string{"papel_recebimento": "na", "nebulizacao": "na", "gas_amonia": "atencao"},
+			map[string]string{"sistema_aquecimento": "30 °C", "gas_amonia": "Cheiro de amônia no fundo ao amanhecer"}},
+	}
+	modelo, _ := operacional.ModeloVisitaDe("")
+	var itens []string
+	for _, it := range modelo.Itens {
+		itens = append(itens, it.Codigo)
+	}
+	for i, v := range visitas {
+		dia := aloj.AddDate(0, 0, v.dia)
+		em := time.Date(dia.Year(), dia.Month(), dia.Day(), v.hora+3, 0, 0, 0, time.UTC) // hora de Brasilia
+		vid := uuid.New()
+		if err := tx.Exec(`INSERT INTO visitas_tecnicas (id, lote_id, tecnico_id, realizada_em, idade_dias, observacoes, visto_em, visto_por)
+		                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, vid, la.ID, tec, em, v.dia, v.obs, em.Add(40*time.Minute), tec).Error; err != nil {
+			return err
+		}
+		for _, it := range itens {
+			res := "ok"
+			if r, ok := v.diferencas[it]; ok {
+				res = r
+			}
+			var obs *string
+			if o, ok := v.observacoes[it]; ok {
+				obs = &o
+			}
+			if err := tx.Exec(`INSERT INTO visita_avaliacoes (visita_id, item_codigo, resultado, observacao) VALUES (?, ?, ?, ?)`,
+				vid, it, res, obs).Error; err != nil {
+				return err
+			}
+		}
+		card := fmt.Sprintf("Visita técnica aos %d dias: %d OK, 1 atenção, 2 N.A.\n%s", v.dia, len(itens)-3, v.obs)
+		if err := tx.Exec(`INSERT INTO mensagens (id, lote_id, remetente_id, tipo, conteudo, visita_id, lida, created_at)
+		                   VALUES (?, ?, ?, 'visita', ?, ?, true, ?)`, uuid.New(), la.ID, tec, card, vid, em.Add(41*time.Minute)).Error; err != nil {
+			return err
+		}
+		orientacoes := [][]string{
+			{"Manter o papel até os 14 dias.", "Usar o papel até 4 dias para retirar a sujeira de mais.", "Aplicar Refugo."},
+			{"Aves abaixo do peso: lote incluído no acompanhamento.", "Comedouros e bebedouros OK.", "Revisar a cortina do fundo."},
+		}[i]
+		for k, texto := range orientacoes {
+			var tarefa *uuid.UUID
+			var ciente *time.Time
+			if i == 0 {
+				c := em.Add(26 * time.Hour)
+				ciente = &c
+			}
+			if i == 1 && k == 2 {
+				// "Gerar tarefa": a cortina vira tarefa do produtor.
+				tid := uuid.New()
+				prazo := time.Date(dia.Year(), dia.Month(), dia.Day()+2, 23, 59, 0, 0, time.UTC)
+				if err := tx.Exec(`INSERT INTO tarefas (id, granja_id, galpao_id, lote_id, titulo, descricao, responsavel_id, prazo, status, criada_por)
+				                   SELECT ?, g.granja_id, g.id, ?, ?, ?, ?, ?, 'pendente', ? FROM galpaos g WHERE g.id = ?`,
+					tid, la.ID, "Orientação técnica: "+texto, texto, dono, prazo, tec, la.GalpaoID).Error; err != nil {
+					return err
+				}
+				tarefa = &tid
+			}
+			var cientePor *uuid.UUID
+			if ciente != nil {
+				cientePor = &dono
+			}
+			if err := tx.Exec(`INSERT INTO orientacoes_tecnicas (id, lote_id, visita_id, data, texto, autor_id, tarefa_id, ciente_em, ciente_por)
+			                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				uuid.New(), la.ID, vid, dia, texto, tec, tarefa, ciente, cientePor).Error; err != nil {
+				return err
+			}
 		}
 	}
 	return nil

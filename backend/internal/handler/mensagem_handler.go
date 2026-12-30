@@ -3,7 +3,6 @@ package handler
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -163,6 +162,8 @@ func (h *MensagemHandler) publicar(ctx context.Context, userID, loteID uuid.UUID
 	titulo := "Nova mensagem no chat do lote"
 	if m.Tipo == "solicitacao" {
 		tipo, titulo = notificacao.TipoChatSolicitacao, "Nova solicitação do técnico"
+	} else if m.Tipo == "visita" {
+		titulo = "Visita técnica registrada"
 	}
 	if m.Remetente.Nome != "" {
 		titulo += " (" + m.Remetente.Nome + ")"
@@ -282,48 +283,15 @@ func (h *MensagemHandler) MarcarLida(c *gin.Context) {
 	dto.RespondSuccess(c, http.StatusOK, map[string]string{"message": "Mensagem marcada como lida."})
 }
 
-// CriarVisita godoc
-// @Summary      Registrar visita tecnica
-// @Tags         mensagens
-// @Accept       json
-// @Produce      json
-// @Security     BearerAuth
-// @Param        id path string true "ID do lote"
-// @Param        body body dto.VisitaRequest true "Dados da visita"
-// @Success      201 {object} dto.SuccessResponse{data=dto.MensagemResponse}
-// @Router       /lotes/{id}/visitas [post]
-func (h *MensagemHandler) CriarVisita(c *gin.Context) {
-	userID, ok := middleware.GetUserIDFromContext(c)
-	if !ok {
-		dto.RespondUnauthorized(c, "Usuário não autenticado.")
+// PublicarMensagem leva ao vivo e notifica uma mensagem ja gravada por outro
+// modulo (card da visita tecnica, D128): REST ou sync.
+func (h *MensagemHandler) PublicarMensagem(ctx context.Context, userID, loteID, mensagemID uuid.UUID) {
+	m, err := h.mensagemRepo.FindByID(mensagemID)
+	if err != nil || m == nil {
+		h.logger.Warn("mensagem a publicar nao encontrada", slog.Any("error", err))
 		return
 	}
-	lote, err := loteAutorizado(c, userID)
-	if err != nil {
-		return
-	}
-	var req dto.VisitaRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Corpo da requisição inválido.")
-		return
-	}
-	conteudo := fmt.Sprintf("Visita tecnica em %s", req.DataHora)
-	if req.Observacoes != nil {
-		conteudo += "\nObservacoes: " + *req.Observacoes
-	}
-	mensagem := model.Mensagem{LoteID: lote.ID, RemetenteID: userID, Tipo: "visita", Conteudo: &conteudo}
-	if err := h.mensagemRepo.Create(&mensagem); err != nil {
-		h.logger.Error("Erro ao registrar visita", slog.Any("error", err))
-		dto.RespondInternalError(c, "Erro ao registrar visita.")
-		return
-	}
-	completa, _ := h.mensagemRepo.FindByID(mensagem.ID)
-	if completa == nil {
-		completa = &mensagem
-	}
-	resp := h.buildMensagemResponse(c.Request.Context(), completa)
-	h.publicar(c.Request.Context(), userID, lote.ID, completa, resp)
-	dto.RespondSuccess(c, http.StatusCreated, resp)
+	h.publicar(ctx, userID, loteID, m, h.buildMensagemResponse(ctx, m))
 }
 
 func (h *MensagemHandler) buildMensagemResponse(ctx context.Context, m *model.Mensagem) dto.MensagemResponse {
@@ -336,6 +304,7 @@ func (h *MensagemHandler) buildMensagemResponse(ctx context.Context, m *model.Me
 		Tipo:              m.Tipo,
 		Conteudo:          m.Conteudo,
 		MidiaID:           m.MidiaID,
+		VisitaID:          m.VisitaID,
 		SolicitacaoStatus: m.SolicitacaoStatus,
 		SolicitacaoPrazo:  m.SolicitacaoPrazo,
 		Lida:              m.Lida,

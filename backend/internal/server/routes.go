@@ -261,7 +261,6 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	l.PATCH("/checklists/:data", loteReg, checkH.UpdateByData)
 	l.GET("/mensagens", loteR, msgH.List)
 	l.POST("/mensagens", loteC, msgH.Create)
-	l.POST("/visitas", loteC, msgH.CriarVisita)
 	l.GET("/alertas", loteR, alertaH.ListByLote)
 	l.GET("/alertas/historico", loteR, alertaH.Historico)
 	s.whatsappRoutes(router, p, adm, l, loteR, loteW) // P2-D (whatsapp.go)
@@ -321,8 +320,8 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	p.POST("/notificacoes/push/assinatura", notifH.AssinarPush)
 	p.DELETE("/notificacoes/push/assinatura", notifH.RevogarPush)
 
-	s.p3dRoutes(api, p, az, syncService, indicadoresService) // P3-D: lacunas do benchmark (p3d.go)
-	s.contasRoutes(api, p, adm, authH, authService)          // contas, cooperados, organizacoes e cobranca (contas.go)
+	s.p3dRoutes(api, p, az, syncService, indicadoresService, msgH) // P3-D: lacunas do benchmark (p3d.go)
+	s.contasRoutes(api, p, adm, authH, authService)                // contas, cooperados, organizacoes e cobranca (contas.go)
 
 	return router
 }

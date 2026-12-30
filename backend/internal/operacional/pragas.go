@@ -36,7 +36,8 @@ func SituacaoPonto(ultimaInspecao *time.Time, criadoEm time.Time, periodicidadeD
 	return SituacaoEmDia
 }
 
-// PontoPraga e um ponto de controle (isca ou armadilha).
+// PontoPraga e um ponto de controle (isca, armadilha ou armadilha de
+// cascudinho, D131).
 type PontoPraga struct {
 	ID                uuid.UUID      `gorm:"primaryKey" json:"id"`
 	GalpaoID          uuid.UUID      `json:"galpao_id"`
@@ -47,6 +48,7 @@ type PontoPraga struct {
 	Ativo             bool           `json:"ativo"`
 	UltimaInspecao    *time.Time     `gorm:"-" json:"ultima_inspecao,omitempty"`
 	UltimaAtividade   *bool          `gorm:"-" json:"ultima_atividade,omitempty"`
+	UltimaContagem    *int           `gorm:"-" json:"ultima_contagem,omitempty"`
 	Situacao          string         `gorm:"-" json:"situacao,omitempty"`
 	CreatedAt         time.Time      `json:"created_at"`
 	UpdatedAt         time.Time      `json:"updated_at"`
@@ -65,6 +67,7 @@ type InspecaoPraga struct {
 	Data          time.Time      `gorm:"type:date" json:"data"`
 	Atividade     bool           `json:"atividade"`
 	IscaTrocada   bool           `json:"isca_trocada"`
+	Contagem      *int           `json:"contagem,omitempty"` // insetos na armadilha de cascudinho (D131)
 	MidiaID       *uuid.UUID     `json:"midia_id,omitempty"`
 	ResponsavelID *uuid.UUID     `json:"responsavel_id,omitempty"`
 	Observacao    *string        `json:"observacao,omitempty"`
@@ -80,7 +83,7 @@ func (InspecaoPraga) TableName() string { return "inspecoes_pragas" }
 // PontoInput e o corpo de POST /galpoes/:id/pragas/pontos.
 type PontoInput struct {
 	ID                *uuid.UUID `json:"id"`
-	Tipo              string     `json:"tipo" validate:"required,oneof=isca armadilha"`
+	Tipo              string     `json:"tipo" validate:"required,oneof=isca armadilha cascudinho"`
 	Codigo            string     `json:"codigo" validate:"required,max=30"`
 	Posicao           *string    `json:"posicao" validate:"omitempty,max=120"`
 	PeriodicidadeDias int        `json:"periodicidade_dias" validate:"omitempty,gte=1,lte=90"`
@@ -92,10 +95,13 @@ type InspecaoInput struct {
 	ID          *uuid.UUID `json:"id"`
 	PontoID     *uuid.UUID `json:"ponto_id"` // so no sync; na REST vem da rota
 	Data        string     `json:"data"`
-	Atividade   *bool      `json:"atividade" validate:"required"`
+	Atividade   *bool      `json:"atividade"`
 	IscaTrocada bool       `json:"isca_trocada"`
-	MidiaID     *uuid.UUID `json:"midia_id"`
-	Observacao  *string    `json:"observacao" validate:"omitempty,max=2000"`
+	// Contagem: insetos na armadilha de cascudinho; sem atividade informada,
+	// atividade = contagem > 0 (D131).
+	Contagem   *int       `json:"contagem" validate:"omitempty,gte=0,lte=100000"`
+	MidiaID    *uuid.UUID `json:"midia_id"`
+	Observacao *string    `json:"observacao" validate:"omitempty,max=2000"`
 }
 
 // GravarPonto cria ou edita um ponto de controle.
@@ -139,6 +145,13 @@ func GravarInspecao(tx *gorm.DB, pontoID, galpaoID uuid.UUID, userID *uuid.UUID,
 	if data.After(diaUTC(hoje).AddDate(0, 0, 1)) {
 		return nil, invalido("A inspecao nao pode estar no futuro.")
 	}
+	if in.Atividade == nil {
+		if in.Contagem == nil {
+			return nil, invalido("Informe se houve atividade ou a contagem de insetos.")
+		}
+		at := *in.Contagem > 0
+		in.Atividade = &at
+	}
 	var n int64
 	if err := tx.Model(&PontoPraga{}).Where("id = ? AND galpao_id = ?", pontoID, galpaoID).Count(&n).Error; err != nil {
 		return nil, err
@@ -147,11 +160,11 @@ func GravarInspecao(tx *gorm.DB, pontoID, galpaoID uuid.UUID, userID *uuid.UUID,
 		return nil, negocio(http.StatusNotFound, dto.CodeNotFound, "Ponto de controle nao encontrado neste galpao.")
 	}
 	i := InspecaoPraga{ID: id, PontoID: pontoID, GalpaoID: galpaoID, Data: data, Atividade: *in.Atividade,
-		IscaTrocada: in.IscaTrocada, MidiaID: in.MidiaID, ResponsavelID: userID, Observacao: in.Observacao, OpID: opID}
+		IscaTrocada: in.IscaTrocada, Contagem: in.Contagem, MidiaID: in.MidiaID, ResponsavelID: userID, Observacao: in.Observacao, OpID: opID}
 	var err error
 	if exists {
-		err = tx.Exec(`UPDATE inspecoes_pragas SET data = ?, atividade = ?, isca_trocada = ?, midia_id = ?, observacao = ?, op_id = ? WHERE id = ?`,
-			data, i.Atividade, i.IscaTrocada, i.MidiaID, i.Observacao, opID, id).Error
+		err = tx.Exec(`UPDATE inspecoes_pragas SET data = ?, atividade = ?, isca_trocada = ?, contagem = ?, midia_id = ?, observacao = ?, op_id = ? WHERE id = ?`,
+			data, i.Atividade, i.IscaTrocada, i.Contagem, i.MidiaID, i.Observacao, opID, id).Error
 	} else {
 		err = tx.Create(&i).Error
 	}
@@ -176,6 +189,7 @@ func PontosComSituacao(db *gorm.DB, galpaoID uuid.UUID, hoje time.Time) ([]Ponto
 			pontos[i].UltimaInspecao = d
 			at := ult.Atividade
 			pontos[i].UltimaAtividade = &at
+			pontos[i].UltimaContagem = ult.Contagem
 		}
 		pontos[i].Situacao = SituacaoPonto(d, pontos[i].CreatedAt, pontos[i].PeriodicidadeDias, hoje)
 		if !pontos[i].Ativo {
@@ -241,7 +255,7 @@ func (a *API) LembretesPragas(ctx context.Context) (int, error) {
 			continue
 		}
 		a.Notif.NotificarGranja(ctx, g.GranjaID, "Inspecao de pragas atrasada",
-			fmt.Sprintf("%d ponto(s) de isca ou armadilha do galpao %s estao com a inspecao atrasada.", r.Atrasados, g.Nome),
+			fmt.Sprintf("%d ponto(s) de isca, armadilha ou cascudinho do galpao %s estao com a inspecao atrasada.", r.Atrasados, g.Nome),
 			"/galpoes/"+g.ID.String()+"/pragas")
 		enviados++
 	}

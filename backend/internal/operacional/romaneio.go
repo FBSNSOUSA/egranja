@@ -26,6 +26,7 @@ type Romaneio struct {
 	MidiaID        *uuid.UUID     `json:"midia_id,omitempty"`
 	ResponsavelID  *uuid.UUID     `json:"responsavel_id,omitempty"`
 	AvesEntregues  int            `gorm:"-" json:"aves_entregues"`
+	AvisoFicha     *string        `gorm:"-" json:"aviso_ficha,omitempty"` // 1o romaneio: "envie a ficha neste caminhao" (D132)
 	CreatedAt      time.Time      `json:"created_at"`
 	UpdatedAt      time.Time      `json:"updated_at"`
 	DeletedAt      gorm.DeletedAt `json:"-"`
@@ -146,12 +147,18 @@ func (a *API) CriarRomaneio(c *gin.Context) {
 	uid := usuario(c)
 	var r *Romaneio
 	err := a.DB.Transaction(func(tx *gorm.DB) (err error) {
-		r, err = GravarRomaneio(tx, l.ID, &uid, in, idOuNovo(in.ID), nil, false)
+		if r, err = GravarRomaneio(tx, l.ID, &uid, in, idOuNovo(in.ID), nil, false); err != nil {
+			return err
+		}
+		r.AvisoFicha, err = AvisoFichaPrimeiroRomaneio(tx, l.ID, r.ID)
 		return err
 	})
 	if err != nil {
 		a.responderErro(c, err)
 		return
+	}
+	if r.AvisoFicha != nil {
+		a.notificarFicha(c.Request.Context(), l.ID, *r.AvisoFicha)
 	}
 	dto.RespondSuccess(c, http.StatusCreated, r)
 }

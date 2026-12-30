@@ -62,6 +62,13 @@ func TestDecisionOperador(t *testing.T) {
 	assert.True(t, Decision{TecnicoAtivo: true}.Can(ReadGestao))
 	assert.True(t, Decision{Colaborador: PermVisualizador}.Can(ReadGestao))
 	assert.False(t, Decision{}.Can(ReadGestao))
+	// Visita (D129): o tecnico vinculado registra mesmo com acesso "leitura";
+	// editor, visualizador e operador nao.
+	assert.True(t, Decision{TecnicoAtivo: true}.Can(Visita))
+	assert.True(t, Decision{Owner: true}.Can(Visita))
+	assert.False(t, Decision{Colaborador: PermEditor}.Can(Visita))
+	assert.False(t, Decision{Colaborador: PermVisualizador}.Can(Visita))
+	assert.False(t, op.Can(Visita))
 }
 
 type cobFake struct{ bloqueia bool }

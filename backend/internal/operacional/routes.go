@@ -121,6 +121,25 @@ func (a *API) Rotas(p *gin.RouterGroup, log *slog.Logger) {
 	p.DELETE("/acoes-ambiente/:id", acaoReg, a.ExcluirAcaoAmbiente)
 	p.GET("/lotes/:id/intervalo", loteR, a.IntervaloHTTP)
 
+	// Onda C1: assistencia tecnica (visita, orientacoes) e fechamento da ficha
+	loteVisita := az.LoteParam(authz.Visita, log)
+	visitaV := az.ViaLote(authz.Visita, log, "SELECT lote_id FROM visitas_tecnicas WHERE id = ? AND deleted_at IS NULL")
+	orientacaoV := az.ViaLote(authz.Visita, log, "SELECT lote_id FROM orientacoes_tecnicas WHERE id = ? AND deleted_at IS NULL")
+	orientacaoR := az.ViaLote(authz.Read, log, "SELECT lote_id FROM orientacoes_tecnicas WHERE id = ? AND deleted_at IS NULL")
+	loteC := az.LoteParam(authz.Chat, log)
+	p.GET("/visitas/modelos", a.ModelosVisitaHTTP)
+	p.GET("/lotes/:id/visitas", loteR, a.ListarVisitas)
+	p.POST("/lotes/:id/visitas", loteVisita, a.CriarVisita) // D129
+	p.PATCH("/visitas/:id", visitaV, a.AtualizarVisita)
+	p.DELETE("/visitas/:id", visitaV, a.ExcluirVisita)
+	p.GET("/lotes/:id/orientacoes", loteR, a.ListarOrientacoes)
+	p.POST("/lotes/:id/orientacoes", loteVisita, a.CriarOrientacao)
+	p.POST("/orientacoes/:id/ciencia", orientacaoR, a.CienciaOrientacao) // D130: dono e editor
+	p.DELETE("/orientacoes/:id", orientacaoV, a.ExcluirOrientacao)
+	p.GET("/lotes/:id/fechamento/dossie", loteR, a.DossieHTTP)
+	p.PATCH("/lotes/:id/fechamento/dossie", loteC, a.AtualizarDossieHTTP)   // D132
+	p.POST("/lotes/:id/fechamento/ciencias", loteC, a.RegistrarCienciaHTTP) // D133
+
 	// L4: pragas e roedores
 	pontoR := az.ViaGalpao(authz.Read, log, "SELECT galpao_id FROM pontos_controle_pragas WHERE id = ? AND deleted_at IS NULL")
 	pontoReg := az.ViaGalpao(authz.Registro, log, "SELECT galpao_id FROM pontos_controle_pragas WHERE id = ? AND deleted_at IS NULL")

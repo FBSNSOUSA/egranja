@@ -126,8 +126,14 @@ Uma operação recusada **não** fica registrada em `sync_ops`. Corrigida no apa
 | `medicamento` | medicamentos | lote | sim (registro de campo: operador também; campos da ficha, D121) | sim (sai da carência) |
 | `produto_quimico` | produtos_quimicos | lote | sim (registro de campo, D122) | sim |
 | `acao_ambiente` | acoes_ambiente | lote | sim (registro de campo; X da grade dia × equipamento, D124) | sim |
+| `visita_tecnica` | visitas_tecnicas (+ `visita_avaliacoes`, `visita_midias`) | lote | sim (ação **Visita**: técnico vinculado mesmo com acesso "leitura", D129; `avaliacoes` e `midia_ids` substituem a lista; idade gravada no servidor; `visto` + `visto_em`; a criação grava o card no chat, D128) | sim (só sem visto) |
+| `orientacao_tecnica` | orientacoes_tecnicas | lote | sim (autoriza a leitura e confere o papel: quem registra visita cria e edita, com `gerar_tarefa` uma vez; dono e editor só mandam `ciente`, D130) | sim (só quem registra visita) |
 
 As entidades do P3-D (`internal/operacional/sync.go`) se registram com `SyncService.Register` e usam `Registro: true`, de modo que o papel `operador` também grava. Financeiro (caixa, NF-e, simulações) não entra no sync.
+
+A ação exigida no lote pai é `Registro` por padrão; `SyncEntity.ComAcaoLote(acao)` troca (a visita técnica pede `authz.Visita`; a orientação pede `authz.Read` e confere o papel no `Upsert`). `ApplyCtx.DepoisDoCommit(f)` agenda um efeito para depois da gravação (o card da visita ao vivo no chat; o aviso "envie a ficha neste caminhão" no primeiro `romaneio`, D132).
+
+O estado da ficha e a ciência do fechamento (`/lotes/:id/fechamento/...`, D132, D133) não entram no sync: precisam de sinal.
 
 ## 5. O app (Flutter)
 

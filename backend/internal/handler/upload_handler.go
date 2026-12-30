@@ -52,6 +52,12 @@ func acaoDoContexto(contexto string) authz.Action {
 	case service.ContextoDocumento:
 		// Foto de anotacao (D101): quem registra no lote (inclui o operador).
 		return authz.Registro
+	case service.ContextoVisita:
+		// Fotos da visita (D127): o tecnico vinculado, mesmo com acesso "leitura".
+		return authz.Visita
+	case service.ContextoFechamento:
+		// Comprovante do papel assinado (D133): tecnico, dono e editor.
+		return authz.Chat
 	}
 	return authz.Write
 }
@@ -62,7 +68,7 @@ func acaoDoContexto(contexto string) authz.Action {
 func (h *UploadHandler) autorizarAlvo(c *gin.Context, userID uuid.UUID, loteRaw, granjaRaw, contexto string) (service.AlvoMidia, bool) {
 	if !service.ContextoValido(contexto) {
 		dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest,
-			"Contexto inválido (use chat, mortalidade, checklist, ia_campo, granja, biossegurança ou perfil).")
+			"Contexto inválido (use chat, mortalidade, checklist, ia_campo, visita, fechamento, granja, biossegurança ou perfil).")
 		return service.AlvoMidia{}, false
 	}
 	if contexto == service.ContextoDocumento {

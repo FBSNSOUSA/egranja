@@ -48,6 +48,8 @@ type API struct {
 	Consent consentimento.Consulta
 	// Midias guarda a foto de anotacao como evidencia pendente (D101); nil = sem evidencia.
 	Midias MidiasDocumento
+	// Chat leva ao vivo o card da visita tecnica (D128); nil = so grava.
+	Chat PublicadorChat
 }
 
 // New cria a API.

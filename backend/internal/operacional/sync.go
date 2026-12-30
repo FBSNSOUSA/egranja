@@ -1,6 +1,7 @@
 package operacional
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"time"
@@ -51,8 +52,20 @@ func RegistrarSync(reg func(service.SyncEntity)) {
 			if err := a.Decode(&in); err != nil {
 				return err
 			}
-			_, err := GravarRomaneio(a.Tx, a.ParentID, &a.UserID, in, a.ID, &a.OpID, a.Exists)
-			return paraRejeicao(a, err)
+			r, err := GravarRomaneio(a.Tx, a.ParentID, &a.UserID, in, a.ID, &a.OpID, a.Exists)
+			if err != nil || a.Exists {
+				return paraRejeicao(a, err)
+			}
+			// D132: no 1o romaneio, avisa que a ficha segue no caminhao.
+			aviso, err := AvisoFichaPrimeiroRomaneio(a.Tx, a.ParentID, r.ID)
+			if err != nil {
+				return err
+			}
+			if aviso != nil && avisoRomaneioSync != nil {
+				lote, msg, f := a.ParentID, *aviso, avisoRomaneioSync
+				a.DepoisDoCommit(func(ctx context.Context) { f(ctx, lote, msg) })
+			}
+			return nil
 		},
 	})
 	reg(service.SyncEntity{
