@@ -24,6 +24,9 @@ const (
 	LimiteDiasSemPesagem          = 8   // MEDIA
 	HoraLimiteChecklist           = 20  // MEDIA
 	LimiteDiasProximoAbate        = 5   // MEDIA
+	// LimiteDiasFichaIncompleta: a ficha com pendencias a ate 7 dias do abate
+	// previsto gera alerta (D138, padrao a validar com a integradora).
+	LimiteDiasFichaIncompleta = 7 // MEDIA
 )
 
 // Tipos de alerta.
@@ -42,6 +45,7 @@ const (
 	AlertaCarenciaAbate        = "carencia_abate"        // DOM-013
 	AlertaMortalidadeSemanal   = "mortalidade_semanal"   // DOM-022 (tabela 5.6)
 	AlertaNotificacaoSanitaria = "notificacao_sanitaria" // DOM-022 (> 10%)
+	AlertaFichaIncompleta      = "ficha_incompleta"      // D138
 )
 
 // EstadoChecklist resume o checklist do dia.
@@ -59,6 +63,8 @@ type EntradaAlertas struct {
 	Checklist    EstadoChecklist
 	Medicamentos []model.Medicamento // tratamentos do lote; regra de carencia do P2-E
 	GalpaoNome   string
+	// Ficha: completude da ficha da integradora (D138); nil = sem a regra.
+	Ficha *CompletudeFicha
 }
 
 func br(v float64, casas int) string {
@@ -209,6 +215,27 @@ func AvaliarAlertas(e EntradaAlertas) []Alerta {
 			fmt.Sprintf("Faltam %d dias para o abate previsto (< 5)", faltam),
 			fmt.Sprintf("Lote a %d dias da data prevista de abate (%s). Preparar a apanha e o jejum alimentar.", faltam, d.DataPrevistaAbate.Format("02/01/2006")),
 			ptr(float64(faltam)), ptr(float64(LimiteDiasProximoAbate)))
+	}
+
+	// D138: ficha da integradora com pendencias a ate 7 dias do abate previsto
+	// (ou depois dele, com o lote ainda ativo).
+	if f := e.Ficha; f != nil && f.Pendentes > 0 && faltam <= LimiteDiasFichaIncompleta {
+		itens := f.ItensPendentes()
+		lista := itens
+		if len(lista) > 4 {
+			lista = append(append([]string{}, lista[:4]...), fmt.Sprintf("mais %d", len(itens)-4))
+		}
+		quando := fmt.Sprintf("a %d dias do abate previsto", faltam)
+		switch {
+		case faltam == 0:
+			quando = "no dia do abate previsto"
+		case faltam < 0:
+			quando = "depois do abate previsto"
+		}
+		add(AlertaFichaIncompleta, PrioridadeMedia,
+			fmt.Sprintf("Ficha do lote com %d pendência(s) %s", f.Pendentes, quando),
+			fmt.Sprintf("Ficha incompleta: falta lançar %s. A ficha volta para a integradora no 1º caminhão.", strings.Join(lista, ", ")),
+			ptr(float64(f.Pendentes)), nil)
 	}
 
 	// DOM-013 / D26: medicamento cuja carencia passa da data prevista de abate.

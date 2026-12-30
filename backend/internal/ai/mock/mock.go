@@ -127,6 +127,14 @@ const (
 	LarguraMortalidadeSimulada = 11
 	LarguraRacaoSimulada       = 12
 	LarguraIlegivelSimulada    = 13
+	// Onda C2 (D137): paginas da ficha e e-GTA.
+	LarguraGTASimulada               = 14
+	LarguraRecebimentoPintosSimulada = 15
+	LarguraCloroSimulada             = 16
+	LarguraHidrometroSimulada        = 17
+	LarguraMedicamentoSimulada       = 18
+	LarguraAvaliacaoSimulada         = 19
+	LarguraGradeMortalidadeSimulada  = 20
 )
 const (
 	DocPesagemSimulada = `{"tipo":"pesagem","certeza_tipo":"alta","legivel":true,` +
@@ -174,6 +182,20 @@ func documentoSimulado(req ai.ChatRequest) (string, bool) {
 		return DocMortalidadeSimulada, true
 	case LarguraRacaoSimulada:
 		return DocRacaoSimulada, true
+	case LarguraGTASimulada:
+		return DocGTASimulada, true
+	case LarguraRecebimentoPintosSimulada:
+		return DocRecebimentoPintosSimulado, true
+	case LarguraCloroSimulada:
+		return DocCloroSimulado, true
+	case LarguraHidrometroSimulada:
+		return DocHidrometroSimulado, true
+	case LarguraMedicamentoSimulada:
+		return DocMedicamentoSimulado, true
+	case LarguraAvaliacaoSimulada:
+		return DocAvaliacaoSimulada, true
+	case LarguraGradeMortalidadeSimulada:
+		return DocGradeMortalidadeSimulada, true
 	}
 	return DocPesagemSimulada, true
 }
@@ -209,3 +231,42 @@ func (a *adapter) Embed(_ context.Context, texts []string) ([][]float32, ai.Usag
 	}
 	return out, ai.Usage{InputTokens: total}, nil
 }
+
+// Leituras simuladas das paginas da ficha da integradora e da e-GTA (Onda
+// C2, D137), com os valores das fotos de referencia. O tipo informado as vezes
+// discorda do cabecalho de proposito (o servidor decide pela pagina).
+const (
+	DocGTASimulada = `{"tipo":"gta","certeza_tipo":"alta","legivel":true,"cabecalho":"GUIA DE TRANSITO ANIMAL (e-GTA)",` +
+		`"texto":"e-GTA PR 167292 AF - Engorda - SEARA ALIMENTOS LTDA - INCUBATORIO - total femeas 4000",` +
+		`"gta":{"numero":"PR 167292 AF","status":"Em transito","emitido_por":"JANAINA GOMES ASSOLARI DABUL","finalidade":"Engorda",` +
+		`"meio_transporte":"Rodoviario","lacre":"1501527","municipio_emissao":"Jacarezinho","emissao":"ontem","validade":"15/12/2099","placa":"AY 63679",` +
+		`"descricao":"GALINHA, AVES DE 1 DIA","procedencia_documento":"02.914.460/0045-71","procedencia_nome":"SEARA ALIMENTOS LTDA",` +
+		`"procedencia_estabelecimento":"INCUBATORIO","procedencia_propriedade":"41118030556","procedencia_codigo_estabelecimento":"41000559003",` +
+		`"procedencia_nucleo_mapa":"41000559003000101","procedencia_uf":"PARANA (4111803-Jacarezinho)","destino_documento":"648.482.566-15",` +
+		`"destino_nome":"MARIA DE LOURDES DO NASCIMENTO SOUSA","destino_estabelecimento":"SIT SITIO BICUDO, 00 - JACUI","destino_uf":"MINAS GERAIS (3134806-Jacui)",` +
+		`"machos":0,"femeas":4000,"total":4000,"vacinacoes":[{"vacina":"Marek","data":"ontem"}],"observacoes":"Pintos de 1 dia",` +
+		`"codigo_autenticidade":"4132167292221012202606000400020005590033 48061","duvidosos":["placa"]}}`
+	DocRecebimentoPintosSimulado = `{"tipo":"desconhecido","certeza_tipo":"baixa","legivel":true,"cabecalho":"FRANGOS DE CORTE - FICHA DE ACOMPANHAMENTO DO LOTE PLAN_AGR_9014 1/4",` +
+		`"texto":"Recebimento dos pintos 15:00 28 02:30 25 3 0,047 32 15",` +
+		`"recebimento_pintos":{"data":"","hora_carregamento":"15.00","temp_pinteira_carregamento":28,"hora_chegada":"02:30","temp_pinteira_chegada":25,` +
+		`"pessoas_descarregamento":3,"peso_medio_pinto":"0,047","temp_aviario":"32 C","pintos_mortos":15,"uniformidade":"RG6","aspecto":"bom",` +
+		`"racao_comedouro":true,"campanulas_ligadas":true,"agua_bebedouro":true,"duvidosos":["uniformidade"]}}`
+	DocCloroSimulado = `{"tipo":"cloro_ph","certeza_tipo":"alta","legivel":true,"cabecalho":"PLAN_AGR_9014-12 2/4",` +
+		`"texto":"Controle semanal de cloro e pH","cloro_ph":[{"data":"hoje","ppm":"3","ph":"7,2","acao_corretiva":""},` +
+		`{"data":"ontem","ppm":0.5,"ph":8.4,"acao_corretiva":"Ajustado o dosador"}]}`
+	DocHidrometroSimulado = `{"tipo":"hidrometro","certeza_tipo":"alta","legivel":true,"cabecalho":"PLAN_AGR_9014-12 3/4",` +
+		`"texto":"Avaliacao do consumo de agua","hidrometro":[{"dia":1,"leitura":"1.250,5"},{"dia":2,"leitura":1251.9},{"dia":3,"consumo_m3":"1,6"}]}`
+	DocMedicamentoSimulado = `{"tipo":"medicamento","certeza_tipo":"alta","legivel":true,"cabecalho":"PLAN_AGR_9014-12 3/4",` +
+		`"texto":"Medicamentos terapeuticos","medicamentos":[{"data":"ontem","produto":"Enrofloxacina 10%","quantidade":"2","unidade":"litros",` +
+		`"partida":"L-778","dose":"1 mL/L","validade":"31/12/2099","data_inicio":"ontem","data_termino":"hoje","carencia_dias":7,"veterinario":"Dra. Ana","crmv":"sc-1234"}]}`
+	DocAvaliacaoSimulada = `{"tipo":"avaliacao_tecnica","certeza_tipo":"alta","legivel":true,"cabecalho":"PLAN_AGR_9014-12 4/4",` +
+		`"texto":"Avaliacao tecnica","avaliacao_tecnica":{"visitas":[{"data":"hoje","hora":"10:00","itens":[` +
+		`{"item":"Condicao na pinteira no alojamento","marca":"✓"},{"item":"Uso de papel no recebimento","marca":"✓"},` +
+		`{"item":"Conforto termico","marca":"OK"},{"item":"Sistema de aquecimento","marca":"30 C"},{"item":"Nebulizacao","marca":"-"},` +
+		`{"item":"Gas amonia","marca":"X"},{"item":"Item que nao existe","marca":"✓"}],"visto":true}],` +
+		`"orientacoes":[{"data":"hoje","texto":"Manter papel ate 14 dias"},{"data":"hoje","texto":"Aplicar Refugo"}]}}`
+	DocGradeMortalidadeSimulada = `{"tipo":"mortalidade","certeza_tipo":"alta","legivel":true,"cabecalho":"PLAN_AGR_9014-12 2/4",` +
+		`"texto":"Mortalidade diaria semana 01","mortalidades":[{"semana":1,"dia":1,"tipo":"natural","quantidade":70},` +
+		`{"semana":1,"dia":3,"tipo":"refugo_caquetico","quantidade":31},{"semana":1,"dia":4,"tipo":"locomotor","quantidade":2,"causa":"ascite"},` +
+		`{"semana":1,"dia":5,"tipo":"outros","quantidade":1}]}`
+)

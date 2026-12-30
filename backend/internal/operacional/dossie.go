@@ -4,7 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -38,83 +38,47 @@ const (
 	CienciaVeterinario = "veterinario"
 )
 
-// HashDocumento e o SHA-256 (hex) do conteudo do documento. Hoje recebe o JSON
-// do dossie; na Onda C2 recebera os bytes do PDF da ficha.
+// HashDocumento e o SHA-256 (hex) do conteudo do documento: desde a Onda C2
+// (D135), os bytes do PDF canonico da ficha do lote.
 func HashDocumento(conteudo []byte) string {
 	s := sha256.Sum256(conteudo)
 	return hex.EncodeToString(s[:])
 }
 
-// dossieDocumento e o conteudo da ficha que entra no hash (ordem fixa).
-type dossieDocumento struct {
-	LoteID            uuid.UUID          `json:"lote_id"`
-	CodigoIntegradora *string            `json:"codigo_integradora"`
-	DataAlojamento    string             `json:"data_alojamento"`
-	DataFinalizacao   *string            `json:"data_finalizacao"`
-	Quantidade        int                `json:"quantidade"`
-	Fechamento        json.RawMessage    `json:"fechamento"`
-	Visitas           []dossieVisita     `json:"visitas"`
-	Orientacoes       []dossieOrientacao `json:"orientacoes"`
-	Romaneios         *TotaisRomaneios   `json:"romaneios"`
-}
-
-type dossieVisita struct {
-	ID          uuid.UUID         `json:"id"`
-	RealizadaEm string            `json:"realizada_em"`
-	IdadeDias   int               `json:"idade_dias"`
-	Visto       bool              `json:"visto"`
-	Avaliacoes  []VisitaAvaliacao `json:"avaliacoes"`
-}
-
-type dossieOrientacao struct {
-	Data  string `json:"data"`
-	Texto string `json:"texto"`
-}
-
-// ConteudoDossie monta o JSON canonico do dossie (o que a ciencia confirma).
-func ConteudoDossie(db *gorm.DB, loteID uuid.UUID) ([]byte, error) {
-	var l model.Lote
-	if err := db.First(&l, "id = ?", loteID).Error; err != nil {
-		return nil, err
-	}
-	doc := dossieDocumento{LoteID: l.ID, CodigoIntegradora: l.CodigoIntegradora, DataAlojamento: l.DataAlojamento.Format(layoutData),
-		Quantidade: l.Quantidade, Visitas: []dossieVisita{}, Orientacoes: []dossieOrientacao{}}
-	if l.DataFinalizacao != nil {
-		f := l.DataFinalizacao.Format(layoutData)
-		doc.DataFinalizacao = &f
-	}
-	var fech []byte
-	if err := db.Raw(`SELECT to_jsonb(f) - 'created_at' - 'updated_at' FROM lote_fechamentos f WHERE f.lote_id = ?`, loteID).Row().Scan(&fech); err == nil {
-		doc.Fechamento = fech
-	}
-	visitas, err := CarregarVisitas(db, loteID)
-	if err != nil {
-		return nil, err
-	}
-	for _, v := range visitas {
-		doc.Visitas = append(doc.Visitas, dossieVisita{ID: v.ID, RealizadaEm: v.RealizadaEm.UTC().Format(time.RFC3339),
-			IdadeDias: v.IdadeDias, Visto: v.VistoEm != nil, Avaliacoes: v.Avaliacoes})
-	}
-	var ors []OrientacaoTecnica
-	if err := db.Where("lote_id = ?", loteID).Order("data, created_at, id").Find(&ors).Error; err != nil {
-		return nil, err
-	}
-	for _, o := range ors {
-		doc.Orientacoes = append(doc.Orientacoes, dossieOrientacao{Data: o.Data.Format(layoutData), Texto: o.Texto})
-	}
-	if doc.Romaneios, err = ResumoRomaneios(db, loteID); err != nil {
-		return nil, err
-	}
-	return json.Marshal(doc)
-}
-
-// HashDossie e o hash do conteudo atual do dossie.
+// HashDossie e o hash do documento atual da ficha: SHA-256 dos bytes do PDF
+// canonico (D135). O canonico e o mesmo PDF sem o quadro de ciencias e o
+// codigo do documento (que dependem do proprio hash), com data de criacao fixa
+// e catalogo ordenado: o mesmo conteudo gera sempre os mesmos bytes, e
+// qualquer lancamento que apareca na ficha muda o hash.
 func HashDossie(db *gorm.DB, loteID uuid.UUID) (string, error) {
-	c, err := ConteudoDossie(db, loteID)
+	d, err := ColetarFicha(db, loteID)
 	if err != nil {
 		return "", err
 	}
-	return HashDocumento(c), nil
+	return hashFicha(d)
+}
+
+func hashFicha(d *FichaDados) (string, error) {
+	b, err := RenderizarFichaPDF(d, OpcoesFichaPDF{Canonico: true})
+	if err != nil {
+		return "", err
+	}
+	return HashDocumento(b), nil
+}
+
+// GerarFichaPDF monta o PDF final da ficha (com as ciencias e o codigo do
+// documento) e devolve tambem o hash do canonico.
+func GerarFichaPDF(db *gorm.DB, loteID uuid.UUID) ([]byte, string, error) {
+	d, err := ColetarFicha(db, loteID)
+	if err != nil {
+		return nil, "", err
+	}
+	hash, err := hashFicha(d)
+	if err != nil {
+		return nil, "", err
+	}
+	b, err := RenderizarFichaPDF(d, OpcoesFichaPDF{Hash: hash})
+	return b, hash, err
 }
 
 // LoteDossie e o estado da ficha do lote.
@@ -408,3 +372,42 @@ func (a *API) notificarFicha(ctx context.Context, loteID uuid.UUID, msg string) 
 // avisoRomaneioSync e ligado por RegistrarSyncAssistencia: o romaneio que
 // chega pelo sync tambem gera o aviso da ficha.
 var avisoRomaneioSync func(ctx context.Context, loteID uuid.UUID, msg string)
+
+// FichaPDFHTTP: GET /lotes/:id/ficha.pdf (acao ReadGestao, como os outros PDFs
+// de gestao). O codigo do documento vai tambem no cabecalho X-Documento-Hash.
+func (a *API) FichaPDFHTTP(c *gin.Context) {
+	l, ok := authz.LoteFrom(c)
+	if !ok {
+		authz.Missing(c)
+		return
+	}
+	b, hash, err := GerarFichaPDF(a.DB, l.ID)
+	if err != nil {
+		a.responderErro(c, err)
+		return
+	}
+	nome := l.ID.String()[:8]
+	if l.CodigoIntegradora != nil && strings.TrimSpace(*l.CodigoIntegradora) != "" {
+		nome = nomeArquivo(*l.CodigoIntegradora)
+	}
+	c.Header("X-Documento-Hash", hash)
+	c.Header("Content-Disposition", fmt.Sprintf(`attachment; filename="ficha-lote-%s.pdf"`, nome))
+	c.Data(http.StatusOK, "application/pdf", b)
+}
+
+// nomeArquivo deixa so letras, numeros, "-" e "_" (nome do anexo).
+func nomeArquivo(s string) string {
+	var b strings.Builder
+	for _, r := range strings.TrimSpace(s) {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '-', r == '_':
+			b.WriteRune(r)
+		default:
+			b.WriteByte('-')
+		}
+	}
+	if b.Len() == 0 {
+		return "lote"
+	}
+	return b.String()
+}

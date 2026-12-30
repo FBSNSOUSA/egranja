@@ -16,6 +16,7 @@ import (
 	"github.com/FBSNSOUSA/egranja/backend/internal/consentimento"
 	"github.com/FBSNSOUSA/egranja/backend/internal/seed"
 	"github.com/FBSNSOUSA/egranja/backend/internal/storage"
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -195,4 +196,129 @@ func TestFotoAnotacao_SemStorage(t *testing.T) {
 	d := expect(t, e.doFoto(atorA, s(e.seed.LoteAtivoA), pngDocumento("mortalidade"), nil), http.StatusOK).data(t)
 	assert.Equal(t, "mortalidade", d["tipo"])
 	assert.Nil(t, d["midia_id"])
+}
+
+// pngLargura e um PNG com a largura que escolhe a leitura simulada do mock.
+func pngLargura(largura int) []byte {
+	img := image.NewGray(image.Rect(0, 0, largura, 10))
+	for i := range img.Pix {
+		img.Pix[i] = uint8(i * 7)
+	}
+	var b bytes.Buffer
+	_ = png.Encode(&b, img)
+	return b.Bytes()
+}
+
+// sem tira as chaves que so servem a tela (conferencia).
+func sem(m map[string]interface{}, chaves ...string) map[string]interface{} {
+	out := map[string]interface{}{}
+	for k, v := range m {
+		out[k] = v
+	}
+	for _, k := range append(chaves, "confira", "marca") {
+		delete(out, k)
+	}
+	return out
+}
+
+// D137: as paginas da ficha e a e-GTA pelo mock (sem IA real), com o tipo
+// decidido pelo cabecalho e cada proposta aceita pelo sync como veio.
+func TestFotoAnotacao_PaginasDaFichaEGTA(t *testing.T) {
+	e := newEnvWith(t, nil, devIA)
+	loteID := e.seed.LoteAtivoA
+	lote := s(loteID)
+	uid := e.seed.Usuarios[seed.Produtor1.Email]
+	for _, c := range []string{consentimento.AudioImagem, consentimento.IAExterna} {
+		require.NoError(t, e.srv.Consentimentos().Definir(context.Background(), uid, c, true, "v1"))
+	}
+	ler := func(largura int) map[string]interface{} {
+		return expect(t, e.doFoto(atorA, lote, pngLargura(largura), map[string]string{"data": e.hoje()}), http.StatusOK).data(t)
+	}
+	aplicado := func(res []map[string]interface{}) {
+		t.Helper()
+		for _, r := range res {
+			require.Equal(t, "applied", r["status"], "%v", r)
+		}
+	}
+
+	// e-GTA de entrada.
+	d := ler(mock.LarguraGTASimulada)
+	assert.Equal(t, "gta", d["tipo"])
+	assert.Equal(t, "e-GTA", d["modelo"])
+	g := d["gta"].(map[string]interface{})
+	assert.Equal(t, "entrada", g["direcao"])
+	assert.Equal(t, "PR", g["procedencia_uf"])
+	assert.EqualValues(t, 4000, g["quantidade"])
+	payload := sem(g)
+	payload["lote_id"] = lote
+	aplicado(e.pushOps(atorA, syncOp("gta", uuid.New(), payload)))
+	assert.EqualValues(t, 1, e.count(`SELECT count(*) FROM gtas WHERE lote_id = ? AND numero = 'PR 167292 AF' AND direcao = 'entrada' AND femeas = 4000`, loteID))
+
+	// Recebimento dos pintos (pagina 1/4, tipo pelo cabecalho).
+	d = ler(mock.LarguraRecebimentoPintosSimulada)
+	assert.Equal(t, "recebimento_pintos", d["tipo"])
+	assert.EqualValues(t, 1, d["pagina_ficha"])
+	rp := d["recebimento_pintos"].(map[string]interface{})
+	assert.EqualValues(t, 47, rp["peso_medio_pinto_g"])
+	var recID uuid.UUID
+	require.NoError(t, e.db.Raw(`SELECT id FROM lote_recebimentos WHERE lote_id = ?`, loteID).Row().Scan(&recID))
+	payload = sem(rp, "data", "lido")
+	payload["lote_id"] = lote
+	aplicado(e.pushOps(atorA, syncOp("lote_recebimento", recID, payload)))
+	assert.EqualValues(t, 15, e.count(`SELECT mortos_chegada FROM lote_recebimentos WHERE id = ?`, recID))
+
+	// Cloro e pH (pagina 2/4): o app grava medido_em a partir da data.
+	d = ler(mock.LarguraCloroSimulada)
+	assert.Equal(t, "cloro_ph", d["tipo"])
+	var galpao uuid.UUID
+	require.NoError(t, e.db.Raw(`SELECT galpao_id FROM lotes WHERE id = ?`, loteID).Row().Scan(&galpao))
+	for _, x := range d["cloro_ph"].([]interface{}) {
+		c := sem(x.(map[string]interface{}), "data")
+		c["galpao_id"] = s(galpao)
+		c["medido_em"] = x.(map[string]interface{})["data"].(string) + "T08:00:00-03:00"
+		aplicado(e.pushOps(atorA, syncOp("medicao_cloro", uuid.New(), c)))
+	}
+
+	// Hidrometro (pagina 3/4) e medicamento.
+	d = ler(mock.LarguraHidrometroSimulada)
+	assert.Equal(t, "hidrometro", d["tipo"])
+	assert.Len(t, d["hidrometro"], 3)
+	d = ler(mock.LarguraMedicamentoSimulada)
+	assert.Equal(t, "medicamento", d["tipo"])
+	med := sem(d["medicamentos"].([]interface{})[0].(map[string]interface{}))
+	med["lote_id"] = lote
+	aplicado(e.pushOps(atorA, syncOp("medicamento", uuid.New(), med)))
+	assert.EqualValues(t, 1, e.count(`SELECT count(*) FROM medicamentos WHERE lote_id = ? AND medicamento = 'Enrofloxacina 10%' AND unidade = 'L'`, loteID))
+
+	// Avaliacao tecnica (pagina 4/4): visita com a matriz e as orientacoes.
+	d = ler(mock.LarguraAvaliacaoSimulada)
+	assert.Equal(t, "avaliacao_tecnica", d["tipo"])
+	av := d["avaliacao_tecnica"].(map[string]interface{})
+	v := av["visitas"].([]interface{})[0].(map[string]interface{})
+	itens := []interface{}{}
+	for _, it := range v["avaliacoes"].([]interface{}) {
+		itens = append(itens, sem(it.(map[string]interface{})))
+	}
+	visita := uuid.New()
+	aplicado(e.pushOps(atorA, syncOp("visita_tecnica", visita, map[string]interface{}{"lote_id": lote, "modelo": av["modelo"],
+		"realizada_em": v["realizada_em"], "avaliacoes": itens})))
+	assert.EqualValues(t, 6, e.count(`SELECT count(*) FROM visita_avaliacoes WHERE visita_id = ?`, visita))
+	for _, o := range av["orientacoes"].([]interface{}) {
+		om := sem(o.(map[string]interface{}))
+		om["lote_id"], om["visita_id"] = lote, s(visita)
+		aplicado(e.pushOps(atorA, syncOp("orientacao_tecnica", uuid.New(), om)))
+	}
+
+	// Grade de mortalidade (pagina 2/4) nos 4 tipos da ficha.
+	d = ler(mock.LarguraGradeMortalidadeSimulada)
+	assert.Equal(t, "mortalidade", d["tipo"])
+	grupos := map[string]bool{}
+	for _, x := range d["mortalidades"].([]interface{}) {
+		m := x.(map[string]interface{})
+		grupos[m["grupo"].(string)] = true
+		p := sem(m, "grupo", "causa_lida")
+		p["lote_id"] = lote
+		aplicado(e.pushOps(atorA, syncOp("mortalidade", uuid.New(), p)))
+	}
+	assert.Len(t, grupos, 4)
 }

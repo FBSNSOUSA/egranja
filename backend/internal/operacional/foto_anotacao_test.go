@@ -95,8 +95,10 @@ func TestInterpretarLeitura_Mortalidade(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, DocMortalidade, l.Tipo)
 	require.Len(t, l.Mortalidades, 2)
-	assert.Equal(t, MortalidadeLida{Data: "2026-12-07", Quantidade: 3, Causa: "Ascite", Confira: []string{}}, l.Mortalidades[0])
+	assert.Equal(t, MortalidadeLida{Data: "2026-12-07", Quantidade: 3, Causa: "Ascite", Grupo: "natural", TipoBaixa: "natural", Confira: []string{}}, l.Mortalidades[0])
 	assert.Equal(t, "Refugo", l.Mortalidades[1].Causa)
+	assert.Equal(t, "refugo_caquetico", l.Mortalidades[1].Grupo, "refugo vai para a linha de refugos/caqueticos (D110)")
+	assert.Equal(t, "eliminado", l.Mortalidades[1].TipoBaixa)
 	assert.Equal(t, []string{"quantidade"}, l.Mortalidades[1].Confira)
 
 	txt := `{"tipo":"mortalidade","certeza_tipo":"alta","mortalidades":[

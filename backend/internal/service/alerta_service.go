@@ -91,6 +91,12 @@ func (s *AlertaService) Calcular(lote *model.Lote) ([]Alerta, error) {
 	if e.Medicamentos, err = medicamentosDoLote(s.db, lote.ID); err != nil {
 		return nil, err
 	}
+	// D138: completude da ficha so perto do abate (evita o custo nos outros dias).
+	if CompletudeFichaFn != nil && model.DiasEntre(d.Hoje, d.DataPrevistaAbate) <= LimiteDiasFichaIncompleta {
+		if e.Ficha, err = CompletudeFichaFn(s.db, lote, d.Hoje); err != nil {
+			return nil, err
+		}
+	}
 	alertas := AvaliarAlertas(e)
 	for i := range alertas {
 		alertas[i].LoteID = lote.ID

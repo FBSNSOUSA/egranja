@@ -49,6 +49,10 @@ func (a *API) Rotas(p *gin.RouterGroup, log *slog.Logger) {
 	p.GET("/lotes/:id/auditoria-sanitaria.pdf", az.LoteParam(authz.ReadGestao, log), a.AuditoriaLote)
 	p.GET("/granjas/:id/auditoria-sanitaria.pdf", az.GranjaParam(authz.ReadGestao, log), a.AuditoriaGranja)
 
+	// Onda C2: espelho da ficha do lote em PDF (D134, D135) e completude por pagina (D136)
+	p.GET("/lotes/:id/ficha.pdf", az.LoteParam(authz.ReadGestao, log), a.FichaPDFHTTP)
+	p.GET("/lotes/:id/ficha/completude", az.LoteParam(authz.Read, log), a.FichaCompletudeHTTP)
+
 	// L2: simulador de resultado do lote (gestao: o operador nao ve financeiro)
 	loteG := az.LoteParam(authz.ReadGestao, log)
 	loteW := az.LoteParam(authz.Write, log)

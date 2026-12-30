@@ -216,3 +216,29 @@ func TestAlerta_LoteSaudavelSemAlertas(t *testing.T) {
 	d.Agua = []DiaValor{{Data: dia(20), Valor: 1890}, {Data: dia(21), Valor: 1980}}
 	assert.Empty(t, avaliar(d, dia(21).Add(21*time.Hour), ckOK))
 }
+
+// D138: ficha com pendencias a ate 7 dias do abate previsto (dia 42) -> MEDIA.
+func TestAlerta_FichaIncompleta(t *testing.T) {
+	ficha := func(pendentes ...string) *CompletudeFicha {
+		c := &CompletudeFicha{Paginas: []PaginaCompletude{{Pagina: 1, Itens: []ItemCompletude{{Chave: "ok", Rotulo: "Identificação", Situacao: ItemFichaOK}}}}}
+		for _, p := range pendentes {
+			c.Paginas[0].Itens = append(c.Paginas[0].Itens, ItemCompletude{Chave: p, Rotulo: p, Situacao: ItemFichaFalta})
+		}
+		c.Paginas[0].Itens = append(c.Paginas[0].Itens, ItemCompletude{Chave: "fech", Rotulo: "Fechamento", Situacao: ItemFichaDepois})
+		c.Totalizar()
+		return c
+	}
+	av := func(hoje int, f *CompletudeFicha) []Alerta {
+		d := lote10mil(hoje)
+		return AvaliarAlertas(EntradaAlertas{Dados: d, Indicadores: CalcularIndices(d), AgoraLocal: dia(hoje).Add(9 * time.Hour), Checklist: ckOK, Ficha: f})
+	}
+	a := acharAlerta(av(35, ficha("Recebimento dos pintos", "Cloro e pH", "Hidrômetro", "Vacinas", "Pesagens")), AlertaFichaIncompleta)
+	require.NotNil(t, a)
+	assert.Equal(t, PrioridadeMedia, a.Prioridade)
+	assert.Contains(t, a.Condicao, "5 pendência(s) a 7 dias do abate previsto")
+	assert.Contains(t, a.Mensagem, "Recebimento dos pintos, Cloro e pH, Hidrômetro, Vacinas, mais 1")
+	assert.Nil(t, acharAlerta(av(34, ficha("Cloro e pH")), AlertaFichaIncompleta)) // 8 dias: cedo
+	assert.Nil(t, acharAlerta(av(40, ficha()), AlertaFichaIncompleta))             // completa ("depois" nao conta)
+	assert.Nil(t, acharAlerta(av(40, nil), AlertaFichaIncompleta))                 // sem a regra
+	assert.Contains(t, acharAlerta(av(44, ficha("Cloro e pH")), AlertaFichaIncompleta).Condicao, "depois do abate previsto")
+}

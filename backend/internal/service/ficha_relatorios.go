@@ -1,7 +1,11 @@
 package service
 
 import (
+	"log/slog"
+	"time"
+
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
+	"gorm.io/gorm"
 )
 
 // Relatorios da ficha do lote, pagina 2 (Onda B1).
@@ -22,8 +26,23 @@ func (s *RelatorioService) PlanoPesagem(lote *model.Lote) (*PlanoPesagemRelatori
 	if err != nil {
 		return nil, err
 	}
+	return planoPesagem(s.loteRepo.DB(), d, lote)
+}
+
+// PlanoPesagemDB e o planejado x realizado lido de uma conexao ou transacao
+// qualquer (ficha em PDF e hash do dossie, Onda C2).
+func PlanoPesagemDB(db *gorm.DB, lote *model.Lote) (*PlanoPesagemRelatorio, error) {
+	ind := &IndicadoresService{db: db, logger: slog.Default(), agora: time.Now}
+	d, _, err := ind.carregarDados(db, lote)
+	if err != nil {
+		return nil, err
+	}
+	return planoPesagem(db, d, lote)
+}
+
+func planoPesagem(db *gorm.DB, d DadosLote, lote *model.Lote) (*PlanoPesagemRelatorio, error) {
 	var pes []model.Pesagem
-	if err := s.loteRepo.DB().Where("lote_id = ?", lote.ID).Order("data, created_at").Find(&pes).Error; err != nil {
+	if err := db.Where("lote_id = ?", lote.ID).Order("data, created_at").Find(&pes).Error; err != nil {
 		return nil, err
 	}
 	in := make([]PesagemPlano, 0, len(pes))
