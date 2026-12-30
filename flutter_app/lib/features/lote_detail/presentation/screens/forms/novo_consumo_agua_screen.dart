@@ -108,6 +108,7 @@ class _NovoConsumoAguaScreenState extends ConsumerState<NovoConsumoAguaScreen> {
       campos: [
         SegmentedButton<String>(
           key: const Key('agua_modo'),
+          showSelectedIcon: false,
           segments: const [
             ButtonSegment(value: 'leitura', label: Text('Leitura do hidrômetro'), icon: Icon(Icons.speed_outlined)),
             ButtonSegment(value: 'litros', label: Text('Litros'), icon: Icon(Icons.water_drop_outlined)),

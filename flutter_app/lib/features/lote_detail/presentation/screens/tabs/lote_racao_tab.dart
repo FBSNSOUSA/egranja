@@ -251,20 +251,3 @@ class _ConsumoCard extends StatelessWidget {
     );
   }
 }
-
-/// Nome do tipo de ração para exibir: os dados de referência do banco não têm
-/// acento ("Pre-Inicial", "Finalizacao"; D96 não muda as migrations).
-String nomeTipoRacao(String nome) {
-  switch (nome.trim().toLowerCase()) {
-    case 'pre-inicial':
-      return 'Pré-inicial';
-    case 'inicial':
-      return 'Inicial';
-    case 'crescimento':
-      return 'Crescimento';
-    case 'finalizacao':
-      return 'Finalização';
-    default:
-      return nome;
-  }
-}

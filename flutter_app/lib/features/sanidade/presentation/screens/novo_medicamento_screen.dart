@@ -288,8 +288,8 @@ class _NovoMedicamentoScreenState extends ConsumerState<NovoMedicamentoScreen> {
               flex: 3,
               child: FormFieldWidget(
                 key: const Key('med_vet_nome'),
-                label: 'Veterinário responsável',
-                placeholder: 'Nome',
+                label: 'Veterinário',
+                placeholder: 'Nome do responsável',
                 controller: _vetNomeController,
               ),
             ),

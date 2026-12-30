@@ -187,7 +187,14 @@ class _PaginaCompletude extends StatelessWidget {
           for (final it in pagina.itens)
             Builder(builder: (context) {
               final (ic, cor, rot) = situacaoItemFicha(it.situacao);
-              final contagem = it.feitos != null && it.esperados != null ? ' (${it.feitos} de ${it.esperados})' : '';
+              // Sem repetir: o detalhe do servidor às vezes já traz a situação
+              // ("no fechamento") ou a contagem ("3 de 3 pesagens devidas").
+              final detalhe = (it.detalhe ?? '').trim();
+              final repeteSituacao = detalhe.toLowerCase() == rot.toLowerCase();
+              final temContagem = it.feitos != null && it.esperados != null;
+              final repeteContagem = temContagem && detalhe.startsWith('${it.feitos} de ${it.esperados}');
+              final contagem = temContagem && !repeteContagem ? ' (${it.feitos} de ${it.esperados})' : '';
+              final extra = detalhe.isEmpty || repeteSituacao ? '' : ' · $detalhe';
               return Padding(
                 key: Key('completude_item_${it.chave}'),
                 padding: const EdgeInsets.symmetric(vertical: 3),
@@ -198,7 +205,7 @@ class _PaginaCompletude extends StatelessWidget {
                     child: Text.rich(TextSpan(children: [
                       TextSpan(text: it.rotulo),
                       TextSpan(
-                        text: ' · $rot$contagem${it.detalhe == null || it.detalhe!.isEmpty ? '' : ' · ${it.detalhe}'}',
+                        text: ' · $rot$contagem$extra',
                         style: theme.textTheme.bodySmall,
                       ),
                     ])),

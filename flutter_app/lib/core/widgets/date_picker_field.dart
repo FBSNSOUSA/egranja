@@ -117,6 +117,9 @@ class DatePickerField extends StatelessWidget {
           decoration: InputDecoration(
             labelText: displayLabel,
             hintText: 'DD/MM/AAAA',
+            // Numa coluna estreita a dica (mesmo escondida) quebrava em duas
+            // linhas e o campo ficava mais alto que o vizinho.
+            hintMaxLines: 1,
             errorText: error,
             helperText: helperText,
             suffixIcon: Icon(

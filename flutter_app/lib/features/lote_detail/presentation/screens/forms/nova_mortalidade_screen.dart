@@ -244,6 +244,7 @@ class _NovaMortalidadeScreenState extends ConsumerState<NovaMortalidadeScreen> {
       campos: [
         SegmentedButton<bool>(
           key: const Key('mortalidade_modo'),
+          showSelectedIcon: false,
           segments: const [
             ButtonSegment(value: true, label: Text('Lançamento rápido'), icon: Icon(Icons.exposure_plus_1)),
             ButtonSegment(value: false, label: Text('Detalhado'), icon: Icon(Icons.edit_note)),

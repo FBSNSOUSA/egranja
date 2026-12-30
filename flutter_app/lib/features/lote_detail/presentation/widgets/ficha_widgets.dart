@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:egranja_flutter/core/theme/granjex_tokens.dart';
 import 'package:egranja_flutter/core/utils/number_utils.dart';
 import 'package:egranja_flutter/features/lote_detail/data/ficha_api.dart';
+import 'package:egranja_flutter/features/lote_detail/domain/entities/racao.dart';
 import 'package:egranja_flutter/features/lote_detail/domain/ficha_mortalidade.dart';
 
 /// Peças da aba "Ficha" (página 2 da ficha da integradora, Onda B1).
@@ -33,12 +34,22 @@ class FichaCard extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(GranjexEspaco.lg),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
-              Icon(icone, size: 20, color: GranjexCores.cinzaTexto),
-              const SizedBox(width: 8),
-              Expanded(child: Text(titulo, style: Theme.of(context).textTheme.titleMedium)),
-              ?acao,
-            ]),
+            // No celular a ação desce para baixo do título (o título não quebra
+            // em três linhas ao lado de "Registrar visita").
+            LayoutBuilder(builder: (context, c) {
+              final naLinha = c.maxWidth >= 400 || acao is IconButton;
+              final titulo = Row(children: [
+                Icon(icone, size: 20, color: GranjexCores.cinzaTexto),
+                const SizedBox(width: 8),
+                Expanded(child: Text(this.titulo, style: Theme.of(context).textTheme.titleMedium)),
+                if (naLinha) ?acao,
+              ]);
+              if (acao == null || naLinha) return titulo;
+              return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                titulo,
+                Padding(padding: const EdgeInsets.only(left: 20), child: acao),
+              ]);
+            }),
             const SizedBox(height: GranjexEspaco.md),
             ...children,
           ]),
@@ -223,7 +234,7 @@ class BalancoRacaoCard extends StatelessWidget {
           const SizedBox(height: GranjexEspaco.md),
           Text('Ração recebida', style: theme.textTheme.titleSmall),
           for (final m in b.recebimentos)
-            _linhaMov(context, '${dataIsoParaBr(m.data)} · NF ${m.nfNumero ?? '—'} · ${m.tipoRacao ?? 'tipo não informado'}', m.pesoKg),
+            _linhaMov(context, '${dataIsoParaBr(m.data)} · NF ${m.nfNumero ?? '—'} · ${m.tipoRacao == null ? 'tipo não informado' : nomeTipoRacao(m.tipoRacao!)}', m.pesoKg),
         ],
         if (b.recebidosCriadores.isNotEmpty) ...[
           const SizedBox(height: GranjexEspaco.md),

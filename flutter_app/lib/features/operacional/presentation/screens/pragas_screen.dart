@@ -112,11 +112,11 @@ class PragasConteudo extends ConsumerWidget {
         titulo: 'Situação do galpão',
         acao: OpBotao(key: const Key('ponto_novo'), rotulo: 'Novo ponto', icone: Icons.add, secundario: true, onPressed: () => _novoPonto(context, ref)),
         child: Wrap(spacing: 8, runSpacing: 8, children: [
-          Chip(label: Text('${linhas.length} pontos')),
+          Chip(label: Text('${linhas.length} ${NumberUtils.pluralizar(linhas.length, 'ponto', 'pontos')}')),
           Chip(
             key: const Key('pragas_atrasados'),
             avatar: Icon(Icons.schedule, size: 18, color: atrasados > 0 ? AppColors.danger : AppColors.success),
-            label: Text('$atrasados atrasados'),
+            label: Text('$atrasados ${NumberUtils.pluralizar(atrasados, 'atrasado', 'atrasados')}'),
           ),
           Chip(label: Text('$comAtividade com atividade na última inspeção')),
         ]),
@@ -242,11 +242,14 @@ class _PontoDialogState extends State<_PontoDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       title: const Text('Novo ponto de controle'),
       content: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           SegmentedButton<String>(
             key: const Key('ponto_tipo'),
+            showSelectedIcon: false,
+            style: const ButtonStyle(padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 6))),
             segments: const [
               ButtonSegment(value: 'isca', label: Text('Isca')),
               ButtonSegment(value: 'armadilha', label: Text('Armadilha')),

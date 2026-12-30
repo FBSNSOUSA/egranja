@@ -313,19 +313,17 @@ class _NovoLoteScreenState extends ConsumerState<NovoLoteScreen> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
             child: Row(children: [
+              // Voltar na largura do texto (não quebra "Volta/r" no celular).
               if (_passo > 0)
-                Expanded(
-                  child: OutlinedButton.icon(
-                    key: const Key('aloj_voltar'),
-                    onPressed: _salvando ? null : () => setState(() => _passo--),
-                    icon: const Icon(Icons.arrow_back),
-                    label: const Text('Voltar'),
-                    style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
-                  ),
+                OutlinedButton.icon(
+                  key: const Key('aloj_voltar'),
+                  onPressed: _salvando ? null : () => setState(() => _passo--),
+                  icon: const Icon(Icons.arrow_back),
+                  label: const Text('Voltar'),
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
                 ),
               if (_passo > 0) const SizedBox(width: 12),
               Expanded(
-                flex: 2,
                 child: FilledButton.icon(
                   key: const Key('aloj_proximo'),
                   onPressed: _salvando ? null : _proximo,
@@ -555,31 +553,29 @@ class _NovoLoteScreenState extends ConsumerState<NovoLoteScreen> {
       if (_comRecebimento) ...[
         const SizedBox(height: 8),
         const _Subtitulo('Transporte'),
-        Row(children: [
-          Expanded(
-            child: OutlinedButton.icon(
-              key: const Key('aloj_hora_carregamento'),
-              onPressed: () => _escolherHora(true),
-              icon: const Icon(Icons.schedule),
-              label: Text(_carregamento == null ? 'Carregamento' : 'Carreg. ${_dataHora(_carregamento!)}'),
-            ),
+        _Par(
+          OutlinedButton.icon(
+            key: const Key('aloj_hora_carregamento'),
+            onPressed: () => _escolherHora(true),
+            icon: const Icon(Icons.schedule),
+            label: Text(_carregamento == null
+                ? 'Hora do carregamento'
+                : 'Carregamento: ${_dataHora(_carregamento!)}'),
+            style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: OutlinedButton.icon(
-              key: const Key('aloj_hora_chegada'),
-              onPressed: () => _escolherHora(false),
-              icon: const Icon(Icons.schedule),
-              label: Text(_chegada == null ? 'Chegada' : 'Chegada ${_dataHora(_chegada!)}'),
-            ),
+          OutlinedButton.icon(
+            key: const Key('aloj_hora_chegada'),
+            onPressed: () => _escolherHora(false),
+            icon: const Icon(Icons.schedule),
+            label: Text(_chegada == null ? 'Hora da chegada' : 'Chegada: ${_dataHora(_chegada!)}'),
+            style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
           ),
-        ]),
+        ),
         const SizedBox(height: 12),
-        Row(children: [
-          Expanded(child: numero(const Key('aloj_temp_carr'), _tempCarr, 'Pinteira no carregamento', sufixo: '°C')),
-          const SizedBox(width: 12),
-          Expanded(child: numero(const Key('aloj_temp_cheg'), _tempCheg, 'Pinteira na chegada', sufixo: '°C')),
-        ]),
+        _Par(
+          numero(const Key('aloj_temp_carr'), _tempCarr, 'Pinteira no carregamento', sufixo: '°C'),
+          numero(const Key('aloj_temp_cheg'), _tempCheg, 'Pinteira na chegada', sufixo: '°C'),
+        ),
         const SizedBox(height: 12),
         Row(children: [
           Expanded(
@@ -607,11 +603,10 @@ class _NovoLoteScreenState extends ConsumerState<NovoLoteScreen> {
           Expanded(child: numero(const Key('aloj_pessoas'), _pessoas, 'Pessoas', inteiro: true)),
         ]),
         const SizedBox(height: 12),
-        Row(children: [
-          Expanded(child: numero(const Key('aloj_temp_aviario'), _tempAviario, 'Temperatura do aviário', sufixo: '°C')),
-          const SizedBox(width: 12),
-          Expanded(child: numero(const Key('aloj_peso_pinto'), _pesoPinto, 'Peso médio do pinto', sufixo: 'g')),
-        ]),
+        _Par(
+          numero(const Key('aloj_temp_aviario'), _tempAviario, 'Temperatura do aviário', sufixo: '°C'),
+          numero(const Key('aloj_peso_pinto'), _pesoPinto, 'Peso médio do pinto', sufixo: 'g'),
+        ),
         const SizedBox(height: 16),
         _Conceito(
           rotulo: 'Uniformidade',
@@ -791,24 +786,19 @@ class _NovoLoteScreenState extends ConsumerState<NovoLoteScreen> {
           decoration: const InputDecoration(labelText: 'Vacinações na guia', hintText: 'Ex.: Marek, Bouba (separe por vírgula)'),
         ),
         const SizedBox(height: 12),
-        Row(children: [
-          Expanded(
-            child: TextFormField(
-              key: const Key('aloj_gta_placa'),
-              controller: _gtaPlaca,
-              textCapitalization: TextCapitalization.characters,
-              decoration: const InputDecoration(labelText: 'Placa'),
-            ),
+        _Par(
+          TextFormField(
+            key: const Key('aloj_gta_placa'),
+            controller: _gtaPlaca,
+            textCapitalization: TextCapitalization.characters,
+            decoration: const InputDecoration(labelText: 'Placa'),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: TextFormField(
-              key: const Key('aloj_gta_autenticidade'),
-              controller: _gtaAutenticidade,
-              decoration: const InputDecoration(labelText: 'Código de autenticidade'),
-            ),
+          TextFormField(
+            key: const Key('aloj_gta_autenticidade'),
+            controller: _gtaAutenticidade,
+            decoration: const InputDecoration(labelText: 'Código de autenticidade'),
           ),
-        ]),
+        ),
       ],
       const SizedBox(height: 20),
       _ResumoFinal(
@@ -823,6 +813,25 @@ class _NovoLoteScreenState extends ConsumerState<NovoLoteScreen> {
 }
 
 // ── Widgets do assistente ────────────────────────────────────────────────
+
+/// Dois campos lado a lado; no celular (rótulos longos) um embaixo do outro,
+/// para o rótulo nunca ficar cortado.
+class _Par extends StatelessWidget {
+  const _Par(this.a, this.b);
+  final Widget a;
+  final Widget b;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, c) => c.maxWidth < 440
+            ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [a, const SizedBox(height: 12), b])
+            : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(child: a),
+                const SizedBox(width: 12),
+                Expanded(child: b),
+              ]),
+      );
+}
 
 class _Subtitulo extends StatelessWidget {
   const _Subtitulo(this.texto);
@@ -1048,13 +1057,14 @@ class _OrigemDialogState extends State<_OrigemDialog> {
   Widget build(BuildContext context) {
     final canonica = linhagemCanonica(_codigo.text);
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       title: Text(widget.atual == null ? 'Nova origem' : 'Editar origem'),
       content: SizedBox(
         width: 480,
         child: Form(
           key: _form,
           child: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               TextFormField(
                 key: const Key('origem_incubatorio'),
                 controller: _incubatorio,
@@ -1063,31 +1073,27 @@ class _OrigemDialogState extends State<_OrigemDialog> {
                 validator: (v) => (v == null || v.trim().isEmpty) ? 'Informe o incubatório' : null,
               ),
               const SizedBox(height: 12),
-              Row(children: [
-                Expanded(
-                  child: TextFormField(
-                    key: const Key('origem_alojada'),
-                    controller: _alojada,
-                    keyboardType: NumericInput.integerKeyboard,
-                    inputFormatters: NumericInput.integer(),
-                    decoration: const InputDecoration(labelText: 'Qtd. alojada *'),
-                    validator: Validators.integer(),
-                  ),
+              _Par(
+                TextFormField(
+                  key: const Key('origem_alojada'),
+                  controller: _alojada,
+                  keyboardType: NumericInput.integerKeyboard,
+                  inputFormatters: NumericInput.integer(),
+                  decoration: const InputDecoration(labelText: 'Qtd. alojada *'),
+                  validator: Validators.integer(),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextFormField(
-                    key: const Key('origem_programada'),
-                    controller: _programada,
-                    keyboardType: NumericInput.integerKeyboard,
-                    inputFormatters: NumericInput.integer(),
-                    decoration: const InputDecoration(labelText: 'Qtd. programada'),
-                    validator: Validators.integer(required: false),
-                  ),
+                TextFormField(
+                  key: const Key('origem_programada'),
+                  controller: _programada,
+                  keyboardType: NumericInput.integerKeyboard,
+                  inputFormatters: NumericInput.integer(),
+                  decoration: const InputDecoration(labelText: 'Qtd. programada'),
+                  validator: Validators.integer(required: false),
                 ),
-              ]),
+              ),
               const SizedBox(height: 12),
               SegmentedButton<String>(
+                showSelectedIcon: false,
                 segments: const [
                   ButtonSegment(value: 'Femea', label: Text('Fêmea')),
                   ButtonSegment(value: 'Macho', label: Text('Macho')),
@@ -1097,32 +1103,27 @@ class _OrigemDialogState extends State<_OrigemDialog> {
                 onSelectionChanged: (s) => setState(() => _sexo = s.first),
               ),
               const SizedBox(height: 12),
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(
-                  child: TextFormField(
-                    key: const Key('origem_linhagem'),
-                    controller: _codigo,
-                    textCapitalization: TextCapitalization.characters,
-                    decoration: InputDecoration(
-                      labelText: 'Linhagem (código)',
-                      hintText: 'Ex.: RO_95TM1',
-                      helperText: canonica == null ? null : 'Curva: $canonica',
-                    ),
-                    onChanged: (_) => setState(() {}),
+              _Par(
+                TextFormField(
+                  key: const Key('origem_linhagem'),
+                  controller: _codigo,
+                  textCapitalization: TextCapitalization.characters,
+                  decoration: InputDecoration(
+                    labelText: 'Linhagem (código)',
+                    hintText: 'Ex.: RO_95TM1',
+                    helperText: canonica == null ? null : 'Curva: $canonica',
                   ),
+                  onChanged: (_) => setState(() {}),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextFormField(
-                    key: const Key('origem_idade'),
-                    controller: _idade,
-                    keyboardType: NumericInput.integerKeyboard,
-                    inputFormatters: NumericInput.integer(),
-                    decoration: const InputDecoration(labelText: 'Idade da matriz', suffixText: 'sem.'),
-                    validator: Validators.integer(required: false, min: 18, max: 80),
-                  ),
+                TextFormField(
+                  key: const Key('origem_idade'),
+                  controller: _idade,
+                  keyboardType: NumericInput.integerKeyboard,
+                  inputFormatters: NumericInput.integer(),
+                  decoration: const InputDecoration(labelText: 'Idade da matriz', suffixText: 'semanas'),
+                  validator: Validators.integer(required: false, min: 18, max: 80),
                 ),
-              ]),
+              ),
               const SizedBox(height: 12),
               TextFormField(
                 key: const Key('origem_recria'),

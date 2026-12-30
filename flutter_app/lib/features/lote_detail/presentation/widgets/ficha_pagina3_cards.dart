@@ -432,7 +432,7 @@ class IntervaloLotesCard extends ConsumerWidget {
                   dense: true,
                   leading: Icon(data == null ? Icons.radio_button_unchecked : Icons.check_circle,
                       color: data == null ? AppColors.warning : AppColors.success),
-                  title: Text(rotulo),
+                  title: Text(rotulo, style: theme.textTheme.bodyMedium),
                   subtitle: obs == null ? null : Text(obs),
                   trailing: Text(data == null ? 'Pendente' : dataIsoParaBr(data),
                       style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),

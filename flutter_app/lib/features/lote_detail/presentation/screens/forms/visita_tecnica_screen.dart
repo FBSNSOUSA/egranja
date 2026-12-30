@@ -215,8 +215,18 @@ class _VisitaTecnicaScreenState extends ConsumerState<VisitaTecnicaScreen> {
               side: BorderSide(color: sel ? c.cor : GranjexCores.linha, width: sel ? 2 : 1),
             ),
             onPressed: () => setState(() => _itens[codigo]!.resultado = sel ? null : r),
-            child: FittedBox(
-              child: Text(r.rotulo, style: TextStyle(fontWeight: sel ? FontWeight.w700 : FontWeight.w500)),
+            // Rótulo curto (NC) no botão para todos terem o mesmo tamanho de letra;
+            // o leitor de tela e a dica dizem o nome inteiro.
+            child: Tooltip(
+              message: r.rotulo,
+              child: Semantics(
+                label: r.rotulo,
+                excludeSemantics: true,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(r.curto, style: TextStyle(fontWeight: sel ? FontWeight.w700 : FontWeight.w500)),
+                ),
+              ),
             ),
           ),
         ),
@@ -305,6 +315,7 @@ class _VisitaTecnicaScreenState extends ConsumerState<VisitaTecnicaScreen> {
             label: const Text('Restantes OK'),
           ),
         ]),
+        Text('NC = não conforme · N.A. = não se aplica', style: theme.textTheme.bodySmall),
         const SizedBox(height: GranjexEspaco.sm),
         for (final it in kItensAvaliacao) _item(it),
         kEspacoCampos,

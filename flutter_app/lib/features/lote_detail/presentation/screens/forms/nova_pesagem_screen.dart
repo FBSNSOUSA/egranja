@@ -759,7 +759,7 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 cabecalho,
-                const SizedBox(height: GranjexEspaco.lg),
+                const SizedBox(height: GranjexEspaco.sm),
                 Expanded(
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -768,7 +768,8 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
                         child: Form(
                           key: _formKey,
                           child: ListView(
-                            padding: const EdgeInsets.only(bottom: GranjexEspaco.xl),
+                            // topo com folga: o rótulo flutuante do 1º campo não fica cortado
+                            padding: const EdgeInsets.only(top: GranjexEspaco.sm, bottom: GranjexEspaco.xl),
                             children: [...entrada, const SizedBox(height: GranjexEspaco.lg), ...conteudoModo],
                           ),
                         ),
@@ -776,7 +777,9 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
                       const SizedBox(width: GranjexEspaco.xl),
                       SizedBox(
                         width: 420,
-                        child: Column(
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: GranjexEspaco.sm),
+                          child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             // Na balança não há o que resumir antes de usar as leituras
@@ -792,6 +795,7 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
                             rodape,
                             const SizedBox(height: GranjexEspaco.xl),
                           ],
+                        ),
                         ),
                       ),
                     ],

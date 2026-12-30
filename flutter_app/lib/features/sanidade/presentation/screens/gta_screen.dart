@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 
 import 'package:egranja_flutter/core/error/exceptions.dart';
 import 'package:egranja_flutter/core/theme/app_colors.dart';
+import 'package:egranja_flutter/core/widgets/date_picker_field.dart';
 import 'package:egranja_flutter/core/widgets/error_widget.dart';
 
 import 'package:egranja_flutter/features/relatorios/data/relatorio_arquivo_service.dart';
@@ -66,12 +67,20 @@ class GtaConteudo extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const TabBar(
-              key: Key('gta_abas'),
-              tabs: [
-                Tab(key: Key('gta_aba_entrada'), icon: Icon(Icons.login), text: 'Entrada'),
-                Tab(key: Key('gta_aba_saida'), icon: Icon(Icons.logout), text: 'Saída'),
-              ],
+            Material(
+              color: Theme.of(context).colorScheme.surface,
+              child: TabBar(
+                key: const Key('gta_abas'),
+                // fundo claro: o tema do TabBar usa texto branco, pensado para a barra verde
+                labelColor: Theme.of(context).colorScheme.primary,
+                unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
+                indicatorColor: Theme.of(context).colorScheme.primary,
+                indicatorSize: TabBarIndicatorSize.tab,
+                tabs: const [
+                  Tab(key: Key('gta_aba_entrada'), icon: Icon(Icons.login), text: 'Entrada'),
+                  Tab(key: Key('gta_aba_saida'), icon: Icon(Icons.logout), text: 'Saída'),
+                ],
+              ),
             ),
             Expanded(
               child: TabBarView(children: [
@@ -159,6 +168,7 @@ class _ResumoCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Card(
+      margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -237,12 +247,13 @@ class _GtaTile extends ConsumerWidget {
       'emitida em ${_fmt(g.dataEmissao)}',
       if (g.validade != null) 'válida até ${_fmt(g.validade)}',
       if (!g.entrada) 'abate ${_fmt(g.dataAbate)}',
-      if (g.femeas != null || g.machos != null) '${g.femeas ?? 0} F / ${g.machos ?? 0} M',
-    ].join(' | ');
+      if (g.femeas != null || g.machos != null) '${NumberUtils.formatInt(g.femeas ?? 0)} fêmeas · ${NumberUtils.formatInt(g.machos ?? 0)} machos',
+    ].join(' · ');
     return Card(
+      margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
         leading: Icon(g.entrada ? Icons.login : Icons.description_outlined),
-        title: Text('$quem - ${NumberUtils.formatInt(g.quantidade)} aves'),
+        title: Text('$quem · ${NumberUtils.formatInt(g.quantidade)} aves'),
         subtitle: Text(detalhes),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
@@ -333,13 +344,6 @@ class _RegistrarGtaDialogState extends ConsumerState<RegistrarGtaDialog> {
       _total > 0 &&
       (_bloqueio == null || _justificativa.text.trim().isNotEmpty);
 
-  Future<DateTime?> _data(DateTime inicial) => showDatePicker(
-        context: context,
-        initialDate: inicial,
-        firstDate: DateTime.now().subtract(const Duration(days: 365)),
-        lastDate: DateTime.now().add(const Duration(days: 365)),
-      );
-
   Future<void> _registrar() async {
     setState(() {
       _enviando = true;
@@ -378,7 +382,7 @@ class _RegistrarGtaDialogState extends ConsumerState<RegistrarGtaDialog> {
   }
 
   Widget _campo(String chave, String rotulo, TextEditingController c,
-      {TextInputType? teclado, int? maxLinhas, String? dica, bool maiusculas = false, int? limite}) {
+      {TextInputType? teclado, int? maxLinhas, String? dica, String? ajuda, bool maiusculas = false, int? limite}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: TextField(
@@ -392,21 +396,21 @@ class _RegistrarGtaDialogState extends ConsumerState<RegistrarGtaDialog> {
           if (limite != null) LengthLimitingTextInputFormatter(limite),
         ],
         onChanged: (_) => setState(() {}),
-        decoration: InputDecoration(labelText: rotulo, hintText: dica, border: const OutlineInputBorder()),
+        decoration: InputDecoration(labelText: rotulo, hintText: dica, helperText: ajuda, border: const OutlineInputBorder()),
       ),
     );
   }
 
+  /// Data no mesmo campo dos outros formulários (rótulo flutuante e calendário).
   Widget _botaoData(String chave, String rotulo, DateTime? valor, ValueChanged<DateTime> aoEscolher) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
-        child: OutlinedButton.icon(
+        child: DatePickerField(
           key: Key(chave),
-          onPressed: () async {
-            final d = await _data(valor ?? DateTime.now());
-            if (d != null) setState(() => aoEscolher(d));
-          },
-          icon: const Icon(Icons.event),
-          label: Text('$rotulo: ${_fmt(valor)}'),
+          label: rotulo,
+          value: valor,
+          minimumDate: DateTime.now().subtract(const Duration(days: 365)),
+          maximumDate: DateTime.now().add(const Duration(days: 365)),
+          onChange: (d) => setState(() => aoEscolher(d)),
         ),
       );
 
@@ -424,9 +428,10 @@ class _RegistrarGtaDialogState extends ConsumerState<RegistrarGtaDialog> {
               _campo('gta_numero', 'Nº da GTA', _numero, dica: 'Ex.: SC 104233 AF', limite: 40),
               _botaoData('gta_data_emissao', 'Emissão', _emissao, (d) => _emissao = d),
               _botaoData('gta_validade', 'Validade', _validade, (d) => _validade = d),
-              _campo('gta_procedencia', _entrada ? 'Procedência (quem enviou)' : 'Procedência (vazio: esta granja)',
-                  _procedencia),
-              _campo('gta_destino', _entrada ? 'Destino (vazio: esta granja)' : 'Destino (frigorífico)', _destino),
+              _campo('gta_procedencia', _entrada ? 'Procedência (quem enviou)' : 'Procedência', _procedencia,
+                  ajuda: _entrada ? null : 'Vazio: esta granja'),
+              _campo('gta_destino', _entrada ? 'Destino' : 'Destino (frigorífico)', _destino,
+                  ajuda: _entrada ? 'Vazio: esta granja' : null),
               _campo('gta_finalidade', 'Finalidade', _finalidade),
               if (_entrada)
                 Row(children: [

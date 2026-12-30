@@ -48,7 +48,7 @@ class MatrizVisitasCard extends ConsumerWidget {
     final estilo = theme.textTheme.bodySmall;
     final negrito = estilo?.copyWith(fontWeight: FontWeight.w700);
 
-    Widget celula(Widget filho, {Color? fundo, double w = 84, double h = 36}) => Container(
+    Widget celula(Widget filho, {Color? fundo, double w = 84, double h = 44}) => Container(
           width: w,
           height: h,
           alignment: Alignment.center,
@@ -58,7 +58,7 @@ class MatrizVisitasCard extends ConsumerWidget {
         );
     Widget rotulo(String t, {TextStyle? s}) => Container(
           width: 210,
-          height: 36,
+          height: 44,
           alignment: Alignment.centerLeft,
           padding: const EdgeInsets.symmetric(horizontal: 8),
           decoration: BoxDecoration(color: AppColors.gray50, border: Border.all(color: AppColors.divider, width: 0.5)),
@@ -250,9 +250,9 @@ class OrientacoesCard extends ConsumerWidget {
             ListTile(
               key: Key('orientacao_${o.id}'),
               contentPadding: EdgeInsets.zero,
-              dense: true,
+              visualDensity: VisualDensity.compact,
               leading: const Icon(Icons.arrow_right_alt),
-              title: Text(o.texto),
+              title: Text(o.texto, style: theme.textTheme.bodyMedium),
               subtitle: Wrap(spacing: GranjexEspaco.sm, children: [
                 if (o.tarefaId != null || o.prazoTarefa != null)
                   Text('Tarefa para o produtor${o.prazoTarefa == null ? '' : ' até ${dataIsoParaBr(o.prazoTarefa)}'}',
@@ -437,7 +437,7 @@ class _FechamentoFichaCardState extends ConsumerState<FechamentoFichaCard> {
               return ListTile(
                 key: Key('ciencia_$papel'),
                 contentPadding: EdgeInsets.zero,
-                dense: true,
+                visualDensity: VisualDensity.compact,
                 leading: Icon(
                   c == null ? Icons.radio_button_unchecked : (c.vigente ? Icons.check_circle : Icons.error_outline),
                   color: c == null ? AppColors.warning : (c.vigente ? AppColors.success : AppColors.warning),
