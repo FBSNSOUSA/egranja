@@ -9,11 +9,12 @@ import (
 
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
 	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
-	"github.com/FBSNSOUSA/egranja/backend/internal/model"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
 	"github.com/FBSNSOUSA/egranja/backend/internal/service"
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
+	"github.com/google/uuid"
+	"gorm.io/gorm"
 )
 
 // AguaHandler gerencia os endpoints de consumo de agua.
@@ -71,8 +72,9 @@ func (h *AguaHandler) List(c *gin.Context) {
 			ID:               wc.ID,
 			LoteID:           wc.LoteID,
 			Data:             wc.Data,
-			QuantidadeLitros: wc.QuantidadeLitros,
-			CreatedAt:        wc.CreatedAt,
+			QuantidadeLitros: wc.QuantidadeLitros, LeituraHidrometroM3: wc.LeituraHidrometroM3,
+			LidoEm: wc.LidoEm, TrocaHidrometro: wc.TrocaHidrometro,
+			CreatedAt: wc.CreatedAt,
 		})
 	}
 
@@ -82,13 +84,13 @@ func (h *AguaHandler) List(c *gin.Context) {
 
 // Create godoc
 // @Summary      Registrar consumo de agua
-// @Description  Registra um novo consumo de agua
+// @Description  Registra o consumo em litros ou a leitura do hidrometro (D118: consumo derivado da leitura anterior).
 // @Tags         agua
 // @Accept       json
 // @Produce      json
 // @Security     BearerAuth
 // @Param        id path string true "ID do lote"
-// @Param        body body dto.CreateWaterConsumptionRequest true "Dados do consumo"
+// @Param        body body service.ConsumoAguaInput true "Dados do consumo"
 // @Success      201 {object} dto.SuccessResponse{data=dto.WaterConsumptionResponse}
 // @Router       /lotes/{id}/water_consumptions [post]
 func (h *AguaHandler) Create(c *gin.Context) {
@@ -103,7 +105,7 @@ func (h *AguaHandler) Create(c *gin.Context) {
 		return
 	}
 
-	var req dto.CreateWaterConsumptionRequest
+	var req service.ConsumoAguaInput
 	if err := c.ShouldBindJSON(&req); err != nil {
 		dto.RespondError(c, http.StatusBadRequest, "BAD_REQUEST", "Corpo da requisição inválido.")
 		return
@@ -135,25 +137,24 @@ func (h *AguaHandler) Create(c *gin.Context) {
 		return
 	}
 
-	consumption := model.WaterConsumption{
-		LoteID:           lote.ID,
-		Data:             data,
-		QuantidadeLitros: req.QuantidadeLitros,
-	}
-
-	if err := h.waterRepo.Create(&consumption); err != nil {
+	var row *service.ConsumoAguaRow
+	err = h.waterRepo.DB().Transaction(func(tx *gorm.DB) error {
+		var err error
+		row, err = service.GravarConsumoAgua(tx, lote.ID, uuid.New(), nil, false, req, data)
+		return err
+	})
+	if err != nil {
+		if respondErroDominio(c, err) {
+			return
+		}
 		h.logger.Error("Erro ao registrar consumo de agua", slog.Any("error", err))
 		dto.RespondInternalError(c, "Erro ao registrar consumo de agua.")
 		return
 	}
 
-	resp := dto.WaterConsumptionResponse{
-		ID:               consumption.ID,
-		LoteID:           consumption.LoteID,
-		Data:             consumption.Data,
-		QuantidadeLitros: consumption.QuantidadeLitros,
-		CreatedAt:        consumption.CreatedAt,
-	}
-
-	dto.RespondSuccess(c, http.StatusCreated, resp)
+	dto.RespondSuccess(c, http.StatusCreated, dto.WaterConsumptionResponse{
+		ID: row.ID, LoteID: row.LoteID, Data: row.Data, QuantidadeLitros: row.QuantidadeLitros,
+		LeituraHidrometroM3: row.LeituraHidrometroM3, LidoEm: row.LidoEm, TrocaHidrometro: row.TrocaHidrometro,
+		CreatedAt: time.Now().UTC(),
+	})
 }

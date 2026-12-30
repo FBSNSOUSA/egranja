@@ -228,7 +228,7 @@ func (r *LoteRepository) GetConsumoAguaDia(loteID uuid.UUID) (*float64, error) {
 		}
 		return nil, result.Error
 	}
-	return &consumo.QuantidadeLitros, nil
+	return consumo.QuantidadeLitros, nil
 }
 
 // GetConsumoTotalAgua retorna o consumo total de agua em litros de um lote.

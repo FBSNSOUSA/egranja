@@ -8,6 +8,7 @@ import (
 
 	"github.com/FBSNSOUSA/egranja/backend/internal/authz"
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
+	"github.com/FBSNSOUSA/egranja/backend/internal/middleware"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
 	"github.com/FBSNSOUSA/egranja/backend/internal/service"
@@ -80,6 +81,9 @@ func medicamentoResp(m model.Medicamento, emCarencia bool) dto.MedicamentoRespon
 		ID: m.ID, LoteID: m.LoteID, DataInicio: m.DataInicio, DataFim: m.DataFim, Medicamento: m.Medicamento,
 		Dosagem: m.Dosagem, Via: m.Via, PeriodoCarenciaDias: m.PeriodoCarenciaDias, Responsavel: m.Responsavel,
 		Observacao: m.Observacao, EmCarencia: emCarencia, CreatedAt: m.CreatedAt,
+		Quantidade: m.Quantidade, Unidade: m.Unidade, Partida: m.Partida, Validade: m.Validade,
+		VeterinarioID: m.VeterinarioID, VeterinarioNome: m.VeterinarioNome, VeterinarioCRMV: m.VeterinarioCRMV,
+		Prescricao: m.Prescricao, LiberacaoEm: m.LiberacaoEm(), ValidadeVencida: m.ValidadeVencida(),
 	}
 }
 
@@ -182,12 +186,13 @@ func (h *SanidadeHandler) ListMedicamentos(c *gin.Context) {
 
 // CreateMedicamento godoc
 // @Summary      Registrar medicamento
+// @Description  Campos da ficha da integradora (D121). Operador tambem registra (acao Registro).
 // @Tags         sanidade
 // @Accept       json
 // @Produce      json
 // @Security     BearerAuth
 // @Param        id path string true "ID do lote"
-// @Param        body body dto.CreateMedicamentoRequest true "Dados do medicamento"
+// @Param        body body sanidade.MedicamentoInput true "Dados do medicamento"
 // @Success      201 {object} dto.SuccessResponse{data=dto.MedicamentoResponse}
 // @Router       /lotes/{id}/medicamentos [post]
 func (h *SanidadeHandler) CreateMedicamento(c *gin.Context) {
@@ -195,35 +200,27 @@ func (h *SanidadeHandler) CreateMedicamento(c *gin.Context) {
 	if err != nil {
 		return
 	}
-	var req dto.CreateMedicamentoRequest
+	var req sanidade.MedicamentoInput
 	if !bindAndValidate(c, h.validate, &req) {
 		return
 	}
-	inicio, ok := parseData(c, req.DataInicio, "Data de inicio")
-	if !ok {
-		return
+	var uid *uuid.UUID
+	if u, ok := middleware.GetUserIDFromContext(c); ok {
+		uid = &u
 	}
-	m := model.Medicamento{
-		LoteID: lote.ID, DataInicio: inicio, Medicamento: req.Medicamento, Dosagem: req.Dosagem, Via: req.Via,
-		PeriodoCarenciaDias: req.PeriodoCarenciaDias, Responsavel: req.Responsavel, Observacao: req.Observacao,
-	}
-	if req.DataFim != nil && *req.DataFim != "" {
-		fim, ok := parseData(c, *req.DataFim, "Data de fim")
-		if !ok {
+	m, err := h.san.RegistrarMedicamento(c.Request.Context(), lote.ID, req, uid)
+	if err != nil {
+		var ve *sanidade.ValidacaoError
+		if errors.As(err, &ve) {
+			dto.RespondError(c, http.StatusUnprocessableEntity, dto.CodeValidation, ve.Mensagem,
+				dto.ErrorDetail{Field: ve.Campo, Message: ve.Mensagem})
 			return
 		}
-		if fim.Before(inicio) {
-			dto.RespondError(c, http.StatusBadRequest, dto.CodeBadRequest, "A data de fim não pode ser anterior a de início.")
-			return
-		}
-		m.DataFim = &fim
-	}
-	if err := h.san.RegistrarMedicamento(c.Request.Context(), &m); err != nil {
 		h.internalError(c, "Erro ao registrar medicamento", err)
 		return
 	}
-	_, bloqueia := sanidade.CalcularCarencia([]model.Medicamento{m}, lote.DataPrevistaAbate)
-	dto.RespondSuccess(c, http.StatusCreated, medicamentoResp(m, len(bloqueia) > 0))
+	_, bloqueia := sanidade.CalcularCarencia([]model.Medicamento{*m}, lote.DataPrevistaAbate)
+	dto.RespondSuccess(c, http.StatusCreated, medicamentoResp(*m, len(bloqueia) > 0))
 }
 
 // ── Visitantes (D62) ─────────────────────────────────────────────────────

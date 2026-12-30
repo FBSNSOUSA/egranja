@@ -109,10 +109,10 @@ Uma operação recusada **não** fica registrada em `sync_ops`. Corrigida no apa
 | `mortalidade` | mortalidades | lote | sim (`tipo_baixa` natural ou eliminado, D110) | sim |
 | `recebimento_racao` | feed_receipts | lote | sim (movimento de ração, D112: `movimento`, `tipo_racao_id` ou `tipo_racao_nome`, NF, contraparte) | sim |
 | `consumo_racao` | feed_consumptions | lote | sim (`tipo_racao_id` opcional) | sim |
-| `consumo_agua` | water_consumptions | lote | sim | sim |
-| `ambiencia` | registros_ambientais | lote | sim | sim |
+| `consumo_agua` | water_consumptions | lote | sim (litros ou `leitura_hidrometro_m3` + `lido_em`; consumo derivado e recalculado no servidor, D118) | sim (recalcula a leitura seguinte) |
+| `ambiencia` | registros_ambientais | lote | sim (registro de campo: operador também, D123) | sim |
 | `checklist` | checklists | lote | sim (um por dia) | não |
-| `medicao_cloro` | medicoes_cloro | galpão | sim (avalia o alerta de cloro) | sim |
+| `medicao_cloro` | medicoes_cloro | galpão | sim (`ph` e `acao_corretiva`, D120; avalia o alerta de cloro e pH) | sim |
 | `higienizacao_caixa` | higienizacoes_caixa | galpão | sim | sim |
 | `ponto_praga` | pontos_controle_pragas | galpão | sim | sim |
 | `inspecao_praga` | inspecoes_pragas | galpão (`ponto_id` no payload) | sim | sim |
@@ -123,6 +123,9 @@ Uma operação recusada **não** fica registrada em `sync_ops`. Corrigida no apa
 | `vacinacao` | vacinacoes | lote | sim (ação Write, D105) | sim |
 | `gta` | gtas | lote | sim (ação Write, D106) | sim |
 | `retirada_aves` | retiradas_aves | lote | sim (consumo próprio, D113) | sim |
+| `medicamento` | medicamentos | lote | sim (registro de campo: operador também; campos da ficha, D121) | sim (sai da carência) |
+| `produto_quimico` | produtos_quimicos | lote | sim (registro de campo, D122) | sim |
+| `acao_ambiente` | acoes_ambiente | lote | sim (registro de campo; X da grade dia × equipamento, D124) | sim |
 
 As entidades do P3-D (`internal/operacional/sync.go`) se registram com `SyncService.Register` e usam `Registro: true`, de modo que o papel `operador` também grava. Financeiro (caixa, NF-e, simulações) não entra no sync.
 

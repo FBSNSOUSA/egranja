@@ -46,3 +46,21 @@ func TestSituacaoPonto(t *testing.T) {
 	assert.Equal(t, SituacaoEmDia, SituacaoPonto(nil, dia("2026-12-05"), 7, hoje))
 	assert.Equal(t, SituacaoAtrasado, SituacaoPonto(nil, dia("2026-11-20"), 7, hoje))
 }
+
+// D120: pH com a mesma regra de margem do cloro; fora da faixa se qualquer
+// um sair.
+func TestClassificarCloroEPH(t *testing.T) {
+	f := faixaGranja{Min: 1, Max: 3, PHMin: 6, PHMax: 7.5}
+	ph := 7.6
+	m := MedicaoCloro{PPM: 2, PH: &ph}
+	m.classificar(f)
+	assert.Equal(t, SemaforoVerde, m.Semaforo)
+	assert.Equal(t, SemaforoAmarelo, m.SemaforoPH)
+	assert.True(t, m.ForaDaFaixa)
+	m = MedicaoCloro{PPM: 2}
+	m.classificar(f)
+	assert.Equal(t, "", m.SemaforoPH)
+	assert.False(t, m.ForaDaFaixa)
+	assert.Equal(t, SemaforoVermelho, piorSemaforo(SemaforoAmarelo, SemaforoVermelho))
+	assert.Equal(t, SemaforoAmarelo, piorSemaforo(SemaforoAmarelo, ""))
+}

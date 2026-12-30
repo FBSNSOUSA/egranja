@@ -368,7 +368,7 @@ func (s *seeder) registrosDiarios(l *model.Lote, dias int, checklist bool) (uuid
 		if err := s.create(&model.FeedConsumption{LoteID: l.ID, Data: data, QuantidadeKg: consumoKg}); err != nil {
 			return uuid.Nil, err
 		}
-		if err := s.create(&model.WaterConsumption{LoteID: l.ID, Data: data, QuantidadeLitros: math.Round(consumoKg * relAgua)}); err != nil {
+		if err := s.create(&model.WaterConsumption{LoteID: l.ID, Data: data, QuantidadeLitros: ptrF(math.Round(consumoKg * relAgua))}); err != nil {
 			return uuid.Nil, err
 		}
 
@@ -537,6 +537,9 @@ func (s *seeder) apoio(la, lb *model.Lote, gA, gB, pA, tec uuid.UUID) error {
 	if err := s.alojamentoIntegrado(la, gA, pA, tec); err != nil {
 		return fmt.Errorf("alojamento integrado: %w", err)
 	}
+	if err := s.fichaPagina3(la, pA); err != nil {
+		return fmt.Errorf("ficha pagina 3: %w", err)
+	}
 
 	// Trilha de auditoria: evento de alojamento dos lotes ativos (como faz o POST /lotes).
 	bc := trilha.New(s.tx, slog.New(slog.NewTextHandler(io.Discard, nil)))
@@ -613,4 +616,42 @@ func (s *seeder) alojamentoIntegrado(la *model.Lote, granja, dono, tec uuid.UUID
 	                'Engorda', 'Aves de 1 dia', 12510, 12510, 25020, ?::jsonb, ?)`,
 		uuid.New(), la.ID, vespera, vespera.AddDate(0, 0, 2),
 		`[{"vacina":"Marek (HVT)","data":"`+vespera.Format("2006-01-02")+`"}]`, dono).Error
+}
+
+// ptrF devolve o ponteiro do valor.
+func ptrF(v float64) *float64 { return &v }
+
+// fichaPagina3 (Onda B2): produtos quimicos do preparo do galpao e acoes de
+// ambiencia nos primeiros dias (o seed esquenta acima da faixa de conforto).
+func (s *seeder) fichaPagina3(la *model.Lote, dono uuid.UUID) error {
+	aloj := la.DataAlojamento
+	for _, p := range []struct {
+		dia                        int
+		produto, partida, diluicao string
+		qtd                        float64
+		unidade, finalidade        string
+	}{
+		{-3, "Glutaraldeído + amônia quaternária", "GQ2611", "1:200", 4, "L", "desinfeccao"},
+		{-2, "Cal virgem (cama)", "CV0926", "", 150, "kg", "cama"},
+	} {
+		var dil *string
+		if p.diluicao != "" {
+			dil = &p.diluicao
+		}
+		if err := s.tx.Exec(`INSERT INTO produtos_quimicos (id, lote_id, data, produto, quantidade, unidade, partida, diluicao, finalidade, responsavel_id)
+		                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			uuid.New(), la.ID, aloj.AddDate(0, 0, p.dia), p.produto, p.qtd, p.unidade, p.partida, dil, p.finalidade, dono).Error; err != nil {
+			return err
+		}
+	}
+	for _, a := range []struct {
+		dia         int
+		equipamento string
+	}{{0, "cortina"}, {0, "ventilador"}, {1, "ventilador"}, {2, "nebulizador"}} {
+		if err := s.tx.Exec(`INSERT INTO acoes_ambiente (id, lote_id, data, equipamento, motivo, responsavel_id) VALUES (?, ?, ?, ?, 'temperatura_alta', ?)`,
+			uuid.New(), la.ID, aloj.AddDate(0, 0, a.dia), a.equipamento, dono).Error; err != nil {
+			return err
+		}
+	}
+	return nil
 }

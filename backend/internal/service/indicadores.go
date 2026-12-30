@@ -138,7 +138,7 @@ func (s *IndicadoresService) carregarDados(db *gorm.DB, lote *model.Lote) (Dados
 	if d.ConsumoRacao, err = diario(`SELECT data, SUM(quantidade_kg) AS valor FROM feed_consumptions WHERE lote_id = ? AND deleted_at IS NULL GROUP BY data ORDER BY data`); err != nil {
 		return d, loc, err
 	}
-	if d.Agua, err = diario(`SELECT data, SUM(quantidade_litros) AS valor FROM water_consumptions WHERE lote_id = ? AND deleted_at IS NULL GROUP BY data ORDER BY data`); err != nil {
+	if d.Agua, err = diario(`SELECT data, SUM(quantidade_litros) AS valor FROM water_consumptions WHERE lote_id = ? AND deleted_at IS NULL AND quantidade_litros IS NOT NULL GROUP BY data ORDER BY data`); err != nil {
 		return d, loc, err
 	}
 

@@ -69,7 +69,7 @@ func (r *WaterRepository) ConsumoDia(loteID uuid.UUID) (*float64, error) {
 		}
 		return nil, result.Error
 	}
-	return &consumo.QuantidadeLitros, nil
+	return consumo.QuantidadeLitros, nil
 }
 
 // RelacaoAguaRacao calcula a relacao agua/racao de um lote.
@@ -95,3 +95,6 @@ func (r *WaterRepository) RelacaoAguaRacao(loteID uuid.UUID) (*float64, error) {
 	relacao := consumoAgua / consumoRacao
 	return &relacao, nil
 }
+
+// DB expoe a conexao para a gravacao transacional do consumo (D118).
+func (r *WaterRepository) DB() *gorm.DB { return r.db }

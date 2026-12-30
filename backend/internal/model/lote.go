@@ -38,6 +38,8 @@ type Lote struct {
 	// (sem ele, derivado dos movimentos e consumos) e perfil de pesagem.
 	DataInicioRacaoFinal *time.Time `gorm:"type:date" json:"data_inicio_racao_final,omitempty"`
 	PerfilPesagem        *string    `gorm:"type:varchar(10)" json:"perfil_pesagem,omitempty"`
+	// ObservacoesParceiro e o campo "Observacoes do parceiro" da ficha (D125).
+	ObservacoesParceiro *string `gorm:"type:text" json:"observacoes_parceiro,omitempty"`
 
 	// Relacionamentos
 	Usuario           Usuario            `gorm:"foreignKey:UsuarioID" json:"-"`

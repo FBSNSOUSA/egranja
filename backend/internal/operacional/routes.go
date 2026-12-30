@@ -22,6 +22,8 @@ func (a *API) Rotas(p *gin.RouterGroup, log *slog.Logger) {
 	p.GET("/galpoes/:id/agua/higienizacoes", galpaoR, a.ListarHigienizacoes)
 	p.POST("/galpoes/:id/agua/higienizacoes", galpaoReg, a.CriarHigienizacao)
 	p.GET("/galpoes/:id/agua/resumo", galpaoR, a.ResumoAgua)
+	p.PATCH("/granjas/:id/agua/faixas", az.GranjaParam(authz.Write, log), a.ConfigFaixasAgua)        // D120
+	p.PATCH("/galpoes/:id/agua/hora-leitura", az.GalpaoParam(authz.Write, log), a.ConfigHoraLeitura) // D119
 
 	// I1: ciclo do galpao e vazio sanitario
 	p.GET("/galpoes/:id/ciclo", galpaoR, a.CicloGalpao)
@@ -107,6 +109,17 @@ func (a *API) Rotas(p *gin.RouterGroup, log *slog.Logger) {
 	p.POST("/lotes/:id/retiradas", loteReg, a.CriarRetirada)
 	p.DELETE("/retiradas-aves/:id", retiradaReg, a.ExcluirRetirada)
 	p.PATCH("/lotes/:id/ficha", loteW, a.AtualizarFichaLote)
+
+	// Onda B2: ficha do lote, pagina 3 (produtos quimicos, ambiencia, intervalo)
+	quimicoReg := az.ViaLote(authz.Registro, log, "SELECT lote_id FROM produtos_quimicos WHERE id = ? AND deleted_at IS NULL")
+	acaoReg := az.ViaLote(authz.Registro, log, "SELECT lote_id FROM acoes_ambiente WHERE id = ? AND deleted_at IS NULL")
+	p.GET("/lotes/:id/produtos-quimicos", loteR, a.ListarProdutosQuimicos)
+	p.POST("/lotes/:id/produtos-quimicos", loteReg, a.CriarProdutoQuimico)
+	p.DELETE("/produtos-quimicos/:id", quimicoReg, a.ExcluirProdutoQuimico)
+	p.GET("/lotes/:id/ambiente", loteR, a.AmbienteHTTP)
+	p.POST("/lotes/:id/ambiente/acoes", loteReg, a.CriarAcaoAmbiente)
+	p.DELETE("/acoes-ambiente/:id", acaoReg, a.ExcluirAcaoAmbiente)
+	p.GET("/lotes/:id/intervalo", loteR, a.IntervaloHTTP)
 
 	// L4: pragas e roedores
 	pontoR := az.ViaGalpao(authz.Read, log, "SELECT galpao_id FROM pontos_controle_pragas WHERE id = ? AND deleted_at IS NULL")

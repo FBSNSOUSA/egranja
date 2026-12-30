@@ -101,6 +101,7 @@ type CicloEtapa struct {
 	GalpaoID      uuid.UUID  `json:"galpao_id"`
 	LoteID        *uuid.UUID `json:"lote_id,omitempty"`
 	Etapa         string     `json:"etapa"`
+	Alvo          string     `json:"alvo"` // galpao, silo ou caixa_agua (D125)
 	Data          time.Time  `gorm:"type:date" json:"data"`
 	Produto       *string    `json:"produto,omitempty"`
 	Observacao    *string    `json:"observacao,omitempty"`
@@ -153,7 +154,7 @@ func EstadoDoGalpao(db *gorm.DB, galpaoID uuid.UUID, referencia time.Time) (*Cic
 			if e.Etapa == "limpeza" && in.LimpezaEm == nil {
 				in.LimpezaEm = &dd
 			}
-			if e.Etapa == "desinfeccao" && in.DesinfeccaoEm == nil {
+			if e.Etapa == "desinfeccao" && (e.Alvo == "" || e.Alvo == "galpao") && in.DesinfeccaoEm == nil {
 				in.DesinfeccaoEm = &dd
 			}
 		}
@@ -184,7 +185,7 @@ func VerificarVazio(db *gorm.DB, galpaoID uuid.UUID, dataAlojamento time.Time, j
 		en.Details = map[string]interface{}{"estado": c.Estado, "vazio_fim_previsto": c.VazioFimPrev, "dias_restantes": c.DiasRestantes}
 		return en
 	}
-	return db.Create(&CicloEtapa{ID: uuid.New(), GalpaoID: galpaoID, Etapa: "override_vazio",
+	return db.Create(&CicloEtapa{ID: uuid.New(), GalpaoID: galpaoID, Etapa: "override_vazio", Alvo: "galpao",
 		Data: diaUTC(dataAlojamento), Observacao: &j, ResponsavelID: &userID}).Error
 }
 
@@ -214,11 +215,14 @@ func (a *API) CicloGalpao(c *gin.Context) {
 
 // EtapaInput e o corpo de POST /galpoes/:id/ciclo/etapas.
 type EtapaInput struct {
-	ID         *uuid.UUID `json:"id"`
-	Etapa      string     `json:"etapa" validate:"required,oneof=limpeza desinfeccao"`
-	Data       string     `json:"data"`
-	Produto    *string    `json:"produto" validate:"omitempty,max=120"`
-	Observacao *string    `json:"observacao" validate:"omitempty,max=2000"`
+	ID    *uuid.UUID `json:"id"`
+	Etapa string     `json:"etapa" validate:"required,oneof=limpeza desinfeccao"`
+	// Alvo da desinfeccao (D125): galpao (padrao), silo ou caixa_agua. So o
+	// galpao conta para o vazio sanitario.
+	Alvo       string  `json:"alvo" validate:"omitempty,oneof=galpao silo caixa_agua"`
+	Data       string  `json:"data"`
+	Produto    *string `json:"produto" validate:"omitempty,max=120"`
+	Observacao *string `json:"observacao" validate:"omitempty,max=2000"`
 }
 
 // RegistrarEtapa: POST /galpoes/:id/ciclo/etapas
@@ -264,7 +268,11 @@ func (a *API) RegistrarEtapa(c *gin.Context) {
 		return
 	}
 	uid := usuario(c)
-	e := CicloEtapa{ID: idOuNovo(in.ID), GalpaoID: g.ID, Etapa: in.Etapa, Data: data, Produto: in.Produto,
+	alvo := in.Alvo
+	if alvo == "" || in.Etapa == "limpeza" {
+		alvo = "galpao"
+	}
+	e := CicloEtapa{ID: idOuNovo(in.ID), GalpaoID: g.ID, Etapa: in.Etapa, Alvo: alvo, Data: data, Produto: in.Produto,
 		Observacao: in.Observacao, ResponsavelID: &uid}
 	if err := a.DB.Create(&e).Error; err != nil {
 		a.responderErro(c, err)

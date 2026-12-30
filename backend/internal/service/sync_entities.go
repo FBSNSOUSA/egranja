@@ -172,8 +172,11 @@ func DefaultSyncRegistry() *SyncRegistry {
 		Upsert:    upsertRecebimentoRacao,
 	})
 	r.Register(SyncEntity{Name: SyncEntityConsumoRacao, Table: "feed_consumptions", Parent: SyncParentLote, ParentColumn: "lote_id", Deletable: true, Upsert: upsertConsumoRacao})
-	r.Register(SyncEntity{Name: SyncEntityConsumoAgua, Table: "water_consumptions", Parent: SyncParentLote, ParentColumn: "lote_id", Deletable: true, Upsert: upsertConsumoAgua})
-	r.Register(SyncEntity{Name: SyncEntityAmbiencia, Table: "registros_ambientais", Parent: SyncParentLote, ParentColumn: "lote_id", Deletable: true, Upsert: upsertAmbiencia})
+	r.Register(SyncEntity{Name: SyncEntityConsumoAgua, Table: "water_consumptions", Parent: SyncParentLote, ParentColumn: "lote_id", Deletable: true, Upsert: upsertConsumoAgua,
+		// D118: sem a leitura excluida, o consumo da leitura seguinte muda.
+		AfterDelete: func(a *ApplyCtx) error { return RecalcularHidrometro(a.Tx, a.ParentID) }})
+	// D123: a ambiencia manual e registro de campo (o operador tambem registra).
+	r.Register(SyncEntity{Name: SyncEntityAmbiencia, Table: "registros_ambientais", Parent: SyncParentLote, ParentColumn: "lote_id", Deletable: true, Registro: true, Upsert: upsertAmbiencia})
 	r.Register(SyncEntity{
 		Name: SyncEntityChecklist, Table: "checklists", Parent: SyncParentLote, ParentColumn: "lote_id",
 		RecordSQL: `to_jsonb(x) || jsonb_build_object('porcentagem_conclusao', COALESCE((SELECT round(100.0 * count(*) FILTER (WHERE (it->>'completado')::boolean) / NULLIF(count(*), 0), 2)
@@ -488,13 +491,10 @@ func upsertConsumoRacao(a *ApplyCtx) error {
 
 // ── Agua ────────────────────────────────────────────────────────────────
 
-type consumoAguaPayload struct {
-	Data             string  `json:"data" validate:"required"`
-	QuantidadeLitros float64 `json:"quantidade_litros" validate:"required,gt=0"`
-}
-
+// upsertConsumoAgua: litros ou leitura do hidrometro (D118). O payload e o
+// do POST /lotes/:id/water_consumptions (ConsumoAguaInput).
 func upsertConsumoAgua(a *ApplyCtx) error {
-	var p consumoAguaPayload
+	var p ConsumoAguaInput
 	if err := a.Decode(&p); err != nil {
 		return err
 	}
@@ -505,12 +505,8 @@ func upsertConsumoAgua(a *ApplyCtx) error {
 	if err := a.ValidarRegistro(data); err != nil {
 		return err
 	}
-	if a.Exists {
-		return a.Tx.Exec(`UPDATE water_consumptions SET data = ?, quantidade_litros = ?, op_id = ? WHERE id = ?`,
-			data, p.QuantidadeLitros, a.OpID, a.ID).Error
-	}
-	return a.Tx.Exec(`INSERT INTO water_consumptions (id, lote_id, data, quantidade_litros, op_id) VALUES (?, ?, ?, ?, ?)`,
-		a.ID, a.ParentID, data, p.QuantidadeLitros, a.OpID).Error
+	_, err = GravarConsumoAgua(a.Tx, a.ParentID, a.ID, &a.OpID, a.Exists, p, data)
+	return dominioParaRejeicao(err)
 }
 
 // ── Ambiencia ───────────────────────────────────────────────────────────

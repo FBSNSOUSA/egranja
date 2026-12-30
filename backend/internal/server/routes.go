@@ -269,7 +269,7 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	l.GET("/vacinacoes", loteR, sanH.ListVacinacoes)
 	l.POST("/vacinacoes", loteW, sanH.CreateVacinacao)
 	l.GET("/medicamentos", loteR, sanH.ListMedicamentos)
-	l.POST("/medicamentos", loteW, sanH.CreateMedicamento)
+	l.POST("/medicamentos", loteReg, sanH.CreateMedicamento) // D121: o operador tambem registra
 	l.GET("/gta", loteR, sanH.GetGTA)
 	l.POST("/gta", loteW, sanH.RegistrarGTA)
 	l.GET("/gta/:gid/pdf", loteR, sanH.GetGTAPDF)

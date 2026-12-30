@@ -42,19 +42,8 @@ type VacinacaoResponse struct {
 	CreatedAt        time.Time  `json:"created_at"`
 }
 
-// CreateMedicamentoRequest representa o payload de registro de medicamento.
-type CreateMedicamentoRequest struct {
-	DataInicio          string  `json:"data_inicio" validate:"required"` // formato: YYYY-MM-DD
-	DataFim             *string `json:"data_fim,omitempty"`              // formato: YYYY-MM-DD
-	Medicamento         string  `json:"medicamento" validate:"required,max=200"`
-	Dosagem             *string `json:"dosagem,omitempty" validate:"omitempty,max=100"`
-	Via                 *string `json:"via,omitempty" validate:"omitempty,max=50"`
-	PeriodoCarenciaDias *int    `json:"periodo_carencia_dias,omitempty" validate:"omitempty,gte=0"`
-	Responsavel         *string `json:"responsavel,omitempty" validate:"omitempty,max=200"`
-	Observacao          *string `json:"observacao,omitempty"`
-}
-
-// MedicamentoResponse representa a resposta de um registro de medicamento.
+// MedicamentoResponse representa a resposta de um registro de medicamento. O
+// corpo do POST e o sanidade.MedicamentoInput (D121).
 type MedicamentoResponse struct {
 	ID                  uuid.UUID  `json:"id"`
 	LoteID              uuid.UUID  `json:"lote_id"`
@@ -66,8 +55,20 @@ type MedicamentoResponse struct {
 	PeriodoCarenciaDias *int       `json:"periodo_carencia_dias,omitempty"`
 	Responsavel         *string    `json:"responsavel,omitempty"`
 	Observacao          *string    `json:"observacao,omitempty"`
+	Quantidade          *float64   `json:"quantidade,omitempty"`
+	Unidade             *string    `json:"unidade,omitempty"`
+	Partida             *string    `json:"partida,omitempty"`
+	Validade            *time.Time `json:"validade,omitempty"`
+	VeterinarioID       *uuid.UUID `json:"veterinario_id,omitempty"`
+	VeterinarioNome     *string    `json:"veterinario_nome,omitempty"`
+	VeterinarioCRMV     *string    `json:"veterinario_crmv,omitempty"`
+	Prescricao          *string    `json:"prescricao,omitempty"`
 	EmCarencia          bool       `json:"em_carencia"`
-	CreatedAt           time.Time  `json:"created_at"`
+	// LiberacaoEm = data de termino + carencia (D26); nulo em tratamento.
+	LiberacaoEm *time.Time `json:"liberacao_em,omitempty"`
+	// ValidadeVencida: o produto venceu antes do fim da administracao (D121).
+	ValidadeVencida bool      `json:"validade_vencida"`
+	CreatedAt       time.Time `json:"created_at"`
 }
 
 // CreateVisitanteRequest representa o payload de registro de visitante.

@@ -172,6 +172,8 @@ type FichaLoteInput struct {
 	PerfilPesagem        *string `json:"perfil_pesagem" validate:"omitempty,oneof=leve pesado"`
 	DataInicioRacaoFinal *string `json:"data_inicio_racao_final"`
 	LimparPerfil         bool    `json:"limpar_perfil"`
+	// ObservacoesParceiro (D125): texto livre da ficha; vazio limpa.
+	ObservacoesParceiro *string `json:"observacoes_parceiro" validate:"omitempty,max=4000"`
 }
 
 // AtualizarFichaLote: PATCH /lotes/:id/ficha (acao Write).
@@ -210,11 +212,17 @@ func (a *API) AtualizarFichaLote(c *gin.Context) {
 				sets["data_inicio_racao_final"] = d
 			}
 		}
+		if in.ObservacoesParceiro != nil {
+			sets["observacoes_parceiro"] = limpar(in.ObservacoesParceiro)
+		}
 		if len(sets) == 0 {
 			return nil
 		}
 		if err := tx.Model(&model.Lote{}).Where("id = ?", l.ID).Updates(sets).Error; err != nil {
 			return err
+		}
+		if in.ObservacoesParceiro != nil && len(sets) == 1 {
+			return nil // so o texto mudou: os lembretes de pesagem nao mudam
 		}
 		return GerarLembretesPesagem(tx, l.ID)
 	})
@@ -230,6 +238,7 @@ func (a *API) AtualizarFichaLote(c *gin.Context) {
 	perfil, fonte := service.PerfilPesagemLote(&atual)
 	dto.RespondSuccess(c, http.StatusOK, gin.H{
 		"perfil_pesagem": perfil, "perfil_fonte": fonte, "data_inicio_racao_final": atual.DataInicioRacaoFinal,
+		"observacoes_parceiro": atual.ObservacoesParceiro,
 	})
 }
 

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/FBSNSOUSA/egranja/backend/internal/authz"
@@ -16,9 +17,12 @@ import (
 // Limiares padrao. A VALIDAR PELO VETERINARIO: sao ponto de partida
 // configuravel por granja (colunas em granjas), nunca diagnostico.
 const (
-	LimiaresVersao              = "2026-12-a-validar-pelo-veterinario"
-	CloroMinPadraoPPM           = 1.0
-	CloroMaxPadraoPPM           = 3.0
+	LimiaresVersao    = "2026-12-a-validar-pelo-veterinario"
+	CloroMinPadraoPPM = 1.0
+	CloroMaxPadraoPPM = 3.0
+	// Faixa de pH da agua (D120), padrao por granja A VALIDAR PELO VETERINARIO.
+	PHMinPadrao                 = 6.0
+	PHMaxPadrao                 = 7.5
 	HigienizacaoIntervaloPadrao = 90 // dias
 	// MargemAmarelaCloro: fora da faixa por ate 20% da propria faixa e amarelo.
 	MargemAmarelaCloro = 0.20
@@ -72,7 +76,11 @@ type MedicaoCloro struct {
 	Origem        string         `json:"origem"`
 	ResponsavelID *uuid.UUID     `json:"responsavel_id,omitempty"`
 	Observacao    *string        `json:"observacao,omitempty"`
+	PH            *float64       `gorm:"column:ph" json:"ph,omitempty"`
+	AcaoCorretiva *string        `json:"acao_corretiva,omitempty"`
 	Semaforo      string         `gorm:"-" json:"semaforo,omitempty"`
+	SemaforoPH    string         `gorm:"-" json:"semaforo_ph,omitempty"`
+	ForaDaFaixa   bool           `gorm:"-" json:"fora_da_faixa"`
 	CreatedAt     time.Time      `json:"created_at"`
 	UpdatedAt     time.Time      `json:"updated_at"`
 	DeletedAt     gorm.DeletedAt `json:"-"`
@@ -109,6 +117,9 @@ type CloroInput struct {
 	MedidoEm   *time.Time `json:"medido_em"`
 	Origem     string     `json:"origem" validate:"omitempty,oneof=manual iot"`
 	Observacao *string    `json:"observacao" validate:"omitempty,max=2000"`
+	// D120: pH da agua e a acao corretiva quando a medicao sai da faixa.
+	PH            *float64 `json:"ph" validate:"omitempty,gte=0,lte=14"`
+	AcaoCorretiva *string  `json:"acao_corretiva" validate:"omitempty,max=2000"`
 }
 
 // HigienizacaoInput e o corpo de POST /galpoes/:id/agua/higienizacoes.
@@ -125,16 +136,42 @@ type faixaGranja struct {
 	Min       float64
 	Max       float64
 	Intervalo int
+	PHMin     float64 `gorm:"column:ph_min"`
+	PHMax     float64 `gorm:"column:ph_max"`
 }
 
 func faixaDoGalpao(tx *gorm.DB, galpaoID uuid.UUID) (faixaGranja, error) {
 	var f faixaGranja
-	err := tx.Raw(`SELECT g.cloro_min_ppm AS min, g.cloro_max_ppm AS max, g.higienizacao_intervalo_dias AS intervalo
+	err := tx.Raw(`SELECT g.cloro_min_ppm AS min, g.cloro_max_ppm AS max, g.higienizacao_intervalo_dias AS intervalo,
+	                      g.ph_min, g.ph_max
 	                 FROM galpaos p JOIN granjas g ON g.id = p.granja_id WHERE p.id = ?`, galpaoID).Scan(&f).Error
 	if err == nil && f.Max == 0 {
-		f = faixaGranja{CloroMinPadraoPPM, CloroMaxPadraoPPM, HigienizacaoIntervaloPadrao}
+		f = faixaGranja{CloroMinPadraoPPM, CloroMaxPadraoPPM, HigienizacaoIntervaloPadrao, PHMinPadrao, PHMaxPadrao}
+	}
+	if f.PHMax == 0 {
+		f.PHMin, f.PHMax = PHMinPadrao, PHMaxPadrao
 	}
 	return f, err
+}
+
+// classificar preenche os semaforos do cloro e do pH (D120). O pH usa a
+// mesma regra de margem do cloro; sem pH medido, so o cloro decide.
+func (m *MedicaoCloro) classificar(f faixaGranja) {
+	m.Semaforo = SemaforoCloro(m.PPM, f.Min, f.Max)
+	m.SemaforoPH = ""
+	if m.PH != nil {
+		m.SemaforoPH = SemaforoCloro(*m.PH, f.PHMin, f.PHMax)
+	}
+	m.ForaDaFaixa = m.Semaforo != SemaforoVerde || (m.SemaforoPH != "" && m.SemaforoPH != SemaforoVerde)
+}
+
+// piorSemaforo devolve o mais grave dos dois.
+func piorSemaforo(a, b string) string {
+	ordem := map[string]int{"": 0, SemaforoVerde: 1, SemaforoAmarelo: 2, SemaforoVermelho: 3}
+	if ordem[b] > ordem[a] {
+		return b
+	}
+	return a
 }
 
 // GravarCloro grava (ou edita, com exists) a medicao e avalia o alerta. E a
@@ -151,12 +188,19 @@ func GravarCloro(tx *gorm.DB, galpaoID uuid.UUID, userID *uuid.UUID, in CloroInp
 	if origem == "" {
 		origem = "manual"
 	}
+	var ph *float64
+	if in.PH != nil {
+		v := math.Round(*in.PH*100) / 100
+		ph = &v
+	}
 	m := MedicaoCloro{ID: id, GalpaoID: galpaoID, Ponto: in.Ponto, PPM: math.Round(in.PPM*100) / 100,
-		MedidoEm: medido.UTC(), Origem: origem, ResponsavelID: userID, Observacao: in.Observacao, OpID: opID}
+		MedidoEm: medido.UTC(), Origem: origem, ResponsavelID: userID, Observacao: in.Observacao, OpID: opID,
+		PH: ph, AcaoCorretiva: limpar(in.AcaoCorretiva)}
 	var err error
 	if exists {
-		err = tx.Exec(`UPDATE medicoes_cloro SET ponto = ?, ppm = ?, medido_em = ?, origem = ?, observacao = ?, op_id = ? WHERE id = ?`,
-			m.Ponto, m.PPM, m.MedidoEm, m.Origem, m.Observacao, opID, id).Error
+		err = tx.Exec(`UPDATE medicoes_cloro SET ponto = ?, ppm = ?, medido_em = ?, origem = ?, observacao = ?, ph = ?,
+		               acao_corretiva = ?, op_id = ? WHERE id = ?`,
+			m.Ponto, m.PPM, m.MedidoEm, m.Origem, m.Observacao, m.PH, m.AcaoCorretiva, opID, id).Error
 	} else {
 		err = tx.Create(&m).Error
 	}
@@ -167,7 +211,7 @@ func GravarCloro(tx *gorm.DB, galpaoID uuid.UUID, userID *uuid.UUID, in CloroInp
 	if err != nil {
 		return nil, err
 	}
-	m.Semaforo = SemaforoCloro(m.PPM, f.Min, f.Max)
+	m.classificar(f)
 	if err := avaliarAlertaCloro(tx, galpaoID, m, f); err != nil {
 		return nil, err
 	}
@@ -189,26 +233,36 @@ func avaliarAlertaCloro(tx *gorm.DB, galpaoID uuid.UUID, m MedicaoCloro, f faixa
 	if err := row.Scan(&loteID); err != nil {
 		return nil // sem lote ativo: nao ha onde gravar o alerta
 	}
-	if m.Semaforo == SemaforoVerde {
+	pior := piorSemaforo(m.Semaforo, m.SemaforoPH)
+	if pior == SemaforoVerde {
 		return tx.Exec(`UPDATE alertas SET status = 'resolvido', resolvido_em = now() WHERE lote_id = ? AND tipo = ? AND status = 'ativo'`, loteID, AlertaCloro).Error
 	}
-	limite := f.Min
+	valor, limite := m.PPM, f.Min
 	cond := fmt.Sprintf("cloro abaixo de %.1f ppm", f.Min)
-	if m.PPM > f.Max {
+	msg := fmt.Sprintf("Cloro medido em %.2f ppm (%s), fora da faixa-alvo da granja. Faixa padrao a validar pelo veterinario.", m.PPM, m.Ponto)
+	switch {
+	case m.PPM > f.Max:
 		limite = f.Max
 		cond = fmt.Sprintf("cloro acima de %.1f ppm", f.Max)
+	case m.Semaforo == SemaforoVerde && m.PH != nil: // so o pH saiu da faixa (D120)
+		valor, limite = *m.PH, f.PHMin
+		cond = fmt.Sprintf("pH abaixo de %.1f", f.PHMin)
+		if *m.PH > f.PHMax {
+			limite = f.PHMax
+			cond = fmt.Sprintf("pH acima de %.1f", f.PHMax)
+		}
+		msg = fmt.Sprintf("pH da agua medido em %.2f (%s), fora da faixa da granja. Faixa padrao a validar pelo veterinario.", *m.PH, m.Ponto)
 	}
 	prio := "MEDIA"
-	if m.Semaforo == SemaforoVermelho {
+	if pior == SemaforoVermelho {
 		prio = "ALTA"
 	}
-	msg := fmt.Sprintf("Cloro medido em %.2f ppm (%s), fora da faixa-alvo da granja. Faixa padrao a validar pelo veterinario.", m.PPM, m.Ponto)
 	return tx.Exec(`INSERT INTO alertas (lote_id, tipo, prioridade, condicao, mensagem, valor, limite)
 	                VALUES (?, ?, ?, ?, ?, ?, ?)
 	                ON CONFLICT (lote_id, tipo) WHERE status = 'ativo'
 	                DO UPDATE SET prioridade = EXCLUDED.prioridade, condicao = EXCLUDED.condicao, mensagem = EXCLUDED.mensagem,
 	                              valor = EXCLUDED.valor, limite = EXCLUDED.limite, ultima_ocorrencia = now()`,
-		loteID, AlertaCloro, prio, cond, msg, m.PPM, limite).Error
+		loteID, AlertaCloro, prio, cond, msg, valor, limite).Error
 }
 
 // GravarHigienizacao grava a limpeza; proxima_prevista padrao = data + intervalo da granja.
@@ -275,7 +329,7 @@ func (a *API) ListarCloro(c *gin.Context) {
 	}
 	f, _ := faixaDoGalpao(a.DB, g.ID)
 	for i := range itens {
-		itens[i].Semaforo = SemaforoCloro(itens[i].PPM, f.Min, f.Max)
+		itens[i].classificar(f)
 	}
 	respostaLista(c, itens, page, size, total)
 }
@@ -354,6 +408,8 @@ func (a *API) CriarHigienizacao(c *gin.Context) {
 type ResumoAgua struct {
 	FaixaMinPPM    float64                  `json:"faixa_min_ppm"`
 	FaixaMaxPPM    float64                  `json:"faixa_max_ppm"`
+	FaixaMinPH     float64                  `json:"faixa_min_ph"`
+	FaixaMaxPH     float64                  `json:"faixa_max_ph"`
 	LimiaresVersao string                   `json:"limiares_versao"`
 	AValidar       bool                     `json:"limiares_a_validar_pelo_veterinario"`
 	UltimaMedicao  map[string]*MedicaoCloro `json:"ultima_medicao_por_ponto"`
@@ -368,7 +424,7 @@ func MontarResumoAgua(db *gorm.DB, galpaoID uuid.UUID, hoje time.Time) (*ResumoA
 	if err != nil {
 		return nil, err
 	}
-	r := &ResumoAgua{FaixaMinPPM: f.Min, FaixaMaxPPM: f.Max, LimiaresVersao: LimiaresVersao, AValidar: true,
+	r := &ResumoAgua{FaixaMinPPM: f.Min, FaixaMaxPPM: f.Max, FaixaMinPH: f.PHMin, FaixaMaxPH: f.PHMax, LimiaresVersao: LimiaresVersao, AValidar: true,
 		UltimaMedicao: map[string]*MedicaoCloro{}}
 	for _, ponto := range []string{PontoCaixa, PontoPontaLinha} {
 		var m MedicaoCloro
@@ -377,7 +433,7 @@ func MontarResumoAgua(db *gorm.DB, galpaoID uuid.UUID, hoje time.Time) (*ResumoA
 			return nil, res.Error
 		}
 		if res.RowsAffected > 0 {
-			m.Semaforo = SemaforoCloro(m.PPM, f.Min, f.Max)
+			m.classificar(f)
 			r.UltimaMedicao[ponto] = &m
 		} else {
 			r.UltimaMedicao[ponto] = nil
@@ -414,4 +470,94 @@ func (a *API) ResumoAgua(c *gin.Context) {
 		return
 	}
 	dto.RespondSuccess(c, http.StatusOK, r)
+}
+
+// FaixasAguaInput e o corpo de PATCH /granjas/:id/agua/faixas (D120). Campo
+// ausente mantem o valor. Faixas sao padrao A VALIDAR PELO VETERINARIO.
+type FaixasAguaInput struct {
+	CloroMinPPM *float64 `json:"cloro_min_ppm" validate:"omitempty,gte=0,lte=20"`
+	CloroMaxPPM *float64 `json:"cloro_max_ppm" validate:"omitempty,gt=0,lte=20"`
+	PHMin       *float64 `json:"ph_min" validate:"omitempty,gte=0,lte=14"`
+	PHMax       *float64 `json:"ph_max" validate:"omitempty,gte=0,lte=14"`
+}
+
+// ConfigFaixasAgua: PATCH /granjas/:id/agua/faixas (acao Write).
+func (a *API) ConfigFaixasAgua(c *gin.Context) {
+	g, ok := authz.GranjaFrom(c)
+	if !ok {
+		authz.Missing(c)
+		return
+	}
+	var in FaixasAguaInput
+	if !bind(c, &in) {
+		return
+	}
+	var atual struct {
+		CloroMinPPM float64 `gorm:"column:cloro_min_ppm"`
+		CloroMaxPPM float64 `gorm:"column:cloro_max_ppm"`
+		PHMin       float64 `gorm:"column:ph_min"`
+		PHMax       float64 `gorm:"column:ph_max"`
+	}
+	if err := a.DB.Raw(`SELECT cloro_min_ppm, cloro_max_ppm, ph_min, ph_max FROM granjas WHERE id = ?`, g.ID).Scan(&atual).Error; err != nil {
+		a.responderErro(c, err)
+		return
+	}
+	set := func(dst *float64, v *float64) {
+		if v != nil {
+			*dst = math.Round(*v*100) / 100
+		}
+	}
+	set(&atual.CloroMinPPM, in.CloroMinPPM)
+	set(&atual.CloroMaxPPM, in.CloroMaxPPM)
+	set(&atual.PHMin, in.PHMin)
+	set(&atual.PHMax, in.PHMax)
+	if atual.CloroMaxPPM <= atual.CloroMinPPM || atual.PHMax <= atual.PHMin {
+		a.responderErro(c, invalido("O máximo da faixa deve ser maior que o mínimo."))
+		return
+	}
+	if err := a.DB.Exec(`UPDATE granjas SET cloro_min_ppm = ?, cloro_max_ppm = ?, ph_min = ?, ph_max = ? WHERE id = ?`,
+		atual.CloroMinPPM, atual.CloroMaxPPM, atual.PHMin, atual.PHMax, g.ID).Error; err != nil {
+		a.responderErro(c, err)
+		return
+	}
+	dto.RespondSuccess(c, http.StatusOK, gin.H{
+		"cloro_min_ppm": atual.CloroMinPPM, "cloro_max_ppm": atual.CloroMaxPPM, "ph_min": atual.PHMin, "ph_max": atual.PHMax,
+		"limiares_a_validar_pelo_veterinario": true,
+	})
+}
+
+// HoraLeituraInput e o corpo de PATCH /galpoes/:id/agua/hora-leitura (D119):
+// horario fixo da leitura diaria do hidrometro ("HH:MM"; vazio limpa).
+type HoraLeituraInput struct {
+	Hora string `json:"hora" validate:"omitempty,max=5"`
+}
+
+// ConfigHoraLeitura: PATCH /galpoes/:id/agua/hora-leitura (acao Write). O
+// aparelho le o horario do galpao sincronizado e avisa quando passou da hora
+// sem leitura no dia.
+func (a *API) ConfigHoraLeitura(c *gin.Context) {
+	g, ok := authz.GalpaoFrom(c)
+	if !ok {
+		authz.Missing(c)
+		return
+	}
+	var in HoraLeituraInput
+	if !bind(c, &in) {
+		return
+	}
+	var hora *string
+	if s := strings.TrimSpace(in.Hora); s != "" {
+		t, err := time.Parse("15:04", s)
+		if err != nil {
+			a.responderErro(c, invalido("Horário inválido. Use HH:MM."))
+			return
+		}
+		f := t.Format("15:04")
+		hora = &f
+	}
+	if err := a.DB.Exec(`UPDATE galpaos SET hora_leitura_agua = ?::time WHERE id = ?`, hora, g.ID).Error; err != nil {
+		a.responderErro(c, err)
+		return
+	}
+	dto.RespondSuccess(c, http.StatusOK, gin.H{"hora_leitura_agua": hora})
 }

@@ -64,23 +64,22 @@ func (s *Service) RegistrarVacinacao(ctx context.Context, v *model.Vacinacao) er
 	})
 }
 
-// RegistrarMedicamento grava o medicamento e o evento da trilha numa transacao.
-func (s *Service) RegistrarMedicamento(ctx context.Context, m *model.Medicamento) error {
-	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := tx.Create(m).Error; err != nil {
+// RegistrarMedicamento valida, grava o medicamento e o evento da trilha numa
+// transacao (D121). Erros de validacao sao *ValidacaoError.
+func (s *Service) RegistrarMedicamento(ctx context.Context, loteID uuid.UUID, in MedicamentoInput, userID *uuid.UUID) (*model.Medicamento, error) {
+	var m *model.Medicamento
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var err error
+		if m, err = NormalizarMedicamento(tx, loteID, in); err != nil {
 			return err
 		}
-		carencia := 0
-		if m.PeriodoCarenciaDias != nil {
-			carencia = *m.PeriodoCarenciaDias
+		if err := GravarMedicamento(tx, m, uuid.New(), nil, userID, false); err != nil {
+			return err
 		}
-		return s.audit.RegistrarEventoTx(tx, m.LoteID, "medicamento", map[string]interface{}{
-			"medicamento_id": m.ID.String(), "medicamento": m.Medicamento,
-			"data_inicio": m.DataInicio.Format("2006-01-02"), "carencia_dias": carencia,
-		})
+		return s.audit.RegistrarEventoTx(tx, m.LoteID, "medicamento", EventoMedicamento(m))
 	})
+	return m, err
 }
-
 
 // ErrNaoEncontrado: registro inexistente (ou de outro lote/granja).
 var ErrNaoEncontrado = errors.New("registro nao encontrado")

@@ -187,7 +187,11 @@ func (s *RelatorioService) ExportarCSV(lote *model.Lote) ([]byte, error) {
 	var aguas []model.WaterConsumption
 	if err := db.Where("lote_id = ?", lote.ID).Order("data, created_at").Find(&aguas).Error; err == nil {
 		for _, a := range aguas {
-			_ = w.Write([]string{a.Data.Format("2006-01-02"), fmt.Sprintf("%.3f", a.QuantidadeLitros)})
+			q := ""
+			if a.QuantidadeLitros != nil {
+				q = fmt.Sprintf("%.3f", *a.QuantidadeLitros)
+			}
+			_ = w.Write([]string{a.Data.Format("2006-01-02"), q})
 		}
 	}
 	w.Flush()

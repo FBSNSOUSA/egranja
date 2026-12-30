@@ -229,9 +229,9 @@ func TestLoteEmCarencia_BancoReal(t *testing.T) {
 	assert.Empty(t, meds)
 
 	// Antibiotico terminou 2 dias antes do abate com 7 dias de carencia.
-	m := model.Medicamento{LoteID: lote.ID, DataInicio: abate.AddDate(0, 0, -9), DataFim: ptr(abate.AddDate(0, 0, -2)),
-		Medicamento: "Enrofloxacina", PeriodoCarenciaDias: ptr(7)}
-	require.NoError(t, a.svc.RegistrarMedicamento(context.Background(), &m))
+	m := medIn(abate.AddDate(0, 0, -9), ptr(abate.AddDate(0, 0, -2)), "Enrofloxacina", 7)
+	_, err = a.svc.RegistrarMedicamento(context.Background(), lote.ID, m, nil)
+	require.NoError(t, err)
 
 	em, meds, err = a.svc.LoteEmCarencia(context.Background(), lote.ID, abate)
 	require.NoError(t, err)
@@ -261,9 +261,9 @@ func TestRegistrarGTASaida_BloqueioPorCarenciaEJustificativa(t *testing.T) {
 	ctx := context.Background()
 	lote := a.lote(t, a.res.LoteAtivoA)
 	abate := lote.DataPrevistaAbate
-	m := model.Medicamento{LoteID: lote.ID, DataInicio: abate.AddDate(0, 0, -5), DataFim: ptr(abate.AddDate(0, 0, -1)),
-		Medicamento: "Amoxicilina", PeriodoCarenciaDias: ptr(10)}
-	require.NoError(t, a.svc.RegistrarMedicamento(ctx, &m))
+	m := medIn(abate.AddDate(0, 0, -5), ptr(abate.AddDate(0, 0, -1)), "Amoxicilina", 10)
+	_, errMed := a.svc.RegistrarMedicamento(ctx, lote.ID, m, nil)
+	require.NoError(t, errMed)
 
 	in := saida(1000, abate)
 	_, err := a.svc.RegistrarGTA(ctx, a.dono(t), lote, in)
@@ -322,8 +322,9 @@ func TestRegistrarGTAEntrada_SemAbateESemCarencia(t *testing.T) {
 	ctx := context.Background()
 	lote := a.lote(t, a.res.LoteAtivoA)
 	// Medicamento em tratamento (sem data_fim): bloquearia qualquer saida.
-	m := model.Medicamento{LoteID: lote.ID, DataInicio: lote.DataAlojamento, Medicamento: "Enrofloxacina", PeriodoCarenciaDias: ptr(7)}
-	require.NoError(t, a.svc.RegistrarMedicamento(ctx, &m))
+	m := medIn(lote.DataAlojamento, nil, "Enrofloxacina", 7)
+	_, errMed := a.svc.RegistrarMedicamento(ctx, lote.ID, m, nil)
+	require.NoError(t, errMed)
 
 	in := sanidade.GTAInput{
 		Direcao: sanidade.GTAEntrada, Numero: ptr("PR 167292 AF"), ProcedenciaNome: "Seara Alimentos",
@@ -476,4 +477,14 @@ func TestBiosseguranca_RegistraEListaComScore(t *testing.T) {
 	assert.Equal(t, chk.ID, itens[0].ID)
 	_, total, _ = a.svc.ListarBiosseguranca(ctx, a.res.GranjaB, 1, 10)
 	assert.Equal(t, int64(0), total)
+}
+
+// medIn monta o input do medicamento (D121).
+func medIn(inicio time.Time, fim *time.Time, nome string, carencia int) sanidade.MedicamentoInput {
+	in := sanidade.MedicamentoInput{DataInicio: inicio.Format("2006-01-02"), Medicamento: nome, PeriodoCarenciaDias: &carencia}
+	if fim != nil {
+		s := fim.Format("2006-01-02")
+		in.DataFim = &s
+	}
+	return in
 }
