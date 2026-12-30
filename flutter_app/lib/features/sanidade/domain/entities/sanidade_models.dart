@@ -41,44 +41,63 @@ class MedicamentoCarencia {
   }
 }
 
-/// GTA emitida para o lote.
+/// GTA registrada no lote (o Granjex registra; quem emite é o órgão estadual).
 class Gta {
   final String id;
+
+  /// `entrada` (pintos chegando) ou `saida` (aves para o abate) (D106).
+  final String direcao;
   final String? numero;
-  final String origem;
-  final String destino;
+  final String procedenciaNome;
+  final String destinoNome;
   final String finalidade;
   final int quantidade;
+  final int? machos;
+  final int? femeas;
   final DateTime? dataEmissao;
+  final DateTime? validade;
   final DateTime? dataAbate;
+  final String? placa;
   final String? certificadoSanitario;
   final String? justificativaCarencia;
 
   const Gta({
     required this.id,
+    this.direcao = 'saida',
     required this.numero,
-    required this.origem,
-    required this.destino,
+    required this.procedenciaNome,
+    required this.destinoNome,
     required this.finalidade,
     required this.quantidade,
+    this.machos,
+    this.femeas,
     required this.dataEmissao,
+    this.validade,
     required this.dataAbate,
+    this.placa,
     required this.certificadoSanitario,
     required this.justificativaCarencia,
   });
 
   factory Gta.fromJson(Map<String, dynamic> json) => Gta(
         id: json['id'] as String,
+        direcao: json['direcao'] as String? ?? 'saida',
         numero: json['numero'] as String?,
-        origem: json['origem'] as String? ?? '',
-        destino: json['destino'] as String? ?? '',
+        procedenciaNome: json['procedencia_nome'] as String? ?? '',
+        destinoNome: json['destino_nome'] as String? ?? '',
         finalidade: json['finalidade'] as String? ?? '',
         quantidade: (json['quantidade'] as num?)?.toInt() ?? 0,
+        machos: (json['machos'] as num?)?.toInt(),
+        femeas: (json['femeas'] as num?)?.toInt(),
         dataEmissao: _data(json['data_emissao']),
+        validade: _data(json['validade']),
         dataAbate: _data(json['data_abate']),
+        placa: json['placa'] as String?,
         certificadoSanitario: json['certificado_sanitario'] as String?,
         justificativaCarencia: json['justificativa_carencia'] as String?,
       );
+
+  bool get entrada => direcao == 'entrada';
 
   bool get emitidaEmCarencia =>
       justificativaCarencia != null && justificativaCarencia!.isNotEmpty;

@@ -22,6 +22,7 @@ class GalpaoFormScreen extends ConsumerStatefulWidget {
 class _GalpaoFormScreenState extends ConsumerState<GalpaoFormScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nome = TextEditingController();
+  final _numeroAviario = TextEditingController();
   final _capacidade = TextEditingController();
   final _latitude = TextEditingController();
   final _longitude = TextEditingController();
@@ -39,7 +40,7 @@ class _GalpaoFormScreenState extends ConsumerState<GalpaoFormScreen> {
 
   @override
   void dispose() {
-    for (final c in [_nome, _capacidade, _latitude, _longitude, _comprimento, _largura]) {
+    for (final c in [_nome, _numeroAviario, _capacidade, _latitude, _longitude, _comprimento, _largura]) {
       c.dispose();
     }
     super.dispose();
@@ -56,6 +57,7 @@ class _GalpaoFormScreenState extends ConsumerState<GalpaoFormScreen> {
       final body = <String, dynamic>{
         'granja_id': widget.granjaId,
         'nome': _nome.text.trim(),
+        if (_numeroAviario.text.trim().isNotEmpty) 'numero_aviario': _numeroAviario.text.trim(),
         'tipo_ventilacao': _ventilacao,
         'capacidade': ?cap,
         'latitude': ?_num(_latitude),
@@ -93,6 +95,17 @@ class _GalpaoFormScreenState extends ConsumerState<GalpaoFormScreen> {
                   controller: _nome,
                   decoration: const InputDecoration(labelText: 'Nome do galpão *'),
                   validator: (v) => (v == null || v.trim().isEmpty) ? 'Informe o nome do galpão' : null,
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  key: const Key('galpao_numero_aviario'),
+                  controller: _numeroAviario,
+                  maxLength: 20,
+                  decoration: const InputDecoration(
+                    labelText: 'Nº do aviário',
+                    helperText: 'Número do galpão na integradora (aparece na ficha do lote)',
+                    counterText: '',
+                  ),
                 ),
                 const SizedBox(height: 12),
                 TextFormField(

@@ -36,6 +36,9 @@ class _GranjaFormScreenState extends ConsumerState<GranjaFormScreen> {
   final _latitudeController = TextEditingController();
   final _longitudeController = TextEditingController();
   final _telefoneController = TextEditingController();
+  final _integradoraController = TextEditingController();
+  final _codigoParceiroController = TextEditingController();
+  final _codigoOesaController = TextEditingController();
 
   bool _isSubmitting = false;
   String? _fotoPath;
@@ -60,6 +63,10 @@ class _GranjaFormScreenState extends ConsumerState<GranjaFormScreen> {
         _enderecoController.text = granja.endereco ?? '';
         _cidadeController.text = granja.cidade ?? '';
         _estadoController.text = granja.estado ?? 'MG';
+        _telefoneController.text = granja.telefone ?? '';
+        _integradoraController.text = granja.integradoraNome ?? '';
+        _codigoParceiroController.text = granja.codigoParceiro ?? '';
+        _codigoOesaController.text = granja.codigoEstabelecimentoOesa ?? '';
         if (granja.latitude != null) {
           _latitudeController.text =
               NumberUtils.formatInput(granja.latitude, maxDecimals: 6);
@@ -89,6 +96,9 @@ class _GranjaFormScreenState extends ConsumerState<GranjaFormScreen> {
     _latitudeController.dispose();
     _longitudeController.dispose();
     _telefoneController.dispose();
+    _integradoraController.dispose();
+    _codigoParceiroController.dispose();
+    _codigoOesaController.dispose();
     super.dispose();
   }
 
@@ -167,6 +177,10 @@ class _GranjaFormScreenState extends ConsumerState<GranjaFormScreen> {
         longitude: _longitudeController.text.trim().isNotEmpty
             ? NumberUtils.parseDecimal(_longitudeController.text)
             : null,
+        telefone: _telefoneController.text,
+        integradoraNome: _integradoraController.text,
+        codigoParceiro: _codigoParceiroController.text,
+        codigoEstabelecimentoOesa: _codigoOesaController.text,
       );
 
       if (_isEditing) {
@@ -368,8 +382,9 @@ class _GranjaFormScreenState extends ConsumerState<GranjaFormScreen> {
                       ),
                       const SizedBox(height: 16),
 
-                      // Telefone/Contato
+                      // Telefone/Contato (D102: agora é salvo)
                       TextFormField(
+                        key: const Key('granja_telefone'),
                         controller: _telefoneController,
                         decoration: const InputDecoration(
                           labelText: 'Telefone/Contato',
@@ -377,6 +392,72 @@ class _GranjaFormScreenState extends ConsumerState<GranjaFormScreen> {
                           prefixIcon: Icon(Icons.phone_outlined),
                         ),
                         keyboardType: TextInputType.phone,
+                        inputFormatters: [LengthLimitingTextInputFormatter(30)],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 16),
+
+              // ── Integração (D102) ─────────────────────────────────
+              Card(
+                elevation: 1,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12)),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Integração',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Dados que aparecem na ficha do lote da integradora. '
+                        'Deixe em branco se a granja for independente.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        key: const Key('granja_integradora'),
+                        controller: _integradoraController,
+                        decoration: const InputDecoration(
+                          labelText: 'Integradora',
+                          hintText: 'Ex: Seara, BRF, cooperativa',
+                          prefixIcon: Icon(Icons.business_outlined),
+                        ),
+                        textCapitalization: TextCapitalization.words,
+                        inputFormatters: [LengthLimitingTextInputFormatter(120)],
+                      ),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        key: const Key('granja_codigo_parceiro'),
+                        controller: _codigoParceiroController,
+                        decoration: const InputDecoration(
+                          labelText: 'Código do parceiro',
+                          hintText: 'Código do produtor na integradora',
+                          prefixIcon: Icon(Icons.badge_outlined),
+                        ),
+                        inputFormatters: [LengthLimitingTextInputFormatter(40)],
+                      ),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        key: const Key('granja_codigo_oesa'),
+                        controller: _codigoOesaController,
+                        decoration: const InputDecoration(
+                          labelText: 'Código do estabelecimento no órgão estadual',
+                          hintText: 'Código do cadastro na defesa agropecuária',
+                          prefixIcon: Icon(Icons.verified_outlined),
+                        ),
+                        inputFormatters: [LengthLimitingTextInputFormatter(40)],
                       ),
                     ],
                   ),

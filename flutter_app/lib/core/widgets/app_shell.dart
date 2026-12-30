@@ -167,7 +167,7 @@ class AppShell extends ConsumerWidget {
       case RouteNames.produtores:
         return 'Produtores';
       case RouteNames.novoLote:
-        return 'Novo lote';
+        return 'Alojamento';
       case RouteNames.loteDetail:
         return 'Detalhe do lote';
       case RouteNames.novaPesagem:

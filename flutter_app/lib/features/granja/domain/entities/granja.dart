@@ -19,6 +19,12 @@ class Granja {
 
   /// Foto da granja (midia contexto granja; a URL vem de GET /midias/{id}).
   final String? fotoMidiaId;
+
+  /// Contato e identificação na integradora (D102).
+  final String? telefone;
+  final String? integradoraNome;
+  final String? codigoParceiro;
+  final String? codigoEstabelecimentoOesa;
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
@@ -35,6 +41,10 @@ class Granja {
     this.totalLotesAtivos = 0,
     this.permissao,
     this.fotoMidiaId,
+    this.telefone,
+    this.integradoraNome,
+    this.codigoParceiro,
+    this.codigoEstabelecimentoOesa,
     this.createdAt,
     this.updatedAt,
   });

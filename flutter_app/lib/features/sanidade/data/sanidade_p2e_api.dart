@@ -43,8 +43,9 @@ class SanidadeP2eApi {
     return r.data;
   }
 
-  /// Emite a GTA. Lanca [LoteEmCarenciaException] se o servidor bloquear.
-  Future<Gta> emitirGta(String loteId, Map<String, dynamic> corpo) async {
+  /// Registra a GTA (entrada ou saída, D106). Na saída, lança
+  /// [LoteEmCarenciaException] se o servidor bloquear por carência.
+  Future<Gta> registrarGta(String loteId, Map<String, dynamic> corpo) async {
     try {
       final r = await _api.apiPost<Gta>(
         '/lotes/$loteId/gta',

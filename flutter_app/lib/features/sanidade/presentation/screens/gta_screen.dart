@@ -1,5 +1,6 @@
 import 'package:egranja_flutter/core/utils/number_utils.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -15,6 +16,7 @@ import '../providers/sanidade_p2e_provider.dart';
 import '../widgets/seletores.dart';
 
 String _fmt(DateTime? d) => d == null ? '-' : DateFormat('dd/MM/yyyy').format(d);
+String _iso(DateTime d) => DateFormat('yyyy-MM-dd').format(d);
 
 String _erro(Object e) {
   if (e is ServerException) return e.message;
@@ -22,7 +24,9 @@ String _erro(Object e) {
   return 'Erro inesperado. Tente novamente.';
 }
 
-/// GTA do lote: resumo, carencia na data de abate (D26) e emissao.
+/// GTAs do lote (D106): abas Entrada (pintos que chegaram) e Saída (aves
+/// para o abate, com a regra de carência, D26). O Granjex registra a guia;
+/// quem emite é o órgão estadual de defesa agropecuária.
 class GtaScreen extends StatelessWidget {
   const GtaScreen({super.key, this.loteId});
 
@@ -38,11 +42,14 @@ class GtaScreen extends StatelessWidget {
   }
 }
 
-/// Conteudo da tela de GTA para um lote ja escolhido.
+/// Conteúdo da tela de GTA para um lote já escolhido.
 class GtaConteudo extends ConsumerWidget {
-  const GtaConteudo({super.key, required this.loteId});
+  const GtaConteudo({super.key, required this.loteId, this.abaInicial = 1});
 
   final String loteId;
+
+  /// 0 = Entrada, 1 = Saída.
+  final int abaInicial;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -53,47 +60,91 @@ class GtaConteudo extends ConsumerWidget {
         message: _erro(e),
         onRetry: () => ref.invalidate(gtaResumoProvider(loteId)),
       ),
-      data: (r) => RefreshIndicator(
-        onRefresh: () async => ref.invalidate(gtaResumoProvider(loteId)),
-        child: ListView(
-          padding: const EdgeInsets.all(16),
+      data: (r) => DefaultTabController(
+        length: 2,
+        initialIndex: abaInicial,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _ResumoCard(resumo: r),
-            if (r.emCarencia) ...[
-              const SizedBox(height: 12),
-              _CarenciaCard(medicamentos: r.carencia),
-            ],
-            const SizedBox(height: 12),
-            Semantics(
-              button: true,
-              label: 'Emitir GTA do lote',
-              child: FilledButton.icon(
-                key: const Key('gta_emitir'),
-                onPressed: () async {
-                  final emitida = await showDialog<bool>(
-                    context: context,
-                    builder: (_) => EmitirGtaDialog(loteId: loteId, resumo: r),
-                  );
-                  if (emitida == true) ref.invalidate(gtaResumoProvider(loteId));
-                },
-                icon: const Icon(Icons.add),
-                label: const Text('Emitir GTA'),
-              ),
+            const TabBar(
+              key: Key('gta_abas'),
+              tabs: [
+                Tab(key: Key('gta_aba_entrada'), icon: Icon(Icons.login), text: 'Entrada'),
+                Tab(key: Key('gta_aba_saida'), icon: Icon(Icons.logout), text: 'Saída'),
+              ],
             ),
-            const SizedBox(height: 16),
-            Text('GTAs emitidas',
-                style: Theme.of(context)
-                    .textTheme
-                    .titleMedium
-                    ?.copyWith(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
-            if (r.gtas.isEmpty)
-              const Text('Nenhuma GTA emitida para este lote.',
-                  key: Key('gta_vazia'))
-            else
-              for (final g in r.gtas) _GtaTile(gta: g, loteId: loteId),
+            Expanded(
+              child: TabBarView(children: [
+                _AbaGta(loteId: loteId, resumo: r, direcao: 'entrada'),
+                _AbaGta(loteId: loteId, resumo: r, direcao: 'saida'),
+              ]),
+            ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _AbaGta extends ConsumerWidget {
+  const _AbaGta({required this.loteId, required this.resumo, required this.direcao});
+
+  final String loteId;
+  final GtaResumo resumo;
+  final String direcao;
+
+  bool get _entrada => direcao == 'entrada';
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final r = resumo;
+    final gtas = r.gtas.where((g) => g.direcao == direcao).toList();
+    return RefreshIndicator(
+      onRefresh: () async => ref.invalidate(gtaResumoProvider(loteId)),
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          _ResumoCard(resumo: r),
+          if (!_entrada && r.emCarencia) ...[
+            const SizedBox(height: 12),
+            _CarenciaCard(medicamentos: r.carencia),
+          ],
+          const SizedBox(height: 12),
+          Text(
+            _entrada
+                ? 'Guia que acompanhou os pintos do incubatório até a granja.'
+                : 'Guia das aves para o abate. Confira a carência antes de registrar.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 8),
+          Semantics(
+            button: true,
+            label: _entrada ? 'Registrar GTA de entrada' : 'Registrar GTA de saída',
+            child: FilledButton.icon(
+              key: Key('gta_registrar_$direcao'),
+              onPressed: () async {
+                final ok = await showDialog<bool>(
+                  context: context,
+                  builder: (_) => RegistrarGtaDialog(loteId: loteId, resumo: r, direcao: direcao),
+                );
+                if (ok == true) ref.invalidate(gtaResumoProvider(loteId));
+              },
+              icon: const Icon(Icons.add),
+              label: const Text('Registrar GTA'),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(_entrada ? 'GTAs de entrada' : 'GTAs de saída',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          if (gtas.isEmpty)
+            Text(
+              _entrada ? 'Nenhuma GTA de entrada registrada.' : 'Nenhuma GTA de saída registrada.',
+              key: Key('gta_vazia_$direcao'),
+            )
+          else
+            for (final g in gtas) _GtaTile(gta: g, loteId: loteId),
+        ],
       ),
     );
   }
@@ -113,13 +164,10 @@ class _ResumoCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(resumo.galpao,
-                style: theme.textTheme.titleMedium
-                    ?.copyWith(fontWeight: FontWeight.bold)),
+            Text(resumo.galpao, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
             Text('Aves alojadas: ${NumberUtils.formatInt(resumo.avesAlojadas)}'),
-            Text('Aves vivas: ${NumberUtils.formatInt(resumo.avesVivas)}',
-                key: const Key('gta_aves_vivas')),
+            Text('Aves vivas: ${NumberUtils.formatInt(resumo.avesVivas)}', key: const Key('gta_aves_vivas')),
             Text('Abate previsto: ${_fmt(resumo.dataPrevistaAbate)}'),
           ],
         ),
@@ -143,20 +191,18 @@ class _CarenciaCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(children: [
+            const Row(children: [
               Icon(Icons.warning_amber_rounded, color: AppColors.danger),
-              const SizedBox(width: 8),
+              SizedBox(width: 8),
               Expanded(
                 child: Text('Lote em carência na data de abate',
-                    style: TextStyle(
-                        fontWeight: FontWeight.bold, color: AppColors.danger)),
+                    style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.danger)),
               ),
             ]),
             const SizedBox(height: 8),
             for (final m in medicamentos) Text('- ${m.resumo}'),
             const SizedBox(height: 8),
-            const Text(
-                'Emitir a GTA agora exige uma justificativa, que fica registrada.'),
+            const Text('Registrar a GTA de saída agora exige uma justificativa, que fica registrada.'),
           ],
         ),
       ),
@@ -176,7 +222,7 @@ class _GtaTile extends ConsumerWidget {
     try {
       final service = ref.read(relatorioArquivoServiceProvider);
       final pdf = await service.baixarGtaPdf(loteId, gta.id);
-      await service.compartilhar(pdf, texto: 'GTA - ${gta.destino}');
+      await service.compartilhar(pdf, texto: 'GTA - ${gta.entrada ? gta.procedenciaNome : gta.destinoNome}');
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(_erro(e))));
     }
@@ -184,26 +230,30 @@ class _GtaTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final g = gta;
+    final quem = g.entrada ? 'De ${g.procedenciaNome}' : 'Para ${g.destinoNome}';
+    final detalhes = [
+      if (g.numero != null) 'nº ${g.numero}',
+      'emitida em ${_fmt(g.dataEmissao)}',
+      if (g.validade != null) 'válida até ${_fmt(g.validade)}',
+      if (!g.entrada) 'abate ${_fmt(g.dataAbate)}',
+      if (g.femeas != null || g.machos != null) '${g.femeas ?? 0} F / ${g.machos ?? 0} M',
+    ].join(' | ');
     return Card(
       child: ListTile(
-        leading: const Icon(Icons.description_outlined),
-        title: Text('${gta.destino} - ${NumberUtils.formatInt(gta.quantidade)} aves'),
-        subtitle: Text(
-            '${gta.finalidade} | emitida em ${_fmt(gta.dataEmissao)} | abate ${_fmt(gta.dataAbate)}'
-            '${gta.numero != null ? ' | n. ${gta.numero}' : ''}'),
+        leading: Icon(g.entrada ? Icons.login : Icons.description_outlined),
+        title: Text('$quem - ${NumberUtils.formatInt(g.quantidade)} aves'),
+        subtitle: Text(detalhes),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (gta.emitidaEmCarencia)
+            if (g.emitidaEmCarencia)
               Tooltip(
-                message: gta.justificativaCarencia!,
-                child: Chip(
-                  label: const Text('Em carência'),
-                  backgroundColor: AppColors.warningLight,
-                ),
+                message: g.justificativaCarencia!,
+                child: const Chip(label: Text('Em carência'), backgroundColor: AppColors.warningLight),
               ),
             IconButton(
-              key: Key('gta_compartilhar_${gta.id}'),
+              key: Key('gta_compartilhar_${g.id}'),
               tooltip: 'Compartilhar PDF da GTA',
               icon: const Icon(Icons.share),
               onPressed: () => _compartilhar(context, ref),
@@ -215,77 +265,104 @@ class _GtaTile extends ConsumerWidget {
   }
 }
 
-/// Formulario de emissao. Se o servidor bloquear por carencia, pede a
-/// justificativa e reenvia.
-class EmitirGtaDialog extends ConsumerStatefulWidget {
-  const EmitirGtaDialog({super.key, required this.loteId, required this.resumo});
+/// Registro de uma GTA (entrada ou saída). Na saída, se o servidor bloquear
+/// por carência, pede a justificativa e reenvia.
+class RegistrarGtaDialog extends ConsumerStatefulWidget {
+  const RegistrarGtaDialog({super.key, required this.loteId, required this.resumo, this.direcao = 'saida'});
 
   final String loteId;
   final GtaResumo resumo;
+  final String direcao;
 
   @override
-  ConsumerState<EmitirGtaDialog> createState() => _EmitirGtaDialogState();
+  ConsumerState<RegistrarGtaDialog> createState() => _RegistrarGtaDialogState();
 }
 
-class _EmitirGtaDialogState extends ConsumerState<EmitirGtaDialog> {
-  final _origem = TextEditingController();
+class _RegistrarGtaDialogState extends ConsumerState<RegistrarGtaDialog> {
+  final _numero = TextEditingController();
+  final _procedencia = TextEditingController();
   final _destino = TextEditingController();
-  final _finalidade = TextEditingController(text: 'Abate');
+  final _finalidade = TextEditingController();
   final _quantidade = TextEditingController();
+  final _femeas = TextEditingController();
+  final _machos = TextEditingController();
+  final _placa = TextEditingController();
+  final _autenticidade = TextEditingController();
   final _certificado = TextEditingController();
   final _justificativa = TextEditingController();
+  DateTime _emissao = DateTime.now();
+  DateTime? _validade;
   late DateTime _abate;
   bool _enviando = false;
   String? _erroGeral;
   List<MedicamentoCarencia>? _bloqueio;
 
+  bool get _entrada => widget.direcao == 'entrada';
+
   @override
   void initState() {
     super.initState();
     _abate = widget.resumo.dataPrevistaAbate ?? DateTime.now();
-    _quantidade.text = widget.resumo.avesVivas.toString();
+    _finalidade.text = _entrada ? 'Engorda' : 'Abate';
+    _quantidade.text = (_entrada ? widget.resumo.avesAlojadas : widget.resumo.avesVivas).toString();
   }
 
   @override
   void dispose() {
-    for (final c in [_origem, _destino, _finalidade, _quantidade, _certificado, _justificativa]) {
+    for (final c in [
+      _numero, _procedencia, _destino, _finalidade, _quantidade, _femeas, _machos, _placa, _autenticidade,
+      _certificado, _justificativa,
+    ]) {
       c.dispose();
     }
     super.dispose();
   }
 
-  bool get _valido =>
-      _origem.text.trim().isNotEmpty &&
-      _destino.text.trim().isNotEmpty &&
-      _finalidade.text.trim().isNotEmpty &&
-      (int.tryParse(_quantidade.text.trim()) ?? 0) > 0 &&
-      (_bloqueio == null || _justificativa.text.trim().isNotEmpty);
+  int? _int(TextEditingController c) => int.tryParse(c.text.trim());
+  String? _txt(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
 
-  Future<void> _escolherData() async {
-    final d = await showDatePicker(
-      context: context,
-      initialDate: _abate,
-      firstDate: DateTime.now().subtract(const Duration(days: 30)),
-      lastDate: DateTime.now().add(const Duration(days: 365)),
-    );
-    if (d != null) setState(() => _abate = d);
+  int get _total {
+    final f = _int(_femeas), m = _int(_machos);
+    if (f != null || m != null) return (f ?? 0) + (m ?? 0);
+    return _int(_quantidade) ?? 0;
   }
 
-  Future<void> _emitir() async {
+  bool get _valido =>
+      (_entrada ? _procedencia.text.trim().isNotEmpty : _destino.text.trim().isNotEmpty) &&
+      _finalidade.text.trim().isNotEmpty &&
+      _total > 0 &&
+      (_bloqueio == null || _justificativa.text.trim().isNotEmpty);
+
+  Future<DateTime?> _data(DateTime inicial) => showDatePicker(
+        context: context,
+        initialDate: inicial,
+        firstDate: DateTime.now().subtract(const Duration(days: 365)),
+        lastDate: DateTime.now().add(const Duration(days: 365)),
+      );
+
+  Future<void> _registrar() async {
     setState(() {
       _enviando = true;
       _erroGeral = null;
     });
     final just = _justificativa.text.trim();
+    final f = _int(_femeas), m = _int(_machos);
     try {
-      await ref.read(sanidadeP2eApiProvider).emitirGta(widget.loteId, {
-        'origem': _origem.text.trim(),
-        'destino': _destino.text.trim(),
+      await ref.read(sanidadeP2eApiProvider).registrarGta(widget.loteId, {
+        'direcao': widget.direcao,
+        'numero': ?_txt(_numero),
+        'data_emissao': _iso(_emissao),
+        if (_validade != null) 'validade': _iso(_validade!),
+        'procedencia_nome': ?_txt(_procedencia),
+        'destino_nome': ?_txt(_destino),
         'finalidade': _finalidade.text.trim(),
-        'quantidade': int.parse(_quantidade.text.trim()),
-        'data_abate': DateFormat('yyyy-MM-dd').format(_abate),
-        if (_certificado.text.trim().isNotEmpty)
-          'certificado_sanitario': _certificado.text.trim(),
+        'quantidade': (f != null || m != null) ? 0 : _total,
+        'femeas': ?f,
+        'machos': ?m,
+        'placa': ?_txt(_placa)?.toUpperCase(),
+        'codigo_autenticidade': ?_txt(_autenticidade),
+        if (!_entrada) 'data_abate': _iso(_abate),
+        if (!_entrada) 'certificado_sanitario': ?_txt(_certificado),
         if (_bloqueio != null && just.isNotEmpty) 'justificativa_carencia': just,
       });
       if (mounted) Navigator.of(context).pop(true);
@@ -301,7 +378,7 @@ class _EmitirGtaDialogState extends ConsumerState<EmitirGtaDialog> {
   }
 
   Widget _campo(String chave, String rotulo, TextEditingController c,
-      {TextInputType? teclado, int? maxLinhas}) {
+      {TextInputType? teclado, int? maxLinhas, String? dica, bool maiusculas = false, int? limite}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: TextField(
@@ -309,16 +386,34 @@ class _EmitirGtaDialogState extends ConsumerState<EmitirGtaDialog> {
         controller: c,
         keyboardType: teclado,
         maxLines: maxLinhas ?? 1,
+        textCapitalization: maiusculas ? TextCapitalization.characters : TextCapitalization.none,
+        inputFormatters: [
+          if (teclado == TextInputType.number) FilteringTextInputFormatter.digitsOnly,
+          if (limite != null) LengthLimitingTextInputFormatter(limite),
+        ],
         onChanged: (_) => setState(() {}),
-        decoration: InputDecoration(labelText: rotulo, border: const OutlineInputBorder()),
+        decoration: InputDecoration(labelText: rotulo, hintText: dica, border: const OutlineInputBorder()),
       ),
     );
   }
 
+  Widget _botaoData(String chave, String rotulo, DateTime? valor, ValueChanged<DateTime> aoEscolher) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: OutlinedButton.icon(
+          key: Key(chave),
+          onPressed: () async {
+            final d = await _data(valor ?? DateTime.now());
+            if (d != null) setState(() => aoEscolher(d));
+          },
+          icon: const Icon(Icons.event),
+          label: Text('$rotulo: ${_fmt(valor)}'),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Emitir GTA'),
+      title: Text(_entrada ? 'Registrar GTA de entrada' : 'Registrar GTA de saída'),
       content: SizedBox(
         width: 480,
         child: SingleChildScrollView(
@@ -326,30 +421,30 @@ class _EmitirGtaDialogState extends ConsumerState<EmitirGtaDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _campo('gta_origem', 'Origem', _origem),
-              _campo('gta_destino', 'Destino', _destino),
+              _campo('gta_numero', 'Nº da GTA', _numero, dica: 'Ex.: SC 104233 AF', limite: 40),
+              _botaoData('gta_data_emissao', 'Emissão', _emissao, (d) => _emissao = d),
+              _botaoData('gta_validade', 'Validade', _validade, (d) => _validade = d),
+              _campo('gta_procedencia', _entrada ? 'Procedência (quem enviou)' : 'Procedência (vazio: esta granja)',
+                  _procedencia),
+              _campo('gta_destino', _entrada ? 'Destino (vazio: esta granja)' : 'Destino (frigorífico)', _destino),
               _campo('gta_finalidade', 'Finalidade', _finalidade),
-              _campo('gta_quantidade', 'Quantidade de aves', _quantidade,
-                  teclado: TextInputType.number),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: OutlinedButton.icon(
-                  key: const Key('gta_data_abate'),
-                  onPressed: _escolherData,
-                  icon: const Icon(Icons.event),
-                  label: Text('Data de abate: ${_fmt(_abate)}'),
-                ),
-              ),
-              _campo('gta_certificado', 'Certificado sanitário (opcional)', _certificado),
+              if (_entrada)
+                Row(children: [
+                  Expanded(child: _campo('gta_femeas', 'Fêmeas', _femeas, teclado: TextInputType.number)),
+                  const SizedBox(width: 8),
+                  Expanded(child: _campo('gta_machos', 'Machos', _machos, teclado: TextInputType.number)),
+                ]),
+              _campo('gta_quantidade', 'Quantidade de aves', _quantidade, teclado: TextInputType.number),
+              if (!_entrada) _botaoData('gta_data_abate', 'Data de abate', _abate, (d) => _abate = d),
+              _campo('gta_placa', 'Placa do veículo', _placa, maiusculas: true, limite: 10),
+              _campo('gta_autenticidade', 'Código de autenticidade', _autenticidade, limite: 80),
+              if (!_entrada) _campo('gta_certificado', 'Certificado sanitário (opcional)', _certificado),
               if (_bloqueio != null) ...[
                 Container(
                   key: const Key('gta_bloqueio'),
                   padding: const EdgeInsets.all(12),
                   margin: const EdgeInsets.only(bottom: 8),
-                  decoration: BoxDecoration(
-                    color: AppColors.dangerLight,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
+                  decoration: BoxDecoration(color: AppColors.dangerLight, borderRadius: BorderRadius.circular(8)),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -359,13 +454,10 @@ class _EmitirGtaDialogState extends ConsumerState<EmitirGtaDialog> {
                     ],
                   ),
                 ),
-                _campo('gta_justificativa', 'Justificativa para emitir mesmo assim',
-                    _justificativa, maxLinhas: 3),
+                _campo('gta_justificativa', 'Justificativa para registrar mesmo assim', _justificativa, maxLinhas: 3),
               ],
               if (_erroGeral != null)
-                Text(_erroGeral!,
-                    key: const Key('gta_erro'),
-                    style: TextStyle(color: AppColors.danger)),
+                Text(_erroGeral!, key: const Key('gta_erro'), style: const TextStyle(color: AppColors.danger)),
             ],
           ),
         ),
@@ -378,8 +470,8 @@ class _EmitirGtaDialogState extends ConsumerState<EmitirGtaDialog> {
         ),
         FilledButton(
           key: const Key('gta_confirmar'),
-          onPressed: _enviando || !_valido ? null : _emitir,
-          child: Text(_bloqueio == null ? 'Emitir' : 'Emitir com justificativa'),
+          onPressed: _enviando || !_valido ? null : _registrar,
+          child: Text(_bloqueio == null ? 'Registrar' : 'Registrar com justificativa'),
         ),
       ],
     );

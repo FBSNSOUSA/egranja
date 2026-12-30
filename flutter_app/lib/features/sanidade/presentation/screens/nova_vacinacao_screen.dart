@@ -25,20 +25,33 @@ class _NovaVacinacaoScreenState extends ConsumerState<NovaVacinacaoScreen> {
   final _loteProdutoController = TextEditingController();
   final _responsavelController = TextEditingController();
   final _observacaoController = TextEditingController();
+  final _doseController = TextEditingController();
+  final _fabricanteController = TextEditingController();
   DateTime _data = DateTime.now();
+
+  /// Onde foi aplicada: granja ou incubatório (D105).
+  String _local = 'campo';
+
+  /// vacina | probiotico | outro.
+  String _tipoProduto = 'vacina';
   String? _vacinaSelecionada;
   String? _viaAdministracao;
 
-  /// Vacinas mais comuns na avicultura de corte brasileira.
+  /// Vacinas mais comuns na avicultura de corte brasileira (incluindo as
+  /// vetorizadas e o probiótico aplicados no incubatório, D105).
   static const _vacinasComuns = [
+    DropdownOption(value: 'HVT-IBD (vetorizada)', label: 'HVT-IBD (vetorizada)'),
+    DropdownOption(value: 'HVT-ND (vetorizada)', label: 'HVT-ND (vetorizada)'),
     DropdownOption(value: 'Marek', label: 'Marek (HVT)'),
     DropdownOption(value: 'Gumboro', label: 'Gumboro (IBD)'),
     DropdownOption(value: 'Newcastle', label: 'Newcastle (ND)'),
     DropdownOption(value: 'Bronquite Infecciosa', label: 'Bronquite Infecciosa (IB)'),
     DropdownOption(value: 'Bouba Aviaria', label: 'Bouba aviária'),
+    DropdownOption(value: 'Bouba suave', label: 'Bouba suave'),
     DropdownOption(value: 'Influenza Aviaria', label: 'Influenza aviária'),
     DropdownOption(value: 'Coccidiose', label: 'Coccidiose'),
     DropdownOption(value: 'Reovirus', label: 'Reovírus'),
+    DropdownOption(value: 'Probiotico', label: 'Probiótico'),
     DropdownOption(value: 'Outra', label: 'Outra (especificar)'),
   ];
 
@@ -87,6 +100,10 @@ class _NovaVacinacaoScreenState extends ConsumerState<NovaVacinacaoScreen> {
           viaAdministracao: _viaAdministracao,
           responsavel: _responsavelController.text.trim(),
           observacao: _observacaoController.text.trim(),
+          local: _local,
+          dose: _doseController.text.trim(),
+          fabricante: _fabricanteController.text.trim(),
+          tipoProduto: _tipoProduto,
         );
 
     if (success && mounted) {
@@ -118,6 +135,8 @@ class _NovaVacinacaoScreenState extends ConsumerState<NovaVacinacaoScreen> {
     _loteProdutoController.dispose();
     _responsavelController.dispose();
     _observacaoController.dispose();
+    _doseController.dispose();
+    _fabricanteController.dispose();
     super.dispose();
   }
 
@@ -145,8 +164,10 @@ class _NovaVacinacaoScreenState extends ConsumerState<NovaVacinacaoScreen> {
             options: _vacinasComuns,
             required: true,
             placeholder: 'Selecione a vacina...',
-            onSelect: (option) =>
-                setState(() => _vacinaSelecionada = option.value),
+            onSelect: (option) => setState(() {
+              _vacinaSelecionada = option.value;
+              if (option.value == 'Probiotico') _tipoProduto = 'probiotico';
+            }),
           ),
           if (_vacinaSelecionada == 'Outra') ...[
             const SizedBox(height: 16),
@@ -165,12 +186,58 @@ class _NovaVacinacaoScreenState extends ConsumerState<NovaVacinacaoScreen> {
             ),
           ],
           const SizedBox(height: 16),
+          Text('Local de aplicação', style: Theme.of(context).textTheme.bodyMedium),
+          const SizedBox(height: 6),
+          SegmentedButton<String>(
+            key: const Key('vacinacao_local'),
+            segments: const [
+              ButtonSegment(value: 'campo', label: Text('Granja'), icon: Icon(Icons.home_work_outlined)),
+              ButtonSegment(value: 'incubatorio', label: Text('Incubatório'), icon: Icon(Icons.egg_outlined)),
+            ],
+            selected: {_local},
+            onSelectionChanged: (s) => setState(() => _local = s.first),
+          ),
+          const SizedBox(height: 16),
+          Text('Tipo de produto', style: Theme.of(context).textTheme.bodyMedium),
+          const SizedBox(height: 6),
+          SegmentedButton<String>(
+            key: const Key('vacinacao_tipo_produto'),
+            segments: const [
+              ButtonSegment(value: 'vacina', label: Text('Vacina')),
+              ButtonSegment(value: 'probiotico', label: Text('Probiótico')),
+              ButtonSegment(value: 'outro', label: Text('Outro')),
+            ],
+            selected: {_tipoProduto},
+            onSelectionChanged: (s) => setState(() => _tipoProduto = s.first),
+          ),
+          const SizedBox(height: 16),
 
           FormFieldWidget(
             label: 'Lote do produto',
             placeholder: 'Número do lote da vacina (opcional)',
             controller: _loteProdutoController,
           ),
+          const SizedBox(height: 16),
+
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(
+              child: FormFieldWidget(
+                key: const Key('vacinacao_dose'),
+                label: 'Dose',
+                placeholder: 'Ex.: 1 ou 0,5 ml',
+                controller: _doseController,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: FormFieldWidget(
+                key: const Key('vacinacao_fabricante'),
+                label: 'Fornecedor (laboratório)',
+                placeholder: 'Opcional',
+                controller: _fabricanteController,
+              ),
+            ),
+          ]),
           const SizedBox(height: 16),
 
           DropdownField(

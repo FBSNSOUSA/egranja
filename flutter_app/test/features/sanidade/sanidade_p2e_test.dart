@@ -83,13 +83,16 @@ void main() {
           {'id': 'n', 'medicamento': 'Outro', 'periodo_carencia_dias': 2, 'em_tratamento': true},
         ],
         'gtas': [
-          {'id': 'g', 'origem': 'A', 'destino': 'B', 'finalidade': 'Abate', 'quantidade': 50, 'justificativa_carencia': 'laudo'}
+          {'id': 'g', 'direcao': 'entrada', 'procedencia_nome': 'A', 'destino_nome': 'B', 'finalidade': 'Engorda', 'quantidade': 50, 'justificativa_carencia': 'laudo'}
         ],
       });
       expect(r.emCarencia, isTrue);
       expect(r.carencia[0].resumo, 'Amoxicilina: liberado em 25/12/2026');
       expect(r.carencia[1].resumo, contains('em tratamento'));
       expect(r.gtas.single.emitidaEmCarencia, isTrue);
+      expect(r.gtas.single.entrada, isTrue);
+      expect(r.gtas.single.procedenciaNome, 'A');
+      expect(r.gtas.single.dataAbate, isNull);
     });
 
     test('CausaMortalidade distingue eliminacao', () {
@@ -130,65 +133,115 @@ void main() {
 
     setUp(() => api = MockApi());
 
-    testWidgets('mostra o resumo, a carencia e as GTAs emitidas', (tester) async {
+    Gta gta({String id = 'g1', String direcao = 'saida', String? just}) => Gta(
+          id: id, direcao: direcao, numero: '123',
+          procedenciaNome: direcao == 'entrada' ? 'Incubatório Sul' : 'Granja',
+          destinoNome: direcao == 'entrada' ? 'Granja' : 'Frigorifico X',
+          finalidade: direcao == 'entrada' ? 'Engorda' : 'Abate', quantidade: 500,
+          dataEmissao: DateTime(2026, 12, 1), dataAbate: direcao == 'entrada' ? null : DateTime(2026, 12, 20),
+          certificadoSanitario: null, justificativaCarencia: just,
+        );
+
+    testWidgets('abas Entrada e Saída separam as GTAs; carência só na saída', (tester) async {
       when(() => api.fetchGta('l1')).thenAnswer((_) async => _resumo(
             carencia: true,
-            gtas: [
-              Gta(
-                id: 'g1', numero: '123', origem: 'A', destino: 'Frigorifico X', finalidade: 'Abate', quantidade: 500,
-                dataEmissao: DateTime(2026, 12, 1), dataAbate: DateTime(2026, 12, 20),
-                certificadoSanitario: null, justificativaCarencia: 'Laudo',
-              )
-            ],
+            gtas: [gta(just: 'Laudo'), gta(id: 'g2', direcao: 'entrada')],
           ));
       await tester.pumpWidget(_app(const GtaConteudo(loteId: 'l1'), api));
       await tester.pumpAndSettle();
 
+      // Abre na Saída.
       expect(find.text('Galpao 1'), findsOneWidget);
       expect(find.text('Aves vivas: 9.800'), findsOneWidget);
       expect(find.byKey(const Key('gta_carencia')), findsOneWidget);
       expect(find.textContaining('Enrofloxacina: liberado em 23/12/2026'), findsOneWidget);
       expect(find.textContaining('Frigorifico X'), findsOneWidget);
       expect(find.text('Em carência'), findsOneWidget);
+      expect(find.textContaining('Incubatório Sul'), findsNothing);
+      expect(find.text('Registrar GTA'), findsOneWidget);
+      expect(find.textContaining('Emitir'), findsNothing, reason: 'o Granjex registra, não emite');
+
+      await tester.tap(find.byKey(const Key('gta_aba_entrada')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('De Incubatório Sul'), findsOneWidget);
+      expect(find.byKey(const Key('gta_carencia')), findsNothing, reason: 'carência não vale na entrada');
+      expect(find.textContaining('abate'), findsNothing);
     });
 
-    testWidgets('sem GTA emitida mostra a mensagem vazia', (tester) async {
+    testWidgets('sem GTA mostra a mensagem vazia de cada aba', (tester) async {
       when(() => api.fetchGta('l1')).thenAnswer((_) async => _resumo());
       await tester.pumpWidget(_app(const GtaConteudo(loteId: 'l1'), api));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('gta_vazia')), findsOneWidget);
+      expect(find.byKey(const Key('gta_vazia_saida')), findsOneWidget);
       expect(find.byKey(const Key('gta_carencia')), findsNothing);
+      await tester.tap(find.byKey(const Key('gta_aba_entrada')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('gta_vazia_entrada')), findsOneWidget);
     });
 
-    testWidgets('emissao bloqueada por carencia pede justificativa e reenvia', (tester) async {
+    testWidgets('GTA de entrada: sem data de abate, com fêmeas e machos', (tester) async {
       tester.view.physicalSize = const Size(900, 2400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
 
-      var emitidas = 0;
       when(() => api.fetchGta('l1')).thenAnswer((_) async => _resumo(carencia: true));
-      when(() => api.emitirGta('l1', any())).thenAnswer((inv) async {
+      when(() => api.registrarGta('l1', any())).thenAnswer((_) async => gta(id: 'n', direcao: 'entrada'));
+      await tester.pumpWidget(_app(const GtaConteudo(loteId: 'l1', abaInicial: 0), api));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('gta_registrar_entrada')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Registrar GTA de entrada'), findsOneWidget);
+      expect(find.byKey(const Key('gta_data_abate')), findsNothing);
+      expect(find.byKey(const Key('gta_certificado')), findsNothing);
+      expect(tester.widget<TextField>(find.byKey(const Key('gta_finalidade'))).controller!.text, 'Engorda');
+      expect(tester.widget<FilledButton>(find.byKey(const Key('gta_confirmar'))).onPressed, isNull,
+          reason: 'entrada exige a procedência');
+
+      await tester.enterText(find.byKey(const Key('gta_numero')), 'SC 104233 AF');
+      await tester.enterText(find.byKey(const Key('gta_procedencia')), 'Incubatório Sul');
+      await tester.enterText(find.byKey(const Key('gta_femeas')), '12510');
+      await tester.enterText(find.byKey(const Key('gta_machos')), '12510');
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('gta_confirmar')));
+      await tester.pumpAndSettle();
+
+      final corpo = verify(() => api.registrarGta('l1', captureAny())).captured.single as Map<String, dynamic>;
+      expect(corpo['direcao'], 'entrada');
+      expect(corpo['numero'], 'SC 104233 AF');
+      expect(corpo['procedencia_nome'], 'Incubatório Sul');
+      expect(corpo['femeas'], 12510);
+      expect(corpo['machos'], 12510);
+      expect(corpo.containsKey('data_abate'), isFalse);
+      expect(corpo.containsKey('justificativa_carencia'), isFalse);
+      expect(find.byKey(const Key('gta_procedencia')), findsNothing, reason: 'diálogo fechou');
+    });
+
+    testWidgets('saída bloqueada por carência pede justificativa e reenvia', (tester) async {
+      tester.view.physicalSize = const Size(900, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      var registradas = 0;
+      when(() => api.fetchGta('l1')).thenAnswer((_) async => _resumo(carencia: true));
+      when(() => api.registrarGta('l1', any())).thenAnswer((inv) async {
         final corpo = inv.positionalArguments[1] as Map<String, dynamic>;
         if (!corpo.containsKey('justificativa_carencia')) {
           throw LoteEmCarenciaException(_resumo(carencia: true).carencia);
         }
-        emitidas++;
-        return Gta(
-          id: 'novo', numero: null, origem: 'Granja', destino: 'Frigorifico', finalidade: 'Abate', quantidade: 9800,
-          dataEmissao: DateTime(2026, 12, 3), dataAbate: DateTime(2026, 12, 20),
-          certificadoSanitario: null, justificativaCarencia: corpo['justificativa_carencia'] as String,
-        );
+        registradas++;
+        return gta(id: 'novo', just: corpo['justificativa_carencia'] as String);
       });
 
       await tester.pumpWidget(_app(const GtaConteudo(loteId: 'l1'), api));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('gta_emitir')));
+      await tester.tap(find.byKey(const Key('gta_registrar_saida')));
       await tester.pumpAndSettle();
 
-      // Quantidade ja vem com as aves vivas; o botao so habilita com origem e destino.
+      // Quantidade já vem com as aves vivas; o botão só habilita com o destino.
       expect(tester.widget<TextField>(find.byKey(const Key('gta_quantidade'))).controller!.text, '9800');
+      expect(find.byKey(const Key('gta_data_abate')), findsOneWidget);
       expect(tester.widget<FilledButton>(find.byKey(const Key('gta_confirmar'))).onPressed, isNull);
-      await tester.enterText(find.byKey(const Key('gta_origem')), 'Granja');
       await tester.enterText(find.byKey(const Key('gta_destino')), 'Frigorifico');
       await tester.pump();
       await tester.tap(find.byKey(const Key('gta_confirmar')));
@@ -197,32 +250,35 @@ void main() {
       // O servidor bloqueou: aparecem o aviso e o campo de justificativa.
       expect(find.byKey(const Key('gta_bloqueio')), findsOneWidget);
       expect(find.byKey(const Key('gta_justificativa')), findsOneWidget);
-      expect(emitidas, 0);
+      expect(registradas, 0);
       expect(tester.widget<FilledButton>(find.byKey(const Key('gta_confirmar'))).onPressed, isNull,
-          reason: 'sem justificativa nao reenvia');
+          reason: 'sem justificativa não reenvia');
 
       await tester.enterText(find.byKey(const Key('gta_justificativa')), 'Laudo do veterinario');
       await tester.pump();
       await tester.tap(find.byKey(const Key('gta_confirmar')));
       await tester.pumpAndSettle();
 
-      expect(emitidas, 1);
-      expect(find.byKey(const Key('gta_origem')), findsNothing, reason: 'dialogo fechou');
-      verify(() => api.emitirGta('l1', any(that: containsPair('justificativa_carencia', 'Laudo do veterinario')))).called(1);
+      expect(registradas, 1);
+      expect(find.byKey(const Key('gta_destino')), findsNothing, reason: 'diálogo fechou');
+      verify(() => api.registrarGta('l1', any(that: allOf(
+            containsPair('justificativa_carencia', 'Laudo do veterinario'),
+            containsPair('direcao', 'saida'),
+            contains('data_abate'),
+          )))).called(1);
     });
 
-    testWidgets('erro de servidor na emissao aparece no dialogo', (tester) async {
+    testWidgets('erro de servidor no registro aparece no diálogo', (tester) async {
       tester.view.physicalSize = const Size(900, 2400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
 
       when(() => api.fetchGta('l1')).thenAnswer((_) async => _resumo());
-      when(() => api.emitirGta('l1', any())).thenThrow(const ServerException(message: 'A quantidade supera as aves vivas do lote.'));
+      when(() => api.registrarGta('l1', any())).thenThrow(const ServerException(message: 'A quantidade supera as aves vivas do lote.'));
       await tester.pumpWidget(_app(const GtaConteudo(loteId: 'l1'), api));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('gta_emitir')));
+      await tester.tap(find.byKey(const Key('gta_registrar_saida')));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const Key('gta_origem')), 'Granja');
       await tester.enterText(find.byKey(const Key('gta_destino')), 'Frigorifico');
       await tester.pump();
       await tester.tap(find.byKey(const Key('gta_confirmar')));

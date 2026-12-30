@@ -19,6 +19,7 @@ import 'package:egranja_flutter/features/lote_detail/presentation/utils/cores_in
 import 'package:egranja_flutter/features/lote_detail/presentation/utils/estado_indicadores.dart';
 import 'package:egranja_flutter/features/lote_detail/presentation/utils/permissao_lote.dart';
 import 'package:egranja_flutter/features/lote_detail/presentation/widgets/resumo_widgets.dart';
+import 'package:egranja_flutter/features/lote_detail/presentation/widgets/alojamento_cards.dart';
 import 'package:egranja_flutter/features/painel/presentation/analise_lote_card.dart';
 import '../../providers/lote_detail_provider.dart';
 
@@ -127,6 +128,8 @@ class _LoteResumoTabState extends ConsumerState<LoteResumoTab> with AutomaticKee
                 const SizedBox(height: GranjexEspaco.lg),
                 AcoesRegistroLote(loteId: widget.loteId),
               ],
+              const SizedBox(height: GranjexEspaco.lg),
+              AlojamentoCards(loteId: widget.loteId),
             ],
           ),
         );
@@ -209,6 +212,9 @@ class _LoteResumoTabState extends ConsumerState<LoteResumoTab> with AutomaticKee
 
             // ── Previsão de peso e anomalias (REQ-007) ───────────────
             if (isAtivo) ...[AnaliseLoteCard(loteId: widget.loteId), const SizedBox(height: GranjexEspaco.lg)],
+
+            // ── Formação do lote e recebimento (D109) ────────────────
+            AlojamentoCards(loteId: widget.loteId),
 
             // ── Gráficos: lado a lado no desktop ─────────────────────
             LayoutBuilder(

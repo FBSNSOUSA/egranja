@@ -25,6 +25,10 @@ String rotuloEntidade(String entity) => switch (entity) {
       SyncEntity.inspecaoPraga => 'Inspeção de pragas',
       SyncEntity.tarefa => 'Tarefa',
       SyncEntity.romaneio => 'Romaneio',
+      SyncEntity.loteOrigem => 'Origem do lote',
+      SyncEntity.loteRecebimento => 'Recebimento dos pintos',
+      SyncEntity.vacinacao => 'Vacinação',
+      SyncEntity.gta => 'GTA',
       _ => entity,
     };
 

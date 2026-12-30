@@ -148,6 +148,10 @@ class VacinacoesNotifier extends StateNotifier<VacinacoesState> {
     String? viaAdministracao,
     String? responsavel,
     String? observacao,
+    String? local,
+    String? dose,
+    String? fabricante,
+    String? tipoProduto,
   }) async {
     state = state.copyWith(isSaving: true, errorMessage: null);
 
@@ -165,6 +169,10 @@ class VacinacoesNotifier extends StateNotifier<VacinacoesState> {
             'responsavel': responsavel,
           if (observacao != null && observacao.isNotEmpty)
             'observacao': observacao,
+          'local': ?local,
+          if (dose != null && dose.isNotEmpty) 'dose': dose,
+          if (fabricante != null && fabricante.isNotEmpty) 'fabricante': fabricante,
+          'tipo_produto': ?tipoProduto,
         },
         fromJson: (json) => Vacinacao.fromJson(json as Map<String, dynamic>),
       );
