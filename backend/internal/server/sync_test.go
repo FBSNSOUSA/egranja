@@ -133,9 +133,10 @@ func mortPayload(lote uuid.UUID, data string, qtd int) map[string]interface{} {
 
 func TestSyncIdempotenciaEReenvio(t *testing.T) {
 	e := newEnv(t)
+	dia := e.diaDoLote(e.seed.LoteAtivoA, 3)
 	dev := uuid.New()
 	id := uuid.New()
-	o := op("mortalidade", "upsert", id, mortPayload(e.seed.LoteAtivoA, "2026-11-20", 3))
+	o := op("mortalidade", "upsert", id, mortPayload(e.seed.LoteAtivoA, dia, 3))
 
 	first := e.push(atorA, dev, o)[0]
 	require.Equal(t, "applied", first.Status, first.Error)
@@ -150,7 +151,7 @@ func TestSyncIdempotenciaEReenvio(t *testing.T) {
 	assert.Equal(t, float64(3), again.Record["quantidade"])
 
 	// O mesmo op_id repetido no mesmo envio tambem e aplicado uma vez so.
-	o2 := op("consumo_racao", "upsert", uuid.New(), map[string]interface{}{"lote_id": e.seed.LoteAtivoA.String(), "data": "2026-11-20", "quantidade_kg": 12.5})
+	o2 := op("consumo_racao", "upsert", uuid.New(), map[string]interface{}{"lote_id": e.seed.LoteAtivoA.String(), "data": dia, "quantidade_kg": 12.5})
 	res := e.push(atorA, dev, o2, o2)
 	assert.Equal(t, "applied", res[0].Status)
 	assert.Equal(t, "duplicate", res[1].Status)
@@ -167,15 +168,16 @@ func TestSyncIdempotenciaEReenvio(t *testing.T) {
 
 func TestSyncRejeicoesNaoSaoGravadas(t *testing.T) {
 	e := newEnv(t)
+	dia := e.diaDoLote(e.seed.LoteAtivoA, 3)
 	dev := uuid.New()
 	id := uuid.New()
-	bad := op("mortalidade", "upsert", id, mortPayload(e.seed.LoteAtivoA, "2026-11-20", 0))
+	bad := op("mortalidade", "upsert", id, mortPayload(e.seed.LoteAtivoA, dia, 0))
 	r := e.push(atorA, dev, bad)[0]
 	assert.Equal(t, "rejected", r.Status)
 	assert.Equal(t, "VALIDATION_ERROR", r.Error.Code)
 
 	// Corrigido no aparelho e reenviado com o mesmo op_id: e aplicado.
-	bad["payload"] = mortPayload(e.seed.LoteAtivoA, "2026-11-20", 2)
+	bad["payload"] = mortPayload(e.seed.LoteAtivoA, dia, 2)
 	assert.Equal(t, "applied", e.push(atorA, dev, bad)[0].Status)
 
 	// Erros de protocolo.
@@ -184,9 +186,9 @@ func TestSyncRejeicoesNaoSaoGravadas(t *testing.T) {
 		op("granja", "upsert", e.seed.GranjaA, map[string]interface{}{"nome": "x"}),
 		op("mortalidade", "apagar", uuid.New(), nil),
 		op("lote", "delete", e.seed.LoteAtivoA, nil),
-		op("mortalidade", "upsert", uuid.New(), map[string]interface{}{"data": "2026-11-20", "quantidade": 1}),
+		op("mortalidade", "upsert", uuid.New(), map[string]interface{}{"data": dia, "quantidade": 1}),
 		op("mortalidade", "upsert", uuid.New(), map[string]interface{}{"lote_id": e.seed.LoteAtivoA.String(), "data": "20/11/2026", "quantidade": 1}),
-		op("ambiencia", "upsert", uuid.New(), map[string]interface{}{"lote_id": e.seed.LoteAtivoA.String(), "data": "2026-11-20", "umidade_max": 140}),
+		op("ambiencia", "upsert", uuid.New(), map[string]interface{}{"lote_id": e.seed.LoteAtivoA.String(), "data": dia, "umidade_max": 140}),
 	)
 	codes := []string{}
 	for _, x := range res {
@@ -200,7 +202,7 @@ func TestSyncRejeicoesNaoSaoGravadas(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, e.do("POST", "/api/v1/sync/push", atorA, map[string]interface{}{"ops": []interface{}{}}).Code)
 	many := make([]map[string]interface{}, service.SyncMaxOpsPorPush+1)
 	for i := range many {
-		many[i] = op("mortalidade", "upsert", uuid.New(), mortPayload(e.seed.LoteAtivoA, "2026-11-20", 1))
+		many[i] = op("mortalidade", "upsert", uuid.New(), mortPayload(e.seed.LoteAtivoA, dia, 1))
 	}
 	assert.Equal(t, http.StatusRequestEntityTooLarge, e.do("POST", "/api/v1/sync/push", atorA, map[string]interface{}{"ops": many}).Code)
 	assert.Equal(t, http.StatusUnauthorized, e.do("POST", "/api/v1/sync/push", "", map[string]interface{}{"ops": many[:1]}).Code)
@@ -211,19 +213,20 @@ func TestSyncConflitoUltimoAEscreverVence(t *testing.T) {
 	devA, devB := uuid.New(), uuid.New()
 	id := uuid.New()
 	lote := e.seed.LoteAtivoA
+	dia := e.diaDoLote(lote, 3)
 
-	created := e.push(atorA, devA, op("mortalidade", "upsert", id, mortPayload(lote, "2026-11-21", 2)))[0]
+	created := e.push(atorA, devA, op("mortalidade", "upsert", id, mortPayload(lote, dia, 2)))[0]
 	require.Equal(t, "applied", created.Status)
 	v1 := created.ServerVersion
 
 	// Aparelho A edita sobre v1: sem conflito.
-	editA := e.push(atorA, devA, withBase(op("mortalidade", "upsert", id, mortPayload(lote, "2026-11-21", 5)), v1))[0]
+	editA := e.push(atorA, devA, withBase(op("mortalidade", "upsert", id, mortPayload(lote, dia, 5)), v1))[0]
 	require.Equal(t, "applied", editA.Status)
 	assert.False(t, editA.Conflict)
 
 	// Aparelho B (o mesmo produtor em outro celular) ainda viu v1 e edita: o
 	// ultimo a chegar ao servidor vence e o conflito fica registrado (D31).
-	editB := e.push(atorA, devB, withBase(op("mortalidade", "upsert", id, mortPayload(lote, "2026-11-21", 7)), v1))[0]
+	editB := e.push(atorA, devB, withBase(op("mortalidade", "upsert", id, mortPayload(lote, dia, 7)), v1))[0]
 	require.Equal(t, "applied", editB.Status)
 	assert.True(t, editB.Conflict)
 	assert.Equal(t, float64(7), editB.Record["quantidade"])
@@ -241,7 +244,7 @@ func TestSyncConflitoUltimoAEscreverVence(t *testing.T) {
 	assert.Equal(t, devB, log.DeviceID)
 
 	// O pai nao muda numa edicao.
-	moved := e.push(atorA, devA, withBase(op("mortalidade", "upsert", id, mortPayload(e.seed.LoteFinalA, "2026-11-21", 1)), editB.ServerVersion))[0]
+	moved := e.push(atorA, devA, withBase(op("mortalidade", "upsert", id, mortPayload(e.seed.LoteFinalA, dia, 1)), editB.ServerVersion))[0]
 	assert.Equal(t, "rejected", moved.Status)
 	assert.Equal(t, "PAI_IMUTAVEL", moved.Error.Code)
 }
@@ -250,14 +253,15 @@ func TestSyncDoisAparelhosSomamRegistrosDoDia(t *testing.T) {
 	e := newEnv(t)
 	devA, devB := uuid.New(), uuid.New()
 	lote := e.seed.LoteAtivoA
-	before := e.count(`SELECT COALESCE(sum(quantidade),0) FROM mortalidades WHERE lote_id = ? AND data = '2026-11-22'`, lote)
+	dia := e.diaDoLote(lote, 3)
+	before := e.count(`SELECT COALESCE(sum(quantidade),0) FROM mortalidades WHERE lote_id = ? AND data = ?`, lote, dia)
 
-	a := e.push(atorA, devA, op("mortalidade", "upsert", uuid.New(), mortPayload(lote, "2026-11-22", 4)))[0]
-	b := e.push(atorA, devB, op("mortalidade", "upsert", uuid.New(), mortPayload(lote, "2026-11-22", 6)))[0]
+	a := e.push(atorA, devA, op("mortalidade", "upsert", uuid.New(), mortPayload(lote, dia, 4)))[0]
+	b := e.push(atorA, devB, op("mortalidade", "upsert", uuid.New(), mortPayload(lote, dia, 6)))[0]
 	require.Equal(t, "applied", a.Status)
 	require.Equal(t, "applied", b.Status)
 	assert.False(t, a.Conflict || b.Conflict)
-	assert.EqualValues(t, before+10, e.count(`SELECT sum(quantidade) FROM mortalidades WHERE lote_id = ? AND data = '2026-11-22'`, lote))
+	assert.EqualValues(t, before+10, e.count(`SELECT sum(quantidade) FROM mortalidades WHERE lote_id = ? AND data = ?`, lote, dia))
 
 	// Checklist e um por dia: o segundo aparelho e mesclado no do servidor,
 	// recebe o id do servidor e o conflito vai para o log.
@@ -282,9 +286,10 @@ func TestSyncTombstone(t *testing.T) {
 	dev := uuid.New()
 	id := uuid.New()
 	lote := e.seed.LoteAtivoA
+	dia := e.diaDoLote(lote, 3)
 	_, cursor := e.pullAll(atorA, "")
 
-	created := e.push(atorA, dev, op("consumo_agua", "upsert", id, map[string]interface{}{"lote_id": lote.String(), "data": "2026-11-23", "quantidade_litros": 1500.75}))[0]
+	created := e.push(atorA, dev, op("consumo_agua", "upsert", id, map[string]interface{}{"lote_id": lote.String(), "data": dia, "quantidade_litros": 1500.75}))[0]
 	require.Equal(t, "applied", created.Status)
 	del := e.push(atorA, dev, withBase(op("consumo_agua", "delete", id, nil), created.ServerVersion))[0]
 	require.Equal(t, "applied", del.Status)
@@ -292,7 +297,7 @@ func TestSyncTombstone(t *testing.T) {
 
 	// Excluir de novo e idempotente; editar depois de excluido e recusado.
 	assert.Equal(t, "applied", e.push(atorA, dev, op("consumo_agua", "delete", id, nil))[0].Status)
-	edit := e.push(atorA, dev, op("consumo_agua", "upsert", id, map[string]interface{}{"lote_id": lote.String(), "data": "2026-11-23", "quantidade_litros": 1}))[0]
+	edit := e.push(atorA, dev, op("consumo_agua", "upsert", id, map[string]interface{}{"lote_id": lote.String(), "data": dia, "quantidade_litros": 1}))[0]
 	assert.Equal(t, "rejected", edit.Status)
 	assert.Equal(t, "REGISTRO_EXCLUIDO", edit.Error.Code)
 	assert.NotNil(t, edit.Record["deleted_at"], "o aparelho recebe o tombstone para apagar a copia local")
@@ -325,6 +330,7 @@ func TestSyncTombstone(t *testing.T) {
 
 func TestSyncPullDelta(t *testing.T) {
 	e := newEnv(t)
+	dia := e.diaDoLote(e.seed.LoteAtivoA, 3)
 	dev := uuid.New()
 
 	full, cursor := e.pullAll(atorA, "")
@@ -370,8 +376,8 @@ func TestSyncPullDelta(t *testing.T) {
 	assert.Equal(t, cursor, empty.Cursor)
 
 	// Mudanca nova (pelo sync ou pela API REST) aparece so no delta.
-	m := e.push(atorA, dev, op("mortalidade", "upsert", uuid.New(), mortPayload(e.seed.LoteAtivoA, "2026-11-24", 1)))[0]
-	rest := e.do("POST", "/api/v1/lotes/"+s(e.seed.LoteAtivoA)+"/feed_consumptions", atorA, map[string]interface{}{"data": "2026-11-24", "quantidade_kg": 30})
+	m := e.push(atorA, dev, op("mortalidade", "upsert", uuid.New(), mortPayload(e.seed.LoteAtivoA, dia, 1)))[0]
+	rest := e.do("POST", "/api/v1/lotes/"+s(e.seed.LoteAtivoA)+"/feed_consumptions", atorA, map[string]interface{}{"data": dia, "quantidade_kg": 30})
 	require.Equal(t, http.StatusCreated, rest.Code, string(rest.Body))
 	delta, _ := e.pullAll(atorA, cursor)
 	ids := map[string]string{}
@@ -434,25 +440,26 @@ func TestSyncBOLA(t *testing.T) {
 	e := newEnv(t)
 	dev := uuid.New()
 	loteA, loteB := e.seed.LoteAtivoA, e.seed.LoteAtivoB
+	dia := e.diaDoLote(loteB, 2) // vale nos dois lotes: B foi alojado depois de A
 
 	// Registro de A, criado por A.
 	idA := uuid.New()
-	require.Equal(t, "applied", e.push(atorA, dev, op("mortalidade", "upsert", idA, mortPayload(loteA, "2026-11-27", 1)))[0].Status)
+	require.Equal(t, "applied", e.push(atorA, dev, op("mortalidade", "upsert", idA, mortPayload(loteA, dia, 1)))[0].Status)
 
 	cases := []struct {
 		ator string
 		op   map[string]interface{}
 		code string
 	}{
-		{atorB, op("mortalidade", "upsert", uuid.New(), mortPayload(loteA, "2026-11-27", 1)), "NOT_FOUND"},
-		{atorB, op("mortalidade", "upsert", idA, mortPayload(loteB, "2026-11-27", 9)), "NOT_FOUND"}, // sequestrar id alheio
+		{atorB, op("mortalidade", "upsert", uuid.New(), mortPayload(loteA, dia, 1)), "NOT_FOUND"},
+		{atorB, op("mortalidade", "upsert", idA, mortPayload(loteB, dia, 9)), "NOT_FOUND"}, // sequestrar id alheio
 		{atorB, op("mortalidade", "delete", idA, nil), "NOT_FOUND"},
 		{atorB, op("lote", "upsert", uuid.New(), map[string]interface{}{"galpao_id": e.seed.GalpaoA1.String(), "data_alojamento": "2026-11-01", "data_prevista_abate": "2026-12-12", "quantidade": 10, "tipo": "Misto"}), "NOT_FOUND"},
-		{atorTecX, op("consumo_agua", "upsert", uuid.New(), map[string]interface{}{"lote_id": loteA.String(), "data": "2026-11-27", "quantidade_litros": 1}), "NOT_FOUND"},
-		{atorTec, op("consumo_agua", "upsert", uuid.New(), map[string]interface{}{"lote_id": loteA.String(), "data": "2026-11-27", "quantidade_litros": 1}), "FORBIDDEN"},
-		{atorVis, op("mortalidade", "upsert", idA, mortPayload(loteA, "2026-11-27", 9)), "FORBIDDEN"},
+		{atorTecX, op("consumo_agua", "upsert", uuid.New(), map[string]interface{}{"lote_id": loteA.String(), "data": dia, "quantidade_litros": 1}), "NOT_FOUND"},
+		{atorTec, op("consumo_agua", "upsert", uuid.New(), map[string]interface{}{"lote_id": loteA.String(), "data": dia, "quantidade_litros": 1}), "FORBIDDEN"},
+		{atorVis, op("mortalidade", "upsert", idA, mortPayload(loteA, dia, 9)), "FORBIDDEN"},
 		{atorVis, op("lote", "upsert", uuid.New(), map[string]interface{}{"galpao_id": e.seed.GalpaoA1.String(), "data_alojamento": "2026-11-01", "data_prevista_abate": "2026-12-12", "quantidade": 10, "tipo": "Misto"}), "FORBIDDEN"},
-		{atorAdmin, op("mortalidade", "upsert", uuid.New(), mortPayload(loteA, "2026-11-27", 1)), "NOT_FOUND"},
+		{atorAdmin, op("mortalidade", "upsert", uuid.New(), mortPayload(loteA, dia, 1)), "NOT_FOUND"},
 	}
 	for i, c := range cases {
 		r := e.push(c.ator, dev, c.op)[0]
@@ -466,9 +473,9 @@ func TestSyncBOLA(t *testing.T) {
 	assert.Equal(t, 1, qtd, "registro de A intacto")
 
 	// op_id de A reutilizado por B nao revela nada.
-	o := op("mortalidade", "upsert", uuid.New(), mortPayload(loteA, "2026-11-27", 2))
+	o := op("mortalidade", "upsert", uuid.New(), mortPayload(loteA, dia, 2))
 	require.Equal(t, "applied", e.push(atorA, dev, o)[0].Status)
-	o["payload"] = mortPayload(loteB, "2026-11-27", 2)
+	o["payload"] = mortPayload(loteB, dia, 2)
 	reuse := e.push(atorB, dev, o)[0]
 	assert.Equal(t, "rejected", reuse.Status)
 	assert.Equal(t, "OP_ID_REUTILIZADO", reuse.Error.Code)
@@ -577,4 +584,14 @@ func TestSyncExclusaoSaiDosIndicadores(t *testing.T) {
 	assert.Equal(t, antes+7, total())
 	require.Equal(t, "applied", e.push(atorA, dev, op("mortalidade", "delete", id, nil))[0].Status)
 	assert.Equal(t, antes, total())
+}
+
+// diaDoLote devolve a data (AAAA-MM-DD) do n-esimo dia do lote. O seed aloja
+// os lotes relativos a hoje, entao datas fixas nos testes envelhecem e caem
+// antes do alojamento (DATA_FORA_DO_LOTE).
+func (e *env) diaDoLote(lote uuid.UUID, n int) string {
+	e.t.Helper()
+	var alojamento time.Time
+	require.NoError(e.t, e.db.Raw(`SELECT data_alojamento FROM lotes WHERE id = ?`, lote).Scan(&alojamento).Error)
+	return alojamento.AddDate(0, 0, n).Format("2006-01-02")
 }

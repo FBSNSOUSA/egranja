@@ -255,7 +255,14 @@ func TestGTA_CarenciaBloqueiaEJustificativaLibera(t *testing.T) {
 	require.Equal(t, http.StatusOK, res.Code)
 	d := res.data(t)
 	assert.Equal(t, true, d["em_carencia"])
-	assert.Len(t, d["gtas"], 2)
+	// O seed ja traz a GTA de entrada dos pintos (Onda A); contam-se as de saida.
+	saidas := 0
+	for _, g := range d["gtas"].([]interface{}) {
+		if g.(map[string]interface{})["direcao"] == "saida" {
+			saidas++
+		}
+	}
+	assert.Equal(t, 2, saidas)
 	assert.Len(t, d["carencia"], 1)
 
 	// Quantidade acima das aves vivas
