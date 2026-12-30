@@ -527,4 +527,42 @@ void main() {
     expect(find.text('2 aves pesadas · média 2.380 g'), findsOneWidget);
     await finish(tester);
   });
+
+  // ── Idade programada da ficha (D115) ────────────────────────────────
+
+  Future<Map<String, dynamic>> salvarPorLote(WidgetTester tester) async {
+    await tester.enterText(find.byKey(const Key('pesagem_grupo_0_quantidade')), '10');
+    await tester.enterText(find.byKey(const Key('pesagem_grupo_0_peso')), '23500');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('pesagem_salvar')));
+    await tester.tap(find.byKey(const Key('pesagem_salvar')));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pumpAndSettle();
+    final ops = await tester.runAsync(() => store.outbox('u1'));
+    return jsonDecode(ops!.first.payloadJson!) as Map<String, dynamic>;
+  }
+
+  testWidgets('por lote: sugere a idade programada pela idade do lote e envia junto', (tester) async {
+    await gravarLote(tester); // 35 dias, sem perfil nem abate previsto: perfil pesado
+    await pump(tester, modo: ModoPesagem.porLote);
+    expect(find.text('Idade programada da ficha (perfil pesado)'), findsOneWidget);
+    final chip = tester.widget<ChoiceChip>(find.byKey(const Key('idade_programada_35')));
+    expect(chip.selected, isTrue);
+    expect(find.byKey(const Key('idade_programada_sugerida')), findsOneWidget);
+    final p = await salvarPorLote(tester);
+    expect(p['idade_programada'], 35);
+    expect(p['metodo'], 'grupo', reason: 'a pesagem por lote continua igual');
+    await finish(tester);
+  });
+
+  testWidgets('por lote: trocar a idade ou marcar fora do plano', (tester) async {
+    await gravarLote(tester);
+    await pump(tester, modo: ModoPesagem.porLote);
+    await tester.tap(find.byKey(const Key('idade_programada_nenhuma')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('idade_programada_sugerida')), findsNothing);
+    final p = await salvarPorLote(tester);
+    expect(p.containsKey('idade_programada'), isFalse);
+    await finish(tester);
+  });
 }

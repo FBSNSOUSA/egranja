@@ -30,7 +30,7 @@ void main() {
       quantidadeKg: 5000,
       tipoRacao: 'Inicial',
       fornecedor: '',
-      origem: 'compra',
+      nfNumero: ' 004512 ',
     );
     expect(ok, isTrue);
     final op = (await store.outbox('u1')).single;
@@ -39,8 +39,9 @@ void main() {
       'lote_id': 'L1',
       'data_recebimento': '2026-11-10',
       'quantidade_kg': 5000.0,
+      'movimento': 'recebimento_fabrica',
       'tipo_racao_nome': 'Inicial',
-      'origem': 'compra',
+      'nf_numero': '004512',
     });
     await pumpEventQueue();
     expect(notifier.state.recebimentos.single.tipoRacaoNome, 'Inicial');

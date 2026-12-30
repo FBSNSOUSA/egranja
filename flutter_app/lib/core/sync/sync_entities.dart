@@ -30,6 +30,8 @@ abstract final class SyncEntity {
   static const loteRecebimento = 'lote_recebimento';
   static const vacinacao = 'vacinacao';
   static const gta = 'gta';
+  // Onda B1 (ficha do lote, página 2)
+  static const retiradaAves = 'retirada_aves';
 }
 
 /// Coluna do registro que aponta para o pai (`null` = raiz).
@@ -54,6 +56,7 @@ const Map<String, String?> kSyncParentField = {
   SyncEntity.loteRecebimento: 'lote_id',
   SyncEntity.vacinacao: 'lote_id',
   SyncEntity.gta: 'lote_id',
+  SyncEntity.retiradaAves: 'lote_id',
 };
 
 /// Entidades filhas de galpão (apagadas junto quando o galpão sai do escopo).

@@ -120,9 +120,9 @@ void main() {
         seletorFotoProvider.overrideWithValue(seletor),
         privacidadeApiProvider.overrideWithValue(priv),
         causasMortalidadeProvider.overrideWith((ref) async => const [
-              CausaMortalidade(codigo: 'Indefinida', nome: 'Indefinida', categoria: 'mortalidade'),
-              CausaMortalidade(codigo: 'Ascite', nome: 'Ascite', categoria: 'mortalidade'),
-              CausaMortalidade(codigo: 'Refugo', nome: 'Refugo', categoria: 'eliminacao'),
+              CausaMortalidade(codigo: 'Indefinida', nome: 'Indefinida'),
+              CausaMortalidade(codigo: 'Ascite', nome: 'Ascite'),
+              CausaMortalidade(codigo: 'Refugo', nome: 'Refugo', grupoFicha: 'refugo_caquetico', tiposAceitos: 'eliminado'),
             ]),
       ],
       child: const MaterialApp(home: Scaffold(body: FotoAnotacaoConteudo(loteId: 'L1'))),
@@ -310,7 +310,7 @@ void main() {
     expect(r.single['tipo_racao_nome'], 'Inicial');
     expect(r.single['fornecedor'], 'Rações Boa Safra');
     expect(r.single['lote_racao'], 'R-778');
-    expect(r.single['origem'], 'compra');
+    expect(r.single['movimento'], 'recebimento_fabrica');
     await finish(tester);
   });
 

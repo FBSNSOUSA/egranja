@@ -96,8 +96,11 @@ void main() {
     });
 
     test('CausaMortalidade distingue eliminacao', () {
-      final c = CausaMortalidade.fromJson({'codigo': 'Refugo', 'nome': 'Refugo', 'categoria': 'eliminacao'});
+      final c = CausaMortalidade.fromJson({'codigo': 'Refugo', 'nome': 'Refugo', 'grupo_ficha': 'refugo_caquetico', 'tipos_aceitos': 'eliminado'});
       expect(c.eliminacao, isTrue);
+      expect(c.aceita('natural'), isFalse);
+      expect(c.grupoFicha, 'refugo_caquetico');
+      expect(CausaMortalidade.fromJson({'codigo': 'Outra', 'tipos_aceitos': 'ambos'}).aceita('eliminado'), isTrue);
       expect(CausaMortalidade.fromJson({'codigo': 'Natural'}).eliminacao, isFalse);
     });
   });

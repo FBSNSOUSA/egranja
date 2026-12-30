@@ -22,6 +22,7 @@ Future<Map<String, dynamic>> enrichLoteLocal(
   final galpaoId = lote['galpao_id'] as String?;
   final galpao = galpaoId == null ? null : await repo.get(SyncEntity.galpao, galpaoId);
   final mortes = await repo.list(SyncEntity.mortalidade, parentId: id);
+  final retiradas = await repo.list(SyncEntity.retiradaAves, parentId: id); // consumo próprio (D113)
   final pesagens = sortByDateDesc(await repo.list(SyncEntity.pesagem, parentId: id));
 
   final ultima = pesagens.isEmpty ? null : pesagens.first;
@@ -33,6 +34,7 @@ Future<Map<String, dynamic>> enrichLoteLocal(
       : CurvaPadrao.daLinhagem(lote['linhagem']?.toString())?.pesoNoDia(idadeUltima);
 
   final mortalidade = mortes.fold<int>(0, (s, m) => s + ((m['quantidade'] as num?)?.toInt() ?? 0));
+  final retirado = retiradas.fold<int>(0, (s, m) => s + ((m['quantidade'] as num?)?.toInt() ?? 0));
   final quantidade = (lote['quantidade'] as num?)?.toInt() ?? 0;
   final alojamento = DateTime.tryParse((lote['data_alojamento'] ?? '').toString());
   final hoje = now ?? DateTime.now();
@@ -46,7 +48,7 @@ Future<Map<String, dynamic>> enrichLoteLocal(
     ...lote,
     'galpao_nome': galpao?['nome'] ?? lote['galpao_nome'] ?? '',
     'mortalidade_total': mortalidade,
-    'aves_vivas': quantidade - mortalidade,
+    'aves_vivas': quantidade - mortalidade - retirado,
     'dias_de_vida': ?dias,
     'ultimo_peso_medio': pesoUltima,
     'peso_padrao_g': pesoUltima == null ? null : padrao,

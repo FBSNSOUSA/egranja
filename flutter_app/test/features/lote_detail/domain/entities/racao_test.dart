@@ -14,7 +14,8 @@ void main() {
         'tipo_racao_nome': 'Inicial',
         'fornecedor': 'Cargill',
         'lote_racao': 'LR-2025-001',
-        'origem': 'compra',
+        'movimento': 'recebimento_fabrica',
+        'nf_numero': '004512',
         'created_at': '2025-06-10T09:00:00Z',
       };
 
@@ -28,7 +29,9 @@ void main() {
       expect(recebimento.tipoRacaoNome, 'Inicial');
       expect(recebimento.fornecedor, 'Cargill');
       expect(recebimento.loteRacao, 'LR-2025-001');
-      expect(recebimento.origem, 'compra');
+      expect(recebimento.movimento, 'recebimento_fabrica');
+      expect(recebimento.nfNumero, '004512');
+      expect(recebimento.entrada, isTrue);
       expect(recebimento.createdAt, '2025-06-10T09:00:00Z');
     });
 
@@ -42,7 +45,7 @@ void main() {
         'tipo_racao_nome': null,
         'fornecedor': null,
         'lote_racao': null,
-        'origem': 'remanescente_anterior',
+        'movimento': 'sobra_lote_anterior',
         'created_at': '2025-06-12T10:00:00Z',
       };
 
@@ -64,7 +67,8 @@ void main() {
         tipoRacaoNome: 'Inicial',
         fornecedor: 'Cargill',
         loteRacao: 'LR-2025-001',
-        origem: 'compra',
+        movimento: 'transferido_criador',
+        contraparteNome: 'Sítio Vizinho',
         createdAt: '2025-06-10T09:00:00Z',
       );
 
@@ -74,7 +78,9 @@ void main() {
       expect(json['data_recebimento'], '2025-06-10');
       expect(json['quantidade_kg'], 5000.0);
       expect(json['tipo_racao_nome'], 'Inicial');
-      expect(json['origem'], 'compra');
+      expect(json['movimento'], 'transferido_criador');
+      expect(json['contraparte_nome'], 'Sítio Vizinho');
+      expect(recebimento.entrada, isFalse);
     });
   });
 

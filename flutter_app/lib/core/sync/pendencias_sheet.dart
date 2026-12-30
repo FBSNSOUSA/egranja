@@ -14,7 +14,7 @@ String rotuloEntidade(String entity) => switch (entity) {
       SyncEntity.lote => 'Lote',
       SyncEntity.pesagem => 'Pesagem',
       SyncEntity.mortalidade => 'Mortalidade',
-      SyncEntity.recebimentoRacao => 'Recebimento de ração',
+      SyncEntity.recebimentoRacao => 'Movimento de ração',
       SyncEntity.consumoRacao => 'Consumo de ração',
       SyncEntity.consumoAgua => 'Consumo de água',
       SyncEntity.ambiencia => 'Ambiência',
@@ -29,6 +29,7 @@ String rotuloEntidade(String entity) => switch (entity) {
       SyncEntity.loteRecebimento => 'Recebimento dos pintos',
       SyncEntity.vacinacao => 'Vacinação',
       SyncEntity.gta => 'GTA',
+      SyncEntity.retiradaAves => 'Retirada de aves (consumo próprio)',
       _ => entity,
     };
 

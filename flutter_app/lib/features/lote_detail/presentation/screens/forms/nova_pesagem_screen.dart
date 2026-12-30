@@ -18,6 +18,7 @@ import 'package:egranja_flutter/core/widgets/escrita_guard.dart';
 import 'package:egranja_flutter/core/widgets/form_field_widget.dart';
 import 'package:egranja_flutter/features/config/presentation/providers/whatsapp_config_provider.dart';
 import 'package:egranja_flutter/features/lote_detail/domain/entities/lote.dart';
+import 'package:egranja_flutter/features/lote_detail/domain/plano_pesagem.dart';
 import '../../providers/balanca_provider.dart';
 import '../../providers/lote_detail_provider.dart';
 import '../../providers/pesagem_padrao_provider.dart';
@@ -99,6 +100,10 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
   String? _aveErro;
   String? _erroSalvar;
   DateTime _data = DateTime.now();
+
+  // Idade programada da ficha (D115): sugerida pela idade; o usuário troca ou limpa.
+  int? _idadeProgramada;
+  bool _idadeEditada = false;
 
   // ── Rascunho (auto-save local) ───────────────────────────────────────
   int? _draftLocalId;
@@ -490,6 +495,24 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
 
   // ── Salvar ───────────────────────────────────────────────────────────
 
+  String _perfil(Lote? lote) => perfilPesagemDoLote(
+        informado: lote?.perfilPesagem,
+        dataAlojamento: lote?.dataAlojamento,
+        dataPrevistaAbate: lote?.dataPrevistaAbate,
+      );
+
+  /// A escolhida pelo usuário ou a sugerida pela idade do lote na data,
+  /// preferindo as idades ainda não pesadas (D115).
+  int? _idadeProgramadaEfetiva(Lote? lote) {
+    if (_idadeEditada) return _idadeProgramada;
+    final idade = ContextoPadrao.de(lote, _data).idadeDias;
+    final usadas = {
+      for (final p in ref.read(pesagensProvider(widget.loteId)).pesagens)
+        if (p.idadeProgramada != null) p.idadeProgramada!,
+    };
+    return sugerirIdadeProgramada(_perfil(lote), idade, usadas: usadas);
+  }
+
   Future<void> _submit() async {
     if (_modo == ModoPesagem.balanca) {
       setState(() => _erroSalvar =
@@ -518,7 +541,8 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
 
     final success = await ref
         .read(pesagensProvider(widget.loteId).notifier)
-        .criar(data: dataFormatted, items: items);
+        .criar(data: dataFormatted, items: items, idadeProgramada: _idadeProgramadaEfetiva(
+            ref.read(loteDetailProvider(widget.loteId)).lote ?? ref.read(loteLocalProvider(widget.loteId)).valueOrNull));
 
     if (success && mounted) {
       if (_draftLocalId != null) {
@@ -661,6 +685,17 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
           setState(() => _data = date);
           _scheduleSave();
         },
+      ),
+      const SizedBox(height: GranjexEspaco.lg),
+      _SeletorIdadeProgramada(
+        perfil: _perfil(lote),
+        selecionada: _idadeProgramadaEfetiva(lote),
+        sugerida: !_idadeEditada,
+        habilitado: !somenteLeitura,
+        onChanged: (v) => setState(() {
+          _idadeProgramada = v;
+          _idadeEditada = true;
+        }),
       ),
       const SizedBox(height: GranjexEspaco.lg),
       _SeletorModo(
@@ -1121,6 +1156,64 @@ class _EditarAveDialogState extends State<_EditarAveDialog> {
 }
 
 // ── Seletor de modo ─────────────────────────────────────────────────────
+
+/// Idade programada da ficha (D115): as idades do plano do perfil, com a
+/// sugerida pela idade do lote já marcada; "Fora do plano" limpa.
+class _SeletorIdadeProgramada extends StatelessWidget {
+  const _SeletorIdadeProgramada({
+    required this.perfil,
+    required this.selecionada,
+    required this.sugerida,
+    required this.habilitado,
+    required this.onChanged,
+  });
+
+  final String perfil;
+  final int? selecionada;
+  final bool sugerida;
+  final bool habilitado;
+  final ValueChanged<int?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final plano = kPlanosPesagem[perfil] ?? kPlanosPesagem['pesado']!;
+    return Column(
+      key: const Key('pesagem_idade_programada'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Idade programada da ficha (perfil $perfil)', style: theme.textTheme.titleSmall),
+        const SizedBox(height: GranjexEspaco.xs),
+        Wrap(
+          spacing: GranjexEspaco.sm,
+          runSpacing: GranjexEspaco.sm,
+          children: [
+            for (final i in plano)
+              ChoiceChip(
+                key: Key('idade_programada_$i'),
+                label: Text('$i dias'),
+                selected: selecionada == i,
+                onSelected: habilitado ? (_) => onChanged(i) : null,
+              ),
+            ChoiceChip(
+              key: const Key('idade_programada_nenhuma'),
+              label: const Text('Fora do plano'),
+              selected: selecionada == null,
+              onSelected: habilitado ? (_) => onChanged(null) : null,
+            ),
+          ],
+        ),
+        if (sugerida && selecionada != null)
+          Padding(
+            padding: const EdgeInsets.only(top: GranjexEspaco.xs),
+            child: Text('Sugerida pela idade do lote. Toque para trocar.',
+                key: const Key('idade_programada_sugerida'),
+                style: theme.textTheme.bodySmall?.copyWith(color: GranjexCores.cinzaTexto)),
+          ),
+      ],
+    );
+  }
+}
 
 class _SeletorModo extends StatelessWidget {
   const _SeletorModo({

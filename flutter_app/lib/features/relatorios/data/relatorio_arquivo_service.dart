@@ -90,6 +90,14 @@ class RelatorioArquivoService {
         'text/csv',
       );
 
+  /// CSV da grade semanal de mortalidade da ficha (D111).
+  Future<ArquivoRelatorio> baixarMortalidadeSemanalCsv(String loteId) => _baixar(
+        '/lotes/$loteId/relatorio/mortalidade-semanal',
+        {'formato': 'csv'},
+        'ficha_mortalidade_${loteId.substring(0, loteId.length < 8 ? loteId.length : 8)}.csv',
+        'text/csv',
+      );
+
   Future<void> compartilhar(ArquivoRelatorio arquivo, {String? texto}) => _compartilhar(arquivo, texto: texto);
 }
 

@@ -116,6 +116,7 @@ class PesagensNotifier extends StateNotifier<PesagensState> {
   Future<bool> criar({
     required String data,
     required List<Map<String, dynamic>> items,
+    int? idadeProgramada,
   }) async {
     state = state.copyWith(isSaving: true, errorMessage: null);
     try {
@@ -134,6 +135,7 @@ class PesagensNotifier extends StateNotifier<PesagensState> {
       final payload = <String, dynamic>{
         'lote_id': _loteId,
         'data': data,
+        'idade_programada': ?idadeProgramada,
         if (aveAAve) ...{
           'metodo': 'ave_a_ave',
           'pesos_g': [for (final it in amostras) it['peso_g']],

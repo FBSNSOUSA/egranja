@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:egranja_flutter/core/database/app_database.dart';
 import 'package:egranja_flutter/core/database/local_store.dart';
 import 'package:egranja_flutter/core/sync/synced_records.dart';
+import 'package:egranja_flutter/features/lote_detail/domain/ficha_mortalidade.dart';
 import 'package:egranja_flutter/features/lote_detail/presentation/providers/mortalidade_provider.dart';
 
 import '../../../../helpers/offline_test_helpers.dart';
@@ -96,5 +97,41 @@ void main() {
     expect(semUsuario.state.errorMessage, isNotNull);
     expect(await store.outbox('u1'), isEmpty);
     semUsuario.dispose();
+  });
+
+  test('lançamento rápido: um registro por contador; relançar o dia edita e exclui (D114)', () async {
+    final ok = await notifier.salvarLancamentoRapido(data: '2026-11-20', contadores: {
+      GrupoFicha.natural: const ContadorBaixa(grupo: GrupoFicha.natural, quantidade: 4),
+      GrupoFicha.locomotor: const ContadorBaixa(grupo: GrupoFicha.locomotor, quantidade: 2),
+      GrupoFicha.refugo: const ContadorBaixa(grupo: GrupoFicha.refugo, quantidade: 1, causa: 'Caquetico'),
+    });
+    expect(ok, isTrue);
+    var ops = await store.outbox('u1');
+    final lista0 = [for (final o in ops) jsonDecode(o.payloadJson!) as Map];
+    final payloads = {for (final p in lista0) p['causa']: p};
+    expect(payloads.keys.toSet(), {'Natural', 'Problemas Locomotores', 'Caquetico'});
+    expect(payloads['Natural']!['tipo_baixa'], 'natural');
+    expect(payloads['Problemas Locomotores']!['tipo_baixa'], 'eliminado');
+    expect(payloads['Caquetico']!['quantidade'], 1);
+    expect(payloads['Natural']!['observacao'], kMarcaLancamentoRapido);
+
+    await pumpEventQueue();
+    final idNatural = notifier.state.mortalidades.firstWhere((m) => m.causa == 'Natural').id;
+
+    // Relança o mesmo dia: natural 5 (edita), locomotor 0 (exclui), refugo igual.
+    await notifier.salvarLancamentoRapido(data: '2026-11-20', contadores: {
+      GrupoFicha.natural: const ContadorBaixa(grupo: GrupoFicha.natural, quantidade: 5),
+      GrupoFicha.refugo: const ContadorBaixa(grupo: GrupoFicha.refugo, quantidade: 1, causa: 'Caquetico'),
+    });
+    await pumpEventQueue();
+    final lista = notifier.state.mortalidades;
+    expect(lista, hasLength(2), reason: 'não duplica');
+    final natural = lista.firstWhere((m) => m.causa == 'Natural');
+    expect(natural.id, idNatural);
+    expect(natural.quantidade, 5);
+    expect(lista.any((m) => m.causa == 'Problemas Locomotores'), isFalse);
+    ops = await store.outbox('u1');
+    expect(ops.where((o) => o.entity == 'mortalidade' && o.action == 'delete'), isEmpty,
+        reason: 'o locomotor nunca foi enviado: a exclusão só tira da fila');
   });
 }

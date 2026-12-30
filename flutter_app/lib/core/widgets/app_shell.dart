@@ -175,7 +175,7 @@ class AppShell extends ConsumerWidget {
       case RouteNames.novaMortalidade:
         return 'Registrar mortalidade';
       case RouteNames.novoRecebimento:
-        return 'Recebimento de ração';
+        return 'Movimento de ração';
       case RouteNames.novoConsumo:
         return 'Consumo de ração';
       case RouteNames.novoConsumoAgua:

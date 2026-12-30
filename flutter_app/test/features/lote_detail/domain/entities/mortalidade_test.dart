@@ -99,6 +99,7 @@ void main() {
         'data': '2025-07-01',
         'quantidade': 3,
         'causa': 'desconhecida',
+        'tipo_baixa': 'eliminado',
         'created_at': '2025-07-01T12:00:00Z',
       };
 

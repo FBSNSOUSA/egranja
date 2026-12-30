@@ -210,20 +210,31 @@ class VacinaProgramada {
 class CausaMortalidade {
   final String codigo;
   final String nome;
-  final String categoria;
+  /// Linha da ficha quando a baixa é eliminação: natural, locomotor,
+  /// refugo_caquetico ou outros (D110).
+  final String grupoFicha;
+
+  /// Tipos de baixa aceitos: natural, eliminado ou ambos (D110).
+  final String tiposAceitos;
 
   const CausaMortalidade({
     required this.codigo,
     required this.nome,
-    required this.categoria,
+    this.grupoFicha = 'natural',
+    this.tiposAceitos = 'natural',
   });
 
   factory CausaMortalidade.fromJson(Map<String, dynamic> json) =>
       CausaMortalidade(
         codigo: json['codigo'] as String,
         nome: json['nome'] as String? ?? json['codigo'] as String,
-        categoria: json['categoria'] as String? ?? 'mortalidade',
+        grupoFicha: json['grupo_ficha'] as String? ?? 'natural',
+        tiposAceitos: json['tipos_aceitos'] as String? ?? 'natural',
       );
 
-  bool get eliminacao => categoria == 'eliminacao';
+  /// Só aceita eliminação (refugo, descarte...).
+  bool get eliminacao => tiposAceitos == 'eliminado';
+
+  /// A causa aceita o tipo de baixa [tipo] (natural ou eliminado).
+  bool aceita(String tipo) => tiposAceitos == 'ambos' || tiposAceitos == tipo;
 }

@@ -195,7 +195,7 @@ void main() {
       final formRoutes = {
         RouteNames.novaPesagem: 'Nova pesagem',
         RouteNames.novaMortalidade: 'Registrar mortalidade',
-        RouteNames.novoRecebimento: 'Recebimento de ração',
+        RouteNames.novoRecebimento: 'Movimento de ração',
         RouteNames.novoConsumo: 'Consumo de ração',
         RouteNames.novoConsumoAgua: 'Consumo de água',
         RouteNames.finalizarLote: 'Finalizar lote',

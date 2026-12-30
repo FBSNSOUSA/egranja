@@ -20,6 +20,9 @@ class Pesagem {
   /// Idade do lote na data da pesagem.
   final int? idadeDias;
 
+  /// Idade programada da ficha (D115), quando a pesagem é do plano.
+  final int? idadeProgramada;
+
   /// `ave_a_ave` ou `grupo`.
   final String metodo;
 
@@ -48,6 +51,7 @@ class Pesagem {
     required this.pesoTotal,
     required this.pesoMedio,
     this.idadeDias,
+    this.idadeProgramada,
     this.metodo = 'grupo',
     this.cvPct,
     this.uniformidadePct,
@@ -66,6 +70,7 @@ class Pesagem {
       pesoTotal: (json['peso_total_g'] as num).toDouble(),
       pesoMedio: (json['peso_medio_g'] as num).toDouble(),
       idadeDias: (json['idade_dias'] as num?)?.toInt(),
+      idadeProgramada: (json['idade_programada'] as num?)?.toInt(),
       metodo: json['metodo'] as String? ?? 'grupo',
       cvPct: (json['cv_pct'] as num?)?.toDouble(),
       uniformidadePct: (json['uniformidade_pct'] as num?)?.toDouble(),
@@ -90,6 +95,7 @@ class Pesagem {
       'peso_total_g': pesoTotal,
       'peso_medio_g': pesoMedio,
       if (idadeDias != null) 'idade_dias': idadeDias,
+      if (idadeProgramada != null) 'idade_programada': idadeProgramada,
       'metodo': metodo,
       if (cvPct != null) 'cv_pct': cvPct,
       if (uniformidadePct != null) 'uniformidade_pct': uniformidadePct,

@@ -11,6 +11,8 @@ import 'package:egranja_flutter/core/widgets/loading_skeleton.dart';
 import 'package:egranja_flutter/core/widgets/error_widget.dart';
 import 'package:egranja_flutter/features/lote_detail/domain/entities/racao.dart';
 import '../../providers/racao_provider.dart';
+import 'package:egranja_flutter/features/lote_detail/data/ficha_api.dart';
+import '../../widgets/ficha_widgets.dart';
 
 /// Aba de racao do lote.
 ///
@@ -74,8 +76,8 @@ class _LoteRacaoTabState extends ConsumerState<LoteRacaoTab>
         icon: Icons.restaurant_outlined,
         titulo: 'Nenhum registro de ração',
         descricao:
-            'Adicione recebimentos e consumos de ração para este lote.',
-        actionLabel: pode ? 'Novo recebimento' : null,
+            'Registre a ração recebida, as transferências entre criadores e o consumo do lote.',
+        actionLabel: pode ? 'Novo movimento de ração' : null,
         actionIcon: pode ? Icons.add : null,
         onAction: !pode
             ? null
@@ -90,6 +92,7 @@ class _LoteRacaoTabState extends ConsumerState<LoteRacaoTab>
 
     return RefreshIndicator(
       onRefresh: () async {
+        ref.invalidate(balancoRacaoProvider(widget.loteId));
         await ref.read(racaoProvider(widget.loteId).notifier).fetch();
       },
       child: SingleChildScrollView(
@@ -98,10 +101,25 @@ class _LoteRacaoTabState extends ConsumerState<LoteRacaoTab>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── Recebimentos ─────────────────────────────────────
+            // ── Balanço no formato da ficha (D112), do servidor ──
+            ref.watch(balancoRacaoProvider(widget.loteId)).maybeWhen(
+                  data: (b) => BalancoRacaoCard(balanco: b),
+                  orElse: () => const SizedBox.shrink(),
+                ),
+            if (podeGravarNoLote(ref, widget.loteId, NivelEscrita.registro)) ...[
+              OutlinedButton.icon(
+                key: const Key('racao_novo_movimento'),
+                style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: () => context.pushNamed(RouteNames.novoRecebimento, pathParameters: {'loteId': widget.loteId}),
+                icon: const Icon(Icons.swap_horiz),
+                label: const Text('Novo movimento de ração'),
+              ),
+              const SizedBox(height: 16),
+            ],
+            // ── Movimentos ───────────────────────────────────────
             if (state.recebimentos.isNotEmpty) ...[
               Text(
-                'Recebimentos',
+                'Movimentos de ração',
                 style: theme.textTheme.titleSmall,
               ),
               const SizedBox(height: 8),
@@ -143,19 +161,6 @@ class _RecebimentoCard extends StatelessWidget {
     }
   }
 
-  String _formatOrigem(String origem) {
-    switch (origem) {
-      case 'compra':
-        return 'Compra';
-      case 'remanescente_anterior':
-        return 'Remanescente anterior';
-      case 'sobra_final':
-        return 'Sobra final';
-      default:
-        return origem;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -175,7 +180,7 @@ class _RecebimentoCard extends StatelessWidget {
                   style: theme.textTheme.titleSmall,
                 ),
                 Text(
-                  '${NumberUtils.formatDecimal(recebimento.quantidadeKg, 0)} kg',
+                  '${recebimento.entrada ? '' : '− '}${NumberUtils.formatDecimal(recebimento.quantidadeKg, 0)} kg',
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -186,7 +191,9 @@ class _RecebimentoCard extends StatelessWidget {
             Text(
               [
                 if (recebimento.tipoRacaoNome?.isNotEmpty == true) nomeTipoRacao(recebimento.tipoRacaoNome!),
-                _formatOrigem(recebimento.origem),
+                MovimentoRacao.rotulo(recebimento.movimento),
+                if (recebimento.nfNumero?.isNotEmpty == true) 'NF ${recebimento.nfNumero}',
+                if (recebimento.contraparteNome?.isNotEmpty == true) recebimento.contraparteNome!,
                 if (recebimento.fornecedor?.isNotEmpty == true) recebimento.fornecedor!,
               ].join(' · '),
               style: theme.textTheme.bodySmall?.copyWith(

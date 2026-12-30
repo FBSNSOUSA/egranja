@@ -14,6 +14,7 @@ import 'package:egranja_flutter/core/utils/number_utils.dart';
 import 'package:egranja_flutter/core/widgets/date_picker_field.dart';
 import 'package:egranja_flutter/core/widgets/dropdown_field.dart';
 import 'package:egranja_flutter/core/widgets/form_field_widget.dart';
+import 'package:egranja_flutter/features/lote_detail/domain/entities/racao.dart';
 import 'package:egranja_flutter/features/lote_detail/presentation/providers/lote_detail_provider.dart';
 import 'package:egranja_flutter/features/lote_detail/presentation/providers/mortalidade_provider.dart';
 import 'package:egranja_flutter/features/lote_detail/presentation/providers/pesagens_provider.dart';
@@ -495,7 +496,7 @@ class _FotoAnotacaoState extends ConsumerState<FotoAnotacaoConteudo> {
                 tipoRacao: r.tipo!,
                 fornecedor: r.fornecedor.text.trim(),
                 loteRacao: r.loteRacao.text.trim(),
-                origem: 'compra',
+                movimento: MovimentoRacao.recebimentoFabrica,
               );
           if (!ok) {
             falhou = true;

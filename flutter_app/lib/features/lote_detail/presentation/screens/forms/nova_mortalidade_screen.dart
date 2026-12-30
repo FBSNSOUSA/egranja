@@ -11,6 +11,8 @@ import 'package:egranja_flutter/core/widgets/date_picker_field.dart';
 import 'package:egranja_flutter/core/widgets/dropdown_field.dart';
 import 'package:egranja_flutter/core/widgets/form_field_widget.dart';
 import 'package:egranja_flutter/features/config/presentation/providers/whatsapp_config_provider.dart';
+import 'package:egranja_flutter/features/lote_detail/domain/entities/mortalidade.dart';
+import 'package:egranja_flutter/features/lote_detail/domain/ficha_mortalidade.dart';
 import 'package:egranja_flutter/features/sanidade/domain/entities/sanidade_models.dart';
 import 'package:egranja_flutter/features/sanidade/presentation/providers/sanidade_p2e_provider.dart';
 import '../../providers/lote_detail_provider.dart';
@@ -30,11 +32,17 @@ String? validarBaixas(String? valor, int? avesVivas) {
   return null;
 }
 
-/// Registro de mortalidade (mortes e eliminações) do dia.
+/// Registro de mortalidade do dia (D114): abre no lançamento rápido, com os
+/// quatro contadores da ficha (natural, problema locomotor, refugo/caquético
+/// e eliminado – outros); o modo detalhado registra uma causa com tipo de
+/// baixa e observação.
 class NovaMortalidadeScreen extends ConsumerStatefulWidget {
-  const NovaMortalidadeScreen({super.key, required this.loteId});
+  const NovaMortalidadeScreen({super.key, required this.loteId, this.detalhado = false});
 
   final String loteId;
+
+  /// Abre direto no formulário detalhado.
+  final bool detalhado;
 
   @override
   ConsumerState<NovaMortalidadeScreen> createState() => _NovaMortalidadeScreenState();
@@ -47,24 +55,79 @@ class _NovaMortalidadeScreenState extends ConsumerState<NovaMortalidadeScreen> {
   DateTime _data = DateTime.now();
   String? _causa;
   String? _erroCausa;
+  String _tipoBaixa = 'natural';
+  late bool _rapido = !widget.detalhado;
+  Map<String, ContadorBaixa> _contadores = {for (final g in GrupoFicha.ordem) g: ContadorBaixa(grupo: g)};
+
+  /// Dia cujos contadores já foram lidos dos registros (para reabrir e editar).
+  String? _diaCarregado;
 
   @override
   void initState() {
     super.initState();
     // As aves vivas vêm dos indicadores do lote (cache de 5 min).
-    Future.microtask(() => ref.read(loteDetailProvider(widget.loteId).notifier).fetchIndicadores());
+    Future.microtask(() {
+      ref.read(loteDetailProvider(widget.loteId).notifier).fetchIndicadores();
+      ref.read(mortalidadeProvider(widget.loteId).notifier).fetch();
+    });
   }
 
   /// Lista única de causas (D25 / DOM-006) vinda do backend
-  /// (GET /causas-mortalidade, P2-E). Eliminação (refugo/descarte) aparece
-  /// marcada e entra na mortalidade total.
+  /// (GET /causas-mortalidade, P2-E), filtrada pelo tipo de baixa (D110).
   List<DropdownOption> _opcoesCausas(List<CausaMortalidade> causas) => [
         for (final c in causas)
-          DropdownOption(
-            value: c.codigo,
-            label: c.eliminacao ? '${c.nome} (eliminação)' : c.nome,
-          ),
+          if (c.aceita(_tipoBaixa)) DropdownOption(value: c.codigo, label: c.nome),
       ];
+
+  /// Causas do contador [grupo] no lançamento rápido.
+  List<CausaMortalidade> _causasDoGrupo(String grupo, List<CausaMortalidade> causas) => [
+        for (final c in causas)
+          if (grupo == GrupoFicha.natural ? c.aceita('natural') : (c.aceita('eliminado') && c.grupoFicha == grupo)) c,
+      ];
+
+  /// Lê os contadores já lançados no dia (relançar edita, D114).
+  void _carregarDia(List<Mortalidade> registros) {
+    final dia = dataIso(_data);
+    if (_diaCarregado == dia) return;
+    _diaCarregado = dia;
+    _contadores = contadoresDoDia(registros, dia, causas: ref.read(causasMortalidadeProvider).valueOrNull);
+  }
+
+  int get _totalRapido => _contadores.values.fold(0, (s, c) => s + c.quantidade);
+
+  /// Aves vivas descontando o que este dia já tinha no lançamento rápido.
+  int? get _vivasParaRapido {
+    final vivas = _avesVivas;
+    if (vivas == null) return null;
+    final ja = contadoresDoDia(ref.read(mortalidadeProvider(widget.loteId)).mortalidades, dataIso(_data))
+        .values
+        .fold<int>(0, (s, c) => s + c.quantidade);
+    return vivas + ja;
+  }
+
+  Future<void> _submitRapido() async {
+    final vivas = _vivasParaRapido;
+    if (vivas != null && _totalRapido > vivas) {
+      mostrarErroRegistro(context,
+          'Baixas (${NumberUtils.formatInt(_totalRapido)}) maiores que as aves vivas (${NumberUtils.formatInt(vivas)})');
+      return;
+    }
+    final notifier = ref.read(mortalidadeProvider(widget.loteId).notifier);
+    final ok = await notifier.salvarLancamentoRapido(
+      data: dataIso(_data),
+      contadores: _contadores,
+      causas: ref.read(causasMortalidadeProvider).valueOrNull,
+    );
+    if (!mounted) return;
+    final st = ref.read(mortalidadeProvider(widget.loteId));
+    if (!ok) {
+      mostrarErroRegistro(context, st.errorMessage ?? 'Não foi possível salvar o lançamento.', tentarDeNovo: _submitRapido);
+      return;
+    }
+    ref.read(loteDetailProvider(widget.loteId).notifier).invalidateCache();
+    mostrarSucessoRegistro(context, st.successMessage ?? 'Lançamento do dia salvo.');
+    context.pop();
+  }
 
   String _nomeCausa(String codigo) {
     final causas = ref.read(causasMortalidadeProvider).valueOrNull ?? const [];
@@ -92,6 +155,7 @@ class _NovaMortalidadeScreenState extends ConsumerState<NovaMortalidadeScreen> {
           data: dataIso(_data),
           quantidade: quantidade,
           causa: _causa!,
+          tipoBaixa: _tipoBaixa,
           observacao: observacao,
         );
 
@@ -171,19 +235,70 @@ class _NovaMortalidadeScreenState extends ConsumerState<NovaMortalidadeScreen> {
     final detalhe = ref.watch(loteDetailProvider(widget.loteId));
     final vivas = detalhe.indicadores?.avesVivas ?? detalhe.lote?.avesVivas;
     final theme = Theme.of(context);
+    if (_rapido && state.pagination != null) _carregarDia(state.mortalidades);
 
     return RegistroFormLayout(
       formKey: _formKey,
       loteId: widget.loteId,
       data: _data,
       campos: [
+        SegmentedButton<bool>(
+          key: const Key('mortalidade_modo'),
+          segments: const [
+            ButtonSegment(value: true, label: Text('Lançamento rápido'), icon: Icon(Icons.exposure_plus_1)),
+            ButtonSegment(value: false, label: Text('Detalhado'), icon: Icon(Icons.edit_note)),
+          ],
+          selected: {_rapido},
+          onSelectionChanged: (s) => setState(() {
+            _rapido = s.first;
+            _diaCarregado = null;
+          }),
+        ),
+        kEspacoCampos,
         DatePickerField(
           key: const Key('mortalidade_data'),
           label: 'Data',
           value: _data,
           required: true,
           maximumDate: DateTime.now(),
-          onChange: (date) => setState(() => _data = date),
+          onChange: (date) => setState(() {
+            _data = date;
+            _diaCarregado = null;
+          }),
+        ),
+        kEspacoCampos,
+        if (_rapido) ..._camposRapido(theme, vivas) else ..._camposDetalhado(theme, vivas),
+      ],
+      botao: _rapido
+          ? BotaoSalvarRegistro(
+              key: const Key('mortalidade_rapido_salvar'),
+              rotulo: _totalRapido == 0 ? 'Salvar dia sem baixas' : 'Salvar lançamento do dia',
+              salvando: state.isSaving,
+              onPressed: _submitRapido,
+            )
+          : BotaoSalvarRegistro(
+              key: const Key('mortalidade_salvar'),
+              rotulo: 'Salvar mortalidade',
+              salvando: state.isSaving,
+              onPressed: _submit,
+            ),
+    );
+  }
+
+  List<Widget> _camposDetalhado(ThemeData theme, int? vivas) {
+    return [
+        SegmentedButton<String>(
+          key: const Key('mortalidade_tipo_baixa'),
+          segments: const [
+            ButtonSegment(value: 'natural', label: Text('Morte natural')),
+            ButtonSegment(value: 'eliminado', label: Text('Eliminação')),
+          ],
+          selected: {_tipoBaixa},
+          onSelectionChanged: (s) => setState(() {
+            _tipoBaixa = s.first;
+            final causas = ref.read(causasMortalidadeProvider).valueOrNull ?? const <CausaMortalidade>[];
+            if (_causa != null && !causas.any((c) => c.codigo == _causa && c.aceita(_tipoBaixa))) _causa = null;
+          }),
         ),
         kEspacoCampos,
         FormFieldWidget(
@@ -241,12 +356,109 @@ class _NovaMortalidadeScreenState extends ConsumerState<NovaMortalidadeScreen> {
           multiline: true,
           numberOfLines: 3,
         ),
+    ];
+  }
+
+  List<Widget> _camposRapido(ThemeData theme, int? vivas) {
+    final causas = ref.watch(causasMortalidadeProvider).valueOrNull ?? const <CausaMortalidade>[];
+    return [
+      Text(
+        'Toque em + e − para contar as baixas do dia, como na ficha. A causa detalhada é opcional.'
+        '${vivas == null ? '' : ' Aves vivas no lote: ${NumberUtils.formatInt(vivas)}.'}',
+        style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+      ),
+      kEspacoCampos,
+      for (final g in GrupoFicha.ordem) ...[
+        ContadorBaixaCard(
+          key: Key('contador_$g'),
+          contador: _contadores[g]!,
+          causas: g == GrupoFicha.locomotor ? const [] : _causasDoGrupo(g, causas),
+          onChanged: (c) => setState(() => _contadores = {..._contadores, g: c}),
+        ),
+        const SizedBox(height: GranjexEspaco.sm),
       ],
-      botao: BotaoSalvarRegistro(
-        key: const Key('mortalidade_salvar'),
-        rotulo: 'Salvar mortalidade',
-        salvando: state.isSaving,
-        onPressed: _submit,
+      const SizedBox(height: GranjexEspaco.sm),
+      Text(
+        'Total do dia: ${NumberUtils.formatInt(_totalRapido)} '
+        '${NumberUtils.pluralizar(_totalRapido, 'ave', 'aves')}',
+        key: const Key('mortalidade_rapido_total'),
+        style: theme.textTheme.titleMedium,
+      ),
+    ];
+  }
+}
+
+/// Contador de um tipo de baixa da ficha: − e + com toque de 48 dp e causa
+/// detalhada opcional.
+class ContadorBaixaCard extends StatelessWidget {
+  const ContadorBaixaCard({super.key, required this.contador, required this.causas, required this.onChanged});
+
+  final ContadorBaixa contador;
+  final List<CausaMortalidade> causas;
+  final ValueChanged<ContadorBaixa> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final g = contador.grupo;
+    final q = contador.quantidade;
+    final nome = GrupoFicha.rotuloCurto(g);
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: GranjexEspaco.md, vertical: GranjexEspaco.sm),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(nome, style: theme.textTheme.titleSmall),
+                      Text(g == GrupoFicha.natural ? 'Morte natural' : 'Eliminação',
+                          style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+                    ],
+                  ),
+                ),
+                IconButton.outlined(
+                  key: Key('contador_${g}_menos'),
+                  tooltip: 'Tirar uma ave de $nome',
+                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                  onPressed: q == 0 ? null : () => onChanged(contador.copyWith(quantidade: q - 1)),
+                  icon: const Icon(Icons.remove),
+                ),
+                SizedBox(
+                  width: 56,
+                  child: Text('$q',
+                      key: Key('contador_${g}_valor'),
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
+                ),
+                IconButton.filled(
+                  key: Key('contador_${g}_mais'),
+                  tooltip: 'Somar uma ave em $nome',
+                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                  onPressed: () => onChanged(contador.copyWith(quantidade: q + 1)),
+                  icon: const Icon(Icons.add),
+                ),
+              ],
+            ),
+            if (q > 0 && causas.length > 1) ...[
+              const SizedBox(height: GranjexEspaco.sm),
+              DropdownField(
+                key: Key('contador_${g}_causa'),
+                label: 'Causa (opcional)',
+                value: contador.causaEfetiva,
+                options: [for (final c in causas) DropdownOption(value: c.codigo, label: c.nome)],
+                onSelect: (o) => onChanged(o.value == GrupoFicha.causaPadrao(g)
+                    ? contador.copyWith(limparCausa: true)
+                    : contador.copyWith(causa: o.value)),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

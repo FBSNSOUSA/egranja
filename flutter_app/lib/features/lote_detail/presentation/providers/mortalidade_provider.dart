@@ -9,6 +9,8 @@ import 'package:egranja_flutter/core/sync/sync_entities.dart';
 import 'package:egranja_flutter/core/sync/sync_state.dart';
 import 'package:egranja_flutter/core/sync/synced_records.dart';
 import 'package:egranja_flutter/features/lote_detail/domain/entities/mortalidade.dart';
+import 'package:egranja_flutter/features/lote_detail/domain/ficha_mortalidade.dart';
+import 'package:egranja_flutter/features/sanidade/domain/entities/sanidade_models.dart';
 
 // ── Estado ──────────────────────────────────────────────────────────────
 
@@ -110,6 +112,7 @@ class MortalidadeNotifier extends StateNotifier<MortalidadeState> {
     required String data,
     required int quantidade,
     required String causa,
+    String? tipoBaixa,
     String? observacao,
   }) async {
     state = state.copyWith(isSaving: true, errorMessage: null);
@@ -121,6 +124,7 @@ class MortalidadeNotifier extends StateNotifier<MortalidadeState> {
         'data': data,
         'quantidade': quantidade,
         'causa': causa,
+        'tipo_baixa': ?tipoBaixa,
         'observacao': ?obs,
       };
       await _repo.save(
@@ -136,6 +140,66 @@ class MortalidadeNotifier extends StateNotifier<MortalidadeState> {
       debugPrint('[MortalidadeNotifier] Erro ao salvar mortalidade: $e');
       if (!mounted) return false;
       state = state.copyWith(isSaving: false, errorMessage: 'Erro ao salvar mortalidade. Tente novamente.');
+      return false;
+    }
+  }
+
+  /// Lançamento rápido do dia (D114): cada contador vira um registro do dia
+  /// com a marca [kMarcaLancamentoRapido]. Relançar o mesmo dia edita esses
+  /// registros (mesmo id), exclui os que zeraram e cria os que faltam.
+  Future<bool> salvarLancamentoRapido({
+    required String data,
+    required Map<String, ContadorBaixa> contadores,
+    List<CausaMortalidade>? causas,
+  }) async {
+    state = state.copyWith(isSaving: true, errorMessage: null);
+    try {
+      final existentes = <String, List<Mortalidade>>{};
+      for (final row in await _repo.list(SyncEntity.mortalidade, parentId: _loteId)) {
+        final m = Mortalidade.fromJson(row);
+        if (m.data.length < 10 || m.data.substring(0, 10) != data || !ehLancamentoRapido(m)) continue;
+        existentes.putIfAbsent(grupoDoRegistro(m, causas: causas), () => []).add(m);
+      }
+      var total = 0;
+      for (final grupo in GrupoFicha.ordem) {
+        final c = contadores[grupo] ?? ContadorBaixa(grupo: grupo);
+        final antigos = existentes[grupo] ?? const <Mortalidade>[];
+        // Um registro por contador: o primeiro antigo é editado; os demais saem.
+        for (final extra in antigos.skip(1)) {
+          await _repo.delete(SyncEntity.mortalidade, extra.id);
+        }
+        final antigo = antigos.isEmpty ? null : antigos.first;
+        if (c.quantidade <= 0) {
+          if (antigo != null) await _repo.delete(SyncEntity.mortalidade, antigo.id);
+          continue;
+        }
+        total += c.quantidade;
+        final payload = <String, dynamic>{
+          'lote_id': _loteId,
+          'data': data,
+          'quantidade': c.quantidade,
+          'causa': c.causaEfetiva,
+          'tipo_baixa': GrupoFicha.tipoBaixa(grupo),
+          'observacao': kMarcaLancamentoRapido,
+        };
+        final id = antigo?.id ?? _repo.newId();
+        await _repo.save(
+          entity: SyncEntity.mortalidade,
+          id: id,
+          payload: payload,
+          record: {...payload, 'id': id, 'created_at': antigo?.createdAt ?? nowIsoUtc()},
+        );
+      }
+      if (!mounted) return true;
+      state = state.copyWith(
+        isSaving: false,
+        successMessage: msgSalvoNoAparelho(total == 0 ? 'Dia sem baixas salvo' : 'Lançamento do dia salvo'),
+      );
+      return true;
+    } catch (e) {
+      debugPrint('[MortalidadeNotifier] Erro no lançamento rápido: $e');
+      if (!mounted) return false;
+      state = state.copyWith(isSaving: false, errorMessage: 'Erro ao salvar o lançamento do dia. Tente novamente.');
       return false;
     }
   }

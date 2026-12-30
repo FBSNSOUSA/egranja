@@ -9,6 +9,7 @@ import 'package:egranja_flutter/core/utils/validators.dart';
 import 'package:egranja_flutter/core/widgets/date_picker_field.dart';
 import 'package:egranja_flutter/core/widgets/dropdown_field.dart';
 import 'package:egranja_flutter/core/widgets/form_field_widget.dart';
+import 'package:egranja_flutter/features/lote_detail/domain/entities/racao.dart';
 import '../../providers/lote_detail_provider.dart';
 import '../../providers/racao_provider.dart';
 import '../../widgets/registro_form_layout.dart';
@@ -23,11 +24,14 @@ const kTiposRacaoOpcoes = [
   DropdownOption(value: 'Finalizacao', label: 'Finalização (36 dias até a retirada)'),
 ];
 
-/// Registro do recebimento de ração (kg, com milhar pt-BR: "12.000").
+/// Movimento de ração da ficha (D112): recebida da fábrica (com NF e tipo),
+/// recebida de outro criador ou transferida a outro criador (com o nome do
+/// parceiro) e sobra do lote anterior. Quilos com milhar pt-BR ("12.000").
 class NovoRecebimentoScreen extends ConsumerStatefulWidget {
-  const NovoRecebimentoScreen({super.key, required this.loteId});
+  const NovoRecebimentoScreen({super.key, required this.loteId, this.movimentoInicial});
 
   final String loteId;
+  final String? movimentoInicial;
 
   @override
   ConsumerState<NovoRecebimentoScreen> createState() => _NovoRecebimentoScreenState();
@@ -38,56 +42,81 @@ class _NovoRecebimentoScreenState extends ConsumerState<NovoRecebimentoScreen> {
   final _quantidadeController = TextEditingController();
   final _fornecedorController = TextEditingController();
   final _loteRacaoController = TextEditingController();
+  final _nfController = TextEditingController();
+  final _serieController = TextEditingController();
+  final _parceiroController = TextEditingController();
+  final _codigoParceiroController = TextEditingController();
+  final _observacaoController = TextEditingController();
   DateTime _dataRecebimento = DateTime.now();
   String? _tipoRacao;
-  String? _origem;
   String? _erroTipo;
-  String? _erroOrigem;
+  late String _movimento = widget.movimentoInicial ?? MovimentoRacao.recebimentoFabrica;
 
   static const _tiposRacao = kTiposRacaoOpcoes;
 
-  static const _origens = [
-    DropdownOption(value: 'compra', label: 'Compra'),
-    DropdownOption(value: 'remanescente_anterior', label: 'Sobra do lote anterior'),
-    DropdownOption(value: 'sobra_final', label: 'Sobra final'),
-  ];
+  bool get _fabrica => _movimento == MovimentoRacao.recebimentoFabrica;
+  bool get _entreCriadores => MovimentoRacao.entreCriadores(_movimento);
+  bool get _exigeTipo => MovimentoRacao.exigeTipo(_movimento);
+
+  String get _rotuloData => switch (_movimento) {
+        MovimentoRacao.transferidoCriador => 'Data da transferência',
+        MovimentoRacao.sobraLoteAnterior => 'Data',
+        _ => 'Data do recebimento',
+      };
+
+  String get _rotuloQuantidade => switch (_movimento) {
+        MovimentoRacao.transferidoCriador => 'Quantidade transferida',
+        MovimentoRacao.sobraLoteAnterior => 'Sobra do lote anterior',
+        _ => 'Quantidade recebida',
+      };
 
   Future<void> _submit() async {
     final valido = _formKey.currentState!.validate();
-    setState(() {
-      _erroTipo = _tipoRacao == null ? 'Selecione o tipo de ração.' : null;
-      _erroOrigem = _origem == null ? 'Selecione a origem.' : null;
-    });
-    if (!valido || _tipoRacao == null || _origem == null) return;
+    setState(() => _erroTipo = _exigeTipo && _tipoRacao == null ? 'Selecione o tipo de ração.' : null);
+    if (!valido || _erroTipo != null) return;
 
     String? opcional(TextEditingController c) => c.text.trim().isNotEmpty ? c.text.trim() : null;
     final success = await ref.read(racaoProvider(widget.loteId).notifier).criarRecebimento(
           dataRecebimento: dataIso(_dataRecebimento),
           quantidadeKg: NumberUtils.parseGrouped(_quantidadeController.text)!,
-          tipoRacao: _tipoRacao!,
-          fornecedor: opcional(_fornecedorController),
-          loteRacao: opcional(_loteRacaoController),
-          origem: _origem!,
+          movimento: _movimento,
+          tipoRacao: _tipoRacao,
+          fornecedor: _fabrica ? opcional(_fornecedorController) : null,
+          loteRacao: _fabrica ? opcional(_loteRacaoController) : null,
+          nfNumero: _fabrica ? opcional(_nfController) : null,
+          nfSerie: _fabrica ? opcional(_serieController) : null,
+          contraparteNome: _entreCriadores ? opcional(_parceiroController) : null,
+          contraparteCodigo: _entreCriadores ? opcional(_codigoParceiroController) : null,
+          observacao: opcional(_observacaoController),
         );
 
     if (!mounted) return;
     if (success) {
       ref.read(loteDetailProvider(widget.loteId).notifier).invalidateCache();
-      mostrarSucessoRegistro(context,
-          ref.read(racaoProvider(widget.loteId)).successMessage ?? 'Recebimento de ração registrado.');
+      mostrarSucessoRegistro(
+          context, ref.read(racaoProvider(widget.loteId)).successMessage ?? 'Movimento de ração registrado.');
       context.pop();
     } else {
-      mostrarErroRegistro(
-          context, ref.read(racaoProvider(widget.loteId)).errorMessage ?? 'Não foi possível salvar o recebimento.',
+      mostrarErroRegistro(context,
+          ref.read(racaoProvider(widget.loteId)).errorMessage ?? 'Não foi possível salvar o movimento de ração.',
           tentarDeNovo: _submit);
     }
   }
 
   @override
   void dispose() {
-    _quantidadeController.dispose();
-    _fornecedorController.dispose();
-    _loteRacaoController.dispose();
+    for (final c in [
+      _quantidadeController,
+      _fornecedorController,
+      _loteRacaoController,
+      _nfController,
+      _serieController,
+      _parceiroController,
+      _codigoParceiroController,
+      _observacaoController,
+    ]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -103,15 +132,36 @@ class _NovoRecebimentoScreenState extends ConsumerState<NovoRecebimentoScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(racaoProvider(widget.loteId));
+    final theme = Theme.of(context);
 
     return RegistroFormLayout(
       formKey: _formKey,
       loteId: widget.loteId,
       data: _dataRecebimento,
       campos: [
+        Text('Tipo de movimento', style: theme.textTheme.titleSmall),
+        const SizedBox(height: GranjexEspaco.sm),
+        Wrap(
+          spacing: GranjexEspaco.sm,
+          runSpacing: GranjexEspaco.sm,
+          children: [
+            for (final m in MovimentoRacao.formulario)
+              ChoiceChip(
+                key: Key('movimento_$m'),
+                label: Text(MovimentoRacao.rotulo(m)),
+                selected: _movimento == m,
+                materialTapTargetSize: MaterialTapTargetSize.padded,
+                onSelected: (_) => setState(() {
+                  _movimento = m;
+                  _erroTipo = null;
+                }),
+              ),
+          ],
+        ),
+        kEspacoCampos,
         DatePickerField(
           key: const Key('recebimento_data'),
-          label: 'Data do recebimento',
+          label: _rotuloData,
           value: _dataRecebimento,
           required: true,
           maximumDate: DateTime.now(),
@@ -120,9 +170,9 @@ class _NovoRecebimentoScreenState extends ConsumerState<NovoRecebimentoScreen> {
         kEspacoCampos,
         FormFieldWidget(
           key: const Key('recebimento_quantidade'),
-          label: 'Quantidade recebida',
+          label: _rotuloQuantidade,
           placeholder: 'Ex.: 12.000',
-          helperText: 'Peso da nota ou do romaneio da ração, em quilos.',
+          helperText: _fabrica ? 'Peso da nota fiscal, em quilos.' : 'Peso em quilos.',
           keyboardType: NumericInput.decimalKeyboard,
           inputFormatters: NumericInput.grouped(decimalDigits: 2),
           suffix: 'kg',
@@ -133,10 +183,10 @@ class _NovoRecebimentoScreenState extends ConsumerState<NovoRecebimentoScreen> {
         kEspacoCampos,
         DropdownField(
           key: const Key('recebimento_tipo_racao'),
-          label: 'Tipo de ração',
+          label: _exigeTipo ? 'Tipo de ração' : 'Tipo de ração (opcional)',
           value: _tipoRacao,
           options: _tiposRacao,
-          required: true,
+          required: _exigeTipo,
           placeholder: 'Selecione a fase da ração',
           onSelect: (option) => setState(() {
             _tipoRacao = option.value;
@@ -144,38 +194,74 @@ class _NovoRecebimentoScreenState extends ConsumerState<NovoRecebimentoScreen> {
           }),
         ),
         _erro(_erroTipo, 'recebimento_tipo_erro'),
-        kEspacoCampos,
-        DropdownField(
-          key: const Key('recebimento_origem'),
-          label: 'Origem',
-          value: _origem,
-          options: _origens,
-          required: true,
-          placeholder: 'Selecione a origem',
-          onSelect: (option) => setState(() {
-            _origem = option.value;
-            _erroOrigem = null;
-          }),
-        ),
-        _erro(_erroOrigem, 'recebimento_origem_erro'),
+        if (_fabrica) ...[
+          kEspacoCampos,
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(
+              flex: 2,
+              child: FormFieldWidget(
+                key: const Key('recebimento_nf_numero'),
+                label: 'Nº da nota fiscal',
+                placeholder: 'Ex.: 004512',
+                keyboardType: TextInputType.number,
+                controller: _nfController,
+              ),
+            ),
+            const SizedBox(width: GranjexEspaco.md),
+            Expanded(
+              child: FormFieldWidget(
+                key: const Key('recebimento_nf_serie'),
+                label: 'Série',
+                placeholder: 'Ex.: 1',
+                controller: _serieController,
+              ),
+            ),
+          ]),
+          kEspacoCampos,
+          FormFieldWidget(
+            key: const Key('recebimento_fornecedor'),
+            label: 'Fornecedor (opcional)',
+            placeholder: 'Ex.: fábrica da integradora',
+            controller: _fornecedorController,
+          ),
+          kEspacoCampos,
+          FormFieldWidget(
+            key: const Key('recebimento_lote_racao'),
+            label: 'Lote da ração (opcional)',
+            placeholder: 'Número impresso no saco ou na nota',
+            controller: _loteRacaoController,
+          ),
+        ],
+        if (_entreCriadores) ...[
+          kEspacoCampos,
+          FormFieldWidget(
+            key: const Key('recebimento_parceiro'),
+            label: _movimento == MovimentoRacao.recebidoCriador ? 'Recebida de (criador)' : 'Transferida para (criador)',
+            placeholder: 'Nome do parceiro',
+            controller: _parceiroController,
+            required: true,
+            validator: (v) => (v == null || v.trim().isEmpty) ? 'Informe o nome do parceiro.' : null,
+          ),
+          kEspacoCampos,
+          FormFieldWidget(
+            key: const Key('recebimento_parceiro_codigo'),
+            label: 'Código do parceiro (opcional)',
+            placeholder: 'Código na integradora',
+            controller: _codigoParceiroController,
+          ),
+        ],
         kEspacoCampos,
         FormFieldWidget(
-          key: const Key('recebimento_fornecedor'),
-          label: 'Fornecedor (opcional)',
-          placeholder: 'Ex.: fábrica da integradora',
-          controller: _fornecedorController,
-        ),
-        kEspacoCampos,
-        FormFieldWidget(
-          key: const Key('recebimento_lote_racao'),
-          label: 'Lote da ração (opcional)',
-          placeholder: 'Número impresso no saco ou na nota',
-          controller: _loteRacaoController,
+          key: const Key('recebimento_observacao'),
+          label: 'Observação (opcional)',
+          controller: _observacaoController,
+          multiline: true,
+          numberOfLines: 2,
         ),
       ],
       botao: BotaoSalvarRegistro(
         key: const Key('recebimento_salvar'),
-        rotulo: 'Salvar recebimento',
+        rotulo: 'Salvar movimento',
         salvando: state.isSaving,
         onPressed: _submit,
       ),

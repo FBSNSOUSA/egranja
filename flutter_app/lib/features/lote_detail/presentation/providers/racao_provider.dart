@@ -122,28 +122,40 @@ class RacaoNotifier extends StateNotifier<RacaoState> {
     }
   }
 
-  /// Registra um recebimento de ração no aparelho (funciona sem rede).
+  /// Registra um movimento de ração no aparelho (funciona sem rede, D112).
+  /// O tipo é obrigatório no recebimento da fábrica e de outro criador; o
+  /// parceiro, nos movimentos entre criadores.
   Future<bool> criarRecebimento({
     required String dataRecebimento,
     required double quantidadeKg,
-    required String tipoRacao,
+    String? tipoRacao,
     String? fornecedor,
     String? loteRacao,
-    required String origem,
+    String movimento = MovimentoRacao.recebimentoFabrica,
+    String? nfNumero,
+    String? nfSerie,
+    String? contraparteNome,
+    String? contraparteCodigo,
+    String? observacao,
   }) async {
     state = state.copyWith(isSaving: true, errorMessage: null);
     try {
       final id = _repo.newId();
-      final forn = (fornecedor != null && fornecedor.isNotEmpty) ? fornecedor : null;
-      final lr = (loteRacao != null && loteRacao.isNotEmpty) ? loteRacao : null;
+      String? limpo(String? s) => (s == null || s.trim().isEmpty) ? null : s.trim();
+      final entre = MovimentoRacao.entreCriadores(movimento);
       final payload = <String, dynamic>{
         'lote_id': _loteId,
         'data_recebimento': dataRecebimento,
         'quantidade_kg': quantidadeKg,
-        'tipo_racao_nome': tipoRacao,
-        'fornecedor': ?forn,
-        'lote_racao': ?lr,
-        'origem': origem,
+        'movimento': movimento,
+        'tipo_racao_nome': ?limpo(tipoRacao),
+        'fornecedor': ?limpo(fornecedor),
+        'lote_racao': ?limpo(loteRacao),
+        'nf_numero': ?limpo(nfNumero),
+        'nf_serie': ?limpo(nfSerie),
+        if (entre) 'contraparte_nome': ?limpo(contraparteNome),
+        if (entre) 'contraparte_codigo': ?limpo(contraparteCodigo),
+        'observacao': ?limpo(observacao),
       };
       await _repo.save(
         entity: SyncEntity.recebimentoRacao,
@@ -152,12 +164,12 @@ class RacaoNotifier extends StateNotifier<RacaoState> {
         record: {...payload, 'id': id, 'created_at': nowIsoUtc()},
       );
       if (!mounted) return true;
-      state = state.copyWith(isSaving: false, successMessage: msgSalvoNoAparelho('Recebimento salvo'));
+      state = state.copyWith(isSaving: false, successMessage: msgSalvoNoAparelho('Movimento de ração salvo'));
       return true;
     } catch (e) {
       debugPrint('[RacaoNotifier] Erro ao salvar recebimento: $e');
       if (!mounted) return false;
-      state = state.copyWith(isSaving: false, errorMessage: 'Erro ao salvar recebimento. Tente novamente.');
+      state = state.copyWith(isSaving: false, errorMessage: 'Erro ao salvar o movimento de ração. Tente novamente.');
       return false;
     }
   }

@@ -17,7 +17,7 @@ class FinalizarLotePayload {
   /// Sobra de racao em kg, se houver (campo `sobra_racao_kg`).
   final double? sobraRacaoKg;
 
-  /// Lanca a sobra como "remanescente_anterior" no proximo lote do galpao.
+  /// Lanca a sobra como "sobra_lote_anterior" no proximo lote do galpao (D112).
   final bool transferirSobra;
 
   /// Justificativa para abater com medicamento em carencia (D26).
