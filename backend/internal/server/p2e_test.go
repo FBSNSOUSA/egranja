@@ -357,8 +357,9 @@ func adulterarTrilha(t *testing.T, db *gorm.DB, sql string, args ...interface{})
 func TestTrilha_VerificacaoECertificadoHonestos(t *testing.T) {
 	e := newEnv(t)
 	base := "/api/v1/lotes/" + s(e.seed.LoteAtivoA)
-	require.Equal(t, http.StatusCreated, e.do("POST", base+"/mortalidades", atorA, map[string]interface{}{"data": "2026-12-01", "quantidade": 3}).Code)
-	require.Equal(t, http.StatusCreated, e.do("POST", base+"/vacinacoes", atorA, map[string]string{"data": "2026-12-01", "vacina": "Newcastle"}).Code)
+	dia := e.diaDoLote(e.seed.LoteAtivoA, 3)
+	require.Equal(t, http.StatusCreated, e.do("POST", base+"/mortalidades", atorA, map[string]interface{}{"data": dia, "quantidade": 3}).Code)
+	require.Equal(t, http.StatusCreated, e.do("POST", base+"/vacinacoes", atorA, map[string]string{"data": dia, "vacina": "Newcastle"}).Code)
 
 	res := e.do("GET", base+"/rastreabilidade/verificar", atorVis, nil)
 	require.Equal(t, http.StatusOK, res.Code)
