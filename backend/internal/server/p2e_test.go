@@ -219,7 +219,7 @@ func TestGTA_CarenciaBloqueiaEJustificativaLibera(t *testing.T) {
 	require.NoError(t, e.db.First(&lote, "id = ?", e.seed.LoteAtivoA).Error)
 	abate := lote.DataPrevistaAbate.Format("2006-01-02")
 	gta := func(extra map[string]interface{}) map[string]interface{} {
-		m := map[string]interface{}{"origem": "Granja Sao Joao", "destino": "Frigorifico Seara", "finalidade": "Abate", "quantidade": 500, "data_abate": abate}
+		m := map[string]interface{}{"direcao": "saida", "procedencia_nome": "Granja Sao Joao", "destino_nome": "Frigorifico Seara", "finalidade": "Abate", "quantidade": 500, "data_abate": abate}
 		for k, v := range extra {
 			m[k] = v
 		}

@@ -83,6 +83,7 @@ func (h *GalpaoHandler) List(c *gin.Context) {
 			AreaM2:          g.AreaM2(),
 			TipoVentilacao:  g.TipoVentilacao,
 			LadoCortinas:    g.LadoCortinas,
+			NumeroAviario:   g.NumeroAviario,
 			CreatedAt:       g.CreatedAt,
 			UpdatedAt:       g.UpdatedAt,
 		}
@@ -162,6 +163,7 @@ func (h *GalpaoHandler) Create(c *gin.Context) {
 		LarguraM:        req.LarguraM,
 		TipoVentilacao:  req.TipoVentilacao,
 		LadoCortinas:    req.LadoCortinas,
+		NumeroAviario:   textoOuNil(req.NumeroAviario),
 	}
 
 	if err := h.galpaoRepo.Create(&galpao); err != nil {
@@ -184,6 +186,7 @@ func (h *GalpaoHandler) Create(c *gin.Context) {
 		AreaM2:          galpao.AreaM2(),
 		TipoVentilacao:  galpao.TipoVentilacao,
 		LadoCortinas:    galpao.LadoCortinas,
+		NumeroAviario:   galpao.NumeroAviario,
 		CreatedAt:       galpao.CreatedAt,
 		UpdatedAt:       galpao.UpdatedAt,
 	}

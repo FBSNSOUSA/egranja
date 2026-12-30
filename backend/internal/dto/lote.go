@@ -17,6 +17,10 @@ type CreateLoteRequest struct {
 	PesoInicialG      *float64  `json:"peso_inicial_g,omitempty" validate:"omitempty,gt=0"`
 	// Justificativa para alojar antes do fim do vazio sanitario (I1).
 	VazioJustificativa *string `json:"vazio_justificativa,omitempty" validate:"omitempty,max=2000"`
+	// Identificacao na integradora (D102). Sem cama_ciclo, usa a do lote anterior + 1.
+	CodigoIntegradora *string    `json:"codigo_integradora,omitempty" validate:"omitempty,max=40"`
+	TecnicoID         *uuid.UUID `json:"tecnico_id,omitempty"`
+	CamaCiclo         *int       `json:"cama_ciclo,omitempty" validate:"omitempty,gte=1,lte=99"`
 }
 
 // LoteResponse representa a resposta de um lote com dados basicos.
@@ -39,6 +43,12 @@ type LoteResponse struct {
 	DataFinalizacao   *time.Time `json:"data_finalizacao,omitempty"`
 	AvesEntregues     *int       `json:"aves_entregues,omitempty"`
 	PesoEntregueG     *int64     `json:"peso_entregue_g,omitempty"`
+	// Integradora (D102). IntervaloDias = dias de vazio desde a saida do lote anterior.
+	CodigoIntegradora *string    `json:"codigo_integradora,omitempty"`
+	TecnicoID         *uuid.UUID `json:"tecnico_id,omitempty"`
+	TecnicoNome       *string    `json:"tecnico_nome,omitempty"`
+	CamaCiclo         *int       `json:"cama_ciclo,omitempty"`
+	IntervaloDias     *int       `json:"intervalo_dias,omitempty"`
 	CreatedAt         time.Time  `json:"created_at"`
 	UpdatedAt         time.Time  `json:"updated_at"`
 	// Permissao e o papel de quem pediu (proprietario, editor, tecnico, visualizador,

@@ -22,6 +22,11 @@ type Granja struct {
 	Timezone  string    `gorm:"type:varchar(64);not null;default:America/Sao_Paulo" json:"timezone"`
 	// FotoMidiaID e a foto da granja (midia contexto granja, PUT /granjas/:id/foto).
 	FotoMidiaID *uuid.UUID `gorm:"type:uuid" json:"foto_midia_id,omitempty"`
+	// Contato e identificacao na integradora (D102).
+	Telefone                  *string `gorm:"type:varchar(30)" json:"telefone,omitempty"`
+	IntegradoraNome           *string `gorm:"type:varchar(120)" json:"integradora_nome,omitempty"`
+	CodigoParceiro            *string `gorm:"type:varchar(40)" json:"codigo_parceiro,omitempty"`
+	CodigoEstabelecimentoOesa *string `gorm:"column:codigo_estabelecimento_oesa;type:varchar(40)" json:"codigo_estabelecimento_oesa,omitempty"`
 	CreatedAt time.Time `gorm:"not null;default:now()" json:"created_at"`
 	UpdatedAt time.Time `gorm:"not null;default:now()" json:"updated_at"`
 

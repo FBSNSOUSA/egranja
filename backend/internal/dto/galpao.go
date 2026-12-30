@@ -18,6 +18,8 @@ type CreateGalpaoRequest struct {
 	LarguraM        *float64   `json:"largura_m,omitempty" validate:"omitempty,gt=0"`
 	TipoVentilacao  *string    `json:"tipo_ventilacao,omitempty" validate:"omitempty,oneof=convencional tunel dark_house misto"`
 	LadoCortinas    *string    `json:"lado_cortinas,omitempty" validate:"omitempty,oneof=ambos norte sul leste oeste nenhum"`
+	// NumeroAviario e o numero do galpao na integradora (D102).
+	NumeroAviario   *string    `json:"numero_aviario,omitempty" validate:"omitempty,max=20"`
 }
 
 // GalpaoResponse representa a resposta de um galpao.
@@ -36,6 +38,7 @@ type GalpaoResponse struct {
 	AreaM2          *float64   `json:"area_m2,omitempty"`
 	TipoVentilacao  *string    `json:"tipo_ventilacao,omitempty"`
 	LadoCortinas    *string    `json:"lado_cortinas,omitempty"`
+	NumeroAviario   *string    `json:"numero_aviario,omitempty"`
 	CreatedAt       time.Time  `json:"created_at"`
 	UpdatedAt       time.Time  `json:"updated_at"`
 }

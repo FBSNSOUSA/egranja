@@ -94,9 +94,9 @@ func quebrar(s string, largura int) []string {
 	return out
 }
 
-// GTAPDF monta o PDF dos dados da GTA. O documento oficial e emitido pelo
-// orgao de defesa sanitaria animal; este PDF reune os dados para a emissao e
-// fica como registro interno.
+// GTAPDF monta o PDF do REGISTRO da GTA. A guia oficial e emitida pelo orgao
+// estadual de defesa agropecuaria; este PDF reune os dados registrados no
+// Granjex e fica como controle interno (D106).
 func GTAPDF(g GTA, galpao, linhagem string) []byte {
 	opt := func(p *string) string {
 		if p == nil || *p == "" {
@@ -108,26 +108,44 @@ func GTAPDF(g GTA, galpao, linhagem string) []byte {
 	if g.Numero != nil && *g.Numero != "" {
 		num = *g.Numero
 	}
+	direcao := "Saída para abate"
+	if g.Direcao == GTAEntrada {
+		direcao = "Entrada de pintos"
+	}
 	linhas := []string{
 		"Número da GTA: " + num,
+		"Direção: " + direcao,
 		"Emissão: " + g.DataEmissao.Format("02/01/2006"),
-		"",
-		"Origem: " + g.Origem,
-		"Destino: " + g.Destino,
-		"Finalidade: " + g.Finalidade,
-		"Especie: " + g.Especie,
-		fmt.Sprintf("Quantidade de aves: %d", g.Quantidade),
-		"Data prevista de abate: " + g.DataAbate.Format("02/01/2006"),
-		"Certificado sanitário: " + opt(g.CertificadoSanitario),
-		"",
-		"Galpão: " + galpao,
-		"Linhagem: " + opt(&linhagem),
 	}
+	if g.Validade != nil {
+		linhas = append(linhas, "Validade: "+g.Validade.Format("02/01/2006"))
+	}
+	linhas = append(linhas,
+		"Emitida por: "+opt(g.EmissorNome),
+		"Status: "+opt(g.Status),
+		"",
+		"Procedência: "+g.ProcedenciaNome+" ("+opt(g.ProcedenciaEstabelecimento)+", UF "+opt(g.ProcedenciaUF)+")",
+		"Destino: "+g.DestinoNome+" ("+opt(g.DestinoEstabelecimento)+", UF "+opt(g.DestinoUF)+")",
+		"Finalidade: "+g.Finalidade,
+		"Especie: "+g.Especie,
+		fmt.Sprintf("Quantidade de aves: %d", g.Quantidade),
+		"Meio de transporte: "+opt(g.MeioTransporte)+" | Placa: "+opt(g.Placa)+" | Lacre: "+opt(g.Lacre),
+	)
+	if g.DataAbate != nil {
+		linhas = append(linhas, "Data prevista de abate: "+g.DataAbate.Format("02/01/2006"))
+	}
+	linhas = append(linhas,
+		"Certificado sanitário: "+opt(g.CertificadoSanitario),
+		"Código de autenticidade: "+opt(g.CodigoAutenticidade),
+		"",
+		"Galpão: "+galpao,
+		"Linhagem: "+opt(&linhagem),
+	)
 	if g.JustificativaCarencia != nil && *g.JustificativaCarencia != "" {
-		linhas = append(linhas, "", "ATENÇÃO: emitida com medicamento em carência. Justificativa registrada:", *g.JustificativaCarencia)
+		linhas = append(linhas, "", "ATENÇÃO: registrada com medicamento em carência. Justificativa registrada:", *g.JustificativaCarencia)
 	}
 	linhas = append(linhas, "",
-		"Documento de controle interno do Granjex com os dados para a emissão da GTA.",
-		"A GTA oficial é emitida pelo órgão de defesa sanitária animal.")
-	return PDFTexto("GTA - Guia de Transito Animal (dados)", linhas)
+		"Registro de controle interno do Granjex com os dados da GTA.",
+		"A GTA oficial é emitida pelo órgão estadual de defesa agropecuária.")
+	return PDFTexto("GTA - Guia de Transito Animal (registro)", linhas)
 }

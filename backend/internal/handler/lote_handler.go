@@ -16,6 +16,7 @@ import (
 	"github.com/FBSNSOUSA/egranja/backend/internal/service"
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
+	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
 
@@ -156,6 +157,18 @@ func (h *LoteHandler) Create(c *gin.Context) {
 		return
 	}
 
+	db := h.loteRepo.DB().WithContext(c.Request.Context())
+	if err := service.ValidarTecnico(db, req.TecnicoID); err != nil {
+		if errors.Is(err, service.ErrTecnicoInvalido) {
+			dto.RespondError(c, http.StatusUnprocessableEntity, dto.CodeValidation, "O técnico informado não existe.",
+				dto.ErrorDetail{Field: "tecnico_id", Message: "técnico inválido"})
+			return
+		}
+		h.logger.Error("Erro ao validar tecnico", slog.Any("error", err))
+		dto.RespondInternalError(c, "Erro ao criar lote.")
+		return
+	}
+
 	// I1: vazio sanitario (bloqueia com ciclo iniciado, salvo justificativa).
 	if err := operacional.VerificarVazio(h.loteRepo.DB().WithContext(c.Request.Context()), req.GalpaoID, dataAlojamento, req.VazioJustificativa, userID); err != nil {
 		if st, code, msg, det, ok := operacional.ErroParaResposta(err); ok {
@@ -179,6 +192,20 @@ func (h *LoteHandler) Create(c *gin.Context) {
 
 	if req.PesoInicialG != nil {
 		lote.PesoInicialG = *req.PesoInicialG
+	}
+	// D102: identificacao na integradora; cama padrao = anterior do galpao + 1.
+	lote.CodigoIntegradora = textoOuNil(req.CodigoIntegradora)
+	lote.TecnicoID = req.TecnicoID
+	if req.CamaCiclo != nil {
+		lote.CamaCiclo = req.CamaCiclo
+	} else {
+		cama, err := service.CamaPadrao(db, req.GalpaoID, uuid.Nil, dataAlojamento)
+		if err != nil {
+			h.logger.Error("Erro ao calcular a cama", slog.Any("error", err))
+			dto.RespondInternalError(c, "Erro ao criar lote.")
+			return
+		}
+		lote.CamaCiclo = &cama
 	}
 
 	// Lote, evento de alojamento da trilha (D17) e sobra pendente do lote
@@ -335,6 +362,19 @@ func (h *LoteHandler) buildLoteResponse(lote *model.Lote) dto.LoteResponse {
 		PesoEntregueG:     lote.PesoEntregueG,
 		CreatedAt:         lote.CreatedAt,
 		UpdatedAt:         lote.UpdatedAt,
+		CodigoIntegradora: lote.CodigoIntegradora,
+		TecnicoID:         lote.TecnicoID,
+		CamaCiclo:         lote.CamaCiclo,
+	}
+	db := h.loteRepo.DB()
+	if dias, err := service.IntervaloDias(db, lote.GalpaoID, lote.ID, lote.DataAlojamento); err == nil {
+		resp.IntervaloDias = dias
+	}
+	if lote.TecnicoID != nil {
+		var nome string
+		if err := db.Raw(`SELECT nome FROM usuarios WHERE id = ?`, *lote.TecnicoID).Row().Scan(&nome); err == nil {
+			resp.TecnicoNome = &nome
+		}
 	}
 
 	// Calcular mortalidade e aves vivas

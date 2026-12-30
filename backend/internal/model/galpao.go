@@ -21,7 +21,9 @@ type Galpao struct {
 	LarguraM        *float64   `gorm:"type:numeric(8,2)" json:"largura_m,omitempty" validate:"omitempty,gt=0"`
 	TipoVentilacao  *string    `gorm:"type:varchar(30)" json:"tipo_ventilacao,omitempty" validate:"omitempty,oneof=convencional tunel dark_house misto"`
 	LadoCortinas    *string    `gorm:"type:varchar(20)" json:"lado_cortinas,omitempty" validate:"omitempty,oneof=ambos norte sul leste oeste nenhum"`
-	CreatedAt       time.Time  `gorm:"not null;default:now()" json:"created_at"`
+	// NumeroAviario e o numero do galpao na integradora (D102).
+	NumeroAviario   *string    `gorm:"type:varchar(20)" json:"numero_aviario,omitempty"`
+	CreatedAt      time.Time  `gorm:"not null;default:now()" json:"created_at"`
 	UpdatedAt       time.Time  `gorm:"not null;default:now()" json:"updated_at"`
 
 	// Relacionamentos

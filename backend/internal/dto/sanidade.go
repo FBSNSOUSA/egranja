@@ -7,27 +7,39 @@ import (
 	"github.com/google/uuid"
 )
 
-// CreateVacinacaoRequest representa o payload de registro de vacinacao.
+// CreateVacinacaoRequest representa o payload de registro de vacinacao (e o
+// payload da entidade vacinacao do sync). D105: local, origem, dose,
+// fabricante e tipo de produto.
 type CreateVacinacaoRequest struct {
-	Data             string  `json:"data" validate:"required"` // formato: YYYY-MM-DD
-	Vacina           string  `json:"vacina" validate:"required,max=200"`
-	LoteProduto      *string `json:"lote_produto,omitempty" validate:"omitempty,max=100"`
-	ViaAdministracao *string `json:"via_administracao,omitempty" validate:"omitempty,max=50"`
-	Responsavel      *string `json:"responsavel,omitempty" validate:"omitempty,max=200"`
-	Observacao       *string `json:"observacao,omitempty"`
+	Data             string     `json:"data" validate:"required"` // formato: YYYY-MM-DD
+	Vacina           string     `json:"vacina" validate:"required,max=200"`
+	LoteProduto      *string    `json:"lote_produto,omitempty" validate:"omitempty,max=100"`
+	ViaAdministracao *string    `json:"via_administracao,omitempty" validate:"omitempty,max=50"`
+	Responsavel      *string    `json:"responsavel,omitempty" validate:"omitempty,max=200"`
+	Observacao       *string    `json:"observacao,omitempty" validate:"omitempty,max=2000"`
+	Local            string     `json:"local,omitempty" validate:"omitempty,oneof=incubatorio campo"`
+	LoteOrigemID     *uuid.UUID `json:"lote_origem_id,omitempty"`
+	Dose             *string    `json:"dose,omitempty" validate:"omitempty,max=60"`
+	Fabricante       *string    `json:"fabricante,omitempty" validate:"omitempty,max=120"`
+	TipoProduto      string     `json:"tipo_produto,omitempty" validate:"omitempty,oneof=vacina probiotico outro"`
 }
 
 // VacinacaoResponse representa a resposta de um registro de vacinacao.
 type VacinacaoResponse struct {
-	ID               uuid.UUID `json:"id"`
-	LoteID           uuid.UUID `json:"lote_id"`
-	Data             time.Time `json:"data"`
-	Vacina           string    `json:"vacina"`
-	LoteProduto      *string   `json:"lote_produto,omitempty"`
-	ViaAdministracao *string   `json:"via_administracao,omitempty"`
-	Responsavel      *string   `json:"responsavel,omitempty"`
-	Observacao       *string   `json:"observacao,omitempty"`
-	CreatedAt        time.Time `json:"created_at"`
+	ID               uuid.UUID  `json:"id"`
+	LoteID           uuid.UUID  `json:"lote_id"`
+	Data             time.Time  `json:"data"`
+	Vacina           string     `json:"vacina"`
+	LoteProduto      *string    `json:"lote_produto,omitempty"`
+	ViaAdministracao *string    `json:"via_administracao,omitempty"`
+	Responsavel      *string    `json:"responsavel,omitempty"`
+	Observacao       *string    `json:"observacao,omitempty"`
+	Local            string     `json:"local"`
+	LoteOrigemID     *uuid.UUID `json:"lote_origem_id,omitempty"`
+	Dose             *string    `json:"dose,omitempty"`
+	Fabricante       *string    `json:"fabricante,omitempty"`
+	TipoProduto      string     `json:"tipo_produto"`
+	CreatedAt        time.Time  `json:"created_at"`
 }
 
 // CreateMedicamentoRequest representa o payload de registro de medicamento.
@@ -91,19 +103,6 @@ type VisitanteResponse struct {
 	HorasDesdeContato *float64 `json:"horas_desde_contato,omitempty"`
 	// Mascarado informa que a placa foi ocultada para o papel de quem consulta.
 	Mascarado bool `json:"mascarado"`
-}
-
-// EmitirGTARequest e o payload de emissao da GTA do lote (REQ-006).
-type EmitirGTARequest struct {
-	Numero                *string `json:"numero,omitempty" validate:"omitempty,max=40"`
-	Origem                string  `json:"origem" validate:"required,max=200"`
-	Destino               string  `json:"destino" validate:"required,max=200"`
-	Finalidade            string  `json:"finalidade" validate:"required,max=100"`
-	Especie               string  `json:"especie,omitempty" validate:"omitempty,max=60"`
-	Quantidade            int     `json:"quantidade" validate:"required,gt=0"`
-	DataAbate             string  `json:"data_abate" validate:"required"` // YYYY-MM-DD
-	CertificadoSanitario  *string `json:"certificado_sanitario,omitempty" validate:"omitempty,max=100"`
-	JustificativaCarencia *string `json:"justificativa_carencia,omitempty" validate:"omitempty,max=1000"`
 }
 
 // GTAResumoResponse e o retorno de GET /lotes/:id/gta.

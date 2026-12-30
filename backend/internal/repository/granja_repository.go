@@ -125,3 +125,8 @@ func (r *GranjaRepository) CountLotesAtivos(granjaID uuid.UUID) (int64, error) {
 		Count(&count)
 	return count, result.Error
 }
+
+// UpdateCampos grava so as colunas informadas (sem tocar nas associacoes).
+func (r *GranjaRepository) UpdateCampos(id uuid.UUID, campos map[string]interface{}) error {
+	return r.db.Model(&model.Granja{}).Where("id = ?", id).Updates(campos).Error
+}

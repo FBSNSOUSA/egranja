@@ -103,3 +103,20 @@ func TestSeedCriaContasEDadosRealistas(t *testing.T) {
 	_, err = seed.Run(context.Background(), db, seed.Options{BcryptCost: bcrypt.MinCost})
 	assert.ErrorIs(t, err, seed.ErrJaAplicado, "segunda execucao nao duplica")
 }
+
+// Onda A: o lote de exemplo tem origens, recebimento e GTA de entrada, e as
+// aves do lote sao a soma das origens menos os mortos na chegada (D103/D104).
+func TestSeedAlojamentoIntegrado(t *testing.T) {
+	db, _ := testutil.NewDB(t)
+	res, err := seed.Run(context.Background(), db, seed.Options{BcryptCost: bcrypt.MinCost})
+	require.NoError(t, err)
+	var soma, doa, qtd, gtas, vacIncub int
+	require.NoError(t, db.Raw(`SELECT COALESCE(sum(quantidade_alojada), 0) FROM lote_origens WHERE lote_id = ?`, res.LoteAtivoA).Row().Scan(&soma))
+	require.NoError(t, db.Raw(`SELECT mortos_chegada FROM lote_recebimentos WHERE lote_id = ?`, res.LoteAtivoA).Row().Scan(&doa))
+	require.NoError(t, db.Raw(`SELECT quantidade FROM lotes WHERE id = ?`, res.LoteAtivoA).Row().Scan(&qtd))
+	require.NoError(t, db.Raw(`SELECT count(*) FROM gtas WHERE lote_id = ? AND direcao = 'entrada' AND data_abate IS NULL`, res.LoteAtivoA).Row().Scan(&gtas))
+	require.NoError(t, db.Raw(`SELECT count(*) FROM vacinacoes WHERE lote_id = ? AND local = 'incubatorio' AND lote_origem_id IS NOT NULL`, res.LoteAtivoA).Row().Scan(&vacIncub))
+	assert.Equal(t, qtd, soma-doa)
+	assert.Equal(t, 1, gtas)
+	assert.GreaterOrEqual(t, vacIncub, 2)
+}

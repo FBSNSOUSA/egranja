@@ -372,6 +372,11 @@ func (s *SyncService) applyOp(ctx context.Context, userID uuid.UUID, deviceID *u
 			if err := s.repo.SoftDelete(tx, table, op.ID, op.OpID); err != nil {
 				return err
 			}
+			if spec.AfterDelete != nil {
+				if err := spec.AfterDelete(actx); err != nil {
+					return err
+				}
+			}
 		default:
 			if err := spec.Upsert(actx); err != nil {
 				return err

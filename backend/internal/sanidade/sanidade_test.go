@@ -159,9 +159,9 @@ func TestCalcularScore(t *testing.T) {
 
 func TestGTAPDF_EstruturaValida(t *testing.T) {
 	g := sanidade.GTA{
-		ID: uuid.New(), Numero: ptr("GTA-123"), Origem: "Granja Sao Joao (Concordia/SC)", Destino: "Frigorifico (Seara)",
+		ID: uuid.New(), Numero: ptr("GTA-123"), Direcao: sanidade.GTASaida, ProcedenciaNome: "Granja Sao Joao (Concordia/SC)", DestinoNome: "Frigorifico (Seara)",
 		Finalidade: "Abate", Especie: "Gallus gallus domesticus", Quantidade: 9800,
-		DataEmissao: d("2026-03-18"), DataAbate: d("2026-03-20"), JustificativaCarencia: ptr("Liberado pelo veterinario (parenteses ) e \\ barra)"),
+		DataEmissao: d("2026-03-18"), DataAbate: ptr(d("2026-03-20")), JustificativaCarencia: ptr("Liberado pelo veterinario (parenteses ) e \\ barra)"),
 	}
 	pdf := sanidade.GTAPDF(g, "Galpao 1", "Cobb 500")
 
@@ -251,7 +251,12 @@ func TestLoteEmCarencia_BancoReal(t *testing.T) {
 	assert.Equal(t, int64(1), n)
 }
 
-func TestEmitirGTA_BloqueioPorCarenciaEJustificativa(t *testing.T) {
+func saida(qtd int, abate time.Time) sanidade.GTAInput {
+	return sanidade.GTAInput{Direcao: sanidade.GTASaida, DestinoNome: "Frigorifico", Quantidade: qtd,
+		DataAbate: ptr(abate.Format("2006-01-02"))}
+}
+
+func TestRegistrarGTASaida_BloqueioPorCarenciaEJustificativa(t *testing.T) {
 	a := novoAmb(t)
 	ctx := context.Background()
 	lote := a.lote(t, a.res.LoteAtivoA)
@@ -260,47 +265,107 @@ func TestEmitirGTA_BloqueioPorCarenciaEJustificativa(t *testing.T) {
 		Medicamento: "Amoxicilina", PeriodoCarenciaDias: ptr(10)}
 	require.NoError(t, a.svc.RegistrarMedicamento(ctx, &m))
 
-	in := sanidade.EmitirGTAInput{Origem: "Granja A", Destino: "Frigorifico", Finalidade: "Abate", Quantidade: 1000, DataAbate: abate}
-	_, err := a.svc.EmitirGTA(ctx, a.dono(t), lote, in)
+	in := saida(1000, abate)
+	_, err := a.svc.RegistrarGTA(ctx, a.dono(t), lote, in)
 	var ce *sanidade.CarenciaError
 	require.ErrorAs(t, err, &ce)
 	assert.Equal(t, "Amoxicilina", ce.Medicamentos[0].Nome)
 
 	in.JustificativaCarencia = ptr("   ")
-	_, err = a.svc.EmitirGTA(ctx, a.dono(t), lote, in)
+	_, err = a.svc.RegistrarGTA(ctx, a.dono(t), lote, in)
 	assert.ErrorAs(t, err, &ce, "justificativa em branco nao libera")
 
 	in.JustificativaCarencia = ptr("Liberado por laudo do veterinario responsavel")
-	g, err := a.svc.EmitirGTA(ctx, a.dono(t), lote, in)
+	g, err := a.svc.RegistrarGTA(ctx, a.dono(t), lote, in)
 	require.NoError(t, err)
 	require.NotNil(t, g.JustificativaCarencia)
 	assert.Equal(t, 1000, g.Quantidade)
 	assert.Equal(t, "Gallus gallus domesticus", g.Especie)
+	assert.Equal(t, "Abate", g.Finalidade)
+	assert.NotEmpty(t, g.ProcedenciaNome, "procedencia da saida e a granja")
 
 	var ev model.RastreabilidadeChain
 	require.NoError(t, a.db.Where("lote_id = ? AND evento = 'gta'", lote.ID).First(&ev).Error)
 	assert.Contains(t, ev.DadosCanonicos, `"carencia_justificada":true`)
 }
 
-func TestEmitirGTA_SemCarenciaEQuantidadeMaiorQueVivas(t *testing.T) {
+func TestRegistrarGTASaida_ExigeAbateEQuantidadeAteVivas(t *testing.T) {
 	a := novoAmb(t)
 	ctx := context.Background()
 	lote := a.lote(t, a.res.LoteAtivoA)
-	in := sanidade.EmitirGTAInput{Origem: "O", Destino: "D", Finalidade: "Abate", Quantidade: 1, DataAbate: lote.DataPrevistaAbate}
 
-	g, err := a.svc.EmitirGTA(ctx, a.dono(t), lote, in)
+	g, err := a.svc.RegistrarGTA(ctx, a.dono(t), lote, saida(1, lote.DataPrevistaAbate))
 	require.NoError(t, err)
 	assert.Nil(t, g.JustificativaCarencia)
 
-	in.Quantidade = lote.Quantidade + 1
-	_, err = a.svc.EmitirGTA(ctx, a.dono(t), lote, in)
+	_, err = a.svc.RegistrarGTA(ctx, a.dono(t), lote, saida(lote.Quantidade+1, lote.DataPrevistaAbate))
 	assert.ErrorIs(t, err, sanidade.ErrQuantidadeExcede)
+
+	semAbate := saida(1, lote.DataPrevistaAbate)
+	semAbate.DataAbate = nil
+	_, err = a.svc.RegistrarGTA(ctx, a.dono(t), lote, semAbate)
+	var ve *sanidade.ValidacaoError
+	require.ErrorAs(t, err, &ve)
+	assert.Equal(t, "data_abate", ve.Campo)
 
 	got, err := a.svc.BuscarGTA(ctx, lote.ID, g.ID)
 	require.NoError(t, err)
 	assert.Equal(t, g.ID, got.ID)
 	_, err = a.svc.BuscarGTA(ctx, a.res.LoteAtivoB, g.ID)
 	assert.ErrorIs(t, err, sanidade.ErrNaoEncontrado, "GTA de outro lote nao e encontrada")
+}
+
+// D107: a GTA de entrada (pintos) nao tem data de abate nem as regras de
+// carencia e de aves vivas; a quantidade e a soma de machos e femeas.
+func TestRegistrarGTAEntrada_SemAbateESemCarencia(t *testing.T) {
+	a := novoAmb(t)
+	ctx := context.Background()
+	lote := a.lote(t, a.res.LoteAtivoA)
+	// Medicamento em tratamento (sem data_fim): bloquearia qualquer saida.
+	m := model.Medicamento{LoteID: lote.ID, DataInicio: lote.DataAlojamento, Medicamento: "Enrofloxacina", PeriodoCarenciaDias: ptr(7)}
+	require.NoError(t, a.svc.RegistrarMedicamento(ctx, &m))
+
+	in := sanidade.GTAInput{
+		Direcao: sanidade.GTAEntrada, Numero: ptr("PR 167292 AF"), ProcedenciaNome: "Seara Alimentos",
+		ProcedenciaEstabelecimento: ptr("Incubatório Jacarezinho"), ProcedenciaUF: ptr("pr"),
+		DataEmissao: "2026-12-08", Validade: ptr("2026-12-10"), Placa: ptr("ay63679"),
+		Machos: ptr(0), Femeas: ptr(lote.Quantidade + 500), // pode passar das alojadas: chegam antes dos DOA
+		DataAbate:  ptr("2027-01-20"), // ignorada na entrada
+		Vacinacoes: []sanidade.GTAVacinacao{{Vacina: "Marek", Data: "2026-12-08"}},
+	}
+	g, err := a.svc.RegistrarGTA(ctx, a.dono(t), lote, in)
+	require.NoError(t, err)
+	assert.Equal(t, sanidade.GTAEntrada, g.Direcao)
+	assert.Nil(t, g.DataAbate, "entrada nunca tem data de abate")
+	assert.Nil(t, g.JustificativaCarencia)
+	assert.Equal(t, lote.Quantidade+500, g.Quantidade)
+	assert.Equal(t, "Engorda", g.Finalidade)
+	assert.Equal(t, "PR", *g.ProcedenciaUF)
+	assert.Equal(t, "AY63679", *g.Placa)
+	assert.Equal(t, "2026-12-08", g.DataEmissao.Format("2006-01-02"), "a data de emissao e a informada")
+	assert.NotEmpty(t, g.DestinoNome, "destino da entrada e a granja")
+	assert.JSONEq(t, `[{"vacina":"Marek","data":"2026-12-08"}]`, string(g.Vacinacoes))
+
+	// Procedencia e obrigatoria; soma divergente e recusada.
+	sem := in
+	sem.ProcedenciaNome = ""
+	_, err = a.svc.RegistrarGTA(ctx, a.dono(t), lote, sem)
+	var ve *sanidade.ValidacaoError
+	require.ErrorAs(t, err, &ve)
+	assert.Equal(t, "procedencia_nome", ve.Campo)
+	div := in
+	div.Quantidade = 10
+	_, err = a.svc.RegistrarGTA(ctx, a.dono(t), lote, div)
+	require.ErrorAs(t, err, &ve)
+	assert.Equal(t, "quantidade", ve.Campo)
+
+	lista, err := a.svc.ListarGTAs(ctx, lote.ID)
+	require.NoError(t, err)
+	achou := false
+	for _, x := range lista {
+		achou = achou || x.ID == g.ID
+	}
+	assert.True(t, achou, "a GTA de entrada aparece na lista do lote")
 }
 
 func TestVacinacao_BaixaDaProgramadaNaMesmaTransacao(t *testing.T) {

@@ -29,6 +29,11 @@ type Lote struct {
 	SobraTransferir        bool       `gorm:"not null;default:false" json:"sobra_transferir"`
 	SobraTransferidaLoteID *uuid.UUID `gorm:"type:uuid" json:"sobra_transferida_lote_id,omitempty"`
 
+	// Identificacao na integradora (D102). O intervalo (dias de vazio) e calculado.
+	CodigoIntegradora *string    `gorm:"type:varchar(40)" json:"codigo_integradora,omitempty"`
+	TecnicoID         *uuid.UUID `gorm:"type:uuid" json:"tecnico_id,omitempty"`
+	CamaCiclo         *int       `gorm:"type:integer" json:"cama_ciclo,omitempty"`
+
 	// Relacionamentos
 	Usuario           Usuario            `gorm:"foreignKey:UsuarioID" json:"-"`
 	Galpao            Galpao             `gorm:"foreignKey:GalpaoID" json:"galpao,omitempty"`

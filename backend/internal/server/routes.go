@@ -206,6 +206,7 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 
 	// Granja
 	p.GET("/granjas/:id", granjaR, granjaH.Get)
+	p.PATCH("/granjas/:id", granjaW, granjaH.Update) // D102: inclui telefone e integradora
 	p.GET("/granjas/:id/colaboradores", granjaM, colabH.List)
 	p.POST("/granjas/:id/colaboradores", granjaM, colabH.Add)
 	p.DELETE("/granjas/:id/colaboradores/:uid", granjaM, colabH.Remove)
@@ -267,7 +268,7 @@ func (s *Server) routes(sqlDB *sql.DB, expectedVersion uint) *gin.Engine {
 	l.GET("/medicamentos", loteR, sanH.ListMedicamentos)
 	l.POST("/medicamentos", loteW, sanH.CreateMedicamento)
 	l.GET("/gta", loteR, sanH.GetGTA)
-	l.POST("/gta", loteW, sanH.EmitirGTA)
+	l.POST("/gta", loteW, sanH.RegistrarGTA)
 	l.GET("/gta/:gid/pdf", loteR, sanH.GetGTAPDF)
 	l.GET("/vacinas-programadas", loteR, sanH.ListVacinasProgramadas)
 	l.POST("/vacinas-programadas", loteW, sanH.CreateVacinaProgramada)

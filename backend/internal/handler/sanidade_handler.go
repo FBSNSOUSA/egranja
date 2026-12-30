@@ -71,6 +71,7 @@ func vacinacaoResp(v model.Vacinacao) dto.VacinacaoResponse {
 	return dto.VacinacaoResponse{
 		ID: v.ID, LoteID: v.LoteID, Data: v.Data, Vacina: v.Vacina, LoteProduto: v.LoteProduto,
 		ViaAdministracao: v.ViaAdministracao, Responsavel: v.Responsavel, Observacao: v.Observacao, CreatedAt: v.CreatedAt,
+		Local: v.Local, LoteOrigemID: v.LoteOrigemID, Dose: v.Dose, Fabricante: v.Fabricante, TipoProduto: v.TipoProduto,
 	}
 }
 
@@ -133,8 +134,15 @@ func (h *SanidadeHandler) CreateVacinacao(c *gin.Context) {
 	v := model.Vacinacao{
 		LoteID: lote.ID, Data: data, Vacina: req.Vacina, LoteProduto: req.LoteProduto,
 		ViaAdministracao: req.ViaAdministracao, Responsavel: req.Responsavel, Observacao: req.Observacao,
+		Local: req.Local, LoteOrigemID: req.LoteOrigemID, Dose: req.Dose, Fabricante: req.Fabricante, TipoProduto: req.TipoProduto,
 	}
 	if err := h.san.RegistrarVacinacao(c.Request.Context(), &v); err != nil {
+		var ve *sanidade.ValidacaoError
+		if errors.As(err, &ve) {
+			dto.RespondError(c, http.StatusUnprocessableEntity, dto.CodeValidation, ve.Mensagem,
+				dto.ErrorDetail{Field: ve.Campo, Message: ve.Mensagem})
+			return
+		}
 		h.internalError(c, "Erro ao registrar vacinacao", err)
 		return
 	}
@@ -460,18 +468,18 @@ func (h *SanidadeHandler) montarGTA(c *gin.Context, lote *model.Lote, vacs []mod
 	return nil
 }
 
-// EmitirGTA godoc
-// @Summary      Emitir GTA do lote
-// @Description  Bloqueia (409 LOTE_EM_CARENCIA) se houver medicamento em carencia na data de abate, a menos que venha justificativa (D26).
+// RegistrarGTA godoc
+// @Summary      Registrar GTA do lote (entrada de pintos ou saida para abate)
+// @Description  O Granjex registra a guia emitida pelo orgao estadual; nunca emite (D106). Na saida, bloqueia (409 LOTE_EM_CARENCIA) com medicamento em carencia na data de abate, a menos que venha justificativa (D26). A entrada nao tem data de abate nem regra de carencia (D107).
 // @Tags         sanidade
 // @Accept       json
 // @Produce      json
 // @Security     BearerAuth
 // @Param        id path string true "ID do lote"
-// @Param        body body dto.EmitirGTARequest true "Dados da GTA"
+// @Param        body body sanidade.GTAInput true "Dados da GTA"
 // @Success      201 {object} dto.SuccessResponse{data=sanidade.GTA}
 // @Router       /lotes/{id}/gta [post]
-func (h *SanidadeHandler) EmitirGTA(c *gin.Context) {
+func (h *SanidadeHandler) RegistrarGTA(c *gin.Context) {
 	lote, err := loteAutorizado(c, uuid.Nil)
 	if err != nil {
 		return
@@ -480,30 +488,26 @@ func (h *SanidadeHandler) EmitirGTA(c *gin.Context) {
 	if !ok {
 		return
 	}
-	var req dto.EmitirGTARequest
+	var req sanidade.GTAInput
 	if !bindAndValidate(c, h.validate, &req) {
 		return
 	}
-	abate, ok := parseData(c, req.DataAbate, "Data de abate")
-	if !ok {
-		return
-	}
-	g, err := h.san.EmitirGTA(c.Request.Context(), uid, lote, sanidade.EmitirGTAInput{
-		Numero: req.Numero, Origem: req.Origem, Destino: req.Destino, Finalidade: req.Finalidade,
-		Especie: req.Especie, Quantidade: req.Quantidade, DataAbate: abate,
-		CertificadoSanitario: req.CertificadoSanitario, JustificativaCarencia: req.JustificativaCarencia,
-	})
+	g, err := h.san.RegistrarGTA(c.Request.Context(), uid, lote, req)
 	var carencia *sanidade.CarenciaError
+	var ve *sanidade.ValidacaoError
 	switch {
 	case errors.As(err, &carencia):
 		dto.RespondErrorDetails(c, http.StatusConflict, "LOTE_EM_CARENCIA",
-			"O lote tem medicamento em carência na data de abate. Informe uma justificativa para emitir mesmo assim.",
+			"O lote tem medicamento em carência na data de abate. Informe uma justificativa para registrar mesmo assim.",
 			map[string]interface{}{"medicamentos": carencia.Medicamentos})
 	case errors.Is(err, sanidade.ErrQuantidadeExcede):
 		dto.RespondError(c, http.StatusUnprocessableEntity, dto.CodeValidation, "A quantidade supera as aves vivas do lote.",
 			dto.ErrorDetail{Field: "quantidade", Message: "Maior que as aves vivas do lote."})
+	case errors.As(err, &ve):
+		dto.RespondError(c, http.StatusUnprocessableEntity, dto.CodeValidation, ve.Mensagem,
+			dto.ErrorDetail{Field: ve.Campo, Message: ve.Mensagem})
 	case err != nil:
-		h.internalError(c, "Erro ao emitir a GTA", err)
+		h.internalError(c, "Erro ao registrar a GTA", err)
 	default:
 		dto.RespondSuccess(c, http.StatusCreated, g)
 	}

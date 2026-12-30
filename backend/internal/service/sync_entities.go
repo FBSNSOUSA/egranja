@@ -16,6 +16,7 @@ import (
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
 	"github.com/FBSNSOUSA/egranja/backend/internal/repository"
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 )
 
 // Registro das entidades sincronizaveis. Para tornar uma entidade nova
@@ -55,6 +56,9 @@ type SyncEntity struct {
 	// Upsert grava a operacao (insert quando !Exists, update quando Exists).
 	// nil = entidade so de leitura (vai no pull, recusa push).
 	Upsert func(*ApplyCtx) error
+	// AfterDelete roda na mesma transacao depois do tombstone (ex.: recalcular
+	// o lote quando sai uma origem, D103). nil = nada.
+	AfterDelete func(*ApplyCtx) error
 }
 
 func (e *SyncEntity) table() repository.SyncTable {
@@ -151,7 +155,9 @@ func DefaultSyncRegistry() *SyncRegistry {
 	r.Register(SyncEntity{Name: SyncEntityGalpao, Table: "galpaos", Parent: SyncParentGranja, ParentColumn: "granja_id"})
 	r.Register(SyncEntity{
 		Name: SyncEntityLote, Table: "lotes", Parent: SyncParentGalpao, ParentColumn: "galpao_id",
-		RecordSQL: `to_jsonb(x) || jsonb_build_object('galpao_nome', (SELECT g.nome FROM galpaos g WHERE g.id = x.galpao_id))`,
+		RecordSQL: `to_jsonb(x) || jsonb_build_object('galpao_nome', (SELECT g.nome FROM galpaos g WHERE g.id = x.galpao_id),
+		              'tecnico_nome', (SELECT u.nome FROM usuarios u WHERE u.id = x.tecnico_id),
+		              'intervalo_dias', ` + SQLIntervaloDias + `)`,
 		Upsert:    upsertLote,
 	})
 	r.Register(SyncEntity{
@@ -190,6 +196,10 @@ type lotePayload struct {
 	PesoInicialG      *float64 `json:"peso_inicial_g" validate:"omitempty,gt=0"`
 	// VazioJustificativa libera o alojamento antes do fim do vazio sanitario (I1).
 	VazioJustificativa *string `json:"vazio_justificativa" validate:"omitempty,max=2000"`
+	// Identificacao na integradora (D102). Sem cama_ciclo, usa a anterior + 1.
+	CodigoIntegradora *string    `json:"codigo_integradora" validate:"omitempty,max=40"`
+	TecnicoID         *uuid.UUID `json:"tecnico_id"`
+	CamaCiclo         *int       `json:"cama_ciclo" validate:"omitempty,gte=1,lte=99"`
 }
 
 // HookAlojamento e a regra de vazio sanitario (I1) aplicada na criacao de lote
@@ -197,8 +207,13 @@ type lotePayload struct {
 // ciclo de importacao; nil = sem a regra.
 var HookAlojamento func(a *ApplyCtx, alojamento time.Time, justificativa *string) error
 
+// HookFormacaoLote recalcula quantidade, tipo e linhagem do lote a partir das
+// origens (D103) depois de uma edicao do lote. Injetado pelo operacional.
+var HookFormacaoLote func(tx *gorm.DB, loteID uuid.UUID) error
+
 // upsertLote: lote criado offline (SYNC-007) ou edicao dos dados basicos de
-// um lote ativo. A finalizacao continua na rota REST (P2-A).
+// um lote ativo. A finalizacao continua na rota REST (P2-A). Com origens
+// (formacao do lote, D103), quantidade, tipo e linhagem vem delas.
 func upsertLote(a *ApplyCtx) error {
 	var p lotePayload
 	if err := a.Decode(&p); err != nil {
@@ -215,6 +230,21 @@ func upsertLote(a *ApplyCtx) error {
 	if !abate.After(aloj) {
 		return a.Reject(syncCodeValidation, "A data prevista de abate deve ser depois do alojamento.")
 	}
+	if err := ValidarTecnico(a.Tx, p.TecnicoID); err != nil {
+		if errors.Is(err, ErrTecnicoInvalido) {
+			return &opRejected{code: syncCodeValidation, message: "O técnico informado não existe.",
+				details: map[string]interface{}{"tecnico_id": "tecnico"}}
+		}
+		return err
+	}
+	codigo := p.CodigoIntegradora
+	if codigo != nil {
+		s := strings.TrimSpace(*codigo)
+		codigo = &s
+		if s == "" {
+			codigo = nil
+		}
+	}
 	peso := 42.0
 	if p.PesoInicialG != nil {
 		peso = *p.PesoInicialG
@@ -227,18 +257,34 @@ func upsertLote(a *ApplyCtx) error {
 		if status != "ativo" {
 			return a.Reject("LOTE_FINALIZADO", "Lote finalizado nao pode ser alterado.")
 		}
-		return a.Tx.Exec(`UPDATE lotes SET data_alojamento = ?, data_prevista_abate = ?, quantidade = ?, tipo = ?,
-		                  linhagem = ?, peso_inicial_g = ?, op_id = ? WHERE id = ?`,
-			aloj, abate, p.Quantidade, p.Tipo, p.Linhagem, peso, a.OpID, a.ID).Error
+		if err := a.Tx.Exec(`UPDATE lotes SET data_alojamento = ?, data_prevista_abate = ?, quantidade = ?, tipo = ?,
+		                  linhagem = ?, peso_inicial_g = ?, codigo_integradora = ?, tecnico_id = ?,
+		                  cama_ciclo = COALESCE(?, cama_ciclo), op_id = ? WHERE id = ?`,
+			aloj, abate, p.Quantidade, p.Tipo, p.Linhagem, peso, codigo, p.TecnicoID, p.CamaCiclo, a.OpID, a.ID).Error; err != nil {
+			return err
+		}
+		if HookFormacaoLote != nil {
+			return HookFormacaoLote(a.Tx, a.ID)
+		}
+		return nil
 	}
 	if HookAlojamento != nil {
 		if err := HookAlojamento(a, aloj, p.VazioJustificativa); err != nil {
 			return err
 		}
 	}
+	cama := p.CamaCiclo
+	if cama == nil {
+		n, err := CamaPadrao(a.Tx, a.ParentID, a.ID, aloj)
+		if err != nil {
+			return err
+		}
+		cama = &n
+	}
 	if err := a.Tx.Exec(`INSERT INTO lotes (id, usuario_id, galpao_id, data_alojamento, data_prevista_abate,
-	                     quantidade, tipo, linhagem, peso_inicial_g, op_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		a.ID, a.Galpao.UsuarioID, a.ParentID, aloj, abate, p.Quantidade, p.Tipo, p.Linhagem, peso, a.OpID).Error; err != nil {
+	                     quantidade, tipo, linhagem, peso_inicial_g, codigo_integradora, tecnico_id, cama_ciclo, op_id)
+	                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		a.ID, a.Galpao.UsuarioID, a.ParentID, aloj, abate, p.Quantidade, p.Tipo, p.Linhagem, peso, codigo, p.TecnicoID, cama, a.OpID).Error; err != nil {
 		return err
 	}
 	a.Event(a.ID, "alojamento", map[string]interface{}{

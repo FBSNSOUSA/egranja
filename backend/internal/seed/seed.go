@@ -525,6 +525,9 @@ func (s *seeder) apoio(la, lb *model.Lote, gA, gB, pA, tec uuid.UUID) error {
 	if err := s.create(&vac); err != nil {
 		return err
 	}
+	if err := s.alojamentoIntegrado(la, gA, pA, tec); err != nil {
+		return fmt.Errorf("alojamento integrado: %w", err)
+	}
 
 	// Trilha de auditoria: evento de alojamento dos lotes ativos (como faz o POST /lotes).
 	bc := trilha.New(s.tx, slog.New(slog.NewTextHandler(io.Discard, nil)))
@@ -537,4 +540,68 @@ func (s *seeder) apoio(la, lb *model.Lote, gA, gB, pA, tec uuid.UUID) error {
 		}
 	}
 	return nil
+}
+
+// alojamentoIntegrado completa o lote de exemplo com a identificacao na
+// integradora, a formacao do lote (duas origens), o recebimento dos pintos,
+// as vacinas do incubatorio e a GTA de entrada (Onda A, D102 a D107). As
+// origens somam 25.020 pintos e 20 chegaram mortos: o lote fica com as
+// 25.000 aves alojadas de sempre (soma - DOA, D103/D104).
+func (s *seeder) alojamentoIntegrado(la *model.Lote, granja, dono, tec uuid.UUID) error {
+	tx := s.tx
+	if err := tx.Exec(`UPDATE granjas SET telefone = '(49) 99999-0101', integradora_nome = 'Integradora Alfa',
+	        codigo_parceiro = '30876042612', codigo_estabelecimento_oesa = 'SC-4204202-001' WHERE id = ?`, granja).Error; err != nil {
+		return err
+	}
+	if err := tx.Exec(`UPDATE galpaos SET numero_aviario = regexp_replace(nome, '\D', '', 'g') WHERE granja_id = ? AND nome ~ '\d'`, granja).Error; err != nil {
+		return err
+	}
+	if err := tx.Exec(`UPDATE lotes SET codigo_integradora = '2609', cama_ciclo = 3, tecnico_id = ? WHERE id = ?`, tec, la.ID).Error; err != nil {
+		return err
+	}
+	aloj := la.DataAlojamento
+	vespera := aloj.AddDate(0, 0, -1)
+	o1, o2 := uuid.New(), uuid.New()
+	if err := tx.Exec(`INSERT INTO lote_origens (id, lote_id, incubatorio, lote_recria, recria_global_gap, lote_producao,
+	        producao_global_gap, quantidade_programada, quantidade_alojada, idade_matriz_semanas, linhagem_codigo, linhagem, sexo)
+	        VALUES (?, ?, 'Incubatório Chapecó', 'R-118', true, 'P-332', true, 12500, 12510, 41, 'CB_500', 'Cobb 500', 'Femea'),
+	               (?, ?, 'Incubatório Xaxim', 'R-120', false, 'P-341', false, 12500, 12510, 38, 'CB_500', 'Cobb 500', 'Macho')`,
+		o1, la.ID, o2, la.ID).Error; err != nil {
+		return err
+	}
+	carr := time.Date(vespera.Year(), vespera.Month(), vespera.Day(), 22, 0, 0, 0, time.UTC)
+	cheg := carr.Add(5*time.Hour + 30*time.Minute)
+	if err := tx.Exec(`INSERT INTO lote_recebimentos (id, lote_id, carregamento_em, temp_pinteira_carregamento, chegada_em,
+	        temp_pinteira_chegada, pessoas_descarregamento, temp_aviario, peso_medio_pinto_g, mortos_chegada, uniformidade,
+	        aspecto, racao_comedouro, campanulas_ligadas, agua_bebedouro, placa, motorista, responsavel_id)
+	        VALUES (?, ?, ?, 29, ?, 27.5, 4, 32, 42, 20, 'bom', 'bom', true, true, true, 'MLK4D21', 'Valdir Transportes', ?)`,
+		uuid.New(), la.ID, carr, cheg, dono).Error; err != nil {
+		return err
+	}
+	for _, v := range []struct {
+		origem uuid.UUID
+		nome   string
+		fab    string
+		tipo   string
+	}{
+		{o1, "Vaxxitek HVT+IBD (vetorizada)", "Boehringer Ingelheim", "vacina"},
+		{o1, "Bouba suave", "Ceva", "vacina"},
+		{o2, "Vaxxitek HVT+IBD (vetorizada)", "Boehringer Ingelheim", "vacina"},
+		{o2, "Protexin (probiótico)", "Protexin", "probiotico"},
+	} {
+		if err := tx.Exec(`INSERT INTO vacinacoes (id, lote_id, data, vacina, via_administracao, local, lote_origem_id, dose, fabricante, tipo_produto)
+		        VALUES (?, ?, ?, ?, 'subcutânea', 'incubatorio', ?, '1 dose', ?, ?)`,
+			uuid.New(), la.ID, vespera, v.nome, v.origem, v.fab, v.tipo).Error; err != nil {
+			return err
+		}
+	}
+	return tx.Exec(`INSERT INTO gtas (id, lote_id, direcao, numero, status, emissor_nome, data_emissao, validade,
+	        municipio_emissao, meio_transporte, placa, procedencia_nome, procedencia_estabelecimento, procedencia_uf,
+	        destino_nome, destino_estabelecimento, destino_uf, finalidade, categoria, machos, femeas, quantidade,
+	        vacinacoes, registrado_por)
+	        VALUES (?, ?, 'entrada', 'SC 104233 AF', 'Emitida', 'Médico veterinário habilitado', ?, ?, 'Chapecó', 'Rodoviário',
+	                'MLK4D21', 'Integradora Alfa', 'Incubatório Chapecó', 'SC', 'Granja Boa Vista', 'Aviário 1', 'SC',
+	                'Engorda', 'Aves de 1 dia', 12510, 12510, 25020, ?::jsonb, ?)`,
+		uuid.New(), la.ID, vespera, vespera.AddDate(0, 0, 2),
+		`[{"vacina":"Marek (HVT)","data":"`+vespera.Format("2006-01-02")+`"}]`, dono).Error
 }
