@@ -183,6 +183,101 @@ class PlanoPesagem {
   }
 }
 
+/// Um bloco da ficha na completude (D136): `ok`, `parcial`, `falta`,
+/// `opcional` (só se houver) ou `depois` (só no fechamento).
+class ItemCompletudeFicha {
+  final String chave;
+  final String rotulo;
+  final String situacao;
+  final String? detalhe;
+  final int? feitos;
+  final int? esperados;
+
+  const ItemCompletudeFicha({
+    required this.chave,
+    required this.rotulo,
+    required this.situacao,
+    this.detalhe,
+    this.feitos,
+    this.esperados,
+  });
+
+  bool get pendente => situacao == 'falta' || situacao == 'parcial';
+
+  factory ItemCompletudeFicha.fromJson(Map<String, dynamic> j) => ItemCompletudeFicha(
+        chave: j['chave'] as String? ?? '',
+        rotulo: j['rotulo'] as String? ?? '',
+        situacao: j['situacao'] as String? ?? 'falta',
+        detalhe: j['detalhe'] as String?,
+        feitos: _in(j['feitos']),
+        esperados: _in(j['esperados']),
+      );
+}
+
+/// Uma página da ficha na completude.
+class PaginaCompletudeFicha {
+  final int pagina;
+  final String titulo;
+  final List<ItemCompletudeFicha> itens;
+  final int lancados;
+  final int devidos;
+  final int pendentes;
+
+  const PaginaCompletudeFicha({
+    required this.pagina,
+    required this.titulo,
+    required this.itens,
+    required this.lancados,
+    required this.devidos,
+    required this.pendentes,
+  });
+
+  factory PaginaCompletudeFicha.fromJson(Map<String, dynamic> j) => PaginaCompletudeFicha(
+        pagina: _in(j['pagina']) ?? 0,
+        titulo: j['titulo'] as String? ?? '',
+        itens: ((j['itens'] as List<dynamic>?) ?? const [])
+            .map((e) => ItemCompletudeFicha.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        lancados: _in(j['lancados']) ?? 0,
+        devidos: _in(j['devidos']) ?? 0,
+        pendentes: _in(j['pendentes']) ?? 0,
+      );
+}
+
+/// O que já foi lançado na ficha e o que falta, por página
+/// (GET /lotes/:id/ficha/completude, D136).
+class CompletudeFicha {
+  final List<PaginaCompletudeFicha> paginas;
+  final int lancados;
+  final int devidos;
+  final int pendentes;
+  final double percentual;
+  final bool completa;
+  final int diasParaAbate;
+
+  const CompletudeFicha({
+    required this.paginas,
+    required this.lancados,
+    required this.devidos,
+    required this.pendentes,
+    required this.percentual,
+    required this.completa,
+    required this.diasParaAbate,
+  });
+
+  factory CompletudeFicha.fromJson(Map<String, dynamic> j) => CompletudeFicha(
+        paginas: ((j['paginas'] as List<dynamic>?) ?? const [])
+            .map((e) => PaginaCompletudeFicha.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        lancados: _in(j['lancados']) ?? 0,
+        devidos: _in(j['devidos']) ?? 0,
+        pendentes: _in(j['pendentes']) ?? 0,
+        percentual: _d(j['percentual']),
+        completa: j['completa'] as bool? ?? false,
+        diasParaAbate: _in(j['dias_para_abate']) ?? 0,
+      );
+}
+
 class FichaApi {
   final ApiClient _api;
 
@@ -197,6 +292,12 @@ class FichaApi {
   Future<PlanoPesagem> planoPesagem(String loteId) async {
     final r = await _api.apiGet<PlanoPesagem>('/lotes/$loteId/relatorio/pesagem-programada',
         fromJson: (j) => PlanoPesagem.fromJson(j as Map<String, dynamic>));
+    return r.data;
+  }
+
+  Future<CompletudeFicha> completude(String loteId) async {
+    final r = await _api.apiGet<CompletudeFicha>('/lotes/$loteId/ficha/completude',
+        fromJson: (j) => CompletudeFicha.fromJson(j as Map<String, dynamic>));
     return r.data;
   }
 
@@ -226,4 +327,10 @@ final balancoRacaoProvider = FutureProvider.autoDispose.family<BalancoRacao, Str
 final planoPesagemProvider = FutureProvider.autoDispose.family<PlanoPesagem, String>((ref, loteId) {
   ref.scopeToUser();
   return ref.watch(fichaApiProvider).planoPesagem(loteId);
+});
+
+/// Completude da ficha por página (D136). Vem do servidor.
+final completudeFichaProvider = FutureProvider.autoDispose.family<CompletudeFicha, String>((ref, loteId) {
+  ref.scopeToUser();
+  return ref.watch(fichaApiProvider).completude(loteId);
 });

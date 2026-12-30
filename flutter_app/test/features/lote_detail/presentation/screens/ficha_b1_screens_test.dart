@@ -232,6 +232,7 @@ void main() {
       await pumpTela(tester, const LoteFichaTab(loteId: 'lote-1'), extras: [
         balancoRacaoProvider.overrideWith((ref, id) async => balanco),
         planoPesagemProvider.overrideWith((ref, id) async => plano),
+        completudeFichaProvider.overrideWith((ref, id) async => throw Exception('sem rede')),
         // Página 3 (Onda B2): rotas online sem rede.
         intervaloLotesProvider.overrideWith((ref, id) async => throw Exception('sem rede')),
         resumoAguaProvider.overrideWith((ref, id) async => throw Exception('sem rede')),

@@ -72,6 +72,7 @@ void main() {
         resumoAguaProvider.overrideWith((ref, id) async => throw Exception('sem rede')),
         balancoRacaoProvider.overrideWith((ref, id) async => throw Exception('sem rede')),
         planoPesagemProvider.overrideWith((ref, id) async => throw Exception('sem rede')),
+        completudeFichaProvider.overrideWith((ref, id) async => throw Exception('sem rede')),
         dossieProvider.overrideWith((ref, id) async => throw Exception('sem rede')),
         ...extras,
       ],

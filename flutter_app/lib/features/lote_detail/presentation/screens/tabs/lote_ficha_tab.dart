@@ -12,13 +12,15 @@ import '../../providers/ficha_provider.dart';
 import '../../providers/lote_detail_provider.dart';
 import '../../providers/mortalidade_provider.dart';
 import '../../utils/permissao_lote.dart';
+import '../../widgets/ficha_completude_card.dart';
 import '../../widgets/ficha_pagina3_cards.dart';
 import '../../widgets/ficha_pagina4_cards.dart';
 import '../../widgets/ficha_widgets.dart';
 import '../../widgets/lote_contexto_header.dart' show loteParaContexto;
 import '../../widgets/registro_form_layout.dart';
 
-/// Aba "Ficha": as páginas 2 (Onda B1), 3 (Onda B2) e 4 (Onda C1) da Ficha de
+/// Aba "Ficha": completude por página e o PDF para a integradora (Onda C2);
+/// as páginas 2 (Onda B1), 3 (Onda B2) e 4 (Onda C1) da Ficha de
 /// Acompanhamento do Lote. Página 4: matriz de visitas do técnico (só
 /// leitura), orientações com "Ciente" e o fechamento da ficha. Página 3: água, cloro e pH, produtos químicos,
 /// medicamentos, intervalo entre lotes e observações do parceiro.
@@ -133,6 +135,8 @@ class _LoteFichaTabState extends ConsumerState<LoteFichaTab> with AutomaticKeepA
     return ListView(
       padding: const EdgeInsets.fromLTRB(GranjexEspaco.lg, GranjexEspaco.lg, GranjexEspaco.lg, 96),
       children: [
+        // Onda C2 (D136, D139): o que falta por página e o PDF da ficha.
+        CompletudeFichaCard(loteId: widget.loteId),
         FichaCard(
           key: const Key('card_grade_mortalidade'),
           titulo: 'Mortalidade semanal',

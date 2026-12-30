@@ -74,6 +74,14 @@ class RelatorioArquivoService {
         'application/pdf',
       );
 
+  /// PDF "Ficha do lote" de 4 páginas, espelho da ficha da integradora (D134).
+  Future<ArquivoRelatorio> baixarFichaPdf(String loteId) => _baixar(
+        '/lotes/$loteId/ficha.pdf',
+        null,
+        'ficha-lote-${loteId.substring(0, loteId.length < 8 ? loteId.length : 8)}.pdf',
+        'application/pdf',
+      );
+
   /// PDF da GTA emitida (endpoint do P2-E).
   Future<ArquivoRelatorio> baixarGtaPdf(String loteId, String gtaId) => _baixar(
         '/lotes/$loteId/gta/$gtaId/pdf',

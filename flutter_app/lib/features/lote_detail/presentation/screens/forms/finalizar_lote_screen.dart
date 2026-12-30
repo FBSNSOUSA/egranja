@@ -13,6 +13,7 @@ import 'package:egranja_flutter/features/lote_detail/domain/entities/indicadores
 import 'package:egranja_flutter/features/operacional/presentation/providers/operacional_providers.dart';
 import 'package:egranja_flutter/features/relatorios/data/relatorio_arquivo_service.dart';
 import '../../providers/lote_detail_provider.dart';
+import '../../widgets/ficha_completude_card.dart';
 import '../../widgets/registro_form_layout.dart';
 
 /// Finalização do lote: aves e peso entregues (kg com milhar pt-BR), sobra
@@ -331,6 +332,17 @@ class _FinalizarLoteScreenState extends ConsumerState<FinalizarLoteScreen> {
             title: const Text('Transferir sobra para o próximo lote'),
             subtitle: const Text('Lançada como "sobra do lote anterior" no próximo lote do mesmo galpão.'),
           ),
+        ),
+        const SizedBox(height: GranjexEspaco.lg),
+        // D139: a ficha do lote em PDF para devolver à integradora.
+        Text(
+          'A ficha do lote volta para a integradora no 1º caminhão. Gere o PDF e confira antes de finalizar.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: GranjexEspaco.sm),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: BotaoFichaIntegradora(loteId: widget.loteId, preenchido: false),
         ),
       ],
       botao: BotaoSalvarRegistro(

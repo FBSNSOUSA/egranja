@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 
 import 'package:egranja_flutter/core/error/exceptions.dart';
 import 'package:egranja_flutter/core/router/route_names.dart';
+import 'package:egranja_flutter/core/sync/sync_entities.dart';
 import 'package:egranja_flutter/core/sync/synced_records.dart';
 import 'package:egranja_flutter/core/theme/granjex_tokens.dart';
 import 'package:egranja_flutter/core/utils/decimal_input.dart';
@@ -14,6 +15,7 @@ import 'package:egranja_flutter/core/utils/number_utils.dart';
 import 'package:egranja_flutter/core/widgets/date_picker_field.dart';
 import 'package:egranja_flutter/core/widgets/dropdown_field.dart';
 import 'package:egranja_flutter/core/widgets/form_field_widget.dart';
+import 'package:egranja_flutter/features/lote_detail/domain/assistencia_tecnica.dart';
 import 'package:egranja_flutter/features/lote_detail/domain/entities/racao.dart';
 import 'package:egranja_flutter/features/lote_detail/presentation/providers/lote_detail_provider.dart';
 import 'package:egranja_flutter/features/lote_detail/presentation/providers/mortalidade_provider.dart';
@@ -119,12 +121,26 @@ class _GrupoEdit {
 }
 
 class _MortEdit {
-  _MortEdit({required this.data, int? quantidade, this.causa = 'Indefinida', this.causaLida, this.confira = const {}})
-      : qtd = TextEditingController(text: quantidade == null ? '' : '$quantidade');
+  _MortEdit({
+    required this.data,
+    int? quantidade,
+    this.causa = 'Indefinida',
+    this.causaLida,
+    String? tipoBaixa,
+    this.confira = const {},
+  })  : qtd = TextEditingController(text: quantidade == null ? '' : '$quantidade'),
+        _tipoLido = tipoBaixa,
+        _causaLida0 = causa;
   DateTime data;
   final TextEditingController qtd;
   String causa;
   final String? causaLida;
+  final String? _tipoLido;
+  final String _causaLida0;
+
+  /// Tipo da baixa lido da grade da ficha (D110). Se o usuário trocar a
+  /// causa, vale o tipo da causa escolhida (`null`).
+  String? get tipoBaixa => causa == _causaLida0 ? _tipoLido : null;
   final Set<String> confira;
 }
 
@@ -161,8 +177,52 @@ String _fmtDia(DateTime d) =>
 String _oQueResta(String tipo) => switch (tipo) {
       TipoDocumento.pesagem => 'pesagem',
       TipoDocumento.mortalidade => 'mortalidade',
-      _ => 'nota de ração',
+      TipoDocumento.recebimento => 'nota de ração',
+      _ => TipoDocumento.rotulo(tipo).toLowerCase(),
     };
+
+/// Um registro da ficha em conferência (D137): um controlador por campo de
+/// texto e a escolha dos campos de opção (sim/não, bom/regular/ruim).
+class _FichaEdit {
+  _FichaEdit(this.campos, [RegistroLido? lido])
+      : lido = lido ?? const RegistroLido(valores: {}),
+        c = {},
+        sel = {} {
+    for (final campo in campos) {
+      final txt = textoDoCampo(campo, this.lido.valores[campo.chave]);
+      if (campo.tipo == TipoCampoFicha.simNao || campo.tipo == TipoCampoFicha.opcoes) {
+        sel[campo.chave] = txt.isEmpty || (campo.tipo == TipoCampoFicha.opcoes && !campo.opcoes.contains(txt)) ? null : txt;
+      } else {
+        c[campo.chave] = TextEditingController(text: txt);
+      }
+    }
+  }
+
+  final List<CampoFicha> campos;
+  final RegistroLido lido;
+  final Map<String, TextEditingController> c;
+  final Map<String, String?> sel;
+
+  bool get vazio => c.values.every((x) => x.text.trim().isEmpty) && sel.values.every((x) => x == null);
+
+  /// Valores conferidos (lança [FormatException] com a mensagem do campo).
+  Map<String, dynamic> valores() => {
+        for (final campo in campos) campo.chave: valorDoCampo(campo, c[campo.chave]?.text ?? sel[campo.chave] ?? ''),
+      };
+
+  void dispose() {
+    for (final x in c.values) {
+      x.dispose();
+    }
+  }
+}
+
+/// Uma visita lida da matriz, com o resultado de cada item conferível.
+class _VisitaEdit {
+  _VisitaEdit(this.lida) : itens = [for (final a in lida.avaliacoes) Map.of(a)];
+  final VisitaLida lida;
+  final List<Map<String, dynamic>> itens;
+}
 
 class FotoAnotacaoConteudo extends ConsumerStatefulWidget {
   const FotoAnotacaoConteudo({super.key, required this.loteId});
@@ -195,6 +255,13 @@ class _FotoAnotacaoState extends ConsumerState<FotoAnotacaoConteudo> {
   final List<_MortEdit> _mortes = [];
   final List<_RecEdit> _recs = [];
 
+  /// Registros das páginas da ficha e da e-GTA, por tipo (D137).
+  final Map<String, List<_FichaEdit>> _fichas = {};
+  final List<_VisitaEdit> _visitas = [];
+  final List<_FichaEdit> _orientacoes = [];
+
+  List<_FichaEdit> _registros(String tipo) => _fichas.putIfAbsent(tipo, () => []);
+
   @override
   void dispose() {
     _limparEdicao();
@@ -221,6 +288,17 @@ class _FotoAnotacaoState extends ConsumerState<FotoAnotacaoConteudo> {
     _grupos.clear();
     _mortes.clear();
     _recs.clear();
+    for (final l in _fichas.values) {
+      for (final r in l) {
+        r.dispose();
+      }
+    }
+    for (final o in _orientacoes) {
+      o.dispose();
+    }
+    _fichas.clear();
+    _visitas.clear();
+    _orientacoes.clear();
   }
 
   // ── Ler a foto ──────────────────────────────────────────────────────
@@ -307,7 +385,12 @@ class _FotoAnotacaoState extends ConsumerState<FotoAnotacaoConteudo> {
     }
     for (final m in l.mortalidades) {
       _mortes.add(_MortEdit(
-          data: _dataDe(m.data, ref0), quantidade: m.quantidade, causa: m.causa, causaLida: m.causaLida, confira: m.confira));
+          data: _dataDe(m.data, ref0),
+          quantidade: m.quantidade,
+          causa: m.causa,
+          causaLida: m.causaLida,
+          tipoBaixa: m.tipoBaixa,
+          confira: m.confira));
     }
     for (final r in l.recebimentos) {
       _recs.add(_RecEdit(
@@ -320,6 +403,23 @@ class _FotoAnotacaoState extends ConsumerState<FotoAnotacaoConteudo> {
         confira: r.confira,
       ));
     }
+    // Páginas da ficha e e-GTA (D137).
+    if (l.gta != null) _registros(TipoDocumento.gta).add(_FichaEdit(camposFicha[TipoDocumento.gta]!, l.gta));
+    if (l.recebimentoPintos != null) {
+      _registros(TipoDocumento.recebimentoPintos)
+          .add(_FichaEdit(camposFicha[TipoDocumento.recebimentoPintos]!, l.recebimentoPintos));
+    }
+    for (final (tipo, lista) in [
+      (TipoDocumento.cloroPh, l.cloroPh),
+      (TipoDocumento.hidrometro, l.hidrometro),
+      (TipoDocumento.medicamento, l.medicamentos),
+    ]) {
+      for (final r in lista) {
+        _registros(tipo).add(_FichaEdit(camposFicha[tipo]!, r));
+      }
+    }
+    _visitas.addAll(l.visitas.map(_VisitaEdit.new));
+    _orientacoes.addAll(l.orientacoes.map((o) => _FichaEdit(camposOrientacao, o)));
     setState(() {
       _leitura = l;
       _tipo = l.tipoConhecido ? l.tipo : null;
@@ -350,6 +450,15 @@ class _FotoAnotacaoState extends ConsumerState<FotoAnotacaoConteudo> {
         _mortes.add(_MortEdit(data: hoje));
       case TipoDocumento.recebimento when _recs.isEmpty:
         _recs.add(_RecEdit(data: hoje));
+      case TipoDocumento.avaliacao when _visitas.isEmpty && _orientacoes.isEmpty:
+        _orientacoes.add(_FichaEdit(camposOrientacao, RegistroLido(valores: {'data': hojeIso()})));
+      case final String t when camposFicha.containsKey(t) && _registros(t).isEmpty:
+        final padrao = switch (t) {
+          TipoDocumento.cloroPh || TipoDocumento.hidrometro => {'data': hojeIso()},
+          TipoDocumento.medicamento => {'data_inicio': hojeIso()},
+          _ => <String, dynamic>{},
+        };
+        _registros(t).add(_FichaEdit(camposFicha[t]!, RegistroLido(valores: padrao)));
       default:
         break;
     }
@@ -384,6 +493,13 @@ class _FotoAnotacaoState extends ConsumerState<FotoAnotacaoConteudo> {
     }
     if (_mortes.any((m) => m.qtd.text.trim().isNotEmpty)) return TipoDocumento.mortalidade;
     if (_recs.any((r) => r.kg.text.trim().isNotEmpty)) return TipoDocumento.recebimento;
+    for (final t in TipoDocumento.ficha) {
+      if (t == TipoDocumento.avaliacao) {
+        if (_visitas.isNotEmpty || _orientacoes.any((o) => !o.vazio)) return t;
+      } else if (_registros(t).any((r) => !r.vazio)) {
+        return t;
+      }
+    }
     return null;
   }
 
@@ -436,8 +552,106 @@ class _FotoAnotacaoState extends ConsumerState<FotoAnotacaoConteudo> {
           if (antes(r.data)) return antesMsg;
         }
         return null;
+      case TipoDocumento.avaliacao:
+        final orientacoes = _orientacoes.where((o) => !o.vazio).toList();
+        if (_visitas.isEmpty && orientacoes.isEmpty) return 'Não há visita nem orientação para salvar.';
+        try {
+          for (final o in orientacoes) {
+            o.valores();
+          }
+        } on FormatException catch (e) {
+          return e.message;
+        }
+        return null;
+      case final String t when camposFicha.containsKey(t):
+        final regs = _registros(t).where((r) => !r.vazio).toList();
+        if (regs.isEmpty) return 'Não há ${_oQueResta(t)} para salvar.';
+        try {
+          for (final r in regs) {
+            final v = r.valores();
+            if (t == TipoDocumento.hidrometro && v['leitura_hidrometro_m3'] == null && v['quantidade_litros'] == null) {
+              return 'Informe a leitura do hidrômetro ou o consumo do dia.';
+            }
+            for (final campo in r.campos.where((c) => c.tipo == TipoCampoFicha.data)) {
+              final d = DateTime.tryParse('${v[campo.chave] ?? ''}');
+              if (d == null || campo.chave == 'validade') continue;
+              if (futura(d)) return '"${campo.rotulo}" não pode ser no futuro.';
+              if (t != TipoDocumento.gta && antes(d)) return antesMsg;
+            }
+          }
+        } on FormatException catch (e) {
+          return e.message;
+        }
+        return null;
     }
     return 'Escolha o tipo do registro.';
+  }
+
+  /// Grava os registros da ficha conferidos (D137) pela fila do sync, um a
+  /// um, tirando da tela o que já foi gravado (nunca grava duas vezes).
+  Future<(int, bool)> _salvarFicha(String tipo) async {
+    final repo = ref.read(syncedRecordsProvider);
+    final loteId = widget.loteId;
+    var salvos = 0;
+    Future<void> gravar(String entidade, Map<String, dynamic> payload, {String? id}) async {
+      final rid = id ?? repo.newId();
+      await repo.save(
+          entity: entidade, id: rid, payload: payload, record: {...payload, 'id': rid, 'created_at': nowIsoUtc()});
+      salvos++;
+    }
+
+    try {
+      if (tipo == TipoDocumento.avaliacao) {
+        String? visitaId;
+        while (_visitas.isNotEmpty) {
+          final v = _visitas.first;
+          visitaId = repo.newId();
+          await gravar(SyncEntity.visitaTecnica,
+              payloadDaVisita(v.lida, v.itens, loteId: loteId, modelo: kModeloVisitaPadrao), id: visitaId);
+          _visitas.removeAt(0);
+        }
+        while (_orientacoes.isNotEmpty) {
+          final o = _orientacoes.first;
+          if (!o.vazio) {
+            final v = o.valores();
+            await gravar(SyncEntity.orientacaoTecnica, {
+              'lote_id': loteId,
+              'visita_id': ?visitaId,
+              'data': v['data'],
+              'texto': v['texto'],
+            });
+          }
+          _orientacoes.removeAt(0).dispose();
+        }
+        return (salvos, false);
+      }
+      final regs = _registros(tipo);
+      String? galpao = ref.read(loteLocalProvider(loteId)).valueOrNull?.galpaoId;
+      if (galpao == null && tipo == TipoDocumento.cloroPh) {
+        // O cloro é do galpão do lote (lido do aparelho).
+        final lotes = await repo.list(SyncEntity.lote);
+        galpao = lotes.where((l) => l['id'] == loteId).map((l) => l['galpao_id'] as String?).firstOrNull;
+        if (galpao == null) return (salvos, true);
+      }
+      while (regs.isNotEmpty) {
+        final r = regs.first;
+        if (!r.vazio) {
+          String? id;
+          if (tipo == TipoDocumento.recebimentoPintos) {
+            // Um recebimento por lote: atualiza o que já existe no aparelho.
+            final atuais = await repo.list(SyncEntity.loteRecebimento, parentId: loteId);
+            id = atuais.isEmpty ? null : atuais.first['id'] as String?;
+          }
+          await gravar(
+              entidadeDaFicha(tipo), payloadDaFicha(tipo, r.lido.valores, r.valores(), loteId: loteId, galpaoId: galpao),
+              id: id);
+        }
+        regs.removeAt(0).dispose();
+      }
+      return (salvos, false);
+    } catch (_) {
+      return (salvos, true);
+    }
   }
 
   Future<void> _confirmar() async {
@@ -454,6 +668,8 @@ class _FotoAnotacaoState extends ConsumerState<FotoAnotacaoConteudo> {
     var salvos = 0;
     var falhou = false;
     switch (_tipo) {
+      case final String t when TipoDocumento.ficha.contains(t):
+        (salvos, falhou) = await _salvarFicha(t);
       case TipoDocumento.pesagem:
         falhou = !await ref.read(pesagensProvider(id).notifier).criar(
               data: dataIso(_dataPesagem),
@@ -478,6 +694,7 @@ class _FotoAnotacaoState extends ConsumerState<FotoAnotacaoConteudo> {
                 data: dataIso(m.data),
                 quantidade: NumberUtils.parseInt(m.qtd.text)!,
                 causa: m.causa,
+                tipoBaixa: m.tipoBaixa,
                 observacao: kObservacaoFoto,
               );
           if (!ok) {
@@ -551,8 +768,10 @@ class _FotoAnotacaoState extends ConsumerState<FotoAnotacaoConteudo> {
     final rota = switch (_tipo) {
       TipoDocumento.mortalidade => RouteNames.novaMortalidade,
       TipoDocumento.recebimento => RouteNames.novoRecebimento,
-      _ => RouteNames.novaPesagem,
+      TipoDocumento.pesagem => RouteNames.novaPesagem,
+      _ => null,
     };
+    if (rota == null) return;
     context.pushNamed(rota, pathParameters: {'loteId': widget.loteId});
   }
 
@@ -661,6 +880,12 @@ class _FotoAnotacaoState extends ConsumerState<FotoAnotacaoConteudo> {
               (TipoDocumento.pesagem, Icons.monitor_weight_outlined),
               (TipoDocumento.mortalidade, Icons.heart_broken_outlined),
               (TipoDocumento.recebimento, Icons.grain),
+              (TipoDocumento.gta, Icons.local_shipping_outlined),
+              (TipoDocumento.recebimentoPintos, Icons.egg_outlined),
+              (TipoDocumento.cloroPh, Icons.science_outlined),
+              (TipoDocumento.hidrometro, Icons.water_drop_outlined),
+              (TipoDocumento.medicamento, Icons.medication_outlined),
+              (TipoDocumento.avaliacao, Icons.fact_check_outlined),
             ])
               ChoiceChip(
                 key: Key('foto_tipo_$tipo'),
@@ -685,6 +910,8 @@ class _FotoAnotacaoState extends ConsumerState<FotoAnotacaoConteudo> {
       if (_tipo == TipoDocumento.pesagem) _editorPesagem(),
       if (_tipo == TipoDocumento.mortalidade) _editorMortalidade(),
       if (_tipo == TipoDocumento.recebimento) _editorRecebimento(),
+      if (_tipo == TipoDocumento.avaliacao) _editorAvaliacao(),
+      if (_tipo != null && camposFicha.containsKey(_tipo)) _editorFicha(_tipo!),
       if (_erroSalvar != null)
         Padding(
           padding: const EdgeInsets.only(bottom: GranjexEspaco.sm),
@@ -708,7 +935,7 @@ class _FotoAnotacaoState extends ConsumerState<FotoAnotacaoConteudo> {
         if (_aviso != null)
           OpBotao(key: const Key('foto_descartar'), rotulo: 'Descartar o restante', icone: Icons.close, secundario: true, onPressed: _sair),
         OpBotao(key: const Key('foto_outra'), rotulo: 'Outra foto', icone: Icons.photo_camera_back_outlined, secundario: true, onPressed: _recomecar),
-        if (_tipo != null)
+        if (_tipo != null && !TipoDocumento.ficha.contains(_tipo))
           OpBotao(key: const Key('foto_formulario'), rotulo: 'Abrir o formulário completo', icone: Icons.open_in_new, secundario: true, onPressed: _abrirFormulario),
       ]),
     ]);
@@ -1064,6 +1291,182 @@ class _FotoAnotacaoState extends ConsumerState<FotoAnotacaoConteudo> {
         helperText: conf('lote_racao', 'Confira o lote da ração'),
       ),
     ]);
+  }
+
+  // ── Páginas da ficha e e-GTA (D137) ──
+
+  /// Rótulo de uma opção (sim/não, bom/regular/ruim, unidade).
+  static String _rotuloOpcao(String v) => switch (v) {
+        'sim' => 'Sim',
+        'nao' => 'Não',
+        'bom' => 'Bom',
+        'regular' => 'Regular',
+        'ruim' => 'Ruim',
+        _ => v,
+      };
+
+  Widget _campoFicha(String prefixo, _FichaEdit r, CampoFicha campo) {
+    final duvida = r.lido.confira.contains(campo.chave);
+    final chave = Key('${prefixo}_${campo.chave}');
+    final rotulo = campo.obrigatorio ? campo.rotulo : '${campo.rotulo} (opcional)';
+    if (campo.tipo == TipoCampoFicha.simNao || campo.tipo == TipoCampoFicha.opcoes) {
+      final opcoes = campo.tipo == TipoCampoFicha.simNao ? const ['sim', 'nao'] : campo.opcoes;
+      return Padding(
+        padding: const EdgeInsets.only(bottom: GranjexEspaco.sm),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(rotulo, style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: GranjexEspaco.xs),
+          Wrap(key: chave, spacing: GranjexEspaco.sm, children: [
+            for (final o in opcoes)
+              ChoiceChip(
+                key: Key('${prefixo}_${campo.chave}_$o'),
+                label: Text(_rotuloOpcao(o)),
+                selected: r.sel[campo.chave] == o,
+                materialTapTargetSize: MaterialTapTargetSize.padded,
+                onSelected: (s) => setState(() => r.sel[campo.chave] = s ? o : null),
+              ),
+          ]),
+          if (duvida) const SeloConfira(),
+        ]),
+      );
+    }
+    final dica = switch (campo.tipo) {
+      TipoCampoFicha.data => 'DD/MM/AAAA',
+      TipoCampoFicha.dataHora => 'DD/MM/AAAA HH:MM',
+      _ => null,
+    };
+    final numerico = campo.tipo == TipoCampoFicha.inteiro || campo.tipo == TipoCampoFicha.decimal;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: GranjexEspaco.sm),
+      child: FormFieldWidget(
+        key: chave,
+        label: rotulo,
+        placeholder: dica,
+        controller: r.c[campo.chave],
+        suffix: campo.sufixo,
+        keyboardType: numerico
+            ? (campo.tipo == TipoCampoFicha.inteiro ? NumericInput.integerKeyboard : NumericInput.decimalKeyboard)
+            : (dica != null ? TextInputType.datetime : TextInputType.text),
+        helperText: duvida ? 'Confira: a IA não teve certeza' : null,
+      ),
+    );
+  }
+
+  Widget _editorFicha(String tipo) {
+    final regs = _registros(tipo);
+    final unico = tipo == TipoDocumento.gta || tipo == TipoDocumento.recebimentoPintos;
+    final l = _leitura;
+    return SecaoCard(
+      titulo: TipoDocumento.rotulo(tipo),
+      acao: unico
+          ? null
+          : TextButton.icon(
+              key: Key('foto_${tipo}_adicionar'),
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: () => setState(() => regs.add(_FichaEdit(camposFicha[tipo]!))),
+              icon: const Icon(Icons.add),
+              label: const Text('Linha'),
+            ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (l != null && l.paginaFicha > 0)
+          Padding(
+            padding: const EdgeInsets.only(bottom: GranjexEspaco.sm),
+            child: Text('Lido da página ${l.paginaFicha}/4 da ficha do lote.',
+                key: const Key('foto_pagina_ficha'), style: Theme.of(context).textTheme.bodySmall),
+          ),
+        if (tipo == TipoDocumento.gta)
+          Padding(
+            padding: const EdgeInsets.only(bottom: GranjexEspaco.sm),
+            child: Text(
+              'GTA de entrada dos pintos.'
+              '${_vacinasDaGta(regs.isEmpty ? null : regs.first)}',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+        if (regs.isEmpty) const Text('Nada lido. Toque em "Linha" para digitar.'),
+        for (var i = 0; i < regs.length; i++) ...[
+          if (i > 0) const Divider(height: GranjexEspaco.xl),
+          if (!unico)
+            Align(
+              alignment: Alignment.centerRight,
+              child: _botaoRemover('foto_${tipo}_remover_$i', 'Remover a linha',
+                  () => setState(() => regs.removeAt(i).dispose())),
+            ),
+          for (final campo in regs[i].campos) _campoFicha('foto_${tipo}_$i', regs[i], campo),
+        ],
+      ]),
+    );
+  }
+
+  String _vacinasDaGta(_FichaEdit? r) {
+    final vac = (r?.lido.valores['vacinacoes'] as List?) ?? const [];
+    if (vac.isEmpty) return '';
+    return ' Vacinação no incubatório: ${[for (final v in vac) '${(v as Map)['vacina']}'].join(', ')}.';
+  }
+
+  Widget _editorAvaliacao() {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      for (var vi = 0; vi < _visitas.length; vi++)
+        SecaoCard(
+          key: Key('foto_visita_$vi'),
+          titulo: 'Visita de ${textoDoCampo(const CampoFicha('d', 'd', TipoCampoFicha.dataHora), _visitas[vi].lida.realizadaEm)}',
+          acao: _botaoRemover('foto_visita_remover_$vi', 'Descartar a visita', () => setState(() => _visitas.removeAt(vi))),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (_visitas[vi].lida.confira.isNotEmpty) const SeloConfira(texto: 'Confira a data e a hora da visita.'),
+            for (var ii = 0; ii < _visitas[vi].itens.length; ii++) _linhaItemVisita(vi, ii),
+            Text(
+              _visitas[vi].lida.visto
+                  ? 'Visto do técnico no papel. O visto digital é dado pelo técnico no aplicativo.'
+                  : 'Sem visto. O visto digital é dado pelo técnico no aplicativo.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ]),
+        ),
+      SecaoCard(
+        titulo: 'Orientações',
+        acao: TextButton.icon(
+          key: const Key('foto_orientacao_adicionar'),
+          style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+          onPressed: () => setState(() => _orientacoes.add(_FichaEdit(camposOrientacao, RegistroLido(valores: {'data': hojeIso()})))),
+          icon: const Icon(Icons.add),
+          label: const Text('Orientação'),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (_orientacoes.isEmpty) const Text('Nenhuma orientação lida.'),
+          for (var i = 0; i < _orientacoes.length; i++) ...[
+            if (i > 0) const Divider(height: GranjexEspaco.lg),
+            for (final campo in camposOrientacao) _campoFicha('foto_orientacao_$i', _orientacoes[i], campo),
+          ],
+        ]),
+      ),
+    ]);
+  }
+
+  Widget _linhaItemVisita(int vi, int ii) {
+    final item = _visitas[vi].itens[ii];
+    final codigo = '${item['item_codigo']}';
+    final marca = '${item['marca'] ?? ''}';
+    return Padding(
+      key: Key('foto_item_$codigo'),
+      padding: const EdgeInsets.only(bottom: GranjexEspaco.sm),
+      child: Row(children: [
+        Expanded(
+          child: Text(
+            marca.isEmpty ? rotuloItem(codigo) : '${rotuloItem(codigo)} ("$marca")',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+        ),
+        DropdownButton<String>(
+          key: Key('foto_item_${codigo}_resultado'),
+          value: ResultadoAvaliacao.de('${item['resultado']}')?.valor,
+          hint: const Text('—'),
+          items: [
+            for (final r in ResultadoAvaliacao.values) DropdownMenuItem(value: r.valor, child: Text(r.rotulo)),
+          ],
+          onChanged: (v) => setState(() => item['resultado'] = v),
+        ),
+      ]),
+    );
   }
 }
 
