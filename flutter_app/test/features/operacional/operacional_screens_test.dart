@@ -141,6 +141,33 @@ void main() {
     await finish(tester);
   });
 
+  testWidgets('pragas: armadilha de cascudinho grava a contagem de insetos (D131)', (tester) async {
+    await pump(tester, const PragasConteudo(galpaoId: 'GP1'));
+
+    await tester.tap(find.byKey(const Key('ponto_novo')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cascudinho'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('ponto_codigo')).first, 'C-01');
+    await tester.tap(find.byKey(const Key('ponto_salvar')));
+    await settle(tester);
+    expect((await payloads(tester, SyncEntity.pontoPraga)).single['tipo'], 'cascudinho');
+    expect(find.textContaining('Armadilha de cascudinho'), findsOneWidget);
+
+    final id = (await tester.runAsync(() => store.list('u1', SyncEntity.pontoPraga)))!.single.id;
+    await tester.tap(find.byKey(Key('inspecao_com_$id')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('inspecao_contagem')).first, '35');
+    await tester.tap(find.byKey(const Key('inspecao_salvar')));
+    await settle(tester);
+
+    final insp = await payloads(tester, SyncEntity.inspecaoPraga);
+    expect(insp.single['contagem'], 35);
+    expect(insp.single['atividade'], true);
+    expect(find.textContaining('35 insetos'), findsOneWidget);
+    await finish(tester);
+  });
+
   Future<void> semearTarefa() => store.applyServerRecord('u1', SyncEntity.tarefa, {
         'id': 'T1',
         'granja_id': 'G1',
@@ -201,6 +228,8 @@ void main() {
     expect(sent.single['condenadas'], 6);
     expect(sent.single['lote_id'], 'L1');
     expect(find.textContaining('990'), findsWidgets);
+    expect(find.byKey(const Key('romaneio_aviso_ficha')), findsOneWidget, reason: 'primeiro caminhão leva a ficha (D132)');
+    expect(find.text('Envie a ficha neste caminhão'), findsOneWidget);
     await finish(tester);
   });
 }

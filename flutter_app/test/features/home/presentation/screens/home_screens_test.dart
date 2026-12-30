@@ -241,6 +241,19 @@ void main() {
       expect(cards.first.data.galpaoNome, 'Galpão 3');
     });
 
+    testWidgets('Registrar visita (D129): escolhe o lote, os em alerta primeiro', (t) async {
+      await _pump(t, const HomeTecnicoScreen(), home: tresLotes, tipo: 'tecnico');
+      await t.ensureVisible(find.byKey(const Key('home_registrar_visita')));
+      await t.tap(find.byKey(const Key('home_registrar_visita')));
+      await t.pumpAndSettle();
+      expect(find.text('Visita em qual lote?'), findsOneWidget);
+      expect(find.byKey(const Key('visita_lote_1')), findsOneWidget);
+      expect(find.byKey(const Key('visita_lote_3')), findsOneWidget);
+      final y3 = t.getTopLeft(find.byKey(const Key('visita_lote_3'))).dy;
+      final y1 = t.getTopLeft(find.byKey(const Key('visita_lote_1'))).dy;
+      expect(y3, lessThan(y1));
+    });
+
     testWidgets('filtro com alertas mostra só o lote fora do esperado', (t) async {
       await _pump(t, const HomeTecnicoScreen(), home: tresLotes, tipo: 'tecnico');
       await t.tap(find.text('Com alertas'));

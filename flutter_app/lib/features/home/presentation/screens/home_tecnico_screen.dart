@@ -20,8 +20,10 @@ enum _AlertFilter { todos, comAlertas, semAlertas }
 /// Tela inicial do técnico.
 ///
 /// Saudação, resumo do dia, busca por galpão, filtro de alertas e os lotes
-/// em cartões compactos, os que pedem atenção primeiro. O técnico consulta:
-/// os cartões não oferecem atalhos de registro (o servidor recusaria).
+/// em cartões compactos, os que pedem atenção primeiro. Os cartões não
+/// oferecem atalhos de registro diário (o servidor recusaria); o único
+/// registro do técnico é a visita técnica (D129), pelo botão "Registrar
+/// visita".
 class HomeTecnicoScreen extends ConsumerStatefulWidget {
   const HomeTecnicoScreen({super.key});
 
@@ -156,6 +158,16 @@ class _HomeTecnicoScreenState extends ConsumerState<HomeTecnicoScreen> {
               cabecalho,
               if (state.isLoading) const FaixaAtualizando(),
               ResumoDoDia(lotesAtivos: lotes.length, alertas: lotes.where(loteComAlerta).length),
+              const SizedBox(height: GranjexEspaco.lg),
+              SizedBox(
+                height: 56,
+                child: FilledButton.icon(
+                  key: const Key('home_registrar_visita'),
+                  onPressed: () => _registrarVisita(lotes),
+                  icon: const Icon(Icons.fact_check_outlined),
+                  label: const Text('Registrar visita'),
+                ),
+              ),
               const SizedBox(height: GranjexEspaco.xl),
               const TituloSecao('Lotes acompanhados'),
               _buildSearchAndFilter(),
@@ -189,6 +201,38 @@ class _HomeTecnicoScreenState extends ConsumerState<HomeTecnicoScreen> {
         ),
       ),
     );
+  }
+
+  /// Escolhe o lote (direto, se houver um só) e abre a visita técnica.
+  Future<void> _registrarVisita(List<Lote> lotes) async {
+    final escolhido = lotes.length == 1
+        ? lotes.first
+        : await showModalBottomSheet<Lote>(
+            context: context,
+            showDragHandle: true,
+            isScrollControlled: true,
+            builder: (ctx) => SafeArea(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.7),
+                child: ListView(shrinkWrap: true, children: [
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(GranjexEspaco.lg, 0, GranjexEspaco.lg, GranjexEspaco.sm),
+                    child: TituloSecao('Visita em qual lote?'),
+                  ),
+                  for (final l in _filterLotes(lotes))
+                    ListTile(
+                      key: Key('visita_lote_${l.id}'),
+                      leading: const Icon(Icons.home_work_outlined),
+                      title: Text(l.galpaoNome),
+                      subtitle: l.diasDeVida == null ? null : Text('${l.diasDeVida} dias'),
+                      onTap: () => Navigator.pop(ctx, l),
+                    ),
+                ]),
+              ),
+            ),
+          );
+    if (escolhido == null || !mounted) return;
+    context.pushNamed(RouteNames.visitaTecnica, pathParameters: {'loteId': escolhido.id});
   }
 
   Widget _buildSearchAndFilter() {

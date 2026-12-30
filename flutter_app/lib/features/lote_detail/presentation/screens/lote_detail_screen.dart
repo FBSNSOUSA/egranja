@@ -56,6 +56,7 @@ class _LoteDetailScreenState extends ConsumerState<LoteDetailScreen> with Ticker
     final state = ref.watch(loteDetailProvider(widget.loteId));
     final isAtivo = state.lote?.status == 'ativo';
     final podeRegistrar = podeGravarNoLote(ref, widget.loteId, NivelEscrita.registro);
+    final podeVisita = podeGravarNoLote(ref, widget.loteId, NivelEscrita.visita);
     // Visualizador só consulta: sem atalhos (WhatsApp e IA de campo também gravam).
     final soConsulta = ref.watch(papelNoLoteProvider(widget.loteId)).valueOrNull == 'visualizador';
 
@@ -119,7 +120,7 @@ class _LoteDetailScreenState extends ConsumerState<LoteDetailScreen> with Ticker
           Positioned(
             right: GranjexEspaco.lg,
             bottom: GranjexEspaco.lg,
-            child: _QuickActionsFAB(loteId: widget.loteId, podeRegistrar: podeRegistrar),
+            child: _QuickActionsFAB(loteId: widget.loteId, podeRegistrar: podeRegistrar, podeVisita: podeVisita),
           ),
       ],
     );
@@ -129,7 +130,10 @@ class _LoteDetailScreenState extends ConsumerState<LoteDetailScreen> with Ticker
 /// FAB com ações rápidas: registro do dia (para quem pode registrar),
 /// WhatsApp e IA de campo, sem precisar trocar de aba.
 class _QuickActionsFAB extends StatefulWidget {
-  const _QuickActionsFAB({required this.loteId, required this.podeRegistrar});
+  const _QuickActionsFAB({required this.loteId, required this.podeRegistrar, this.podeVisita = false});
+
+  /// Técnico (ou dono) registra a visita técnica (D129).
+  final bool podeVisita;
 
   final String loteId;
   final bool podeRegistrar;
@@ -150,6 +154,8 @@ class _QuickActionsFABState extends State<_QuickActionsFAB> with SingleTickerPro
     (label: 'Água', icon: Icons.water_drop_outlined, route: RouteNames.novoConsumoAgua),
     (label: 'Foto de anotação', icon: Icons.document_scanner_outlined, route: RouteNames.fotoAnotacao), // D101
   ];
+  static const _visita = (label: 'Visita técnica', icon: Icons.fact_check_outlined, route: RouteNames.visitaTecnica); // D126
+
   static const _outras = [
     (label: 'WhatsApp', icon: Icons.share, route: RouteNames.whatsapp), // P2-D (§4.12)
     (label: 'IA de campo (Beta)', icon: Icons.auto_awesome, route: RouteNames.iaCampo), // P3-B
@@ -185,7 +191,7 @@ class _QuickActionsFABState extends State<_QuickActionsFAB> with SingleTickerPro
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final actions = [if (widget.podeRegistrar) ..._registro, ..._outras];
+    final actions = [if (widget.podeVisita) _visita, if (widget.podeRegistrar) ..._registro, ..._outras];
 
     return Column(
       mainAxisSize: MainAxisSize.min,

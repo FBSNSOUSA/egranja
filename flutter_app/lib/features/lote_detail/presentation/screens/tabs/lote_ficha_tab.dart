@@ -13,12 +13,14 @@ import '../../providers/lote_detail_provider.dart';
 import '../../providers/mortalidade_provider.dart';
 import '../../utils/permissao_lote.dart';
 import '../../widgets/ficha_pagina3_cards.dart';
+import '../../widgets/ficha_pagina4_cards.dart';
 import '../../widgets/ficha_widgets.dart';
 import '../../widgets/lote_contexto_header.dart' show loteParaContexto;
 import '../../widgets/registro_form_layout.dart';
 
-/// Aba "Ficha": as páginas 2 (Onda B1) e 3 (Onda B2) da Ficha de
-/// Acompanhamento do Lote. Página 3: água, cloro e pH, produtos químicos,
+/// Aba "Ficha": as páginas 2 (Onda B1), 3 (Onda B2) e 4 (Onda C1) da Ficha de
+/// Acompanhamento do Lote. Página 4: matriz de visitas do técnico (só
+/// leitura), orientações com "Ciente" e o fechamento da ficha. Página 3: água, cloro e pH, produtos químicos,
 /// medicamentos, intervalo entre lotes e observações do parceiro.
 /// A grade semanal de mortalidade e os frangos para consumo próprio vêm do
 /// aparelho (funcionam sem rede); o balanço de ração e a pesagem programada
@@ -124,6 +126,8 @@ class _LoteFichaTabState extends ConsumerState<LoteFichaTab> with AutomaticKeepA
     final retiradas = ref.watch(retiradasAvesProvider(widget.loteId)).valueOrNull ?? const <RetiradaAves>[];
     final podeRegistrar = podeGravarNoLote(ref, widget.loteId, NivelEscrita.registro);
     final podeGerir = podeGravarNoLote(ref, widget.loteId, NivelEscrita.escrita);
+    final podeVisita = podeGravarNoLote(ref, widget.loteId, NivelEscrita.visita);
+    final papel = ref.watch(papelNoLoteProvider(widget.loteId)).valueOrNull;
     final alojamento = DateTime.tryParse(lote?.dataAlojamento ?? '');
 
     return ListView(
@@ -260,6 +264,17 @@ class _LoteFichaTabState extends ConsumerState<LoteFichaTab> with AutomaticKeepA
             onSalvo: () =>
                 ref.read(loteDetailProvider(widget.loteId).notifier).fetchIndicadores(forceRefresh: true),
           ),
+        ],
+        // Página 4 (Onda C1): avaliação técnica, orientações e fechamento.
+        if (lote != null) ...[
+          MatrizVisitasCard(loteId: widget.loteId, podeRegistrar: podeVisita, loteAtivo: lote.status == 'ativo'),
+          OrientacoesCard(
+            loteId: widget.loteId,
+            podeOrientar: podeVisita,
+            podeDarCiencia: papel == 'proprietario' || papel == 'editor',
+            loteAtivo: lote.status == 'ativo',
+          ),
+          FechamentoFichaCard(loteId: widget.loteId, papel: papel),
         ],
       ],
     );

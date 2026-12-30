@@ -11,6 +11,7 @@ import 'package:egranja_flutter/core/theme/app_theme.dart';
 import 'package:egranja_flutter/core/widgets/escrita_guard.dart';
 import 'package:egranja_flutter/features/lote_detail/data/ficha_api.dart';
 import 'package:egranja_flutter/features/lote_detail/domain/ficha_pagina3.dart';
+import 'package:egranja_flutter/features/lote_detail/presentation/providers/assistencia_provider.dart';
 import 'package:egranja_flutter/features/lote_detail/presentation/providers/ficha_b2_provider.dart';
 import 'package:egranja_flutter/features/lote_detail/presentation/screens/forms/novo_consumo_agua_screen.dart';
 import 'package:egranja_flutter/features/lote_detail/presentation/screens/tabs/lote_ambiente_tab.dart';
@@ -68,6 +69,7 @@ void main() {
       overrides: [
         ...offlineOverrides(store),
         papelNoLoteProvider.overrideWith((ref, id) async => 'proprietario'),
+        dossieProvider.overrideWith((ref, id) async => throw Exception('sem rede')),
         causasMortalidadeProvider.overrideWith((ref) async => const <CausaMortalidade>[]),
         iotAmbienteProvider.overrideWith((ref, id) async => const <int, IotDia>{}),
         intervaloLotesProvider.overrideWith((ref, id) async => throw Exception('sem rede')),

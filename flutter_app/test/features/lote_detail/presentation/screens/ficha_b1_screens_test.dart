@@ -9,6 +9,7 @@ import 'package:egranja_flutter/core/database/app_database.dart';
 import 'package:egranja_flutter/core/database/local_store.dart';
 import 'package:egranja_flutter/core/theme/app_theme.dart';
 import 'package:egranja_flutter/features/lote_detail/data/ficha_api.dart';
+import 'package:egranja_flutter/features/lote_detail/presentation/providers/assistencia_provider.dart';
 import 'package:egranja_flutter/features/lote_detail/presentation/providers/ficha_b2_provider.dart';
 import 'package:egranja_flutter/features/operacional/presentation/providers/operacional_providers.dart';
 import 'package:egranja_flutter/features/lote_detail/presentation/screens/forms/nova_mortalidade_screen.dart';
@@ -74,6 +75,7 @@ void main() {
         ...offlineOverrides(store),
         causasMortalidadeProvider.overrideWith((ref) async => _causas),
         papelNoLoteProvider.overrideWith((ref, id) async => 'proprietario'),
+        dossieProvider.overrideWith((ref, id) async => throw Exception('sem rede')),
         ...extras,
       ],
       child: MaterialApp.router(routerConfig: router, theme: AppTheme.lightTheme),

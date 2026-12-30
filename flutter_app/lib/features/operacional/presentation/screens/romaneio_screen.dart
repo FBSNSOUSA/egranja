@@ -8,6 +8,7 @@ import 'package:egranja_flutter/core/utils/decimal_input.dart';
 import 'package:egranja_flutter/core/utils/number_utils.dart';
 import 'package:egranja_flutter/core/widgets/date_picker_field.dart';
 import 'package:egranja_flutter/core/widgets/form_field_widget.dart';
+import 'package:egranja_flutter/features/lote_detail/domain/assistencia_tecnica.dart' show kAvisoFichaPrimeiroCaminhao;
 import 'package:egranja_flutter/features/sanidade/presentation/widgets/seletores.dart';
 
 import '../../domain/regras_operacionais.dart';
@@ -15,7 +16,8 @@ import '../providers/operacional_providers.dart';
 import '../widgets/op_widgets.dart';
 
 /// Romaneio de apanha e entrega (I2). Os totais viram a sugestão do
-/// fechamento do lote (D22).
+/// fechamento do lote (D22). No primeiro caminhão, o app lembra de enviar a
+/// ficha do lote junto (D132).
 class RomaneioScreen extends StatelessWidget {
   const RomaneioScreen({super.key, this.loteId});
 
@@ -69,6 +71,11 @@ class _RomaneioState extends ConsumerState<RomaneioConteudo> {
     if (!_form.currentState!.validate()) return;
     final repo = ref.read(syncedRecordsProvider);
     final bruto = _bruto.text.trim().isEmpty ? null : _g(_bruto);
+    final primeiro = (ref
+                .read(registrosLocaisProvider((entity: SyncEntity.romaneio, parentId: widget.loteId, campoData: 'data')))
+                .valueOrNull ??
+            const [])
+        .isEmpty;
     final reg = <String, dynamic>{
       'lote_id': widget.loteId,
       'data': hojeIso(_data),
@@ -87,6 +94,18 @@ class _RomaneioState extends ConsumerState<RomaneioConteudo> {
     _condenadas.text = '0';
     ref.invalidate(resumoRomaneiosProvider(widget.loteId));
     if (mounted) mostrarSnack(context, msgSalvoNoAparelho('Romaneio salvo'));
+    if (primeiro && mounted) {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          key: const Key('romaneio_aviso_ficha'),
+          icon: const Icon(Icons.assignment_outlined),
+          title: const Text('Envie a ficha neste caminhão'),
+          content: const Text(kAvisoFichaPrimeiroCaminhao),
+          actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Entendi'))],
+        ),
+      );
+    }
   }
 
   String? _inteiro(String? t, {bool obrigatorio = true, int min = 0}) {

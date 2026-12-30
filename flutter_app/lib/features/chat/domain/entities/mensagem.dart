@@ -68,6 +68,9 @@ class Mensagem {
   /// Prazo da solicitacao.
   final DateTime? solicitacaoPrazo;
 
+  /// Visita técnica que o card representa (tipo visita, D128).
+  final String? visitaId;
+
   const Mensagem({
     required this.id,
     required this.loteId,
@@ -83,6 +86,7 @@ class Mensagem {
     this.midiaThumbnailUrl,
     this.solicitacaoStatus,
     this.solicitacaoPrazo,
+    this.visitaId,
   });
 
   @override

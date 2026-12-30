@@ -17,6 +17,7 @@ class MensagemModel extends Mensagem {
     super.midiaThumbnailUrl,
     super.solicitacaoStatus,
     super.solicitacaoPrazo,
+    super.visitaId,
   });
 
   /// Cria uma instancia de [MensagemModel] a partir de JSON da API.
@@ -38,6 +39,7 @@ class MensagemModel extends Mensagem {
       solicitacaoPrazo: json['solicitacao_prazo'] != null
           ? DateTime.parse(json['solicitacao_prazo'] as String)
           : null,
+      visitaId: json['visita_id'] as String?,
     );
   }
 
@@ -59,6 +61,7 @@ class MensagemModel extends Mensagem {
       if (solicitacaoStatus != null) 'solicitacao_status': solicitacaoStatus,
       if (solicitacaoPrazo != null)
         'solicitacao_prazo': solicitacaoPrazo!.toIso8601String(),
+      if (visitaId != null) 'visita_id': visitaId,
     };
   }
 }

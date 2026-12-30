@@ -22,6 +22,7 @@ import '../../features/home/presentation/screens/novo_lote_screen.dart';
 import '../../features/lote_detail/presentation/screens/lote_detail_screen.dart';
 import '../../features/lote_detail/presentation/screens/forms/nova_pesagem_screen.dart';
 import '../../features/lote_detail/presentation/screens/forms/nova_mortalidade_screen.dart';
+import '../../features/lote_detail/presentation/screens/forms/visita_tecnica_screen.dart';
 import '../../features/lote_detail/presentation/screens/forms/novo_recebimento_screen.dart';
 import '../../features/lote_detail/presentation/screens/forms/novo_consumo_screen.dart';
 import '../../features/lote_detail/presentation/screens/forms/novo_consumo_agua_screen.dart';
@@ -256,6 +257,20 @@ final goRouterProvider = Provider<GoRouter>((ref) {
                 loteId: state.pathParameters['loteId']!,
                 nivel: NivelEscrita.registro,
                 child: NovoRecebimentoScreen(
+                  loteId: state.pathParameters['loteId']!,
+                ),
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/lotes/:loteId/visita',
+            name: RouteNames.visitaTecnica,
+            pageBuilder: (context, state) => buildFadeSlideTransition(
+              state: state,
+              child: EscritaGuard(
+                loteId: state.pathParameters['loteId']!,
+                nivel: NivelEscrita.visita,
+                child: VisitaTecnicaScreen(
                   loteId: state.pathParameters['loteId']!,
                 ),
               ),

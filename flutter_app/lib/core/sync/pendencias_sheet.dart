@@ -33,6 +33,8 @@ String rotuloEntidade(String entity) => switch (entity) {
       SyncEntity.medicamento => 'Medicamento',
       SyncEntity.produtoQuimico => 'Produto químico',
       SyncEntity.acaoAmbiente => 'Ação no ambiente',
+      SyncEntity.visitaTecnica => 'Visita técnica',
+      SyncEntity.orientacaoTecnica => 'Orientação técnica',
       _ => entity,
     };
 

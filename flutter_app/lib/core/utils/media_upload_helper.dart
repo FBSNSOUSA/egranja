@@ -9,6 +9,8 @@ abstract final class MidiaContexto {
   static const mortalidade = 'mortalidade';
   static const checklist = 'checklist';
   static const iaCampo = 'ia_campo';
+  static const visita = 'visita'; // fotos da visita técnica (D127)
+  static const fechamento = 'fechamento'; // papel da ficha assinado (D133)
   // Da granja (`granjaId`).
   static const granja = 'granja';
   static const biosseguranca = 'biosseguranca';

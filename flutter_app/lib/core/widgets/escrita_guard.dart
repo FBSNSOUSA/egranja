@@ -13,6 +13,10 @@ enum NivelEscrita {
 
   /// Sanidade, financeiro e finalização: dono e editor.
   escrita,
+
+  /// Visita técnica, orientações e visto (D129): técnico vinculado, mesmo com
+  /// acesso de leitura, e o dono (`authz.Visita`).
+  visita,
 }
 
 /// Papel devolvido quando o servidor nega ou esconde o recurso (403/404).
@@ -21,6 +25,12 @@ const kPapelSemAcesso = 'sem-acesso';
 /// `true` se o [papel] na granja pode gravar no [nivel]. Papel desconhecido
 /// (carregando ou sem conexão) não bloqueia: quem decide é o servidor.
 bool papelPodeEscrever(String? papel, NivelEscrita nivel) {
+  if (nivel == NivelEscrita.visita) {
+    return switch (papel) {
+      null || '' || 'proprietario' || 'tecnico' || 'tecnico_gestor' => true,
+      _ => false,
+    };
+  }
   switch (papel) {
     case kPapelSemAcesso:
       return false;

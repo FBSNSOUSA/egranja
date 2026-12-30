@@ -36,6 +36,9 @@ abstract final class SyncEntity {
   static const medicamento = 'medicamento';
   static const produtoQuimico = 'produto_quimico';
   static const acaoAmbiente = 'acao_ambiente';
+  // Onda C1 (assistência técnica)
+  static const visitaTecnica = 'visita_tecnica';
+  static const orientacaoTecnica = 'orientacao_tecnica';
 }
 
 /// Coluna do registro que aponta para o pai (`null` = raiz).
@@ -64,6 +67,8 @@ const Map<String, String?> kSyncParentField = {
   SyncEntity.medicamento: 'lote_id',
   SyncEntity.produtoQuimico: 'lote_id',
   SyncEntity.acaoAmbiente: 'lote_id',
+  SyncEntity.visitaTecnica: 'lote_id',
+  SyncEntity.orientacaoTecnica: 'lote_id',
 };
 
 /// Entidades filhas de galpão (apagadas junto quando o galpão sai do escopo).

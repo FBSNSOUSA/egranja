@@ -667,9 +667,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     bool isMe,
     ThemeData theme,
   ) {
-    // Visita: centralizada (mensagem de visita tecnica)
+    // Visita técnica: card com o resumo (D128); a matriz fica na aba Ficha.
     if (mensagem.tipo == MensagemTipo.visita) {
-      return _buildSystemMessage(mensagem, theme);
+      return _buildVisitaMessage(mensagem, theme);
     }
 
     // Solicitacao: card especial
@@ -681,25 +681,42 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     return _buildBubbleMessage(mensagem, isMe, theme);
   }
 
-  Widget _buildSystemMessage(Mensagem mensagem, ThemeData theme) {
+  Widget _buildVisitaMessage(Mensagem mensagem, ThemeData theme) {
+    final linhas = mensagem.conteudo.split('\n');
+    final hh = mensagem.createdAt.toLocal();
+    final quando = '${hh.day.toString().padLeft(2, '0')}/${hh.month.toString().padLeft(2, '0')} às '
+        '${hh.hour.toString().padLeft(2, '0')}:${hh.minute.toString().padLeft(2, '0')}';
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      key: Key('chat_visita_${mensagem.id}'),
+      padding: const EdgeInsets.symmetric(vertical: 6),
       child: Center(
         child: Container(
-          constraints: const BoxConstraints(maxWidth: 300),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          constraints: const BoxConstraints(maxWidth: 360),
+          padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: AppColors.gray100,
+            color: AppColors.successLight,
             borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.success.withValues(alpha: 0.4)),
           ),
-          child: Text(
-            mensagem.conteudo,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: AppColors.textSecondary,
-              fontStyle: FontStyle.italic,
-            ),
-            textAlign: TextAlign.center,
-          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              const Icon(Icons.fact_check_outlined, size: 20, color: AppColors.success),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text('Visita técnica · ${mensagem.remetenteNome}',
+                    style: theme.textTheme.titleSmall?.copyWith(color: AppColors.primaryDark)),
+              ),
+            ]),
+            const SizedBox(height: 6),
+            Text(linhas.first, style: theme.textTheme.bodyMedium),
+            if (linhas.length > 1) ...[
+              const SizedBox(height: 4),
+              Text(linhas.skip(1).join('\n').trim(), style: theme.textTheme.bodySmall),
+            ],
+            const SizedBox(height: 6),
+            Text('$quando · item a item na aba Ficha do lote',
+                style: theme.textTheme.bodySmall?.copyWith(color: AppColors.textSecondary)),
+          ]),
         ),
       ),
     );
