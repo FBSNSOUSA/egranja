@@ -727,7 +727,9 @@ func (s *seeder) assistenciaTecnica(la *model.Lote, dono, tec uuid.UUID) error {
 			if i == 1 && k == 2 {
 				// "Gerar tarefa": a cortina vira tarefa do produtor.
 				tid := uuid.New()
-				prazo := time.Date(dia.Year(), dia.Month(), dia.Day()+2, 23, 59, 0, 0, time.UTC)
+				// Prazo à frente de hoje: a tarefa do exemplo não nasce vencida.
+				hoje := time.Now().UTC()
+				prazo := time.Date(hoje.Year(), hoje.Month(), hoje.Day()+3, 23, 59, 0, 0, time.UTC)
 				if err := tx.Exec(`INSERT INTO tarefas (id, granja_id, galpao_id, lote_id, titulo, descricao, responsavel_id, prazo, status, criada_por)
 				                   SELECT ?, g.granja_id, g.id, ?, ?, ?, ?, ?, 'pendente', ? FROM galpaos g WHERE g.id = ?`,
 					tid, la.ID, "Orientação técnica: "+texto, texto, dono, prazo, tec, la.GalpaoID).Error; err != nil {

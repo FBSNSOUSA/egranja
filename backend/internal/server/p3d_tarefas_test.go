@@ -33,7 +33,10 @@ func TestTarefasFluxoEOperador(t *testing.T) {
 	l := expect(t, e.do("GET", granja+"/tarefas?escopo=minhas", atorOperador, nil), http.StatusOK).json(t)["data"].([]interface{})
 	require.Len(t, l, 1)
 	assert.Equal(t, true, l[0].(map[string]interface{})["atrasada"])
-	assert.Len(t, expect(t, e.do("GET", granja+"/tarefas?escopo=minhas", atorA, nil), http.StatusOK).json(t)["data"], 0)
+	// O dono só tem a tarefa que o seed gera da orientação técnica (D130).
+	for _, x := range expect(t, e.do("GET", granja+"/tarefas?escopo=minhas", atorA, nil), http.StatusOK).json(t)["data"].([]interface{}) {
+		assert.Contains(t, x.(map[string]interface{})["titulo"], "Orientação técnica:")
+	}
 
 	// Job: tarefa critica vencida vira alerta no lote e notifica uma vez.
 	n, err := e.srv.p3d.LembretesTarefas(t.Context())
