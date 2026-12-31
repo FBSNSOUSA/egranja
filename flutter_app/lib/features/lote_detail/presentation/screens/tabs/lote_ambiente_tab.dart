@@ -180,7 +180,8 @@ class _LoteAmbienteTabState extends ConsumerState<LoteAmbienteTab> with Automati
           icone: Icons.grid_on_outlined,
           children: [
             Text(
-              podeRegistrar ? 'Toque na célula para marcar ou desmarcar o X do dia.' : 'X: equipamento acionado no dia.',
+              '${podeRegistrar ? 'Toque na célula para marcar ou desmarcar o X do dia.' : 'X: equipamento acionado no dia.'}'
+              ' Célula âmbar: sugestão para o dia fora da faixa.',
               style: theme.textTheme.bodySmall,
             ),
             const SizedBox(height: GranjexEspaco.sm),
@@ -310,7 +311,7 @@ FlTitlesData _titulos({required double intervaloY}) => FlTitlesData(
         sideTitles: SideTitles(
           showTitles: true,
           interval: intervaloY,
-          reservedSize: 32,
+          reservedSize: 40, // "100" da umidade numa linha só
           getTitlesWidget: (v, meta) => SideTitleWidget(meta: meta, child: Text(v.toInt().toString())),
         ),
       ),
@@ -464,8 +465,11 @@ class GradeEquipamentos extends StatelessWidget {
             width: _celula,
             height: _celula + 4,
             alignment: Alignment.center,
+            // Sugestão sem X: fundo âmbar claro com contorno fino (o contorno
+            // grosso somava com o vizinho e parecia uma caixa marcada).
             decoration: BoxDecoration(
-              border: Border.all(color: sugerido ? AppColors.warning : AppColors.divider, width: sugerido ? 1.5 : 0.5),
+              color: sugerido ? AppColors.warningLight : null,
+              border: Border.all(color: sugerido ? AppColors.warning.withValues(alpha: 0.5) : AppColors.divider, width: 0.5),
             ),
             child: marcado
                 ? Text('X', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: AppColors.primary))

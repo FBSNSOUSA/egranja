@@ -150,7 +150,7 @@ class PragasConteudo extends ConsumerWidget {
               ]),
               const SizedBox(height: 4),
               Text(
-                '${rotuloTipoPonto(l.ponto['tipo'] as String?)} - a cada ${l.ponto['periodicidade_dias'] ?? 7} dias. '
+                '${rotuloTipoPonto(l.ponto['tipo'] as String?)} · a cada ${l.ponto['periodicidade_dias'] ?? 7} dias. '
                 'Última inspeção: ${l.ultima == null ? 'nunca' : '${fmtData(l.ultima!['data'])} (${descreverInspecao(l.ultima!)})'}',
               ),
               const SizedBox(height: 8),

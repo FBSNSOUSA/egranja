@@ -78,8 +78,9 @@ class SemanaGradeTable extends StatelessWidget {
     Widget cel(String t, {TextStyle? estilo, Alignment al = Alignment.center, Color? fundo}) => Container(
           color: fundo,
           alignment: al,
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-          child: Text(t, style: estilo ?? corpo),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+          // Cabeçalho "Ter\n02/02": a data não pode quebrar no meio.
+          child: Text(t, style: estilo ?? corpo, softWrap: al == Alignment.centerLeft),
         );
     String n(int v) => v == 0 ? '–' : NumberUtils.formatInt(v);
     bool ehHoje(DateTime d) => hoje != null && d.year == hoje!.year && d.month == hoje!.month && d.day == hoje!.day;
@@ -88,7 +89,7 @@ class SemanaGradeTable extends StatelessWidget {
       scrollDirection: Axis.horizontal,
       child: Table(
         key: Key('grade_semana_${semana.semana}'),
-        defaultColumnWidth: const FixedColumnWidth(52),
+        defaultColumnWidth: const FixedColumnWidth(56),
         columnWidths: const {0: FixedColumnWidth(190)},
         border: TableBorder.all(color: GranjexCores.linha),
         defaultVerticalAlignment: TableCellVerticalAlignment.middle,

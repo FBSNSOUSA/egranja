@@ -261,8 +261,13 @@ class _ProdutoQuimicoDialogState extends State<_ProdutoQuimicoDialog> {
   Widget build(BuildContext context) {
     const espaco = SizedBox(height: GranjexEspaco.md);
     return AlertDialog(
+      // Margem menor no celular e largura fixa (limitada pela tela): sem isso
+      // o diálogo encolhe e corta "Quantidade" e "Unidade".
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       title: const Text('Produto químico'),
-      content: SingleChildScrollView(
+      content: SizedBox(
+        width: 420,
+        child: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
@@ -327,6 +332,7 @@ class _ProdutoQuimicoDialogState extends State<_ProdutoQuimicoDialog> {
           espaco,
           TextField(controller: _resp, decoration: const InputDecoration(labelText: 'Responsável')),
         ]),
+        ),
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),

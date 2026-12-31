@@ -88,7 +88,11 @@ class OpBotao extends StatelessWidget {
           ]);
     final acao = (carregando || ModoLeitura.of(context)) ? null : onPressed;
     final estilo = ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(48, altura)));
+    // container: sem ele o botão se funde ao cartão de cima (SecaoCard) e o
+    // cartão inteiro vira um "botão" que cobre o de verdade (no web, o toque
+    // no centro do cartão caía fora do botão desenhado).
     return Semantics(
+      container: true,
       button: true,
       label: rotulo,
       enabled: acao != null,
