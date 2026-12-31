@@ -425,7 +425,8 @@ func (f *fichaPDF) pagina1() {
 		if t == nil {
 			return ""
 		}
-		return t.In(d.Loc).Format("15:04")
+		// Horario de parede guardado em UTC (parseHora, D105): sem fuso.
+		return t.UTC().Format("15:04")
 	}
 	quali := func(s *string) string { return capitalizar(strOu(s)) }
 	dataReceb := ""
