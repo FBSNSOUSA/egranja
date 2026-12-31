@@ -331,7 +331,11 @@ class _NovoLoteScreenState extends ConsumerState<NovoLoteScreen> {
                       ? const SizedBox(
                           width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.white))
                       : Icon(_passo < 3 ? Icons.arrow_forward : Icons.check),
-                  label: Text(_passo < 3 ? 'Próximo' : (_salvando ? 'Salvando…' : 'Concluir alojamento')),
+                  // Uma linha sempre: no celular estreito o rótulo encolhe em vez de quebrar.
+                  label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(_passo < 3 ? 'Próximo' : (_salvando ? 'Salvando…' : 'Concluir alojamento'), maxLines: 1),
+                  ),
                   style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
                 ),
               ),
@@ -436,10 +440,10 @@ class _NovoLoteScreenState extends ConsumerState<NovoLoteScreen> {
           key: const Key('aloj_quantidade'),
           controller: _quantidade,
           keyboardType: NumericInput.integerKeyboard,
-          inputFormatters: NumericInput.integer(),
+          inputFormatters: NumericInput.quantidade(),
           decoration: const InputDecoration(
             labelText: 'Aves alojadas *',
-            hintText: 'Ex.: 25000',
+            hintText: 'Ex.: 25.000',
             helperText: 'Pintos vivos colocados no galpão',
             prefixIcon: Icon(Icons.pets_outlined),
           ),
@@ -764,7 +768,7 @@ class _NovoLoteScreenState extends ConsumerState<NovoLoteScreen> {
               key: const Key('aloj_gta_femeas'),
               controller: _gtaFemeas,
               keyboardType: NumericInput.integerKeyboard,
-              inputFormatters: NumericInput.integer(),
+              inputFormatters: NumericInput.quantidade(),
               decoration: const InputDecoration(labelText: 'Fêmeas'),
             ),
           ),
@@ -774,7 +778,7 @@ class _NovoLoteScreenState extends ConsumerState<NovoLoteScreen> {
               key: const Key('aloj_gta_machos'),
               controller: _gtaMachos,
               keyboardType: NumericInput.integerKeyboard,
-              inputFormatters: NumericInput.integer(),
+              inputFormatters: NumericInput.quantidade(),
               decoration: const InputDecoration(labelText: 'Machos'),
             ),
           ),
@@ -1016,8 +1020,9 @@ class _OrigemDialog extends StatefulWidget {
 class _OrigemDialogState extends State<_OrigemDialog> {
   final _form = GlobalKey<FormState>();
   late final _incubatorio = TextEditingController(text: widget.atual?.incubatorio ?? '');
-  late final _alojada = TextEditingController(text: widget.atual?.quantidadeAlojada.toString() ?? '');
-  late final _programada = TextEditingController(text: widget.atual?.quantidadeProgramada?.toString() ?? '');
+  late final _alojada = TextEditingController(text: widget.atual == null ? '' : NumberUtils.formatInt(widget.atual!.quantidadeAlojada));
+  late final _programada = TextEditingController(
+      text: widget.atual?.quantidadeProgramada == null ? '' : NumberUtils.formatInt(widget.atual!.quantidadeProgramada!));
   late final _codigo = TextEditingController(text: widget.atual?.linhagemCodigo ?? '');
   late final _idade = TextEditingController(text: widget.atual?.idadeMatrizSemanas?.toString() ?? '');
   late final _recria = TextEditingController(text: widget.atual?.loteRecria ?? '');
@@ -1078,7 +1083,7 @@ class _OrigemDialogState extends State<_OrigemDialog> {
                   key: const Key('origem_alojada'),
                   controller: _alojada,
                   keyboardType: NumericInput.integerKeyboard,
-                  inputFormatters: NumericInput.integer(),
+                  inputFormatters: NumericInput.quantidade(),
                   decoration: const InputDecoration(labelText: 'Qtd. alojada *'),
                   validator: Validators.integer(),
                 ),
@@ -1086,7 +1091,7 @@ class _OrigemDialogState extends State<_OrigemDialog> {
                   key: const Key('origem_programada'),
                   controller: _programada,
                   keyboardType: NumericInput.integerKeyboard,
-                  inputFormatters: NumericInput.integer(),
+                  inputFormatters: NumericInput.quantidade(),
                   decoration: const InputDecoration(labelText: 'Qtd. programada'),
                   validator: Validators.integer(required: false),
                 ),

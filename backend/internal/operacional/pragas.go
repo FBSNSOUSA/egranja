@@ -8,6 +8,7 @@ import (
 
 	"github.com/FBSNSOUSA/egranja/backend/internal/authz"
 	"github.com/FBSNSOUSA/egranja/backend/internal/dto"
+	"github.com/FBSNSOUSA/egranja/backend/internal/service"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -254,8 +255,8 @@ func (a *API) LembretesPragas(ctx context.Context) (int, error) {
 		if r.Atrasados == 0 || a.Notif == nil {
 			continue
 		}
-		a.Notif.NotificarGranja(ctx, g.GranjaID, "Inspecao de pragas atrasada",
-			fmt.Sprintf("%d ponto(s) de isca, armadilha ou cascudinho do galpao %s estao com a inspecao atrasada.", r.Atrasados, g.Nome),
+		a.Notif.NotificarGranja(ctx, g.GranjaID, "Inspeção de pragas atrasada",
+			pontosAtrasados(r.Atrasados, g.Nome),
 			"/galpoes/"+g.ID.String()+"/pragas")
 		enviados++
 	}
@@ -375,4 +376,14 @@ func (a *API) ResumoPragas(c *gin.Context) {
 		return
 	}
 	dto.RespondSuccess(c, http.StatusOK, r)
+}
+
+// pontosAtrasados: "1 ponto ... está" / "3 pontos ... estão" com a inspeção atrasada.
+func pontosAtrasados(n int, galpao string) string {
+	verbo := "estão"
+	if n == 1 {
+		verbo = "está"
+	}
+	return fmt.Sprintf("%s de isca, armadilha ou cascudinho do galpão %s %s com a inspeção atrasada.",
+		service.Plural(n, "ponto", "pontos"), galpao, verbo)
 }

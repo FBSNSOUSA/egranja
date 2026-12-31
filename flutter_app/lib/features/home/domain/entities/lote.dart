@@ -53,6 +53,9 @@ class Lote {
     required this.updatedAt,
   });
 
+  /// Rótulo do lote nos seletores das telas: "Aviário 1 · Dia 24".
+  String get rotuloComDia => '$galpaoNome · Dia ${diasDeVida ?? 0}';
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||

@@ -87,7 +87,7 @@ class _LoteResumoTabState extends ConsumerState<LoteResumoTab> with AutomaticKee
     final isAtivo = state.lote?.status == 'ativo';
     final podeRegistrar = isAtivo && podeGravarNoLote(ref, widget.loteId, NivelEscrita.registro);
 
-    const padding = EdgeInsets.fromLTRB(GranjexEspaco.lg, GranjexEspaco.lg, GranjexEspaco.lg, 96);
+    const padding = EdgeInsets.fromLTRB(GranjexEspaco.lg, GranjexEspaco.lg, GranjexEspaco.lg, GranjexEspaco.rodapeFab);
 
     if (state.isLoading && state.indicadores == null) {
       return const SingleChildScrollView(

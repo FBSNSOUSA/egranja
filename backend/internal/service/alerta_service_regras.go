@@ -233,7 +233,7 @@ func AvaliarAlertas(e EntradaAlertas) []Alerta {
 			quando = "depois do abate previsto"
 		}
 		add(AlertaFichaIncompleta, PrioridadeMedia,
-			fmt.Sprintf("Ficha do lote com %d pendência(s) %s", f.Pendentes, quando),
+			fmt.Sprintf("Ficha do lote com %s %s", Plural(f.Pendentes, "pendência", "pendências"), quando),
 			fmt.Sprintf("Ficha incompleta: falta lançar %s. A ficha volta para a integradora no 1º caminhão.", strings.Join(lista, ", ")),
 			ptr(float64(f.Pendentes)), nil)
 	}

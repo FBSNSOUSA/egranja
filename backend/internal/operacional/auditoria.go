@@ -10,6 +10,7 @@ import (
 	"github.com/FBSNSOUSA/egranja/backend/internal/marca"
 	"github.com/FBSNSOUSA/egranja/backend/internal/model"
 	"github.com/FBSNSOUSA/egranja/backend/internal/sanidade"
+	"github.com/FBSNSOUSA/egranja/backend/internal/service"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -305,10 +306,10 @@ func RenderizarAuditoriaPDF(a *Auditoria) ([]byte, error) {
 	}
 
 	if a.Truncado {
-		vazio(fmt.Sprintf("Mostrando os %d lotes mais recentes de %d.", len(a.Lotes), a.TotalLotes))
+		vazio(fmt.Sprintf("Mostrando os %d lotes mais recentes de %s.", len(a.Lotes), brNum(float64(a.TotalLotes), 0)))
 	}
 	for _, l := range a.Lotes {
-		secao(fmt.Sprintf("Lote do %s - alojado em %s (%d aves, %s)", l.Galpao, dmy(l.Alojamento), l.AvesAlojadas, l.Status))
+		secao(fmt.Sprintf("Lote do %s - alojado em %s (%s, %s)", l.Galpao, dmy(l.Alojamento), avesBr(l.AvesAlojadas), l.Status))
 		marca.Fonte(pdf, marca.Texto, "B", 9)
 		pdf.CellFormat(0, 6, tr("Vacinas"), "", 1, "L", false, 0, "")
 		marca.Fonte(pdf, marca.Texto, "", 9)
@@ -340,10 +341,10 @@ func RenderizarAuditoriaPDF(a *Auditoria) ([]byte, error) {
 			marca.Tinta.Escrever(pdf)
 		}
 		marca.Fonte(pdf, marca.Texto, "B", 9)
-		pdf.CellFormat(0, 6, tr(fmt.Sprintf("Mortalidade registrada: %d aves", l.MortalidadeTot)), "", 1, "L", false, 0, "")
+		pdf.CellFormat(0, 6, tr("Mortalidade registrada: "+avesBr(l.MortalidadeTot)), "", 1, "L", false, 0, "")
 		marca.Fonte(pdf, marca.Texto, "", 9)
 		for _, c := range l.PorCausa {
-			linha(c.Causa, fmt.Sprintf("%d aves", c.Aves))
+			linha(c.Causa, avesBr(c.Aves))
 		}
 	}
 
@@ -368,8 +369,8 @@ func RenderizarAuditoriaPDF(a *Auditoria) ([]byte, error) {
 		vazio("Nenhum galpão.")
 	}
 	for _, p := range a.Pragas {
-		linha(p.Galpao, fmt.Sprintf("%d pontos ativos, %d atrasados", p.Pontos, p.Atrasados),
-			fmt.Sprintf("%d inspeções, %d com atividade", p.Inspecoes, p.ComAtivid), "limpeza da caixa: "+dmyp(p.UltimaLimpa))
+		linha(p.Galpao, service.Plural(p.Pontos, "ponto ativo", "pontos ativos")+fmt.Sprintf(", %d atrasados", p.Atrasados),
+			service.Plural(p.Inspecoes, "inspeção", "inspeções")+fmt.Sprintf(", %d com atividade", p.ComAtivid), "limpeza da caixa: "+dmyp(p.UltimaLimpa))
 	}
 
 	secao("Visitantes (documento mascarado)")

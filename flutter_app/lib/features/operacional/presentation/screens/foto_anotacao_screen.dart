@@ -732,7 +732,7 @@ class _FotoAnotacaoState extends ConsumerState<FotoAnotacaoConteudo> {
         _salvando = false;
         _erroSalvar = salvos == 0
             ? 'Não foi possível salvar. Tente de novo.'
-            : '$salvos salvo(s). Não foi possível salvar o restante; tente de novo.';
+            : '$salvos ${NumberUtils.pluralizar(salvos, 'salvo', 'salvos')}. Não foi possível salvar o restante; tente de novo.';
       });
       return;
     }

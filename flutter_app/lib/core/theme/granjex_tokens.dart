@@ -90,4 +90,9 @@ abstract final class GranjexEspaco {
   /// Largura máxima de leitura de conteúdo no desktop (nada esticado).
   static const larguraConteudo = 1080.0;
   static const larguraFormulario = 640.0;
+
+  /// Respiro no fim das listas de telas com botão flutuante (FAB de 56 px
+  /// a 16 px da borda, mais folga): o último botão da lista nunca fica
+  /// coberto quando a lista chega ao fim.
+  static const rodapeFab = 112.0;
 }

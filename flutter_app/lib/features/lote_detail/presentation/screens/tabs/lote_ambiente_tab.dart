@@ -105,7 +105,7 @@ class _LoteAmbienteTabState extends ConsumerState<LoteAmbienteTab> with Automati
     final theme = Theme.of(context);
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(GranjexEspaco.lg, GranjexEspaco.lg, GranjexEspaco.lg, 96),
+      padding: const EdgeInsets.fromLTRB(GranjexEspaco.lg, GranjexEspaco.lg, GranjexEspaco.lg, GranjexEspaco.rodapeFab),
       children: [
         FichaCard(
           key: const Key('card_ambiente_hoje'),

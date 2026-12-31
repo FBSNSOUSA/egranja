@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:egranja_flutter/core/theme/granjex_tokens.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:egranja_flutter/core/theme/app_colors.dart';
@@ -92,7 +93,7 @@ class _LinhaDoTempoState extends ConsumerState<LinhaDoTempoConteudo> {
               : RefreshIndicator(
                   onRefresh: () async => ref.invalidate(linhaDoTempoProvider(q)),
                   child: ListView.builder(
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.fromLTRB(12, 12, 12, GranjexEspaco.rodapeFab),
                     itemCount: lista.length,
                     itemBuilder: (_, i) {
                       final ev = lista[i];

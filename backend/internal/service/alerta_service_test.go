@@ -235,7 +235,7 @@ func TestAlerta_FichaIncompleta(t *testing.T) {
 	a := acharAlerta(av(35, ficha("Recebimento dos pintos", "Cloro e pH", "Hidrômetro", "Vacinas", "Pesagens")), AlertaFichaIncompleta)
 	require.NotNil(t, a)
 	assert.Equal(t, PrioridadeMedia, a.Prioridade)
-	assert.Contains(t, a.Condicao, "5 pendência(s) a 7 dias do abate previsto")
+	assert.Contains(t, a.Condicao, "5 pendências a 7 dias do abate previsto")
 	assert.Contains(t, a.Mensagem, "Recebimento dos pintos, Cloro e pH, Hidrômetro, Vacinas, mais 1")
 	assert.Nil(t, acharAlerta(av(34, ficha("Cloro e pH")), AlertaFichaIncompleta)) // 8 dias: cedo
 	assert.Nil(t, acharAlerta(av(40, ficha()), AlertaFichaIncompleta))             // completa ("depois" nao conta)

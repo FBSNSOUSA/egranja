@@ -46,6 +46,10 @@ class NumericInput {
   /// Dinheiro em reais: milhar com ponto e duas casas com vírgula.
   static List<TextInputFormatter> money() => grouped(decimalDigits: 2);
 
+  /// Quantidade inteira com milhar pt-BR ("24.624"): aves, pintos. Leia
+  /// com `NumberUtils.parseInt` e valide com `Validators.integer`.
+  static List<TextInputFormatter> quantidade() => grouped(decimalDigits: 0);
+
   /// Formatadores para inteiro (só dígitos).
   static List<TextInputFormatter> integer() =>
       [FilteringTextInputFormatter.digitsOnly];

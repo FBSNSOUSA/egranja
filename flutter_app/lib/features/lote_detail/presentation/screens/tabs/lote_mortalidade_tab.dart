@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:egranja_flutter/core/theme/granjex_tokens.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -108,7 +109,7 @@ class _LoteMortalidadeTabState extends ConsumerState<LoteMortalidadeTab>
       },
       child: ListView.builder(
         controller: _scrollController,
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, GranjexEspaco.rodapeFab),
         itemCount:
             state.mortalidades.length + (state.isLoading ? 1 : 0),
         itemBuilder: (context, index) {

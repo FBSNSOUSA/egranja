@@ -133,7 +133,7 @@ class _LoteFichaTabState extends ConsumerState<LoteFichaTab> with AutomaticKeepA
     final alojamento = DateTime.tryParse(lote?.dataAlojamento ?? '');
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(GranjexEspaco.lg, GranjexEspaco.lg, GranjexEspaco.lg, 96),
+      padding: const EdgeInsets.fromLTRB(GranjexEspaco.lg, GranjexEspaco.lg, GranjexEspaco.lg, GranjexEspaco.rodapeFab),
       children: [
         // Onda C2 (D136, D139): o que falta por página e o PDF da ficha.
         CompletudeFichaCard(loteId: widget.loteId),
@@ -156,6 +156,7 @@ class _LoteFichaTabState extends ConsumerState<LoteFichaTab> with AutomaticKeepA
               GradeMortalidadeView(
                 grade: gradeDosRegistros(alojamento, lote.quantidade, mortes, causas: causas),
                 hoje: widget.hoje ?? DateTime.now(),
+                ate: lote.status == 'finalizado' ? DateTime.tryParse(lote.dataFinalizacao ?? '') : null,
               ),
           ],
         ),

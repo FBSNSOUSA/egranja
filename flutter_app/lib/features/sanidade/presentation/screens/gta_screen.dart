@@ -1,3 +1,4 @@
+import 'package:egranja_flutter/core/utils/decimal_input.dart';
 import 'package:egranja_flutter/core/utils/number_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -315,7 +316,7 @@ class _RegistrarGtaDialogState extends ConsumerState<RegistrarGtaDialog> {
     super.initState();
     _abate = widget.resumo.dataPrevistaAbate ?? DateTime.now();
     _finalidade.text = _entrada ? 'Engorda' : 'Abate';
-    _quantidade.text = (_entrada ? widget.resumo.avesAlojadas : widget.resumo.avesVivas).toString();
+    _quantidade.text = NumberUtils.formatInt(_entrada ? widget.resumo.avesAlojadas : widget.resumo.avesVivas);
   }
 
   @override
@@ -329,7 +330,7 @@ class _RegistrarGtaDialogState extends ConsumerState<RegistrarGtaDialog> {
     super.dispose();
   }
 
-  int? _int(TextEditingController c) => int.tryParse(c.text.trim());
+  int? _int(TextEditingController c) => NumberUtils.parseInt(c.text.trim());
   String? _txt(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
 
   int get _total {
@@ -392,7 +393,8 @@ class _RegistrarGtaDialogState extends ConsumerState<RegistrarGtaDialog> {
         maxLines: maxLinhas ?? 1,
         textCapitalization: maiusculas ? TextCapitalization.characters : TextCapitalization.none,
         inputFormatters: [
-          if (teclado == TextInputType.number) FilteringTextInputFormatter.digitsOnly,
+          // Quantidade de aves com milhar pt-BR ("24.624").
+          if (teclado == TextInputType.number) GroupedDecimalInputFormatter(decimalDigits: 0),
           if (limite != null) LengthLimitingTextInputFormatter(limite),
         ],
         onChanged: (_) => setState(() {}),

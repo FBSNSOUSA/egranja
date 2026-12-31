@@ -152,7 +152,7 @@ class _IAAssistenteScreenState extends ConsumerState<IAAssistenteScreen> {
     final options = lotes
         .map((l) => DropdownOption(
               value: l.id,
-              label: '${l.galpaoNome} - Dia ${l.diasDeVida ?? 0}',
+              label: l.rotuloComDia,
               subtitle: 'Alojado: ${l.dataAlojamento}',
             ))
         .toList();

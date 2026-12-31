@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:egranja_flutter/core/utils/number_utils.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
@@ -351,7 +352,7 @@ class _VisitaTecnicaScreenState extends ConsumerState<VisitaTecnicaScreen> {
           style: OutlinedButton.styleFrom(minimumSize: const Size(48, 52), alignment: Alignment.centerLeft),
           onPressed: _enviandoFoto != null ? null : () => _foto(null),
           icon: const Icon(Icons.add_a_photo_outlined),
-          label: Text(_fotosGerais.isEmpty ? 'Foto da visita (opcional)' : '${_fotosGerais.length} foto(s) da visita'),
+          label: Text(_fotosGerais.isEmpty ? 'Foto da visita (opcional)' : '${_fotosGerais.length} ${NumberUtils.pluralizar(_fotosGerais.length, 'foto', 'fotos')} da visita'),
         ),
         kEspacoCampos,
         Row(children: [

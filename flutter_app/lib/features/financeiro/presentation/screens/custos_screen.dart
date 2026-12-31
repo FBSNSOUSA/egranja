@@ -135,7 +135,7 @@ class _CustosScreenState extends ConsumerState<CustosScreen> {
         label: 'Lote',
         value: _selectedLoteId.isNotEmpty ? _selectedLoteId : null,
         options: lotes
-            .map((l) => DropdownOption(value: l.id, label: '${l.galpaoNome} - Dia ${l.diasDeVida ?? 0}'))
+            .map((l) => DropdownOption(value: l.id, label: l.rotuloComDia))
             .toList(),
         placeholder: 'Selecione um lote...',
         onSelect: (option) => _onLoteChanged(option.value),

@@ -124,15 +124,34 @@ class SemanaGradeTable extends StatelessWidget {
   }
 }
 
-/// Grade semanal completa (semanas 01 a 09 ou mais).
+/// Semanas da grade que aparecem na tela: até a semana de [ate] (hoje ou o
+/// fim do lote) e nunca antes da última semana com baixa (nada é cortado).
+/// Sem [ate], todas (01 a 09 ou mais, como na ficha impressa e no CSV).
+List<SemanaGrade> semanasVisiveis(GradeMortalidade grade, DateTime? ate) {
+  if (ate == null || grade.semanas.isEmpty) return grade.semanas;
+  final base = grade.alojamento;
+  final dia = DateTime.utc(ate.year, ate.month, ate.day).difference(DateTime.utc(base.year, base.month, base.day)).inDays;
+  var ultima = dia < 1 ? 1 : (dia - 1) ~/ 7 + 1;
+  for (final s in grade.semanas) {
+    if (s.totalSemana > 0 && s.semana > ultima) ultima = s.semana;
+  }
+  return grade.semanas.where((s) => s.semana <= ultima).toList();
+}
+
+/// Grade semanal: semanas 01 até a atual (ou até o fim do lote).
 class GradeMortalidadeView extends StatelessWidget {
-  const GradeMortalidadeView({super.key, required this.grade, this.hoje});
+  const GradeMortalidadeView({super.key, required this.grade, this.hoje, this.ate});
 
   final GradeMortalidade grade;
   final DateTime? hoje;
 
+  /// Último dia mostrado: a data de finalização do lote fechado; padrão,
+  /// [hoje]. As semanas futuras, ainda vazias, não aparecem.
+  final DateTime? ate;
+
   @override
   Widget build(BuildContext context) {
+    final semanas = semanasVisiveis(grade, ate ?? hoje);
     final theme = Theme.of(context);
     final pequeno = theme.textTheme.bodySmall?.copyWith(color: GranjexCores.cinzaTexto);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -146,7 +165,7 @@ class GradeMortalidadeView extends StatelessWidget {
       ),
       const SizedBox(height: 4),
       Text('A % semanal é sobre as aves alojadas.', style: pequeno),
-      for (final s in grade.semanas) ...[
+      for (final s in semanas) ...[
         const SizedBox(height: GranjexEspaco.lg),
         Text(
           'Semana ${s.semana.toString().padLeft(2, '0')} · ${_ddmm(s.datas.first)} a ${_ddmm(s.datas.last)}',

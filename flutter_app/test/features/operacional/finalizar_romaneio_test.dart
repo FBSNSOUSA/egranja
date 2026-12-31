@@ -55,7 +55,7 @@ void main() {
       'totais': {'romaneios': 2, 'aves_entregues': 19950, 'peso_entregue_g': 52341500},
       'sugestao_fechamento': {'aves_entregues': 19950, 'peso_entregue_g': 52341500},
     });
-    expect(texto(tester, 'finalizar_aves'), '19950');
+    expect(texto(tester, 'finalizar_aves'), '19.950');
     expect(texto(tester, 'finalizar_peso'), '52.341,5');
     expect(find.byKey(const Key('finalizar_romaneio_aviso')), findsOneWidget);
     expect(find.textContaining('2 romaneios'), findsOneWidget);

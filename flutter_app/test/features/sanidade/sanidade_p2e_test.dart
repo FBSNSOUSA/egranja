@@ -242,7 +242,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Quantidade já vem com as aves vivas; o botão só habilita com o destino.
-      expect(tester.widget<TextField>(find.byKey(const Key('gta_quantidade'))).controller!.text, '9800');
+      expect(tester.widget<TextField>(find.byKey(const Key('gta_quantidade'))).controller!.text, '9.800');
       expect(find.byKey(const Key('gta_data_abate')), findsOneWidget);
       expect(tester.widget<FilledButton>(find.byKey(const Key('gta_confirmar'))).onPressed, isNull);
       await tester.enterText(find.byKey(const Key('gta_destino')), 'Frigorifico');

@@ -35,10 +35,42 @@ class LoteDetailScreen extends ConsumerStatefulWidget {
 class _LoteDetailScreenState extends ConsumerState<LoteDetailScreen> with TickerProviderStateMixin {
   late final TabController _tabController;
 
+  /// Celular: o cabeçalho verde vira uma barra de uma linha ao rolar a aba
+  /// para baixo e volta inteiro quando a aba chega ao topo.
+  bool _compacto = false;
+
+  /// Largura abaixo da qual o cabeçalho empilha (e pode recolher). Igual ao
+  /// corte do [LoteDetalheCabecalho]; no desktop ele é uma linha só e fica fixo.
+  static const _larguraCelular = 760.0;
+
+  /// Só recolhe se, mesmo depois de ganhar a altura do cabeçalho, a lista
+  /// ainda rolar: evita o vai e vem em abas curtas.
+  static const _sobraMinima = 240.0;
+
+  bool _aoRolar(ScrollNotification n) {
+    if (n.metrics.axis != Axis.vertical) return false;
+    final m = n.metrics;
+    bool? compacto;
+    if (n is ScrollUpdateNotification) {
+      final delta = n.scrollDelta ?? 0;
+      if (!_compacto && delta > 0 && m.pixels > 48 && m.maxScrollExtent > _sobraMinima) compacto = true;
+      if (_compacto && delta < 0 && m.pixels <= m.minScrollExtent) compacto = false;
+    } else if (n is OverscrollNotification && n.overscroll < 0 && _compacto) {
+      compacto = false;
+    }
+    if (compacto != null && compacto != _compacto) setState(() => _compacto = compacto!);
+    return false;
+  }
+
+  void _aoTrocarAba() {
+    // Cada aba tem sua rolagem: ao trocar, o cabeçalho volta inteiro.
+    if (_compacto && !_tabController.indexIsChanging) setState(() => _compacto = false);
+  }
+
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 8, vsync: this);
+    _tabController = TabController(length: 8, vsync: this)..addListener(_aoTrocarAba);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(loteDetailProvider(widget.loteId).notifier).fetchIndicadores();
@@ -47,7 +79,9 @@ class _LoteDetailScreenState extends ConsumerState<LoteDetailScreen> with Ticker
 
   @override
   void dispose() {
-    _tabController.dispose();
+    _tabController
+      ..removeListener(_aoTrocarAba)
+      ..dispose();
     super.dispose();
   }
 
@@ -66,7 +100,18 @@ class _LoteDetailScreenState extends ConsumerState<LoteDetailScreen> with Ticker
       children: [
         Column(
           children: [
-            LoteDetalheCabecalho(lote: state.lote, indicadores: state.indicadores),
+            ClipRect(
+              child: AnimatedSize(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOut,
+                alignment: Alignment.topCenter,
+                child: LoteDetalheCabecalho(
+                  lote: state.lote,
+                  indicadores: state.indicadores,
+                  compacto: _compacto && MediaQuery.sizeOf(context).width < _larguraCelular,
+                ),
+              ),
+            ),
             // Faixa verde de ponta a ponta, contínua com o cabeçalho; as abas
             // começam alinhadas ao texto do cabeçalho (16 px no celular, borda
             // da coluna de 1080 no desktop): o recuo vem do labelPadding.
@@ -100,18 +145,21 @@ class _LoteDetailScreenState extends ConsumerState<LoteDetailScreen> with Ticker
               ),
             ),
             Expanded(
-              child: TabBarView(
-                controller: _tabController,
-                children: [
-                  aba(LoteResumoTab(loteId: widget.loteId)),
-                  aba(LotePesagensTab(loteId: widget.loteId)),
-                  aba(LoteMortalidadeTab(loteId: widget.loteId)),
-                  aba(LoteRacaoTab(loteId: widget.loteId)),
-                  aba(LoteFichaTab(loteId: widget.loteId)),
-                  aba(LoteAguaTab(loteId: widget.loteId)),
-                  aba(LoteAmbienteTab(loteId: widget.loteId)),
-                  aba(LinhaDoTempoConteudo(loteId: widget.loteId)),
-                ],
+              child: NotificationListener<ScrollNotification>(
+                onNotification: _aoRolar,
+                child: TabBarView(
+                  controller: _tabController,
+                  children: [
+                    aba(LoteResumoTab(loteId: widget.loteId)),
+                    aba(LotePesagensTab(loteId: widget.loteId)),
+                    aba(LoteMortalidadeTab(loteId: widget.loteId)),
+                    aba(LoteRacaoTab(loteId: widget.loteId)),
+                    aba(LoteFichaTab(loteId: widget.loteId)),
+                    aba(LoteAguaTab(loteId: widget.loteId)),
+                    aba(LoteAmbienteTab(loteId: widget.loteId)),
+                    aba(LinhaDoTempoConteudo(loteId: widget.loteId)),
+                  ],
+                ),
               ),
             ),
           ],

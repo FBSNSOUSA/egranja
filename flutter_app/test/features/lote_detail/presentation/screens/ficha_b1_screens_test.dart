@@ -240,8 +240,11 @@ void main() {
 
       expect(find.text('Total: 10 aves (0,1% das 10.000 alojadas)'), findsOneWidget);
       expect(find.byKey(const Key('grade_semana_1')), findsOneWidget);
-      await tester.scrollUntilVisible(find.byKey(const Key('grade_semana_9')), 400, scrollable: find.byType(Scrollable).first);
-      expect(find.byKey(const Key('grade_semana_9')), findsOneWidget);
+      // Lote no dia 10: a grade vai só até a semana 02 (as futuras, vazias, não aparecem).
+      expect(find.byKey(const Key('grade_semana_2'), skipOffstage: false), findsOneWidget);
+      expect(find.byKey(const Key('grade_semana_3'), skipOffstage: false), findsNothing);
+      expect(find.byKey(const Key('grade_semana_9'), skipOffstage: false), findsNothing);
+      await tester.scrollUntilVisible(find.byKey(const Key('semana_2_total')), 300, scrollable: find.byType(Scrollable).first);
       expect(find.text('Eliminado: refugos/caquéticos'), findsWidgets);
       expect(tester.widget<Text>(find.byKey(const Key('semana_2_total'))).data, 'Total semana: 3');
 

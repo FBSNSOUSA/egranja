@@ -35,10 +35,14 @@ String prazoApanha(DateTime prevista, DateTime hoje) {
 /// alojamento e previsão de apanha. Usa o que houver: com os indicadores do
 /// servidor ou só com o lote salvo no aparelho (sem sinal).
 class LoteDetalheCabecalho extends StatelessWidget {
-  const LoteDetalheCabecalho({super.key, this.lote, this.indicadores, this.hoje});
+  const LoteDetalheCabecalho({super.key, this.lote, this.indicadores, this.hoje, this.compacto = false});
 
   final Lote? lote;
   final Indicadores? indicadores;
+
+  /// Barra de uma linha (nome do galpão, dia e aves vivas): o celular usa
+  /// ao rolar o conteúdo da aba, para devolver a altura da tela à lista.
+  final bool compacto;
 
   /// Data de referência (testes); padrão: agora.
   final DateTime? hoje;
@@ -90,6 +94,47 @@ class LoteDetalheCabecalho extends StatelessWidget {
           dica: prazoApanha(apanha, agora),
         ),
     ];
+
+    if (compacto) {
+      final resumo = [
+        if (fe != null) 'Abate no dia ${fe.idadeDias}' else if (idade != null) 'Dia $idade',
+        if (fe != null)
+          '${NumberUtils.formatInt(fe.avesEntregues)} aves'
+        else if (vivas != null)
+          '${NumberUtils.formatInt(vivas)} aves',
+      ].join(' · ');
+      return Container(
+        key: const Key('lote_detalhe_cabecalho_compacto'),
+        width: double.infinity,
+        color: GranjexCores.verdeCampo,
+        padding: const EdgeInsets.fromLTRB(GranjexEspaco.lg, GranjexEspaco.xs, GranjexEspaco.lg, GranjexEspaco.xs),
+        child: LarguraConteudo(
+          child: Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    l?.galpaoNome ?? 'Lote',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleMedium?.copyWith(color: GranjexCores.branco, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+              if (resumo.isNotEmpty) ...[
+                const SizedBox(width: GranjexEspaco.sm),
+                Text(
+                  resumo,
+                  maxLines: 1,
+                  style: theme.textTheme.bodyMedium?.copyWith(color: GranjexCores.branco, fontWeight: FontWeight.w600),
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
 
     final titulo = Column(
       crossAxisAlignment: CrossAxisAlignment.start,

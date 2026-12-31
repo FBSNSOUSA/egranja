@@ -7,6 +7,7 @@ import 'package:egranja_flutter/core/utils/decimal_input.dart';
 import 'package:egranja_flutter/core/utils/number_utils.dart';
 import 'package:egranja_flutter/core/utils/validators.dart';
 import 'package:egranja_flutter/core/widgets/date_picker_field.dart';
+import 'package:egranja_flutter/core/widgets/time_picker_field.dart';
 import 'package:egranja_flutter/core/widgets/form_field_widget.dart';
 import 'package:egranja_flutter/features/lote_detail/domain/ficha_pagina3.dart';
 import '../../providers/agua_provider.dart';
@@ -77,10 +78,6 @@ class _NovoConsumoAguaScreenState extends ConsumerState<NovoConsumoAguaScreen> {
     super.dispose();
   }
 
-  Future<void> _escolherHora() async {
-    final h = await showTimePicker(context: context, initialTime: _hora, helpText: 'Horário da leitura');
-    if (h != null) setState(() => _hora = h);
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -140,12 +137,12 @@ class _NovoConsumoAguaScreenState extends ConsumerState<NovoConsumoAguaScreen> {
             validator: Validators.decimal(grouped: true, unit: 'L'),
           )
         else ...[
-          OutlinedButton.icon(
+          // Mesmo campo da data (rótulo flutuante e ícone), não um botão.
+          TimePickerField(
             key: const Key('agua_hora'),
-            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-            onPressed: _escolherHora,
-            icon: const Icon(Icons.schedule),
-            label: Text('Horário da leitura: ${_hora.format(context)}'),
+            label: 'Horário da leitura',
+            value: _hora,
+            onChange: (h) => setState(() => _hora = h),
           ),
           kEspacoCampos,
           FormFieldWidget(

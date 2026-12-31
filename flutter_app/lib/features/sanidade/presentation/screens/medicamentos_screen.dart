@@ -125,7 +125,7 @@ class _MedicamentosScreenState extends ConsumerState<MedicamentosScreen> {
     final options = lotes
         .map((l) => DropdownOption(
               value: l.id,
-              label: '${l.galpaoNome} - Dia ${l.diasDeVida ?? 0}',
+              label: l.rotuloComDia,
               subtitle: 'Alojado: ${l.dataAlojamento}',
             ))
         .toList();

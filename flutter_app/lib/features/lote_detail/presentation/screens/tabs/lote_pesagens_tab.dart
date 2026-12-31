@@ -218,7 +218,7 @@ class _LotePesagensTabState extends ConsumerState<LotePesagensTab>
 
     if (state.pesagens.isEmpty) {
       return ListView(
-        padding: const EdgeInsets.all(GranjexEspaco.md),
+        padding: const EdgeInsets.fromLTRB(GranjexEspaco.md, GranjexEspaco.md, GranjexEspaco.md, GranjexEspaco.rodapeFab),
         children: [
           if (recebendo) _avisoRecebendo(theme),
           if (_draft != null && podeGravar) _buildDraftBanner(theme),
@@ -263,7 +263,7 @@ class _LotePesagensTabState extends ConsumerState<LotePesagensTab>
       },
       child: ListView.builder(
         controller: _scrollController,
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, GranjexEspaco.rodapeFab),
         itemCount: cabecalho.length + itens.length + (state.isLoading ? 1 : 0),
         itemBuilder: (context, index) {
           if (index < cabecalho.length) return cabecalho[index];

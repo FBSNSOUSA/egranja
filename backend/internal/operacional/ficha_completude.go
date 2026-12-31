@@ -94,12 +94,12 @@ func CalcularCompletude(d *FichaDados, lote *model.Lote, hoje time.Time) *servic
 	receb := item("recebimento", "Recebimento dos pintos", service.ItemFichaFalta, "")
 	if d.Recebimento != nil {
 		receb.Situacao = service.ItemFichaOK
-		receb.Detalhe = fmt.Sprintf("%d pintos mortos na chegada", d.Recebimento.MortosChegada)
+		receb.Detalhe = service.Plural(d.Recebimento.MortosChegada, "pinto morto", "pintos mortos") + " na chegada"
 	}
 	form := item("formacao", "Formação do lote", service.ItemFichaFalta, "")
 	if len(d.Origens) > 0 {
 		form.Situacao = service.ItemFichaOK
-		form.Detalhe = fmt.Sprintf("%d origem(ns), %s aves alojadas", len(d.Origens), brNum(float64(d.Formacao.Alojada), 0))
+		form.Detalhe = fmt.Sprintf("%s, %s aves alojadas", service.Plural(len(d.Origens), "origem", "origens"), brNum(float64(d.Formacao.Alojada), 0))
 	}
 	incub, campo := 0, 0
 	for _, v := range d.Vacinas {
@@ -129,7 +129,7 @@ func CalcularCompletude(d *FichaDados, lote *model.Lote, hoje time.Time) *servic
 			}
 		}
 	}
-	mort.Detalhe = fmt.Sprintf("%d aves em %d lançamento(s) de dia × tipo", d.Mortalidade.Total, registros)
+	mort.Detalhe = fmt.Sprintf("%s em %s de dia × tipo", avesBr(d.Mortalidade.Total), service.Plural(registros, "lançamento", "lançamentos"))
 	if registros == 0 {
 		mort.Situacao = service.ItemFichaFalta
 		if idade < 2 {
@@ -139,7 +139,7 @@ func CalcularCompletude(d *FichaDados, lote *model.Lote, hoje time.Time) *servic
 	racao := item("racao_recebida", "Ração recebida", service.ItemFichaFalta, "")
 	if d.Racao != nil && len(d.Racao.Recebimentos) > 0 {
 		racao.Situacao = service.ItemFichaOK
-		racao.Detalhe = fmt.Sprintf("%d entrega(s), %s kg", len(d.Racao.Recebimentos), brNum(d.Racao.RecebidoFabricaKg, 0))
+		racao.Detalhe = fmt.Sprintf("%s, %s kg", service.Plural(len(d.Racao.Recebimentos), "entrega", "entregas"), brNum(d.Racao.RecebidoFabricaKg, 0))
 	}
 	bal := item("balanco_racao", "Balanço de ração (sobra deste lote)", service.ItemFichaDepois, "no fechamento")
 	if d.Racao != nil && d.Racao.SobraDesteLoteKg != nil {
@@ -197,11 +197,11 @@ func CalcularCompletude(d *FichaDados, lote *model.Lote, hoje time.Time) *servic
 	agua := contagem("hidrometro", "Consumo de água (hidrômetro)", lidos, diasAgua, "dias")
 	quim := item("produtos_quimicos", "Produtos químicos", service.ItemFichaOpcional, "nenhum lançado")
 	if len(d.Quimicos) > 0 {
-		quim.Situacao, quim.Detalhe = service.ItemFichaOK, fmt.Sprintf("%d produto(s)", len(d.Quimicos))
+		quim.Situacao, quim.Detalhe = service.ItemFichaOK, service.Plural(len(d.Quimicos), "produto", "produtos")
 	}
 	med := item("medicamentos", "Medicamentos terapêuticos", service.ItemFichaOpcional, "nenhum lançado")
 	if len(d.Medicamentos) > 0 {
-		med.Situacao, med.Detalhe = service.ItemFichaOK, fmt.Sprintf("%d medicamento(s)", len(d.Medicamentos))
+		med.Situacao, med.Detalhe = service.ItemFichaOK, service.Plural(len(d.Medicamentos), "medicamento", "medicamentos")
 	}
 	inter := item("intervalo", "Limpeza e desinfecção no intervalo", service.ItemFichaOK, "")
 	if d.Intervalo != nil && len(d.Intervalo.Pendentes) > 0 {
@@ -239,7 +239,7 @@ func CalcularCompletude(d *FichaDados, lote *model.Lote, hoje time.Time) *servic
 		amb = contagem("temperatura_umidade", "Temperatura e umidade diárias", comTemp, 0, "dias")
 	}
 	acao := item("acoes_ambiente", "Ações sobre desvio de temperatura e umidade", service.ItemFichaOpcional,
-		fmt.Sprintf("%d dia(s) fora da faixa, %d ação(ões)", foraFaixa, acoes))
+		service.Plural(foraFaixa, "dia", "dias")+" fora da faixa, "+service.Plural(acoes, "ação", "ações"))
 	if acoes > 0 {
 		acao.Situacao = service.ItemFichaOK
 	}
@@ -256,15 +256,15 @@ func CalcularCompletude(d *FichaDados, lote *model.Lote, hoje time.Time) *servic
 	vis := item("visitas", "Avaliação técnica (visitas)", service.ItemFichaFalta, "nenhuma visita")
 	switch {
 	case len(d.Visitas) > 0 && vistos < len(d.Visitas):
-		vis.Situacao, vis.Detalhe = service.ItemFichaParcial, fmt.Sprintf("%d visita(s), %d sem visto do técnico", len(d.Visitas), len(d.Visitas)-vistos)
+		vis.Situacao, vis.Detalhe = service.ItemFichaParcial, service.Plural(len(d.Visitas), "visita", "visitas")+fmt.Sprintf(", %d sem visto do técnico", len(d.Visitas)-vistos)
 	case len(d.Visitas) > 0:
-		vis.Situacao, vis.Detalhe = service.ItemFichaOK, fmt.Sprintf("%d visita(s) com visto", len(d.Visitas))
+		vis.Situacao, vis.Detalhe = service.ItemFichaOK, service.Plural(len(d.Visitas), "visita", "visitas")+" com visto"
 	case idade < 7:
 		vis.Situacao = service.ItemFichaDepois
 	}
 	ori := item("orientacoes", "Orientações técnicas", service.ItemFichaOpcional, "nenhuma")
 	if len(d.Orientacoes) > 0 {
-		ori.Situacao, ori.Detalhe = service.ItemFichaOK, fmt.Sprintf("%d orientação(ões)", len(d.Orientacoes))
+		ori.Situacao, ori.Detalhe = service.ItemFichaOK, service.Plural(len(d.Orientacoes), "orientação", "orientações")
 	}
 	fech := item("fechamento", "Data de fechamento do lote", service.ItemFichaDepois, "no fechamento")
 	if finalizado {
@@ -303,4 +303,13 @@ func (a *API) FichaCompletudeHTTP(c *gin.Context) {
 		loc = time.UTC
 	}
 	dto.RespondSuccess(c, http.StatusOK, CalcularCompletude(d, l, model.DataCivil(a.Now(), loc)))
+}
+
+// avesBr escreve a quantidade de aves com milhar pt-BR e concordância:
+// "1 ave", "25.000 aves".
+func avesBr(n int) string {
+	if n == 1 {
+		return "1 ave"
+	}
+	return brNum(float64(n), 0) + " aves"
 }

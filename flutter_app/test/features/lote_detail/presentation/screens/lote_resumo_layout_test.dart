@@ -347,6 +347,33 @@ void main() {
       expect(find.text('20.000'), findsOneWidget);
     });
 
+    testWidgets('compacto (ao rolar no celular): uma linha com galpão, dia e aves', (t) async {
+      await t.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            // Como na tela: dentro de uma Column (altura livre).
+            body: Column(
+              children: [
+                LoteDetalheCabecalho(
+                  lote: _lote(),
+                  indicadores: Indicadores.fromJson(_ind()),
+                  hoje: DateTime(2026, 2, 10),
+                  compacto: true,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      expect(find.byKey(const Key('lote_detalhe_cabecalho_compacto')), findsOneWidget);
+      expect(find.byKey(const Key('lote_detalhe_cabecalho')), findsNothing);
+      expect(find.text('Galpão 3'), findsOneWidget);
+      expect(find.text('Dia 41 · 19.200 aves'), findsOneWidget);
+      expect(find.text('dias de vida'), findsNothing);
+      expect(t.getSize(find.byKey(const Key('lote_detalhe_cabecalho_compacto'))).height, lessThan(48));
+    });
+
     test('prazo da apanha em pt-BR', () {
       final hoje = DateTime(2026, 2, 10, 15);
       expect(prazoApanha(DateTime(2026, 2, 10), hoje), 'hoje');

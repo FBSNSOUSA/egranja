@@ -232,7 +232,7 @@ class _FinalizarLoteScreenState extends ConsumerState<FinalizarLoteScreen> {
       setState(() {
         _sugestaoRomaneio = totais;
         if (_avesController.text.isEmpty) {
-          _avesController.text = '${(sug['aves_entregues'] as num).toInt()}';
+          _avesController.text = NumberUtils.formatInt(sug['aves_entregues'] as num);
         }
         if (_pesoTotalController.text.isEmpty) {
           _pesoTotalController.text =
@@ -292,7 +292,7 @@ class _FinalizarLoteScreenState extends ConsumerState<FinalizarLoteScreen> {
           placeholder: 'Ex.: 19000',
           helperText: 'Total de aves carregadas para o abate.',
           keyboardType: NumericInput.integerKeyboard,
-          inputFormatters: NumericInput.integer(),
+          inputFormatters: NumericInput.quantidade(),
           controller: _avesController,
           required: true,
           validator: Validators.integer(),

@@ -565,7 +565,7 @@ func (f *fichaPDF) pagina1() {
 	}
 	if len(d.Vacinas) > nv {
 		f.fonte("I", 6)
-		f.texto(x, y, fichaLargura, 3.5, fmt.Sprintf("+ %d vacina(s) no Granjex que não couberam nesta página.", len(d.Vacinas)-nv), "L")
+		f.texto(x, y, fichaLargura, 3.5, naoCouberam(len(d.Vacinas)-nv, "vacina", "vacinas"), "L")
 	}
 
 	// Observacoes e assinaturas.
@@ -1369,7 +1369,7 @@ func (f *fichaPDF) pagina4() {
 	}
 	if cortadas > 0 {
 		f.fonte("I", 6)
-		f.texto(x, limite-passo, fichaLargura, passo, fmt.Sprintf("+ %d orientação(ões) no Granjex que não couberam nesta página.", cortadas), "R")
+		f.texto(x, limite-passo, fichaLargura, passo, naoCouberam(cortadas, "orientação", "orientações"), "R")
 	}
 	f.linhasManuscritas(x, topo-0.4, fichaLargura, passo, int((limite-topo)/passo))
 
@@ -1467,4 +1467,14 @@ func (f *fichaPDF) celulaAjustada(x, y, w, h float64, valor string, tam float64)
 	}
 	f.fonte("", tam)
 	f.texto(x+0.3, y, w-0.6, h, valor, "C")
+}
+
+// naoCouberam: "+ 1 vacina no Granjex que não coube nesta página." /
+// "+ 3 vacinas no Granjex que não couberam nesta página."
+func naoCouberam(n int, um, varios string) string {
+	verbo := "couberam"
+	if n == 1 {
+		verbo = "coube"
+	}
+	return "+ " + service.Plural(n, um, varios) + " no Granjex que não " + verbo + " nesta página."
 }

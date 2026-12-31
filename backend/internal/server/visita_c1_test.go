@@ -119,7 +119,7 @@ func TestVisitaTecnica_SyncVistoChatELinhaDoTempo(t *testing.T) {
 		if m["ref_id"] == s(vid) {
 			achou = true
 			assert.Equal(t, "visita", m["tipo"])
-			assert.Equal(t, "Visita técnica (5 dias) · 1 não conforme(s)", m["titulo"])
+			assert.Equal(t, "Visita técnica (5 dias) · 1 não conforme", m["titulo"])
 		}
 	}
 	assert.True(t, achou, "visita na linha do tempo")
