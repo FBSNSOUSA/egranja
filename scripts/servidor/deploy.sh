@@ -42,6 +42,10 @@ cd /opt/granjex/atual && exec docker compose --env-file /opt/granjex/.env -f doc
 W
 chmod 0755 /usr/local/bin/granjex-compose
 granjex-compose up -d --build --remove-orphans --wait --wait-timeout 600
+# site, caddy e mosquitto montam arquivos de $B/atual; o Docker resolve o link
+# na criacao do container, entao sem recriar eles continuariam apontando para
+# a versao antiga (e quebram quando ela e apagada abaixo).
+granjex-compose up -d --force-recreate --no-deps --wait --wait-timeout 300 site caddy mosquitto
 docker image prune -f >/dev/null
 # guarda as 3 ultimas versoes
 ls -1dt $B/releases/* | tail -n +4 | xargs -r rm -rf
