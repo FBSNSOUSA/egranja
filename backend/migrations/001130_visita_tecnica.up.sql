@@ -159,11 +159,9 @@ SELECT t.lote_id, e.executada_em, 'tarefa', 'Tarefa concluída: ' || t.titulo, e
 UNION ALL
 SELECT vt.lote_id, vt.realizada_em, 'visita',
        ('Visita técnica (' || vt.idade_dias || CASE WHEN vt.idade_dias = 1 THEN ' dia)' ELSE ' dias)' END)
-         || COALESCE((SELECT ' · ' || count(*)
-                             || CASE WHEN count(*) = 1 THEN ' não conforme' ELSE ' não conformes' END
-                        FROM visita_avaliacoes va
-                       WHERE va.visita_id = vt.id AND va.resultado = 'nao_conforme'
-                      HAVING count(*) > 0), ''),
+         || COALESCE(' · ' || NULLIF((SELECT count(*) FROM visita_avaliacoes va
+                                        WHERE va.visita_id = vt.id AND va.resultado = 'nao_conforme'), 0)
+                       || ' não conforme(s)', ''),
        vt.observacoes, vt.id
   FROM visitas_tecnicas vt WHERE vt.deleted_at IS NULL
 UNION ALL
