@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'package:egranja_flutter/core/config/app_config.dart';
 import 'package:egranja_flutter/core/di/providers.dart';
 import 'package:egranja_flutter/core/router/route_names.dart';
 import 'package:egranja_flutter/core/theme/app_colors.dart';
@@ -251,19 +252,22 @@ class _GranjaDetailContent extends StatelessWidget {
                     pathParameters: {'granjaId': granja.id},
                   ),
                 ),
-                const Divider(height: 1),
-                ListTile(
-                  key: const Key('tile_ia_campo_config'),
-                  leading: const Icon(Icons.auto_awesome,
-                      color: AppColors.primary),
-                  title: const Text('IA de campo (Beta)'),
-                  subtitle: const Text('Ligar cama, peso e som'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => context.pushNamed(
-                    RouteNames.iaCampoConfig,
-                    pathParameters: {'granjaId': granja.id},
+                // D141: IA de campo (Beta) só com IA_CAMPO=true.
+                if (AppConfig.iaCampo) ...[
+                  const Divider(height: 1),
+                  ListTile(
+                    key: const Key('tile_ia_campo_config'),
+                    leading: const Icon(Icons.auto_awesome,
+                        color: AppColors.primary),
+                    title: const Text('IA de campo (Beta)'),
+                    subtitle: const Text('Ligar cama, peso e som'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => context.pushNamed(
+                      RouteNames.iaCampoConfig,
+                      pathParameters: {'granjaId': granja.id},
+                    ),
                   ),
-                ),
+                ],
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.edit_outlined,

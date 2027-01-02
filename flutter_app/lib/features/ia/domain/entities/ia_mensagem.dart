@@ -11,12 +11,34 @@ class IAMensagem {
   final String texto;
   final DateTime timestamp;
 
+  /// Provedor que gerou a resposta (ex.: "Google Gemini"); vazio no histórico.
+  final String provedor;
+
+  /// Ressalva exibida em letra pequena abaixo da resposta (INT-006).
+  final String ressalva;
+
+  /// Mensagem de erro do app (sem conexão, tempo esgotado...), não da IA.
+  final bool erro;
+
   const IAMensagem({
     required this.id,
     required this.remetente,
     required this.texto,
     required this.timestamp,
+    this.provedor = '',
+    this.ressalva = '',
+    this.erro = false,
   });
+
+  /// Converte o histórico (GET /lotes/:id/ia/historico, mais recente primeiro)
+  /// na conversa em ordem cronológica: pergunta, resposta, pergunta...
+  static List<IAMensagem> conversaDoHistorico(List<dynamic> itens) {
+    final mensagens = <IAMensagem>[];
+    for (final item in itens.reversed) {
+      mensagens.addAll(fromInteracaoJson(item as Map<String, dynamic>));
+    }
+    return mensagens;
+  }
 
   /// Converte uma IAInteracaoResponse do backend em uma lista de IAMensagens.
   ///
@@ -27,9 +49,10 @@ class IAMensagem {
   static List<IAMensagem> fromInteracaoJson(Map<String, dynamic> json) {
     final id = json['id']?.toString() ?? '';
     final timestamp = json['created_at'] != null
-        ? DateTime.parse(json['created_at'] as String)
+        ? DateTime.parse(json['created_at'] as String).toLocal()
         : DateTime.now();
-    final pergunta = json['pergunta'] as String? ?? '';
+    var pergunta = json['pergunta'] as String? ?? '';
+    if (json['tipo'] == 'analise') pergunta = 'Análise do lote';
     final resposta = json['resposta'] as String? ?? '';
 
     final mensagens = <IAMensagem>[];

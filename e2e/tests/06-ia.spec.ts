@@ -31,7 +31,7 @@ function wavSintetico(seg = 5): Buffer {
 test.describe('IA com o provedor mock', () => {
   test('assistente: pergunta sobre o lote e recebe resposta do registro de provedores', async ({ entrar }) => {
     const { app } = await entrar('produtorA');
-    await app.abrir('/ia/assistente', /Selecione um lote/);
+    await app.abrir('/ia/assistente', /Selecione um lote|Assistente do lote/); // D141: com 1 lote ativo ele já vem escolhido
     await app.escolher('Lote', /Avi[aá]rio 1/);
     const pergunta = 'Como está a conversão alimentar do meu lote?';
     const caixa = app.page.locator('textarea').first();

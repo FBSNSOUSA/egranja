@@ -78,12 +78,21 @@ class ApiClient {
     );
   }
 
+  /// [receiveTimeout] sobrepõe o tempo padrão de resposta (ex.: IA, D141).
   Future<SuccessResponse<T>> apiPost<T>(
     String path, {
     dynamic data,
     required T Function(dynamic json) fromJson,
+    Duration? receiveTimeout,
   }) {
-    return _send(() => _dio.post<dynamic>(path, data: data), fromJson);
+    return _send(
+      () => _dio.post<dynamic>(
+        path,
+        data: data,
+        options: receiveTimeout == null ? null : Options(receiveTimeout: receiveTimeout),
+      ),
+      fromJson,
+    );
   }
 
   Future<SuccessResponse<T>> apiPatch<T>(

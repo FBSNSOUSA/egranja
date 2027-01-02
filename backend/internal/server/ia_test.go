@@ -212,3 +212,22 @@ func TestIA_AdministracaoDeProvedores(t *testing.T) {
 	assert.Equal(t, http.StatusOK, res.Code, string(res.Body))
 	assert.Equal(t, http.StatusNotFound, e.do("GET", "/api/v1/admin/ai/provedores/"+id, atorAdmin, nil).Code)
 }
+
+// D141: o assistente lembra as perguntas anteriores do mesmo usuario no lote
+// (a 2a chamada leva a 1a troca como contexto) e o historico volta em ordem.
+func TestIA_AssistenteLembraAConversa(t *testing.T) {
+	e := newEnv(t, devIA)
+	base := "/api/v1/lotes/" + s(e.seed.LoteAtivoA) + "/ia/"
+	for i := 0; i < 2; i++ {
+		res := e.do("POST", base+"consultar", atorA, map[string]interface{}{"pergunta": "Como esta o desempenho do lote?"})
+		require.Equal(t, http.StatusOK, res.Code, string(res.Body))
+	}
+	var entradas []int
+	e.db.Table("ai_call_log").Where("finalidade = 'chat_assistente'").Order("created_at").Pluck("tokens_entrada", &entradas)
+	require.Len(t, entradas, 2)
+	assert.Greater(t, entradas[1], entradas[0]+20, "a 2a pergunta leva a 1a troca (pergunta e resposta) como memoria")
+
+	var versoes []int
+	e.db.Table("ai_call_log").Where("finalidade = 'chat_assistente'").Pluck("prompt_versao", &versoes)
+	assert.Equal(t, []int{2, 2}, versoes)
+}

@@ -304,7 +304,8 @@ func (r *Router) tryChain(ctx context.Context, c Capability, meta CallMeta, fn c
 		}
 		r.breakers.Failure(p.ID)
 	}
-	return CallInfo{}, fmt.Errorf("%w: todos os provedores falharam (ultimo erro: %v)", ErrUnavailable, lastErr)
+	// %w duplo: o chamador distingue tempo esgotado e limite do provedor (D141).
+	return CallInfo{}, fmt.Errorf("%w: todos os provedores falharam (ultimo erro: %w)", ErrUnavailable, lastErr)
 }
 
 func (r *Router) call(ctx context.Context, p Provider, c Capability, meta CallMeta, tentativa int, fn callFn) (CallInfo, error) {

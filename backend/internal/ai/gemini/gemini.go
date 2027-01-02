@@ -4,7 +4,17 @@
 // a chave no header x-goog-api-key. Capacidades: texto, visao, audio (o
 // audio vai como inlineData com um pedido de transcricao) e embeddings.
 //
-// Opcoes reconhecidas: "embeddings_modelo" (padrao: o modelo do cadastro).
+// Opcoes reconhecidas: "embeddings_modelo" (padrao: o modelo do cadastro),
+// "thinking_level" (Gemini 3: minimal, low, medium ou high) e
+// "thinking_budget" (Gemini 2.5: tokens de raciocinio; 0 desliga).
+//
+// Raciocinio (D141): nos modelos Gemini 3 e 2.5 o "thinking" vem ligado por
+// padrao e os tokens de raciocinio contam dentro de maxOutputTokens. Com o
+// limite curto dos nossos pedidos (300 a 1500 tokens) o modelo gastava quase
+// tudo pensando e a resposta chegava cortada no meio da frase ou vazia. Por
+// isso o adaptador pede o raciocinio minimo (minimal; low nos modelos "pro",
+// que nao aceitam minimal) e, se o cadastro ligar mais raciocinio, soma uma
+// folga ao limite de saida.
 package gemini
 
 import (
@@ -12,6 +22,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/FBSNSOUSA/egranja/backend/internal/ai"
@@ -72,9 +83,60 @@ type content struct {
 	Parts []part `json:"parts"`
 }
 
+type thinkingConfig struct {
+	ThinkingLevel  string `json:"thinkingLevel,omitempty"`
+	ThinkingBudget *int   `json:"thinkingBudget,omitempty"`
+}
+
 type genConfig struct {
-	MaxOutputTokens int      `json:"maxOutputTokens,omitempty"`
-	Temperature     *float64 `json:"temperature,omitempty"`
+	MaxOutputTokens int             `json:"maxOutputTokens,omitempty"`
+	Temperature     *float64        `json:"temperature,omitempty"`
+	ThinkingConfig  *thinkingConfig `json:"thinkingConfig,omitempty"`
+}
+
+// folgaRaciocinio e somada ao limite de saida quando o cadastro liga mais
+// raciocinio que o minimo (os tokens de raciocinio contam no limite).
+const folgaRaciocinio = 4096
+
+// config monta o generationConfig com o raciocinio adequado ao modelo.
+func (a *adapter) config(maxTokens int, temp *float64) genConfig {
+	g := genConfig{MaxOutputTokens: maxTokens, Temperature: temp}
+	modelo := strings.ToLower(a.cfg.Modelo)
+	pro := strings.Contains(modelo, "-pro")
+	switch {
+	case strings.Contains(modelo, "gemini-3"):
+		nivel := strings.ToLower(strings.TrimSpace(a.cfg.Opcao("thinking_level")))
+		if nivel == "" {
+			nivel = "minimal"
+			if pro {
+				nivel = "low"
+			}
+		}
+		g.ThinkingConfig = &thinkingConfig{ThinkingLevel: nivel}
+		if nivel != "minimal" && g.MaxOutputTokens > 0 {
+			g.MaxOutputTokens += folgaRaciocinio
+		}
+		// O Google recomenda a temperatura padrao (1,0) nos modelos Gemini 3:
+		// valores baixos podem fazer o modelo repetir ou travar.
+		g.Temperature = nil
+	case strings.Contains(modelo, "gemini-2.5"):
+		orcamento, definido := -1, false
+		if v := strings.TrimSpace(a.cfg.Opcao("thinking_budget")); v != "" {
+			if n, err := strconv.Atoi(v); err == nil {
+				orcamento, definido = n, true
+			}
+		}
+		if !definido && !pro {
+			orcamento, definido = 0, true
+		}
+		if definido {
+			g.ThinkingConfig = &thinkingConfig{ThinkingBudget: &orcamento}
+			if orcamento != 0 && g.MaxOutputTokens > 0 {
+				g.MaxOutputTokens += folgaRaciocinio
+			}
+		}
+	}
+	return g
 }
 
 type genRequest struct {
@@ -87,7 +149,8 @@ type genResponse struct {
 	Candidates []struct {
 		Content struct {
 			Parts []struct {
-				Text string `json:"text"`
+				Text    string `json:"text"`
+				Thought bool   `json:"thought"`
 			} `json:"parts"`
 		} `json:"content"`
 		FinishReason string `json:"finishReason"`
@@ -98,6 +161,7 @@ type genResponse struct {
 	UsageMetadata struct {
 		PromptTokenCount     int `json:"promptTokenCount"`
 		CandidatesTokenCount int `json:"candidatesTokenCount"`
+		ThoughtsTokenCount   int `json:"thoughtsTokenCount"`
 	} `json:"usageMetadata"`
 	ModelVersion string `json:"modelVersion"`
 }
@@ -153,6 +217,9 @@ func (a *adapter) generate(ctx context.Context, body genRequest) (ai.ChatRespons
 	c := out.Candidates[0]
 	var sb strings.Builder
 	for _, p := range c.Content.Parts {
+		if p.Thought {
+			continue // resumo do raciocinio: nao e resposta
+		}
 		sb.WriteString(p.Text) // concatena todas as partes (INT-010)
 	}
 	if sb.Len() == 0 && (c.FinishReason == "SAFETY" || c.FinishReason == "PROHIBITED_CONTENT") {
@@ -165,7 +232,9 @@ func (a *adapter) generate(ctx context.Context, body genRequest) (ai.ChatRespons
 	return ai.ChatResponse{
 		Text:         sb.String(),
 		FinishReason: strings.ToLower(c.FinishReason),
-		Usage:        ai.Usage{InputTokens: out.UsageMetadata.PromptTokenCount, OutputTokens: out.UsageMetadata.CandidatesTokenCount},
+		// Os tokens de raciocinio sao cobrados como saida.
+		Usage: ai.Usage{InputTokens: out.UsageMetadata.PromptTokenCount,
+			OutputTokens: out.UsageMetadata.CandidatesTokenCount + out.UsageMetadata.ThoughtsTokenCount},
 		Model:        model,
 	}, nil
 }
@@ -183,7 +252,7 @@ func toParts(ps []ai.Part) []part {
 }
 
 func (a *adapter) Chat(ctx context.Context, req ai.ChatRequest) (ai.ChatResponse, error) {
-	body := genRequest{GenerationConfig: genConfig{MaxOutputTokens: req.MaxTokens, Temperature: req.Temperature}}
+	body := genRequest{GenerationConfig: a.config(req.MaxTokens, req.Temperature)}
 	if req.System != "" {
 		body.SystemInstruction = &content{Parts: []part{{Text: req.System}}}
 	}
@@ -201,7 +270,7 @@ func (a *adapter) Transcribe(ctx context.Context, audio ai.Part, lang string) (s
 	if lang == "" {
 		lang = "pt-BR"
 	}
-	body := genRequest{Contents: []content{{Role: "user", Parts: []part{
+	body := genRequest{GenerationConfig: a.config(0, nil), Contents: []content{{Role: "user", Parts: []part{
 		{Text: "Transcreva o audio a seguir no idioma " + lang + ". Responda apenas com a transcricao."},
 		{InlineData: &inlineData{MimeType: audio.MIMEType, Data: base64.StdEncoding.EncodeToString(audio.Data)}},
 	}}}}

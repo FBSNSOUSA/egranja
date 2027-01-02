@@ -104,3 +104,62 @@ func TestTranscribeEEmbed(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, [][]float32{{0.1, 0.2}}, v)
 }
+
+// D141: o raciocinio dos modelos Gemini 3/2.5 conta no limite de saida e
+// cortava as respostas. O adaptador pede o raciocinio minimo.
+func TestChat_RaciocinioMinimoNoGemini3(t *testing.T) {
+	casos := []struct {
+		modelo, opcaoNivel string
+		esperaNivel        string
+		esperaMax          float64
+		esperaTemp         bool
+	}{
+		{modelo: "gemini-3-flash-preview", esperaNivel: "minimal", esperaMax: 800},
+		{modelo: "gemini-3.1-pro-preview", esperaNivel: "low", esperaMax: 800 + 4096},
+		{modelo: "gemini-3-flash-preview", opcaoNivel: "medium", esperaNivel: "medium", esperaMax: 800 + 4096},
+		{modelo: "gemini-teste", esperaMax: 800, esperaTemp: true},
+	}
+	for _, c := range casos {
+		var got map[string]interface{}
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			require.NoError(t, json.NewDecoder(r.Body).Decode(&got))
+			_, _ = io.WriteString(w, `{"candidates":[{"content":{"parts":[{"text":"pensando...","thought":true},{"text":"resposta"}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":10,"candidatesTokenCount":5,"thoughtsTokenCount":7}}`)
+		}))
+		opcoes := map[string]interface{}{}
+		if c.opcaoNivel != "" {
+			opcoes["thinking_level"] = c.opcaoNivel
+		}
+		a, err := gemini.New(ai.ProviderConfig{BaseURL: srv.URL, Modelo: c.modelo, Opcoes: opcoes}, "AIzaChaveDeTeste123456", ai.NewHTTPClient(2*time.Second, nil))
+		require.NoError(t, err)
+		temp := 0.3
+		out, err := a.Chat(context.Background(), ai.ChatRequest{Messages: []ai.Message{ai.TextMessage(ai.RoleUser, "oi")}, MaxTokens: 800, Temperature: &temp})
+		srv.Close()
+		require.NoError(t, err, c.modelo)
+		assert.Equal(t, "resposta", out.Text, "parte de raciocinio nao entra na resposta")
+		assert.Equal(t, 12, out.Usage.OutputTokens, "raciocinio e cobrado como saida")
+		gc := got["generationConfig"].(map[string]interface{})
+		assert.EqualValues(t, c.esperaMax, gc["maxOutputTokens"], c.modelo)
+		_, temTemp := gc["temperature"]
+		assert.Equal(t, c.esperaTemp, temTemp, c.modelo)
+		if c.esperaNivel == "" {
+			assert.Nil(t, gc["thinkingConfig"], c.modelo)
+			continue
+		}
+		assert.Equal(t, c.esperaNivel, gc["thinkingConfig"].(map[string]interface{})["thinkingLevel"], c.modelo)
+	}
+}
+
+func TestChat_Gemini25SemRaciocinioNoFlash(t *testing.T) {
+	var got map[string]interface{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		require.NoError(t, json.NewDecoder(r.Body).Decode(&got))
+		_, _ = io.WriteString(w, `{"candidates":[{"content":{"parts":[{"text":"ok"}]},"finishReason":"STOP"}]}`)
+	}))
+	defer srv.Close()
+	a, err := gemini.New(ai.ProviderConfig{BaseURL: srv.URL, Modelo: "gemini-2.5-flash"}, "AIzaChaveDeTeste123456", ai.NewHTTPClient(2*time.Second, nil))
+	require.NoError(t, err)
+	_, err = a.Chat(context.Background(), ai.ChatRequest{Messages: []ai.Message{ai.TextMessage(ai.RoleUser, "oi")}, MaxTokens: 300})
+	require.NoError(t, err)
+	tc := got["generationConfig"].(map[string]interface{})["thinkingConfig"].(map[string]interface{})
+	assert.EqualValues(t, 0, tc["thinkingBudget"])
+}

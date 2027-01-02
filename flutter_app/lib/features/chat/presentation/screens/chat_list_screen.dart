@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:egranja_flutter/core/router/route_names.dart';
 import 'package:egranja_flutter/core/theme/app_colors.dart';
 import 'package:egranja_flutter/core/widgets/empty_state.dart';
+import 'package:egranja_flutter/core/widgets/escrita_guard.dart';
 import 'package:egranja_flutter/features/chat/domain/entities/conversa.dart';
 import 'package:egranja_flutter/features/chat/presentation/providers/chat_list_provider.dart';
 
@@ -82,8 +83,16 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen> {
     final theme = Theme.of(context);
     final conversasFiltradas = _getConversasFiltradas(state.conversas);
 
+    // Quem só opera (registra) não usa a IA da gestão (GestaoGuard).
+    final papeis = ref.watch(papeisNasGranjasProvider).valueOrNull;
+    final mostraAssistente = papeis != null && !soOperador(papeis);
+
     return Column(
       children: [
+        // Atalho para o assistente de IA (D141): as mensagens daqui são com o
+        // técnico; as perguntas à IA ficam no assistente.
+        if (mostraAssistente) _buildAtalhoAssistente(theme),
+
         // Filtros
         _buildFiltros(theme),
 
@@ -92,6 +101,23 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen> {
           child: _buildContent(state, conversasFiltradas, theme),
         ),
       ],
+    );
+  }
+
+  Widget _buildAtalhoAssistente(ThemeData theme) {
+    return Material(
+      color: AppColors.secondary.withAlpha(18),
+      child: ListTile(
+        key: const Key('atalho_assistente_ia'),
+        leading: const CircleAvatar(
+          backgroundColor: AppColors.secondary,
+          child: Icon(Icons.smart_toy_outlined, color: AppColors.white),
+        ),
+        title: const Text('Assistente de IA', style: TextStyle(fontWeight: FontWeight.w600)),
+        subtitle: const Text('Tire dúvidas sobre o seu lote a qualquer hora'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => context.goNamed(RouteNames.iaAssistente),
+      ),
     );
   }
 

@@ -57,6 +57,10 @@ func Bootstrap(ctx context.Context, r *Router, o BootstrapOptions, logger *slog.
 		v, err := admin.Create(ctx, uuid.Nil, ProviderInput{
 			Nome: NomeGeminiMigrado, TipoAdaptador: "gemini", Modelo: model, APIKey: &key,
 			Capacidades: []string{"text", "vision", "audio", "embeddings"}, Externo: ptr(true),
+			// D141: a foto de anotacao pede 6000 tokens de saida; 20 s nao bastam
+			// para ler uma folha inteira. Embeddings exigem modelo proprio.
+			TimeoutMs: ptr(45000), MaxTokens: ptr(8192),
+			Opcoes: map[string]interface{}{"embeddings_modelo": "gemini-embedding-001"},
 		})
 		if err != nil {
 			return err

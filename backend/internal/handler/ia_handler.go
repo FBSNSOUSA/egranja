@@ -39,7 +39,13 @@ func RespondIAError(c *gin.Context, logger *slog.Logger, err error) {
 		dto.RespondError(c, http.StatusUnprocessableEntity, "IA_RECUSOU", "O provedor de IA recusou responder a este pedido.")
 	case errors.Is(err, ai.ErrBadRequest):
 		dto.RespondError(c, http.StatusUnprocessableEntity, "IA_REQUISICAO_INVALIDA", "O provedor de IA rejeitou o pedido.")
-	case errors.Is(err, ai.ErrSemProvedor), errors.Is(err, ai.ErrUnavailable), errors.Is(err, service.ErrIAInvalida):
+	case errors.Is(err, ai.ErrSemProvedor):
+		dto.RespondError(c, http.StatusServiceUnavailable, "IA_INDISPONIVEL", "O assistente de IA ainda não está configurado. Fale com o suporte do Granjex.")
+	case errors.Is(err, ai.ErrTimeout):
+		dto.RespondError(c, http.StatusGatewayTimeout, "IA_TEMPO_ESGOTADO", "A IA demorou demais para responder. Tente de novo em instantes.")
+	case errors.Is(err, ai.ErrRateLimited), errors.Is(err, ai.ErrQuota):
+		dto.RespondError(c, http.StatusServiceUnavailable, "IA_INDISPONIVEL", "O serviço de IA atingiu o limite de uso por agora. Tente de novo mais tarde.")
+	case errors.Is(err, ai.ErrUnavailable), errors.Is(err, service.ErrIAInvalida):
 		dto.RespondError(c, http.StatusServiceUnavailable, "IA_INDISPONIVEL", "Assistente de IA indisponível no momento. Tente mais tarde.")
 	default:
 		logger.Error("erro no assistente de IA", slog.String("error", ai.Sanitize(err.Error())))

@@ -55,6 +55,22 @@ func (r *IARepository) UltimaDoTipo(loteID uuid.UUID, tipo string) (*model.IAInt
 	return &i, nil
 }
 
+// UltimasDoUsuario devolve as n interacoes mais recentes do usuario no lote,
+// do tipo informado, da mais antiga para a mais recente (memoria da conversa
+// do assistente, D141).
+func (r *IARepository) UltimasDoUsuario(loteID, usuarioID uuid.UUID, tipo string, n int) ([]model.IAInteracao, error) {
+	var out []model.IAInteracao
+	err := r.db.Where("lote_id = ? AND usuario_id = ? AND tipo = ?", loteID, usuarioID, tipo).
+		Order("created_at DESC").Limit(n).Find(&out).Error
+	if err != nil {
+		return nil, err
+	}
+	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
+		out[i], out[j] = out[j], out[i]
+	}
+	return out, nil
+}
+
 // UltimoRegistroEm devolve o momento do ultimo registro zootecnico do lote
 // (invalida o cache da analise proativa).
 func (r *IARepository) UltimoRegistroEm(loteID uuid.UUID) (time.Time, error) {

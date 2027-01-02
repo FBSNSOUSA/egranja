@@ -1,0 +1,9 @@
+{{define "system"}}{{template "regras_v2" .}}
+
+Tarefa: responder à última pergunta do usuário, levando em conta a conversa anterior, em até 5 parágrafos curtos. Vá direto ao ponto: comece pela resposta, depois o porquê e o que fazer.{{end}}
+
+{{define "user"}}{{template "dados_lote" .}}
+
+<pergunta>
+{{.Pergunta}}
+</pergunta>{{end}}

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:egranja_flutter/core/config/app_config.dart';
 import 'package:egranja_flutter/core/router/route_names.dart';
 import 'package:egranja_flutter/core/theme/granjex_tokens.dart';
 import 'package:egranja_flutter/core/widgets/escrita_guard.dart';
@@ -206,7 +207,7 @@ class _QuickActionsFABState extends State<_QuickActionsFAB> with SingleTickerPro
 
   static const _outras = [
     (label: 'WhatsApp', icon: Icons.share, route: RouteNames.whatsapp), // P2-D (§4.12)
-    (label: 'IA de campo (Beta)', icon: Icons.auto_awesome, route: RouteNames.iaCampo), // P3-B
+    if (AppConfig.iaCampo) (label: 'IA de campo (Beta)', icon: Icons.auto_awesome, route: RouteNames.iaCampo), // P3-B; D141
   ];
 
   @override

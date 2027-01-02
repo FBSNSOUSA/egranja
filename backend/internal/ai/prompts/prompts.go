@@ -22,7 +22,7 @@ var files embed.FS
 
 // Ativas e a versao em uso de cada prompt.
 var Ativas = map[string]int{
-	"assistente": 1,
+	"assistente": 2, // D141: conversa com memoria, ultimos dias e conhecimento geral
 	"analise":    1,
 }
 
@@ -57,6 +57,9 @@ type ContextoLote struct {
 	// IACampo sao linhas prontas das medicoes estimadas da IA de campo (P3-B),
 	// com selo Beta e precisao medida. Nunca midia bruta.
 	IACampo []string
+	// Recentes sao linhas prontas dos ultimos dias registrados (mortes, racao,
+	// agua e pesagens), do mais antigo para o mais recente (D141).
+	Recentes []string
 }
 
 // Dados e a entrada dos templates.
@@ -105,8 +108,14 @@ func Render(nome string, versao int, d Dados) (Rendered, error) {
 	if err := t.ExecuteTemplate(&usr, "user", d); err != nil {
 		return Rendered{}, err
 	}
-	return Rendered{Nome: nome, Versao: versao, System: strings.TrimSpace(sys.String()), User: strings.TrimSpace(usr.String())}, nil
+	// Checkout no Windows pode trazer os templates com CRLF: o modelo recebe LF.
+	lf := strings.NewReplacer("\r\n", "\n")
+	return Rendered{Nome: nome, Versao: versao, System: strings.TrimSpace(lf.Replace(sys.String())), User: strings.TrimSpace(lf.Replace(usr.String()))}, nil
 }
+
+// LimparTexto aplica a mesma limpeza da pergunta a textos do usuario que
+// vao fora do template (ex.: perguntas anteriores da conversa).
+func LimparTexto(s string) string { return limparPergunta(s) }
 
 // limparPergunta impede que o usuario feche ou abra os delimitadores.
 func limparPergunta(s string) string {

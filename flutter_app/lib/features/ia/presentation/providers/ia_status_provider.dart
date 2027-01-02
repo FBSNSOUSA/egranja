@@ -69,7 +69,7 @@ class IAAvisoBanner extends ConsumerWidget {
     final st = ref.watch(iaStatusProvider(loteId)).valueOrNull;
     if (st == null) return const SizedBox.shrink();
     final linhas = <String>[
-      if (!st.disponivel) 'Assistente de IA indisponível: nenhum provedor ativo.',
+      if (!st.disponivel) 'O assistente de IA ainda não está disponível na sua conta.',
       if (st.avisoLGPD.isNotEmpty) st.avisoLGPD,
       if (st.cota.isNotEmpty) st.cota,
     ];
