@@ -195,11 +195,14 @@ class _QuickActionsFABState extends State<_QuickActionsFAB> with SingleTickerPro
   late final Animation<double> _expandAnimation;
   bool _isOpen = false;
 
-  static const _registro = [
-    // As três do dia a dia primeiro (mesma ordem da tela inicial).
+  /// As três do dia a dia ficam por último: logo acima do +, perto do
+  /// polegar, na mesma ordem da tela inicial.
+  static const _diarias = [
     (label: 'Receber ração', icon: Icons.local_shipping_outlined, route: RouteNames.novoRecebimento),
     (label: 'Pesagem', icon: Icons.monitor_weight_outlined, route: RouteNames.novaPesagem),
     (label: 'Mortalidade', icon: Icons.heart_broken_outlined, route: RouteNames.novaMortalidade),
+  ];
+  static const _registro = [
     (label: 'Consumo de ração', icon: Icons.grain, route: RouteNames.novoConsumo),
     (label: 'Água', icon: Icons.water_drop_outlined, route: RouteNames.novoConsumoAgua),
     (label: 'Foto de anotação', icon: Icons.document_scanner_outlined, route: RouteNames.fotoAnotacao), // D101
@@ -241,7 +244,12 @@ class _QuickActionsFABState extends State<_QuickActionsFAB> with SingleTickerPro
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final actions = [if (widget.podeVisita) _visita, if (widget.podeRegistrar) ..._registro, ..._outras];
+    final actions = [
+      if (widget.podeVisita) _visita,
+      if (widget.podeRegistrar) ..._registro,
+      ..._outras,
+      if (widget.podeRegistrar) ..._diarias,
+    ];
 
     return Column(
       mainAxisSize: MainAxisSize.min,

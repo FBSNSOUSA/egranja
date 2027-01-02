@@ -180,7 +180,19 @@ class LoteDetalheCabecalho extends StatelessWidget {
             final largo = c.maxWidth >= 760;
             final linhaFatos = Row(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [for (final f in fatos) largo ? SizedBox(width: 170, child: f) : Expanded(child: f)],
+              // Respiro entre os fatos: com fonte grande os números encolhem
+              // até a borda e, colados, viravam um só ("19.77024/01").
+              children: [
+                for (final (i, f) in fatos.indexed)
+                  largo
+                      ? SizedBox(width: 170, child: f)
+                      : Expanded(
+                          child: Padding(
+                            padding: EdgeInsets.only(right: i == fatos.length - 1 ? 0 : GranjexEspaco.md),
+                            child: f,
+                          ),
+                        ),
+              ],
             );
             if (largo) {
               return Row(

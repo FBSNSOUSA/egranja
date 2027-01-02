@@ -200,6 +200,10 @@ void main() {
         expect(fab.hitTestable(), findsOneWidget);
         expect(t.getRect(fab).bottom, lessThanOrEqualTo(844 - 48), reason: 'o + não pode ficar atrás da barra de navegação');
         expect(find.byKey(const Key('acao_registrar_pesagem')), findsOneWidget);
+        // Os números do cabeçalho não se encostam (viravam "19.20012/02").
+        final vivas = t.getRect(find.text('19.200').first);
+        final apanha = t.getRect(find.text('12/02').first);
+        expect(apanha.left - vivas.right, greaterThanOrEqualTo(8), reason: 'respiro entre aves vivas e apanha');
         // Abrir as ações rápidas também não embola.
         await t.tap(fab);
         await t.pumpAndSettle();

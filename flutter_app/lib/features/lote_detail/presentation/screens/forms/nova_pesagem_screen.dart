@@ -775,7 +775,7 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
                     const SizedBox(height: GranjexEspaco.lg),
                     SecaoRecolhivel(
                       chave: 'pesagem_opcoes',
-                      titulo: _modo == ModoPesagem.porLote ? 'Data, idade da ficha e tara' : 'Data e idade da ficha',
+                      titulo: _modo == ModoPesagem.porLote ? 'Data, tara e pesagem da ficha' : 'Data e pesagem da ficha',
                       resumo: _resumoOpcoes(lote),
                       aberta: _opcoesAbertas,
                       onAlternar: () => setState(() => _opcoesAbertas = !_opcoesAbertas),
@@ -866,7 +866,7 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
     final idade = _idadeProgramadaEfetiva(lote);
     return [
       ehHoje ? 'Hoje' : '${_data.day.toString().padLeft(2, '0')}/${_data.month.toString().padLeft(2, '0')}',
-      idade == null ? 'fora do plano' : 'ficha $idade dias',
+      idade == null ? 'fora do plano da ficha' : 'conta como pesagem dos $idade dias',
       if (_modo == ModoPesagem.porLote) _taraG > 0 ? 'tara ${NumberUtils.formatInt(_taraG)} g' : 'sem tara',
       if (_modo == ModoPesagem.porLote && _avesPadrao > 0) '$_avesPadrao aves por grupo',
     ].join(' · ');
@@ -1259,6 +1259,8 @@ class _SeletorIdadeProgramada extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text('Idade programada da ficha (perfil $perfil)', style: theme.textTheme.titleSmall),
+        Text('A ficha da integradora pede pesagens em idades fixas. Esta pesagem conta como a de:',
+            style: theme.textTheme.bodySmall?.copyWith(color: GranjexCores.cinzaTexto)),
         const SizedBox(height: GranjexEspaco.xs),
         Wrap(
           spacing: GranjexEspaco.sm,

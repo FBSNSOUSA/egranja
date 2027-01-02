@@ -365,7 +365,8 @@ class _NovaMortalidadeScreenState extends ConsumerState<NovaMortalidadeScreen> {
     final causas = ref.watch(causasMortalidadeProvider).valueOrNull ?? const <CausaMortalidade>[];
     return [
       Text(
-        'Toque em + para cada ave morta ou eliminada hoje.',
+        // Fonte grande: texto curto, para os 4 contadores e a data caberem.
+        _fonteGrande(context) ? 'Toque em + para cada ave.' : 'Toque em + para cada ave morta ou eliminada hoje.',
         style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
       ),
       const SizedBox(height: GranjexEspaco.sm),
@@ -393,6 +394,9 @@ class _NovaMortalidadeScreenState extends ConsumerState<NovaMortalidadeScreen> {
     ];
   }
 }
+
+/// Fonte do sistema acima de 1,25: a tela de mortalidade compacta os textos.
+bool _fonteGrande(BuildContext context) => MediaQuery.textScalerOf(context).scale(100) > 125;
 
 /// Contador de um tipo de baixa da ficha: − e + com toque de 48 dp e causa
 /// detalhada opcional.
@@ -423,8 +427,11 @@ class ContadorBaixaCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(nome, style: theme.textTheme.titleSmall),
-                      Text(g == GrupoFicha.natural ? 'Morte natural' : 'Eliminação',
-                          style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+                      // Com fonte grande o nome já quebra em 2 linhas: o
+                      // subtítulo sai para a lista caber sem rolar.
+                      if (!_fonteGrande(context))
+                        Text(g == GrupoFicha.natural ? 'Morte natural' : 'Eliminação',
+                            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
                     ],
                   ),
                 ),

@@ -58,7 +58,11 @@ void main() {
     final aloj = DateTime(hoje.year, hoje.month, hoje.day).subtract(const Duration(days: 35));
     final iso = '${aloj.year}-${aloj.month.toString().padLeft(2, '0')}-${aloj.day.toString().padLeft(2, '0')}';
     await tester.runAsync(() async {
-      await store.applyServerRecord('u1', 'galpao', {'id': 'g-1', 'granja_id': 'gr-1', 'nome': 'Galpão 3 do Sítio Bicudos'});
+      await store.applyServerRecord('u1', 'galpao', {
+        'id': 'g-1',
+        'granja_id': 'gr-1',
+        'nome': 'Galpão 3 do Sítio Bicudos',
+      });
       await store.applyServerRecord('u1', 'lote', {
         'id': 'lote-1',
         'galpao_id': 'g-1',
@@ -83,20 +87,33 @@ void main() {
     tester.platformDispatcher.textScaleFactorTestValue = escala;
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    final router = GoRouter(routes: [
-      GoRoute(path: '/', builder: (_, _) => const Scaffold(body: Text('inicio'))),
-      GoRoute(path: '/form', builder: (_, _) => Scaffold(appBar: AppBar(title: const Text('Registro')), body: tela)),
-    ]);
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        ...offlineOverrides(store),
-        databaseProvider.overrideWithValue(db),
-        pesagemPadraoStoreProvider.overrideWithValue(_PadraoEmMemoria()),
-        causasMortalidadeProvider.overrideWith((ref) async => _causas),
-        papelNoLoteProvider.overrideWith((ref, id) async => 'proprietario'),
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) => const Scaffold(body: Text('inicio')),
+        ),
+        GoRoute(
+          path: '/form',
+          builder: (_, _) => Scaffold(
+            appBar: AppBar(title: const Text('Registro')),
+            body: tela,
+          ),
+        ),
       ],
-      child: MaterialApp.router(routerConfig: router, theme: AppTheme.lightTheme),
-    ));
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          ...offlineOverrides(store),
+          databaseProvider.overrideWithValue(db),
+          pesagemPadraoStoreProvider.overrideWithValue(_PadraoEmMemoria()),
+          causasMortalidadeProvider.overrideWith((ref) async => _causas),
+          papelNoLoteProvider.overrideWith((ref, id) async => 'proprietario'),
+        ],
+        child: MaterialApp.router(routerConfig: router, theme: AppTheme.lightTheme),
+      ),
+    );
     router.push('/form');
     await tester.pumpAndSettle();
   }
@@ -125,8 +142,11 @@ void main() {
     expect(botao.hitTestable(), findsOneWidget, reason: '$chave precisa receber o toque');
     final r = tester.getRect(botao);
     expect(r.top, greaterThanOrEqualTo(0));
-    expect(r.bottom, lessThanOrEqualTo(_celular.height - _barraNavegacao),
-        reason: '$chave não pode ficar atrás da barra de navegação do Android');
+    expect(
+      r.bottom,
+      lessThanOrEqualTo(_celular.height - _barraNavegacao),
+      reason: '$chave não pode ficar atrás da barra de navegação do Android',
+    );
   }
 
   group('áreas seguras (barra de navegação do Android)', () {
@@ -136,23 +156,39 @@ void main() {
       tester.view.padding = const FakeViewPadding(bottom: _barraNavegacao);
       tester.view.viewPadding = const FakeViewPadding(bottom: _barraNavegacao);
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: Column(children: [
-            Expanded(
-              child: Stack(children: [
-                const SizedBox.expand(),
-                FabPosicionado(child: FloatingActionButton(key: const Key('fab'), onPressed: () {}, child: const Icon(Icons.add))),
-              ]),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                Expanded(
+                  child: Stack(
+                    children: [
+                      const SizedBox.expand(),
+                      FabPosicionado(
+                        child: FloatingActionButton(
+                          key: const Key('fab'),
+                          onPressed: () {},
+                          child: const Icon(Icons.add),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                RodapeFixo(
+                  child: FilledButton(key: const Key('salvar'), onPressed: () {}, child: const Text('Salvar')),
+                ),
+              ],
             ),
-            RodapeFixo(child: FilledButton(key: const Key('salvar'), onPressed: () {}, child: const Text('Salvar'))),
-          ]),
+          ),
         ),
-      ));
+      );
       esperarAcimaDaBarra(tester, 'salvar');
       // O FAB fica acima do rodapé, que já está acima da barra.
-      expect(tester.getRect(find.byKey(const Key('fab'))).bottom,
-          lessThanOrEqualTo(tester.getRect(find.byKey(const Key('rodape_fixo'))).top));
+      expect(
+        tester.getRect(find.byKey(const Key('fab'))).bottom,
+        lessThanOrEqualTo(tester.getRect(find.byKey(const Key('rodape_fixo'))).top),
+      );
     });
 
     testWidgets('sem rodapé, o FAB soma a barra de navegação à margem', (tester) async {
@@ -161,14 +197,20 @@ void main() {
       tester.view.padding = const FakeViewPadding(bottom: _barraNavegacao);
       tester.view.viewPadding = const FakeViewPadding(bottom: _barraNavegacao);
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: Stack(children: [
-            const SizedBox.expand(),
-            FabPosicionado(child: FloatingActionButton(key: const Key('fab'), onPressed: () {}, child: const Icon(Icons.add))),
-          ]),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Stack(
+              children: [
+                const SizedBox.expand(),
+                FabPosicionado(
+                  child: FloatingActionButton(key: const Key('fab'), onPressed: () {}, child: const Icon(Icons.add)),
+                ),
+              ],
+            ),
+          ),
         ),
-      ));
+      );
       expect(tester.getRect(find.byKey(const Key('fab'))).bottom, _celular.height - _barraNavegacao - 16);
     });
   });
@@ -188,8 +230,10 @@ void main() {
       expect(tester.getRect(peso).bottom, lessThan(rodape.top));
       expect(tester.getRect(peso).top, lessThan(260), reason: 'o peso é o primeiro campo');
       // O peso vem antes das aves do grupo.
-      expect(tester.getRect(peso).top,
-          lessThan(tester.getRect(find.byKey(const Key('pesagem_grupo_0_quantidade'))).top));
+      expect(
+        tester.getRect(peso).top,
+        lessThan(tester.getRect(find.byKey(const Key('pesagem_grupo_0_quantidade'))).top),
+      );
 
       // Data, idade e tara só ao abrir "Data, idade da ficha e tara".
       expect(find.byKey(const Key('pesagem_data')), findsNothing);
@@ -247,8 +291,10 @@ void main() {
       expect(natural.top, lessThan(260), reason: 'contadores logo abaixo da faixa do lote');
       expect(find.byKey(const Key('contador_natural_mais')).hitTestable(), findsOneWidget);
       // Data abaixo dos contadores.
-      expect(tester.getRect(find.byKey(const Key('contador_outros'))).top,
-          lessThan(tester.getRect(find.byKey(const Key('mortalidade_data'))).top));
+      expect(
+        tester.getRect(find.byKey(const Key('contador_outros'))).top,
+        lessThan(tester.getRect(find.byKey(const Key('mortalidade_data'))).top),
+      );
       esperarAcimaDaBarra(tester, 'mortalidade_rapido_salvar');
       expect(tester.takeException(), isNull);
       await fechar(tester);

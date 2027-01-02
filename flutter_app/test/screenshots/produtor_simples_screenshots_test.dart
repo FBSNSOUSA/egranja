@@ -18,16 +18,31 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mocktail/mocktail.dart';
 
+import 'package:egranja_flutter/core/auth/auth_service.dart';
 import 'package:egranja_flutter/core/database/app_database.dart';
 import 'package:egranja_flutter/core/database/local_store.dart';
 import 'package:egranja_flutter/core/di/providers.dart';
+import 'package:egranja_flutter/core/network/api_client.dart';
 import 'package:egranja_flutter/core/theme/app_theme.dart';
 import 'package:egranja_flutter/core/widgets/escrita_guard.dart';
+import 'package:egranja_flutter/features/auth/domain/repositories/auth_repository.dart';
+import 'package:egranja_flutter/features/auth/presentation/providers/auth_provider.dart';
+import 'package:egranja_flutter/features/home/domain/entities/lote.dart' as inicio;
+import 'package:egranja_flutter/features/home/domain/repositories/home_repository.dart';
+import 'package:egranja_flutter/features/home/presentation/providers/home_provider.dart';
+import 'package:egranja_flutter/features/home/presentation/screens/home_screen.dart';
+import 'package:egranja_flutter/features/lote_detail/domain/entities/indicadores.dart';
+import 'package:egranja_flutter/features/lote_detail/domain/entities/lote.dart';
+import 'package:egranja_flutter/features/lote_detail/presentation/providers/lote_detail_provider.dart';
 import 'package:egranja_flutter/features/lote_detail/presentation/providers/pesagem_padrao_provider.dart';
 import 'package:egranja_flutter/features/lote_detail/presentation/screens/forms/nova_mortalidade_screen.dart';
 import 'package:egranja_flutter/features/lote_detail/presentation/screens/forms/nova_pesagem_screen.dart';
 import 'package:egranja_flutter/features/lote_detail/presentation/screens/forms/novo_recebimento_screen.dart';
+import 'package:egranja_flutter/features/lote_detail/presentation/screens/lote_detail_screen.dart';
+import 'package:egranja_flutter/features/painel/domain/painel_models.dart';
+import 'package:egranja_flutter/features/painel/presentation/painel_provider.dart';
 import 'package:egranja_flutter/features/sanidade/domain/entities/sanidade_models.dart';
 import 'package:egranja_flutter/features/sanidade/presentation/providers/sanidade_p2e_provider.dart';
 
@@ -121,6 +136,7 @@ void main() {
     String titulo,
     Widget tela, {
     Future<void> Function(WidgetTester t)? acao,
+    List<Override> extras = const [],
   }) async {
     for (final (sufixo, escala) in [('', 1.0), ('-fonte-grande', 1.6)]) {
       tester.view.devicePixelRatio = 2;
@@ -153,6 +169,7 @@ void main() {
               pesagemPadraoStoreProvider.overrideWithValue(_PadraoEmMemoria()),
               causasMortalidadeProvider.overrideWith((ref) async => _causas),
               papelNoLoteProvider.overrideWith((ref, id) async => 'proprietario'),
+              ...extras,
             ],
             child: MaterialApp.router(
               routerConfig: router,
@@ -230,4 +247,158 @@ void main() {
       await foto(t, 'w06-receber-racao', 'Receber ração', const NovoRecebimentoScreen(loteId: 'lote-1'));
     });
   });
+
+  group('prints do produtor (início e lote)', skip: !_gerar, () {
+    testWidgets('início com um lote ativo', (t) async {
+      await foto(
+        t,
+        'w01-inicio-um-lote',
+        'Início',
+        const HomeScreen(),
+        extras: _inicio([_loteInicio('1', 'Galpão 1 · Sítio Bicudos')]),
+      );
+    });
+    testWidgets('início com vários lotes', (t) async {
+      await foto(
+        t,
+        'w01b-inicio-varios-lotes',
+        'Início',
+        const HomeScreen(),
+        extras: _inicio([
+          _loteInicio('1', 'Galpão 1 · Sítio Bicudos'),
+          _loteInicio('2', 'Galpão 2 · Sítio Bicudos', mortes: 410, peso: 790),
+        ]),
+      );
+    });
+    testWidgets('detalhe do lote', (t) async {
+      await foto(t, 'w02-lote-detalhe', 'Lote', const LoteDetailScreen(loteId: 'l1'), extras: _detalhe());
+    });
+    testWidgets('detalhe do lote com o + aberto', (t) async {
+      await foto(
+        t,
+        'w03-lote-botao-mais',
+        'Lote',
+        const LoteDetailScreen(loteId: 'l1'),
+        extras: _detalhe(),
+        acao: (t) async => t.tap(find.byTooltip('Ações rápidas')),
+      );
+    });
+  });
 }
+
+// ── Início e detalhe do lote (estado fixo, nada vai ao servidor) ─────────
+
+class _MockHomeRepo extends Mock implements HomeRepository {}
+
+class _MockAuthRepo extends Mock implements AuthRepository {}
+
+class _MockApi extends Mock implements ApiClient {}
+
+class _Auth extends AuthNotifier {
+  _Auth() : super(repository: _MockAuthRepo()) {
+    state = const AuthState(
+      status: AuthStatus.authenticated,
+      user: User(id: 'u1', login: 'p', nome: 'João Bicudo', tipo: 'produtor'),
+    );
+  }
+}
+
+class _Home extends HomeNotifier {
+  _Home(HomeState s) : super(repository: _MockHomeRepo()) {
+    state = s;
+  }
+
+  @override
+  Future<void> fetchLotes() async {}
+  @override
+  Future<void> refresh() async {}
+  @override
+  Future<void> loadMore() async {}
+}
+
+class _Detalhe extends LoteDetailNotifier {
+  _Detalhe(LoteDetailState s) : super(api: _MockApi(), loteId: 'l1') {
+    state = s;
+  }
+
+  @override
+  Future<void> fetchIndicadores({bool forceRefresh = false}) async {}
+  @override
+  Future<void> fetchDadosGraficoPeso() async {}
+  @override
+  Future<void> fetchDadosGraficoMortalidade() async {}
+}
+
+inicio.Lote _loteInicio(String id, String galpao, {int mortes = 230, double? peso = 812}) => inicio.Lote(
+  id: id,
+  galpaoId: 'g-$id',
+  galpaoNome: galpao,
+  dataAlojamento: '2026-12-13',
+  quantidade: 20000,
+  tipo: 'Misto',
+  linhagem: 'Cobb 500',
+  pesoInicialG: 42,
+  status: 'ativo',
+  diasDeVida: 20,
+  mortalidadeTotal: mortes,
+  ultimoPesoMedio: peso,
+  createdAt: '2026-12-13T00:00:00Z',
+  updatedAt: '2026-12-13T00:00:00Z',
+);
+
+List<Override> _inicio(List<inicio.Lote> lotes) => [
+  homeProvider.overrideWith((ref) => _Home(HomeState(lotesAtivos: lotes))),
+  authNotifierProvider.overrideWith((ref) => _Auth()),
+  connectivityProvider.overrideWith((ref) => Stream.value(true)),
+  papeisNasGranjasProvider.overrideWith((ref) async => const ['proprietario']),
+];
+
+List<Override> _detalhe() => [
+  loteDetailProvider.overrideWith(
+    (ref, id) => _Detalhe(
+      LoteDetailState(
+        lote: Lote.fromJson({
+          'id': 'l1',
+          'galpao_id': 'g1',
+          'galpao_nome': 'Galpão 1 · Sítio Bicudos',
+          'data_alojamento': '2026-12-13',
+          'data_prevista_abate': '2027-01-24',
+          'quantidade': 20000,
+          'tipo': 'Misto',
+          'linhagem': 'Cobb 500',
+          'status': 'ativo',
+          'created_at': '2026-12-13T00:00:00Z',
+          'updated_at': '2026-12-13T00:00:00Z',
+        }),
+        indicadores: Indicadores.fromJson({
+          'lote_id': 'l1',
+          'dias_de_vida': 20,
+          'semana_de_vida': 3,
+          'aves_vivas': 19770,
+          'aves_alojadas': 20000,
+          'mortalidade_total': 230,
+          'mortes_hoje': 9,
+          'mortalidade_pct': 1.15,
+          'mortalidade_aceitavel_pct': 2.0,
+          'viabilidade': 98.85,
+          'data_pesagem': '2027-01-01T00:00:00Z',
+          'idade_pesagem': 19,
+          'dias_desde_pesagem': 1,
+          'ultimo_peso_medio': 900.0,
+          'peso_padrao_g': 948.0,
+          'desvio_peso_pct': -5.1,
+          'cv_pct': 9.5,
+          'uniformidade_pct': 82.0,
+          'gpd': 43.0,
+          'ica': 1.32,
+          'consumo_agua_ml_ave': 120.0,
+          'relacao_agua_racao': 1.8,
+          'densidade_aves_m2': 13.0,
+        }),
+      ),
+    ),
+  ),
+  authNotifierProvider.overrideWith((ref) => _Auth()),
+  predicaoPesoProvider.overrideWith((ref, p) async => const PredicaoResposta(motivo: 'Registre mais pesagens.')),
+  anomaliasLoteProvider.overrideWith((ref, p) async => const AnomaliasResposta(anomalias: [])),
+];
