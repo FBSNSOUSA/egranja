@@ -11,7 +11,9 @@ import 'package:egranja_flutter/core/widgets/grade_responsiva.dart';
 import 'package:egranja_flutter/features/operacional/presentation/screens/linha_do_tempo_screen.dart';
 import '../providers/lote_detail_provider.dart';
 import '../utils/permissao_lote.dart';
+import '../utils/visao_produtor.dart';
 import '../widgets/lote_detalhe_cabecalho.dart';
+import '../widgets/outros_registros.dart';
 import 'tabs/lote_agua_tab.dart';
 import 'tabs/lote_ambiente_tab.dart';
 import 'tabs/lote_ficha_tab.dart';
@@ -66,7 +68,9 @@ class _LoteDetailScreenState extends ConsumerState<LoteDetailScreen> with Ticker
 
   void _aoTrocarAba() {
     // Cada aba tem sua rolagem: ao trocar, o cabeçalho volta inteiro.
-    if (_compacto && !_tabController.indexIsChanging) setState(() => _compacto = false);
+    // O + do produtor no celular some no Resumo (lá estão os botões do dia
+    // e "Outros registros") e volta nas outras abas.
+    if (!_tabController.indexIsChanging) setState(() => _compacto = false);
   }
 
   @override
@@ -111,6 +115,7 @@ class _LoteDetailScreenState extends ConsumerState<LoteDetailScreen> with Ticker
                   lote: state.lote,
                   indicadores: state.indicadores,
                   compacto: _compacto && MediaQuery.sizeOf(context).width < _larguraCelular,
+                  simples: visaoSimplesDoLote(ref, context),
                 ),
               ),
             ),
@@ -166,7 +171,7 @@ class _LoteDetailScreenState extends ConsumerState<LoteDetailScreen> with Ticker
             ),
           ],
         ),
-        if (isAtivo && !soConsulta)
+        if (isAtivo && !soConsulta && !(visaoSimplesDoLote(ref, context) && _tabController.index == 0 && podeRegistrar))
           FabPosicionado(
             child: _QuickActionsFAB(loteId: widget.loteId, podeRegistrar: podeRegistrar, podeVisita: podeVisita),
           ),
@@ -202,15 +207,11 @@ class _QuickActionsFABState extends State<_QuickActionsFAB> with SingleTickerPro
     (label: 'Pesagem', icon: Icons.monitor_weight_outlined, route: RouteNames.novaPesagem),
     (label: 'Mortalidade', icon: Icons.heart_broken_outlined, route: RouteNames.novaMortalidade),
   ];
-  static const _registro = [
-    (label: 'Consumo de ração', icon: Icons.grain, route: RouteNames.novoConsumo),
-    (label: 'Água', icon: Icons.water_drop_outlined, route: RouteNames.novoConsumoAgua),
-    (label: 'Foto de anotação', icon: Icons.document_scanner_outlined, route: RouteNames.fotoAnotacao), // D101
-  ];
-  static const _visita = (label: 'Visita técnica', icon: Icons.fact_check_outlined, route: RouteNames.visitaTecnica); // D126
+  static const _registro = kOutrosRegistrosLote;
+  static const _visita = kVisitaTecnicaLote; // D126
 
   static const _outras = [
-    (label: 'WhatsApp', icon: Icons.share, route: RouteNames.whatsapp), // P2-D (§4.12)
+    kWhatsAppLote, // P2-D (§4.12)
     if (AppConfig.iaCampo) (label: 'IA de campo (Beta)', icon: Icons.auto_awesome, route: RouteNames.iaCampo), // P3-B; D141
   ];
 

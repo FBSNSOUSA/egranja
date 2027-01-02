@@ -35,7 +35,14 @@ String prazoApanha(DateTime prevista, DateTime hoje) {
 /// alojamento e previsão de apanha. Usa o que houver: com os indicadores do
 /// servidor ou só com o lote salvo no aparelho (sem sinal).
 class LoteDetalheCabecalho extends StatelessWidget {
-  const LoteDetalheCabecalho({super.key, this.lote, this.indicadores, this.hoje, this.compacto = false});
+  const LoteDetalheCabecalho({
+    super.key,
+    this.lote,
+    this.indicadores,
+    this.hoje,
+    this.compacto = false,
+    this.simples = false,
+  });
 
   final Lote? lote;
   final Indicadores? indicadores;
@@ -43,6 +50,11 @@ class LoteDetalheCabecalho extends StatelessWidget {
   /// Barra de uma linha (nome do galpão, dia e aves vivas): o celular usa
   /// ao rolar o conteúdo da aba, para devolver a altura da tela à lista.
   final bool compacto;
+
+  /// Produtor no celular: nome e situação numa linha e os 3 números curtos
+  /// ("20 dias", "19.770 aves", "apanha 24/01") noutra; linhagem, sexo,
+  /// alojadas e prazo da apanha ficam para o técnico e o computador.
+  final bool simples;
 
   /// Data de referência (testes); padrão: agora.
   final DateTime? hoje;
@@ -118,7 +130,10 @@ class LoteDetalheCabecalho extends StatelessWidget {
                     l?.galpaoNome ?? 'Lote',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleMedium?.copyWith(color: GranjexCores.branco, fontWeight: FontWeight.w700),
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: GranjexCores.branco,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ),
@@ -131,12 +146,92 @@ class LoteDetalheCabecalho extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.end,
-                    style: theme.textTheme.bodyMedium?.copyWith(color: GranjexCores.branco, fontWeight: FontWeight.w600),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: GranjexCores.branco,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ],
             ],
           ),
+        ),
+      );
+    }
+
+    if (simples) {
+      final numero = theme.textTheme.titleMedium?.copyWith(color: GranjexCores.branco, fontWeight: FontWeight.w700);
+      final rotulo = theme.textTheme.bodyMedium?.copyWith(color: GranjexCores.branco);
+      Widget item(String valor, String texto, String chave) => Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(text: valor, style: numero),
+            TextSpan(text: ' $texto', style: rotulo),
+          ],
+        ),
+        key: Key(chave),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      );
+      final itens = <Widget>[
+        if (fe != null) ...[
+          item('${fe.idadeDias}', 'dias no abate', 'cabecalho_idade'),
+          item(NumberUtils.formatInt(fe.avesEntregues), 'aves', 'cabecalho_aves'),
+        ] else ...[
+          if (idade != null) item('$idade', idade == 1 ? 'dia' : 'dias', 'cabecalho_idade'),
+          if (vivas != null) item(NumberUtils.formatInt(vivas), 'aves', 'cabecalho_aves'),
+        ],
+        if (apanha != null && !finalizado)
+          Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(text: 'apanha ', style: rotulo),
+                TextSpan(
+                  text: '${apanha.day.toString().padLeft(2, '0')}/${apanha.month.toString().padLeft(2, '0')}',
+                  style: numero,
+                ),
+              ],
+            ),
+            key: const Key('cabecalho_apanha'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+      ];
+      return Container(
+        key: const Key('lote_detalhe_cabecalho_simples'),
+        width: double.infinity,
+        color: GranjexCores.verdeCampo,
+        padding: const EdgeInsets.fromLTRB(GranjexEspaco.lg, GranjexEspaco.xs, GranjexEspaco.lg, GranjexEspaco.sm),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      l?.galpaoNome ?? 'Lote',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        color: GranjexCores.branco,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+                if (l != null) ...[const SizedBox(width: GranjexEspaco.sm), _StatusLote(finalizado: finalizado)],
+              ],
+            ),
+            if (itens.isNotEmpty) ...[
+              const SizedBox(height: 2),
+              // Fonte grande: os números quebram para a linha de baixo, nunca
+              // empilham o rótulo.
+              Wrap(spacing: GranjexEspaco.lg, runSpacing: 0, children: itens),
+            ],
+          ],
         ),
       );
     }

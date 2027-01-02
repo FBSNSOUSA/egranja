@@ -157,8 +157,10 @@ void main() {
       for (final k in ['racao', 'pesagem', 'mortalidade']) {
         expect(t.getSize(find.byKey(Key('acao_registrar_$k'))).height, greaterThanOrEqualTo(72));
       }
-      expect(t.getTopLeft(find.byKey(const Key('acao_registrar_mortalidade'))).dy,
-          lessThan(t.getTopLeft(find.byKey(const Key('card_mortalidade'))).dy));
+      expect(
+        t.getTopLeft(find.byKey(const Key('acao_registrar_mortalidade'))).dy,
+        lessThan(t.getTopLeft(find.byKey(const Key('card_mortalidade'))).dy),
+      );
       final mort = t.getSize(find.byKey(const Key('card_mortalidade')));
       expect(mort.width, inInclusiveRange(150, 200), reason: '2 colunas em 358 px úteis');
       // a fonte de teste (Ahem) é bem mais larga que a Inter: margem folgada
@@ -179,7 +181,12 @@ void main() {
     });
 
     testWidgets('celular 390, técnico: visão completa, como antes', (t) async {
-      await _pump(t, const LoteResumoTab(loteId: 'l1'), state: _carregado(), tipo: 'tecnico');
+      await _pump(
+        t,
+        const LoteResumoTab(loteId: 'l1'),
+        state: _carregado(),
+        tipo: 'tecnico',
+      );
       expect(find.byKey(const Key('resumo_ver_tudo')), findsNothing);
       expect(find.text('Conversão alimentar (CA)'), findsOneWidget);
       expect(find.byKey(const Key('legenda_pesagem')), findsOneWidget);
@@ -187,7 +194,9 @@ void main() {
     });
 
     for (final escala in [1.3, 1.5, 2.0]) {
-      testWidgets('detalhe no celular com fonte $escala: nada vaza e o + fica acima da barra do Android', (t) async {
+      testWidgets('detalhe no celular com fonte $escala: cabeçalho curto, nada vaza e o + não cobre o Resumo', (
+        t,
+      ) async {
         await _pump(
           t,
           const LoteDetailScreen(loteId: 'l1'),
@@ -196,24 +205,32 @@ void main() {
           barraNavegacao: 48,
         );
         expect(t.takeException(), isNull);
-        final fab = find.byTooltip('Ações rápidas');
-        expect(fab.hitTestable(), findsOneWidget);
-        expect(t.getRect(fab).bottom, lessThanOrEqualTo(844 - 48), reason: 'o + não pode ficar atrás da barra de navegação');
+        // Cabeçalho do produtor: nome + situação e os 3 números curtos.
+        final cab = find.byKey(const Key('lote_detalhe_cabecalho_simples'));
+        expect(cab, findsOneWidget);
+        expect(find.byKey(const Key('lote_detalhe_cabecalho')), findsNothing);
+        expect(t.getSize(cab).height, lessThan(escala * 110), reason: 'no máximo ~3 linhas de texto');
+        expect(find.textContaining('alojadas'), findsNothing);
+        // No Resumo o + some: os botões do dia e "Outros registros" ficam ali.
+        expect(find.byTooltip('Ações rápidas'), findsNothing);
         expect(find.byKey(const Key('acao_registrar_pesagem')), findsOneWidget);
-        // Os números do cabeçalho não se encostam (viravam "19.20012/02").
-        final vivas = t.getRect(find.text('19.200').first);
-        final apanha = t.getRect(find.text('12/02').first);
-        expect(apanha.left - vivas.right, greaterThanOrEqualTo(8), reason: 'respiro entre aves vivas e apanha');
-        // Abrir as ações rápidas também não embola.
-        await t.tap(fab);
+        final outros = find.byKey(const Key('acao_outros_registros'));
+        await t.ensureVisible(outros);
+        await t.pumpAndSettle();
+        await t.tap(outros);
         await t.pumpAndSettle();
         expect(t.takeException(), isNull);
-        expect(find.text('Receber ração'), findsWidgets);
-        // Ver tudo aberto, com a fonte grande.
-        await t.tap(find.byTooltip('Fechar ações rápidas'));
+        expect(find.text('Consumo de ração'), findsOneWidget);
+        final whats = t.getRect(find.text('WhatsApp'));
+        expect(whats.bottom, lessThanOrEqualTo(844 - 48), reason: 'folha acima da barra do Android');
+        await t.tapAt(const Offset(200, 60));
         await t.pumpAndSettle();
-        await t.scrollUntilVisible(find.byKey(const Key('resumo_ver_tudo')), 300,
-            scrollable: find.byType(Scrollable).last);
+        // Ver tudo aberto, com a fonte grande.
+        await t.scrollUntilVisible(
+          find.byKey(const Key('resumo_ver_tudo')),
+          300,
+          scrollable: find.byType(Scrollable).last,
+        );
         await t.tap(find.byKey(const Key('resumo_ver_tudo')));
         await t.pumpAndSettle();
         expect(t.takeException(), isNull);
@@ -283,7 +300,12 @@ void main() {
     });
 
     testWidgets('proprietário no computador: as 4 ações de sempre', (t) async {
-      await _pump(t, const LoteResumoTab(loteId: 'l1'), state: _carregado(), tamanho: const Size(1280, 900));
+      await _pump(
+        t,
+        const LoteResumoTab(loteId: 'l1'),
+        state: _carregado(),
+        tamanho: const Size(1280, 900),
+      );
       for (final k in ['mortalidade', 'racao', 'agua', 'pesagem']) {
         expect(find.byKey(Key('acao_registrar_$k')), findsOneWidget);
       }
@@ -354,8 +376,20 @@ void main() {
       });
     }
 
-    testWidgets('detalhe: ações rápidas com registro para o proprietário', (t) async {
-      await _pump(t, const LoteDetailScreen(loteId: 'l1'), state: _carregado());
+    testWidgets('detalhe: + com registro para o técnico, acima da barra do Android', (t) async {
+      await _pump(
+        t,
+        const LoteDetailScreen(loteId: 'l1'),
+        state: _carregado(),
+        tipo: 'tecnico',
+        barraNavegacao: 48,
+      );
+      expect(
+        find.byKey(const Key('lote_detalhe_cabecalho')),
+        findsOneWidget,
+        reason: 'técnico mantém o cabeçalho completo',
+      );
+      expect(t.getRect(find.byTooltip('Ações rápidas')).bottom, lessThanOrEqualTo(844 - 48));
       await t.tap(find.byTooltip('Ações rápidas'));
       await t.pumpAndSettle();
       expect(find.text('Pesagem'), findsWidgets);

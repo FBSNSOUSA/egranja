@@ -107,10 +107,10 @@ class BotaoAcaoDiaria extends StatelessWidget {
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        Text(
-                          acao.dica,
-                          style: theme.textTheme.bodyMedium?.copyWith(color: GranjexCores.verdeBroto),
-                        ),
+                        // Fonte grande: só o nome da ação (a dica quebrava em 2
+                        // linhas e empurrava a 3ª ação para fora da tela).
+                        if (MediaQuery.textScalerOf(context).scale(100) <= 125)
+                          Text(acao.dica, style: theme.textTheme.bodyMedium?.copyWith(color: GranjexCores.verdeBroto)),
                       ],
                     ),
                   ),

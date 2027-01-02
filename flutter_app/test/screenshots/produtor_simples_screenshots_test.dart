@@ -273,14 +273,19 @@ void main() {
     testWidgets('detalhe do lote', (t) async {
       await foto(t, 'w02-lote-detalhe', 'Lote', const LoteDetailScreen(loteId: 'l1'), extras: _detalhe());
     });
-    testWidgets('detalhe do lote com o + aberto', (t) async {
+    testWidgets('detalhe do lote com outros registros', (t) async {
       await foto(
         t,
-        'w03-lote-botao-mais',
+        'w03-lote-outros-registros',
         'Lote',
         const LoteDetailScreen(loteId: 'l1'),
         extras: _detalhe(),
-        acao: (t) async => t.tap(find.byTooltip('Ações rápidas')),
+        acao: (t) async {
+          final botao = find.byKey(const Key('acao_outros_registros'));
+          await t.ensureVisible(botao);
+          await t.pumpAndSettle();
+          await t.tap(botao);
+        },
       );
     });
   });

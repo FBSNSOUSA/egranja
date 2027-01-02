@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:egranja_flutter/core/router/route_names.dart';
 import 'package:egranja_flutter/core/widgets/acoes_diarias.dart';
 import 'package:egranja_flutter/core/theme/granjex_tokens.dart';
 import 'package:egranja_flutter/core/utils/number_utils.dart';
+import 'package:egranja_flutter/core/widgets/escrita_guard.dart';
 import 'package:egranja_flutter/core/widgets/grade_responsiva.dart';
 import 'package:egranja_flutter/features/lote_detail/domain/entities/indicadores.dart';
 import 'package:egranja_flutter/features/lote_detail/presentation/utils/cores_indicadores.dart';
 import 'package:egranja_flutter/features/lote_detail/presentation/utils/estado_indicadores.dart';
+import 'package:egranja_flutter/features/lote_detail/presentation/utils/permissao_lote.dart';
+import 'package:egranja_flutter/features/lote_detail/presentation/widgets/outros_registros.dart';
 
 String _dataBr(String iso) {
   final d = DateTime.tryParse(iso);
@@ -271,15 +275,15 @@ class AcoesRegistroLote extends StatelessWidget {
 }
 
 /// Visão simples do produtor: as três ações do dia em botões grandes
-/// (receber ração, pesagem, mortalidade). Consumo, água e foto de anotação
-/// ficam no botão + de ações rápidas.
-class AcoesDiariasLote extends StatelessWidget {
+/// (receber ração, pesagem, mortalidade). Consumo, água, foto de anotação,
+/// visita e WhatsApp ficam em "Outros registros" (o + some no Resumo).
+class AcoesDiariasLote extends ConsumerWidget {
   const AcoesDiariasLote({super.key, required this.loteId});
 
   final String loteId;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Column(
       key: const Key('acoes_registro'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -288,6 +292,20 @@ class AcoesDiariasLote extends StatelessWidget {
         BotoesAcoesDiarias(
           prefixoChave: 'acao_registrar',
           onAcao: (a) => context.pushNamed(a.rota, pathParameters: {'loteId': loteId}),
+        ),
+        const SizedBox(height: GranjexEspaco.sm),
+        // Consumo, água, foto, visita e WhatsApp: no lugar do + flutuante,
+        // que no celular cobria os cartões do Resumo.
+        OutlinedButton.icon(
+          key: const Key('acao_outros_registros'),
+          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+          onPressed: () => mostrarOutrosRegistros(
+            context,
+            loteId: loteId,
+            podeVisita: podeGravarNoLote(ref, loteId, NivelEscrita.visita),
+          ),
+          icon: const Icon(Icons.add),
+          label: const Text('Outros registros'),
         ),
       ],
     );

@@ -320,7 +320,13 @@ class _LoteResumoTabState extends ConsumerState<LoteResumoTab> with AutomaticKee
             ?situacao,
             if (situacao != null) const SizedBox(height: GranjexEspaco.md),
             if (!encerrado && essenciais.isNotEmpty) ...[
-              GradeResponsiva(key: const Key('grade_indicadores'), children: [for (final i in essenciais) i.card]),
+              // Fonte grande: cartões mais largos (uma coluna no celular), para
+              // "Mortalidade acumulada" não quebrar no meio da palavra.
+              GradeResponsiva(
+                key: const Key('grade_indicadores'),
+                larguraMinima: MediaQuery.textScalerOf(context).scale(160),
+                children: [for (final i in essenciais) i.card],
+              ),
               const SizedBox(height: GranjexEspaco.lg),
             ],
             SecaoRecolhivel(
