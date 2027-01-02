@@ -240,14 +240,18 @@ class _Media extends StatelessWidget {
                 ],
               ),
             ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text('Pesadas', style: theme.textTheme.labelMedium),
-                Text(aves,
-                    key: const Key('pesagem_painel_aves'),
-                    style: theme.textTheme.titleLarge),
-              ],
+            // Flexible: com fonte grande "20 aves" quebra em vez de vazar.
+            Flexible(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text('Pesadas', style: theme.textTheme.labelMedium),
+                  Text(aves,
+                      key: const Key('pesagem_painel_aves'),
+                      textAlign: TextAlign.end,
+                      style: theme.textTheme.titleLarge),
+                ],
+              ),
             ),
           ],
         ),

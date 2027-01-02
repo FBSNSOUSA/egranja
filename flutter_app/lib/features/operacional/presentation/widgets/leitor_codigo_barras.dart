@@ -11,7 +11,7 @@ Future<String?> lerChaveDanfe(BuildContext context) {
   return showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
-    builder: (_) => const _LeitorSheet(),
+    builder: (_) => const SafeArea(top: false, child: _LeitorSheet()),
   );
 }
 

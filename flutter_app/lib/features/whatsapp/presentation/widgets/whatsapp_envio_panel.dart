@@ -20,9 +20,12 @@ Future<void> showWhatsappShareSheet(
     useSafeArea: true,
     builder: (_) => Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: WhatsappEnvioPanel(loteId: loteId, tipo: tipo, refId: refId),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: WhatsappEnvioPanel(loteId: loteId, tipo: tipo, refId: refId),
+        ),
       ),
     ),
   );

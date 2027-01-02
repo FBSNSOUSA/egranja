@@ -12,6 +12,7 @@ import 'package:egranja_flutter/core/theme/app_colors.dart';
 import 'package:egranja_flutter/core/utils/decimal_input.dart';
 import 'package:egranja_flutter/core/utils/media_upload_helper.dart';
 import 'package:egranja_flutter/core/utils/number_utils.dart';
+import 'package:egranja_flutter/core/widgets/area_segura.dart';
 import 'package:egranja_flutter/core/widgets/date_picker_field.dart';
 import 'package:egranja_flutter/core/widgets/empty_state.dart';
 import 'package:egranja_flutter/core/widgets/error_widget.dart';
@@ -177,10 +178,8 @@ class _CaixaState extends ConsumerState<CaixaConteudo> {
           ),
         ),
       ]),
-      Positioned(
-        right: 16,
-        bottom: 16,
-        child: FloatingActionButton.extended(
+      FabPosicionado(
+            child: FloatingActionButton.extended(
           key: const Key('caixa_novo'),
           onPressed: ModoLeitura.of(context) ? null : _novo,
           icon: const Icon(Icons.add),

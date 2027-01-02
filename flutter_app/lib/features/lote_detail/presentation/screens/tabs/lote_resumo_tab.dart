@@ -18,6 +18,8 @@ import 'package:egranja_flutter/features/lote_detail/domain/entities/indicadores
 import 'package:egranja_flutter/features/lote_detail/presentation/utils/cores_indicadores.dart';
 import 'package:egranja_flutter/features/lote_detail/presentation/utils/estado_indicadores.dart';
 import 'package:egranja_flutter/features/lote_detail/presentation/utils/permissao_lote.dart';
+import 'package:egranja_flutter/features/lote_detail/presentation/utils/visao_produtor.dart';
+import 'package:egranja_flutter/features/lote_detail/presentation/widgets/registro_form_layout.dart' show SecaoRecolhivel;
 import 'package:egranja_flutter/features/lote_detail/presentation/widgets/resumo_widgets.dart';
 import 'package:egranja_flutter/features/lote_detail/presentation/widgets/alojamento_cards.dart';
 import 'package:egranja_flutter/features/painel/presentation/analise_lote_card.dart';
@@ -25,8 +27,12 @@ import '../../providers/lote_detail_provider.dart';
 
 /// Um indicador montado para a grade, com o nome usado na faixa de situação.
 class _Item {
-  const _Item(this.card, {this.nome, this.estado});
+  const _Item(this.card, {this.nome, this.estado, this.essencial = false});
   final Widget card;
+
+  /// Entra na visão simples do produtor (mortalidade, peso, mortes de hoje
+  /// e aves vivas); os outros ficam em "Todos os indicadores".
+  final bool essencial;
 
   /// Nome na frase da situação; `null` = não entra no resumo (ex.: IEP, que
   /// só faz sentido no fechamento).
@@ -45,6 +51,11 @@ String _sinal(double v) {
 
 /// Aba Resumo do lote: situação geral, registro do dia, indicadores
 /// zootécnicos em cartões compactos, projeção, gráficos e finalização.
+///
+/// Produtor no celular ([visaoSimplesDoLote]): as três ações do dia em
+/// botões grandes, a faixa de situação e só quatro números; o resto
+/// (indicadores técnicos, projeção, análise, alojamento, gráficos) fica em
+/// "Todos os indicadores e gráficos", recolhido.
 class LoteResumoTab extends ConsumerStatefulWidget {
   const LoteResumoTab({super.key, required this.loteId});
 
@@ -57,6 +68,9 @@ class LoteResumoTab extends ConsumerStatefulWidget {
 class _LoteResumoTabState extends ConsumerState<LoteResumoTab> with AutomaticKeepAliveClientMixin {
   @override
   bool get wantKeepAlive => true;
+
+  /// Visão simples: "Todos os indicadores e gráficos" aberto.
+  bool _verTudo = false;
 
   @override
   void initState() {
@@ -86,6 +100,8 @@ class _LoteResumoTabState extends ConsumerState<LoteResumoTab> with AutomaticKee
     final authState = ref.watch(authNotifierProvider);
     final isAtivo = state.lote?.status == 'ativo';
     final podeRegistrar = isAtivo && podeGravarNoLote(ref, widget.loteId, NivelEscrita.registro);
+    final simples = visaoSimplesDoLote(ref, context);
+    Widget acoes() => simples ? AcoesDiariasLote(loteId: widget.loteId) : AcoesRegistroLote(loteId: widget.loteId);
 
     const padding = EdgeInsets.fromLTRB(GranjexEspaco.lg, GranjexEspaco.lg, GranjexEspaco.lg, GranjexEspaco.rodapeFab);
 
@@ -126,7 +142,7 @@ class _LoteResumoTabState extends ConsumerState<LoteResumoTab> with AutomaticKee
               ),
               if (podeRegistrar) ...[
                 const SizedBox(height: GranjexEspaco.lg),
-                AcoesRegistroLote(loteId: widget.loteId),
+                acoes(),
               ],
               const SizedBox(height: GranjexEspaco.lg),
               AlojamentoCards(loteId: widget.loteId),
@@ -148,6 +164,9 @@ class _LoteResumoTabState extends ConsumerState<LoteResumoTab> with AutomaticKee
     final situacao = encerrado ? null : _situacao([...principais, ...complementares]);
     final isProdutor = authState.user?.tipo == 'produtor';
     final podeFinalizar = isProdutor && isAtivo && podeGravarNoLote(ref, widget.loteId, NivelEscrita.escrita);
+    if (simples) {
+      return _visaoSimples(state, indicadores, principais, complementares, situacao, podeRegistrar, podeFinalizar);
+    }
 
     return RefreshIndicator(
       onRefresh: _onRefresh,
@@ -168,7 +187,7 @@ class _LoteResumoTabState extends ConsumerState<LoteResumoTab> with AutomaticKee
             if (situacao != null) const SizedBox(height: GranjexEspaco.xl),
 
             // ── Registro do dia (só quem pode registrar) ─────────────
-            if (podeRegistrar) ...[AcoesRegistroLote(loteId: widget.loteId), const SizedBox(height: GranjexEspaco.xl)],
+            if (podeRegistrar) ...[acoes(), const SizedBox(height: GranjexEspaco.xl)],
 
             // ── Indicadores principais ───────────────────────────────
             if (!encerrado) ...[
@@ -204,6 +223,20 @@ class _LoteResumoTabState extends ConsumerState<LoteResumoTab> with AutomaticKee
               const SizedBox(height: GranjexEspaco.xl),
             ],
 
+            ..._analises(state, indicadores, isAtivo),
+            const SizedBox(height: GranjexEspaco.lg),
+
+            // ── Finalizar ────────────────────────────────────────────
+            if (podeFinalizar) _botaoFinalizar(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Projeção, análise, formação do lote e gráficos.
+  List<Widget> _analises(LoteDetailState state, Indicadores indicadores, bool isAtivo) {
+    return [
             // ── Projeção de peso (REQ-003) ───────────────────────────
             if (indicadores.projecaoPeso != null && isAtivo) ...[
               ProjecaoPesoCard(projecao: indicadores.projecaoPeso!),
@@ -240,23 +273,85 @@ class _LoteResumoTabState extends ConsumerState<LoteResumoTab> with AutomaticKee
                 );
               },
             ),
-            const SizedBox(height: GranjexEspaco.lg),
+    ];
+  }
 
-            // ── Finalizar ────────────────────────────────────────────
-            if (podeFinalizar)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 360),
-                  child: FilledButton.icon(
-                    key: const Key('botao_finalizar_lote'),
-                    onPressed: () =>
-                        context.pushNamed(RouteNames.finalizarLote, pathParameters: {'loteId': widget.loteId}),
-                    icon: const Icon(Icons.flag_outlined),
-                    label: const Text('Finalizar lote'),
+  Widget _botaoFinalizar() => Align(
+        alignment: Alignment.centerLeft,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: FilledButton.icon(
+            key: const Key('botao_finalizar_lote'),
+            onPressed: () => context.pushNamed(RouteNames.finalizarLote, pathParameters: {'loteId': widget.loteId}),
+            icon: const Icon(Icons.flag_outlined),
+            label: const Text('Finalizar lote'),
+          ),
+        ),
+      );
+
+  /// Produtor no celular: ações do dia, situação, quatro números e o resto
+  /// recolhido.
+  Widget _visaoSimples(
+    LoteDetailState state,
+    Indicadores indicadores,
+    List<_Item> principais,
+    List<_Item> complementares,
+    Widget? situacao,
+    bool podeRegistrar,
+    bool podeFinalizar,
+  ) {
+    final isAtivo = state.lote?.status == 'ativo';
+    final encerrado = indicadores.fechamento != null;
+    final essenciais = principais.where((i) => i.essencial).toList();
+    final outros = principais.where((i) => !i.essencial).toList();
+    return RefreshIndicator(
+      onRefresh: _onRefresh,
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(GranjexEspaco.lg, GranjexEspaco.lg, GranjexEspaco.lg, GranjexEspaco.rodapeFab),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (indicadores.fechamento != null) ...[
+              FechamentoOficialCard(fechamento: indicadores.fechamento!),
+              const SizedBox(height: GranjexEspaco.lg),
+            ],
+            if (podeRegistrar) ...[AcoesDiariasLote(loteId: widget.loteId), const SizedBox(height: GranjexEspaco.xl)],
+            ?situacao,
+            if (situacao != null) const SizedBox(height: GranjexEspaco.md),
+            if (!encerrado && essenciais.isNotEmpty) ...[
+              GradeResponsiva(key: const Key('grade_indicadores'), children: [for (final i in essenciais) i.card]),
+              const SizedBox(height: GranjexEspaco.lg),
+            ],
+            SecaoRecolhivel(
+              chave: 'resumo_ver_tudo',
+              titulo: 'Todos os indicadores e gráficos',
+              resumo: encerrado ? 'Projeção, formação do lote e gráficos' : 'CA, uniformidade, GPD, ração, água e gráficos',
+              aberta: _verTudo,
+              onAlternar: () => setState(() => _verTudo = !_verTudo),
+              filhos: [
+                if (!encerrado && indicadores.idadePesagem != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: GranjexEspaco.md),
+                    child: Text(
+                      legendaPesagem(indicadores),
+                      key: const Key('legenda_pesagem'),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
                   ),
-                ),
-              ),
+                if (!encerrado && outros.isNotEmpty) ...[
+                  GradeResponsiva(children: [for (final i in outros) i.card]),
+                  const SizedBox(height: GranjexEspaco.lg),
+                ],
+                if (!encerrado && complementares.isNotEmpty) ...[
+                  const TituloSecao('Ração, água e galpão'),
+                  GradeResponsiva(children: [for (final i in complementares) i.card]),
+                  const SizedBox(height: GranjexEspaco.lg),
+                ],
+                ..._analises(state, indicadores, isAtivo),
+              ],
+            ),
+            if (podeFinalizar) ...[const SizedBox(height: GranjexEspaco.xl), _botaoFinalizar()],
           ],
         ),
       ),
@@ -288,7 +383,8 @@ class _LoteResumoTabState extends ConsumerState<LoteResumoTab> with AutomaticKee
         : AppColors.success;
 
     final itens = <_Item>[];
-    void add(Widget card, {String? nome, GranjexEstado? estado}) => itens.add(_Item(card, nome: nome, estado: estado));
+    void add(Widget card, {String? nome, GranjexEstado? estado, bool essencial = false}) =>
+        itens.add(_Item(card, nome: nome, estado: estado, essencial: essencial));
 
     // DOM-017: acumulada colorida pela tabela 5.6 da semana.
     final eMort = estadoDaCor(CoresIndicadores.mortalidadeAcumulada(i.mortalidadePct, i.mortalidadeAceitavelPct));
@@ -307,6 +403,7 @@ class _LoteResumoTabState extends ConsumerState<LoteResumoTab> with AutomaticKee
       ),
       nome: 'mortalidade acumulada',
       estado: eMort,
+      essencial: true,
     );
 
     // Peso na data da pesagem (D21).
@@ -328,6 +425,7 @@ class _LoteResumoTabState extends ConsumerState<LoteResumoTab> with AutomaticKee
         ),
         nome: 'peso médio',
         estado: ePeso,
+        essencial: true,
       );
     }
 
@@ -360,6 +458,7 @@ class _LoteResumoTabState extends ConsumerState<LoteResumoTab> with AutomaticKee
       ),
       nome: 'mortes de hoje',
       estado: eDia,
+      essencial: true,
     );
 
     add(
@@ -371,6 +470,7 @@ class _LoteResumoTabState extends ConsumerState<LoteResumoTab> with AutomaticKee
         estado: estadoDaCor(viabilidade),
         icone: Icons.favorite_border,
       ),
+      essencial: true,
     );
 
     if (i.cvPct != null) {

@@ -124,10 +124,15 @@ class LoteDetalheCabecalho extends StatelessWidget {
               ),
               if (resumo.isNotEmpty) ...[
                 const SizedBox(width: GranjexEspaco.sm),
-                Text(
-                  resumo,
-                  maxLines: 1,
-                  style: theme.textTheme.bodyMedium?.copyWith(color: GranjexCores.branco, fontWeight: FontWeight.w600),
+                // Fonte grande: reticências em vez de vazar a linha.
+                Flexible(
+                  child: Text(
+                    resumo,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: theme.textTheme.bodyMedium?.copyWith(color: GranjexCores.branco, fontWeight: FontWeight.w600),
+                  ),
                 ),
               ],
             ],

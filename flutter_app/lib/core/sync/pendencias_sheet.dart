@@ -64,7 +64,7 @@ Future<void> showPendenciasSheet(BuildContext context) {
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (_) => const FractionallySizedBox(heightFactor: 0.8, child: PendenciasSheet()),
+    builder: (_) => const SafeArea(top: false, child: FractionallySizedBox(heightFactor: 0.8, child: PendenciasSheet())),
   );
 }
 

@@ -7,7 +7,7 @@ import 'package:egranja_flutter/core/theme/granjex_tokens.dart';
 import 'package:egranja_flutter/core/widgets/empty_state.dart';
 import 'package:egranja_flutter/core/widgets/error_widget.dart';
 import 'package:egranja_flutter/core/widgets/escrita_guard.dart';
-import 'package:egranja_flutter/core/widgets/fab_menu.dart';
+import 'package:egranja_flutter/core/widgets/acoes_diarias.dart';
 import 'package:egranja_flutter/core/widgets/grade_responsiva.dart';
 import 'package:egranja_flutter/core/widgets/lote_card.dart';
 import 'package:egranja_flutter/core/widgets/offline_indicator.dart';
@@ -19,9 +19,13 @@ import 'package:egranja_flutter/features/conta/presentation/providers/conta_prov
 
 /// Tela inicial do produtor e do colaborador.
 ///
-/// Saudação curta, resumo do dia (lotes ativos, alertas, registros para
-/// enviar) e os lotes em cartões compactos, em grade no desktop. Atalhos de
-/// registro só para quem pode registrar em alguma granja. Ao carregar,
+/// Feita para o celular no galpão: saudação curta, as três ações do dia a
+/// dia em botões grandes (receber ração, pesagem, mortalidade; com um lote
+/// ativo vão direto ao formulário dele) e os lotes com os quatro números
+/// que importam. O resto (ficha, ambiente, GTA, financeiro…) fica no menu
+/// e no detalhe do lote. No computador entra também o resumo do dia
+/// (lotes, alertas, registros para enviar). Sem botão flutuante: nada
+/// fica atrás da barra de navegação do Android. Ao carregar,
 /// mostra o esqueleto no formato do conteúdo; com dados do aparelho na tela,
 /// só uma faixa fina de atualização.
 class HomeScreen extends ConsumerStatefulWidget {
@@ -73,44 +77,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final podeCriarLote = pode(NivelEscrita.escrita) && !_bloqueada;
 
     final cabecalho = CabecalhoInicio(nome: nome, onMensagens: () => context.goNamed(RouteNames.chatList));
-    final temLotes = state.lotesAtivos.isNotEmpty;
 
-    final acoes = [
-      if (podeRegistrar && temLotes) ...[
-        FABAction(
-          label: 'Registrar pesagem',
-          icon: Icons.monitor_weight_outlined,
-          onPress: () => _quickAction(context, state, RouteNames.novaPesagem),
-        ),
-        FABAction(
-          label: 'Registrar mortalidade',
-          icon: Icons.heart_broken_outlined,
-          onPress: () => _quickAction(context, state, RouteNames.novaMortalidade),
-        ),
-      ],
-      if (podeCriarLote)
-        FABAction(label: 'Novo lote', icon: Icons.add, onPress: () => context.pushNamed(RouteNames.novoLote)),
-    ];
-
-    return Stack(
+    return Column(
       children: [
-        Column(
-          children: [
-            const OfflineIndicator(),
-            Expanded(child: _buildContent(state, cabecalho, podeRegistrar, podeCriarLote)),
-          ],
-        ),
-        if (acoes.isNotEmpty)
-          Positioned(
-            right: GranjexEspaco.lg,
-            bottom: GranjexEspaco.lg,
-            child: FABMenu(actions: acoes),
-          ),
+        const OfflineIndicator(),
+        Expanded(child: _buildContent(state, cabecalho, podeRegistrar, podeCriarLote)),
       ],
     );
   }
 
-  static const _padding = EdgeInsets.fromLTRB(GranjexEspaco.lg, GranjexEspaco.lg, GranjexEspaco.lg, 96);
+  static const _padding = EdgeInsets.fromLTRB(GranjexEspaco.lg, GranjexEspaco.lg, GranjexEspaco.lg, GranjexEspaco.xxl);
+
+  /// A partir desta largura (computador, tablet deitado) entra o resumo do dia.
+  static const _larguraResumo = 760.0;
 
   Widget _buildContent(HomeState state, Widget cabecalho, bool podeRegistrar, bool podeCriarLote) {
     if (aguardandoPrimeiraCarga(ref, state)) {
@@ -165,6 +144,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
 
     final lotes = state.lotesAtivos;
+    final largo = MediaQuery.sizeOf(context).width >= _larguraResumo;
+    final umLote = lotes.length == 1 ? lotes.first : null;
     return RefreshIndicator(
       onRefresh: () => ref.read(homeProvider.notifier).refresh(),
       child: SingleChildScrollView(
@@ -177,10 +158,36 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             children: [
               cabecalho,
               if (state.isLoading) const FaixaAtualizando(),
-              ResumoDoDia(lotesAtivos: lotes.length, alertas: lotes.where(loteComAlerta).length),
-              const SizedBox(height: GranjexEspaco.xl),
-              const TituloSecao('Seus lotes'),
-              GradeLotes(cards: [for (final l in lotes) _card(l, podeRegistrar)]),
+              if (podeRegistrar) ...[
+                TituloSecao(
+                  'O que vai registrar?',
+                  subtitulo: umLote != null
+                      ? '${umLote.galpaoNome} · dia ${loteParaCard(umLote).diasDeVidaEfetivo}'
+                      : 'Depois você escolhe o lote',
+                ),
+                BotoesAcoesDiarias(prefixoChave: 'home_acao', onAcao: (a) => _quickAction(context, state, a.rota)),
+                const SizedBox(height: GranjexEspaco.xl),
+              ],
+              if (largo) ...[
+                ResumoDoDia(lotesAtivos: lotes.length, alertas: lotes.where(loteComAlerta).length),
+                const SizedBox(height: GranjexEspaco.xl),
+              ] else
+                const FaixaParaEnviar(),
+              TituloSecao(lotes.length == 1 ? 'Seu lote' : 'Seus lotes'),
+              GradeLotes(cards: [for (final l in lotes) _card(l)]),
+              if (podeCriarLote) ...[
+                const SizedBox(height: GranjexEspaco.lg),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: OutlinedButton.icon(
+                    key: const Key('home_novo_lote'),
+                    style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+                    onPressed: () => context.pushNamed(RouteNames.novoLote),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Novo lote'),
+                  ),
+                ),
+              ],
               if (state.hasMore)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: GranjexEspaco.lg),
@@ -193,19 +200,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  Widget _card(Lote lote, bool podeRegistrar) {
-    final ativo = lote.status == 'ativo' && podeRegistrar;
+  /// Cartão do lote sem os atalhos: as ações do dia já estão nos botões
+  /// grandes acima (um só lugar para registrar).
+  Widget _card(Lote lote) {
     return LoteCard(
       data: loteParaCard(lote),
       onTap: () => context.pushNamed(RouteNames.loteDetail, pathParameters: {'loteId': lote.id}),
-      onPesagem: ativo ? () => context.pushNamed(RouteNames.novaPesagem, pathParameters: {'loteId': lote.id}) : null,
-      onMortalidade: ativo
-          ? () => context.pushNamed(RouteNames.novaMortalidade, pathParameters: {'loteId': lote.id})
-          : null,
     );
   }
 
-  /// Abre o formulário de registro rápido (pesagem ou mortalidade): com um
+  /// Abre o formulário de registro (ração, pesagem ou mortalidade): com um
   /// lote, vai direto; com mais, pergunta qual.
   void _quickAction(BuildContext context, HomeState state, String routeName) {
     final lotes = state.lotesAtivos;
@@ -218,44 +222,62 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     showModalBottomSheet<void>(
       context: context,
+      // Muitos lotes ou fonte grande: a lista rola dentro da folha (até 85%
+      // da tela) em vez de vazar.
+      isScrollControlled: true,
       builder: (ctx) {
         final theme = Theme.of(ctx);
         return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                child: Text('Escolha o lote', style: theme.textTheme.titleLarge),
-              ),
-              const Divider(),
-              ...lotes.map((lote) {
-                final card = loteParaCard(lote);
-                return ListTile(
-                  minTileHeight: 56,
-                  leading: CircleAvatar(
-                    backgroundColor: GranjexCores.verdeBroto,
-                    child: Text(
-                      '${card.diasDeVidaEfetivo}d',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: GranjexCores.verdeMata,
-                      ),
-                    ),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.85),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                  child: Text('Escolha o lote', style: theme.textTheme.titleLarge),
+                ),
+                const Divider(),
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      ...lotes.map((lote) {
+                        final card = loteParaCard(lote);
+                        return ListTile(
+                          minTileHeight: 56,
+                          leading: CircleAvatar(
+                            backgroundColor: GranjexCores.verdeBroto,
+                            child: Padding(
+                              padding: const EdgeInsets.all(4),
+                              child: FittedBox(
+                                child: Text(
+                                  '${card.diasDeVidaEfetivo}d',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    color: GranjexCores.verdeMata,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          title: Text(lote.galpaoNome, key: Key('escolher_lote_${lote.id}')),
+                          subtitle: Text(
+                            [if (lote.linhagem != null) lote.linhagem!, '${card.diasDeVidaEfetivo} dias'].join(' · '),
+                            style: theme.textTheme.bodySmall,
+                          ),
+                          onTap: () {
+                            Navigator.of(ctx).pop();
+                            context.pushNamed(routeName, pathParameters: {'loteId': lote.id});
+                          },
+                        );
+                      }),
+                    ],
                   ),
-                  title: Text(lote.galpaoNome),
-                  subtitle: Text(
-                    [if (lote.linhagem != null) lote.linhagem!, '${card.diasDeVidaEfetivo} dias'].join(' · '),
-                    style: theme.textTheme.bodySmall,
-                  ),
-                  onTap: () {
-                    Navigator.of(ctx).pop();
-                    context.pushNamed(routeName, pathParameters: {'loteId': lote.id});
-                  },
-                );
-              }),
-              const SizedBox(height: 8),
-            ],
+                ),
+                const SizedBox(height: 8),
+              ],
+            ),
           ),
         );
       },

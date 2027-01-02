@@ -65,7 +65,10 @@ class PragasConteudo extends ConsumerWidget {
     final r = await showModalBottomSheet<({bool isca, String obs, int? contagem})>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => _AtividadeSheet(codigo: '${ponto['codigo']}', cascudinho: ponto['tipo'] == 'cascudinho'),
+      builder: (_) => SafeArea(
+        top: false,
+        child: _AtividadeSheet(codigo: '${ponto['codigo']}', cascudinho: ponto['tipo'] == 'cascudinho'),
+      ),
     );
     if (r == null || !context.mounted) return;
     await _inspecionar(context, ref, ponto, atividade: true, iscaTrocada: r.isca, obs: r.obs.isEmpty ? null : r.obs, contagem: r.contagem);

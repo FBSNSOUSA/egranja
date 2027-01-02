@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:egranja_flutter/core/config/app_config.dart';
 import 'package:egranja_flutter/core/router/route_names.dart';
 import 'package:egranja_flutter/core/theme/granjex_tokens.dart';
+import 'package:egranja_flutter/core/widgets/area_segura.dart';
 import 'package:egranja_flutter/core/widgets/escrita_guard.dart';
 import 'package:egranja_flutter/core/widgets/grade_responsiva.dart';
 import 'package:egranja_flutter/features/operacional/presentation/screens/linha_do_tempo_screen.dart';
@@ -166,9 +167,7 @@ class _LoteDetailScreenState extends ConsumerState<LoteDetailScreen> with Ticker
           ],
         ),
         if (isAtivo && !soConsulta)
-          Positioned(
-            right: GranjexEspaco.lg,
-            bottom: GranjexEspaco.lg,
+          FabPosicionado(
             child: _QuickActionsFAB(loteId: widget.loteId, podeRegistrar: podeRegistrar, podeVisita: podeVisita),
           ),
       ],
@@ -197,9 +196,11 @@ class _QuickActionsFABState extends State<_QuickActionsFAB> with SingleTickerPro
   bool _isOpen = false;
 
   static const _registro = [
-    (label: 'Mortalidade', icon: Icons.heart_broken_outlined, route: RouteNames.novaMortalidade),
+    // As três do dia a dia primeiro (mesma ordem da tela inicial).
+    (label: 'Receber ração', icon: Icons.local_shipping_outlined, route: RouteNames.novoRecebimento),
     (label: 'Pesagem', icon: Icons.monitor_weight_outlined, route: RouteNames.novaPesagem),
-    (label: 'Ração', icon: Icons.grain, route: RouteNames.novoConsumo),
+    (label: 'Mortalidade', icon: Icons.heart_broken_outlined, route: RouteNames.novaMortalidade),
+    (label: 'Consumo de ração', icon: Icons.grain, route: RouteNames.novoConsumo),
     (label: 'Água', icon: Icons.water_drop_outlined, route: RouteNames.novoConsumoAgua),
     (label: 'Foto de anotação', icon: Icons.document_scanner_outlined, route: RouteNames.fotoAnotacao), // D101
   ];

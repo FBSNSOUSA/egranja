@@ -423,7 +423,7 @@ void _showPesagemDetail(BuildContext context, PesagemComPadrao item) {
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (_) => _PesagemDetailSheet(item: item),
+    builder: (_) => SafeArea(top: false, child: _PesagemDetailSheet(item: item)),
   );
 }
 

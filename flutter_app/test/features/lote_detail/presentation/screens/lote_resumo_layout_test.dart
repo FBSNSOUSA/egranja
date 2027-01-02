@@ -99,16 +99,32 @@ Future<void> _pump(
   String? papel = 'proprietario',
   Size tamanho = const Size(390, 844),
   bool settle = true,
+  String tipo = 'produtor',
+  double escala = 1.0,
+  double barraNavegacao = 0,
 }) async {
   t.view.physicalSize = tamanho;
   t.view.devicePixelRatio = 1;
+  t.view.padding = FakeViewPadding(bottom: barraNavegacao);
+  t.view.viewPadding = FakeViewPadding(bottom: barraNavegacao);
+  t.platformDispatcher.textScaleFactorTestValue = escala;
   addTearDown(t.view.reset);
+  addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
   await t.pumpWidget(
     ProviderScope(
       overrides: [
         loteDetailProvider.overrideWith((ref, id) => _Detalhe(state)),
         papelNoLoteProvider.overrideWith((ref, id) async => papel),
-        authNotifierProvider.overrideWith((ref) => _Auth(_produtor)),
+        authNotifierProvider.overrideWith(
+          (ref) => _Auth(
+            tipo == 'produtor'
+                ? _produtor
+                : AuthState(
+                    status: AuthStatus.authenticated,
+                    user: User(id: 'u2', login: 't', nome: 'Ana Técnica', tipo: tipo),
+                  ),
+          ),
+        ),
         predicaoPesoProvider.overrideWith(
           (ref, p) async => const PredicaoResposta(motivo: 'Registre ao menos uma pesagem.'),
         ),
@@ -135,21 +151,70 @@ LoteDetailState _carregado({double mortalidadePct = 4.0, String status = 'ativo'
 
 void main() {
   group('Resumo do lote: layout', () {
-    testWidgets('celular 390: duas colunas de cartões compactos', (t) async {
+    testWidgets('celular 390, produtor: ações do dia, 4 números e o resto recolhido', (t) async {
       await _pump(t, const LoteResumoTab(loteId: 'l1'), state: _carregado());
+      // As três ações do dia, grandes, antes dos números.
+      for (final k in ['racao', 'pesagem', 'mortalidade']) {
+        expect(t.getSize(find.byKey(Key('acao_registrar_$k'))).height, greaterThanOrEqualTo(72));
+      }
+      expect(t.getTopLeft(find.byKey(const Key('acao_registrar_mortalidade'))).dy,
+          lessThan(t.getTopLeft(find.byKey(const Key('card_mortalidade'))).dy));
       final mort = t.getSize(find.byKey(const Key('card_mortalidade')));
       expect(mort.width, inInclusiveRange(150, 200), reason: '2 colunas em 358 px úteis');
-      // cartão compacto: nada de card gigante
       // a fonte de teste (Ahem) é bem mais larga que a Inter: margem folgada
       expect(mort.height, lessThan(280));
-      // mesma linha, mesma altura
       expect(t.getSize(find.byKey(const Key('card_peso'))).height, mort.height);
       expect(find.text('Mortalidade acumulada'), findsOneWidget);
+      // Técnicos (CA, uniformidade, IEP) e gráficos: só ao abrir.
+      expect(find.text('Conversão alimentar (CA)'), findsNothing);
+      expect(find.byKey(const Key('legenda_pesagem')), findsNothing);
+      expect(find.byKey(const Key('card_iep')), findsNothing);
+      await t.ensureVisible(find.byKey(const Key('resumo_ver_tudo')));
+      await t.tap(find.byKey(const Key('resumo_ver_tudo')));
+      await t.pumpAndSettle();
       expect(find.text('Conversão alimentar (CA)'), findsOneWidget);
       expect(find.text('1,468'), findsOneWidget);
       expect(find.byKey(const Key('legenda_pesagem')), findsOneWidget);
       expect(t.takeException(), isNull);
     });
+
+    testWidgets('celular 390, técnico: visão completa, como antes', (t) async {
+      await _pump(t, const LoteResumoTab(loteId: 'l1'), state: _carregado(), tipo: 'tecnico');
+      expect(find.byKey(const Key('resumo_ver_tudo')), findsNothing);
+      expect(find.text('Conversão alimentar (CA)'), findsOneWidget);
+      expect(find.byKey(const Key('legenda_pesagem')), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+
+    for (final escala in [1.3, 1.5, 2.0]) {
+      testWidgets('detalhe no celular com fonte $escala: nada vaza e o + fica acima da barra do Android', (t) async {
+        await _pump(
+          t,
+          const LoteDetailScreen(loteId: 'l1'),
+          state: _carregado(),
+          escala: escala,
+          barraNavegacao: 48,
+        );
+        expect(t.takeException(), isNull);
+        final fab = find.byTooltip('Ações rápidas');
+        expect(fab.hitTestable(), findsOneWidget);
+        expect(t.getRect(fab).bottom, lessThanOrEqualTo(844 - 48), reason: 'o + não pode ficar atrás da barra de navegação');
+        expect(find.byKey(const Key('acao_registrar_pesagem')), findsOneWidget);
+        // Abrir as ações rápidas também não embola.
+        await t.tap(fab);
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+        expect(find.text('Receber ração'), findsWidgets);
+        // Ver tudo aberto, com a fonte grande.
+        await t.tap(find.byTooltip('Fechar ações rápidas'));
+        await t.pumpAndSettle();
+        await t.scrollUntilVisible(find.byKey(const Key('resumo_ver_tudo')), 300,
+            scrollable: find.byType(Scrollable).last);
+        await t.tap(find.byKey(const Key('resumo_ver_tudo')));
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+      });
+    }
 
     testWidgets('desktop 1280: cartões não esticam (4 colunas, largura máxima)', (t) async {
       await _pump(
@@ -204,13 +269,21 @@ void main() {
     testWidgets('proprietário vê o registro do dia e o finalizar', (t) async {
       await _pump(t, const LoteResumoTab(loteId: 'l1'), state: _carregado());
       expect(find.byKey(const Key('acoes_registro')), findsOneWidget);
-      for (final k in ['mortalidade', 'racao', 'agua', 'pesagem']) {
+      for (final k in ['racao', 'pesagem', 'mortalidade']) {
         final alvo = find.byKey(Key('acao_registrar_$k'));
         expect(alvo, findsOneWidget);
         expect(t.getSize(alvo).height, greaterThanOrEqualTo(48), reason: 'alvo grande para luva');
       }
-      expect(find.bySemanticsLabel('Registrar ração'), findsOneWidget);
+      expect(find.bySemanticsLabel('Receber ração'), findsOneWidget);
       expect(find.byKey(const Key('botao_finalizar_lote')), findsOneWidget);
+    });
+
+    testWidgets('proprietário no computador: as 4 ações de sempre', (t) async {
+      await _pump(t, const LoteResumoTab(loteId: 'l1'), state: _carregado(), tamanho: const Size(1280, 900));
+      for (final k in ['mortalidade', 'racao', 'agua', 'pesagem']) {
+        expect(find.byKey(Key('acao_registrar_$k')), findsOneWidget);
+      }
+      expect(find.bySemanticsLabel('Registrar ração'), findsOneWidget);
     });
 
     for (final papel in ['visualizador', 'tecnico']) {

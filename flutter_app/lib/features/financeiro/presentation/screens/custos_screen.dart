@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:egranja_flutter/core/theme/app_colors.dart';
 import 'package:egranja_flutter/core/theme/granjex_tokens.dart';
 import 'package:egranja_flutter/core/utils/number_utils.dart';
+import 'package:egranja_flutter/core/widgets/area_segura.dart';
 import 'package:egranja_flutter/core/widgets/dropdown_field.dart';
 import 'package:egranja_flutter/core/widgets/empty_state.dart';
 import 'package:egranja_flutter/core/widgets/error_widget.dart';
@@ -110,9 +111,7 @@ class _CustosScreenState extends ConsumerState<CustosScreen> {
           ),
         ),
         if (_selectedLoteId.isNotEmpty)
-          Positioned(
-            right: 16,
-            bottom: 16,
+          FabPosicionado(
             child: FloatingActionButton(
               onPressed: () => context.pushNamed(RouteNames.novoCusto, queryParameters: {'loteId': _selectedLoteId}),
               child: const Icon(Icons.add),

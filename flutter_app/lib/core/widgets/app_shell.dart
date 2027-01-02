@@ -175,7 +175,7 @@ class AppShell extends ConsumerWidget {
       case RouteNames.novaMortalidade:
         return 'Registrar mortalidade';
       case RouteNames.novoRecebimento:
-        return 'Movimento de ração';
+        return 'Receber ração';
       case RouteNames.novoConsumo:
         return 'Consumo de ração';
       case RouteNames.novoConsumoAgua:
@@ -273,12 +273,19 @@ class AppShell extends ConsumerWidget {
       drawer: const _AppDrawer(),
       // Avisos de cobrança: 402 (escrita bloqueada / limite de galpões) e
       // banner da situação do plano em todas as telas autenticadas.
-      body: CobrancaListener(
-        child: Column(
-          children: [
-            PlanoBanner(esconder: routeName == RouteNames.meuPlano),
-            Expanded(child: _LarguraDaTela(largura: larguraMaxima(routeName), child: child)),
-          ],
+      // Android 15 desenha de ponta a ponta: o SafeArea recorta a barra de
+      // navegação/gestos para TODAS as telas do shell (botão +, Salvar fixo
+      // no rodapé, fim das listas). O topo já é da AppBar.
+      body: SafeArea(
+        key: const Key('app_shell_area_segura'),
+        top: false,
+        child: CobrancaListener(
+          child: Column(
+            children: [
+              PlanoBanner(esconder: routeName == RouteNames.meuPlano),
+              Expanded(child: _LarguraDaTela(largura: larguraMaxima(routeName), child: child)),
+            ],
+          ),
         ),
       ),
     );

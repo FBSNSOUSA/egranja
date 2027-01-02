@@ -242,19 +242,9 @@ class _NovaMortalidadeScreenState extends ConsumerState<NovaMortalidadeScreen> {
       loteId: widget.loteId,
       data: _data,
       campos: [
-        SegmentedButton<bool>(
-          key: const Key('mortalidade_modo'),
-          showSelectedIcon: false,
-          segments: const [
-            ButtonSegment(value: true, label: Text('Lançamento rápido'), icon: Icon(Icons.exposure_plus_1)),
-            ButtonSegment(value: false, label: Text('Detalhado'), icon: Icon(Icons.edit_note)),
-          ],
-          selected: {_rapido},
-          onSelectionChanged: (s) => setState(() {
-            _rapido = s.first;
-            _diaCarregado = null;
-          }),
-        ),
+        // Rápido: os 4 contadores logo no topo; data (hoje) e o modo
+        // detalhado, abaixo.
+        if (_rapido) ..._camposRapido(theme, vivas) else ..._camposDetalhado(theme, vivas),
         kEspacoCampos,
         DatePickerField(
           key: const Key('mortalidade_data'),
@@ -267,8 +257,19 @@ class _NovaMortalidadeScreenState extends ConsumerState<NovaMortalidadeScreen> {
             _diaCarregado = null;
           }),
         ),
-        kEspacoCampos,
-        if (_rapido) ..._camposRapido(theme, vivas) else ..._camposDetalhado(theme, vivas),
+        const SizedBox(height: GranjexEspaco.sm),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            key: const Key('mortalidade_modo'),
+            onPressed: () => setState(() {
+              _rapido = !_rapido;
+              _diaCarregado = null;
+            }),
+            icon: Icon(_rapido ? Icons.edit_note : Icons.exposure_plus_1),
+            label: Text(_rapido ? 'Registrar com causa e observação' : 'Voltar aos contadores do dia'),
+          ),
+        ),
       ],
       botao: _rapido
           ? BotaoSalvarRegistro(
@@ -364,11 +365,10 @@ class _NovaMortalidadeScreenState extends ConsumerState<NovaMortalidadeScreen> {
     final causas = ref.watch(causasMortalidadeProvider).valueOrNull ?? const <CausaMortalidade>[];
     return [
       Text(
-        'Toque em + e − para contar as baixas do dia, como na ficha. A causa detalhada é opcional.'
-        '${vivas == null ? '' : ' Aves vivas no lote: ${NumberUtils.formatInt(vivas)}.'}',
+        'Toque em + para cada ave morta ou eliminada hoje.',
         style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
       ),
-      kEspacoCampos,
+      const SizedBox(height: GranjexEspaco.sm),
       for (final g in GrupoFicha.ordem) ...[
         ContadorBaixaCard(
           key: Key('contador_$g'),
@@ -385,6 +385,11 @@ class _NovaMortalidadeScreenState extends ConsumerState<NovaMortalidadeScreen> {
         key: const Key('mortalidade_rapido_total'),
         style: theme.textTheme.titleMedium,
       ),
+      if (vivas != null)
+        Text(
+          'Aves vivas no lote: ${NumberUtils.formatInt(vivas)}',
+          style: theme.textTheme.bodySmall,
+        ),
     ];
   }
 }
@@ -432,10 +437,15 @@ class ContadorBaixaCard extends StatelessWidget {
                 ),
                 SizedBox(
                   width: 56,
-                  child: Text('$q',
-                      key: Key('contador_${g}_valor'),
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
+                  // Fonte grande ou 3 dígitos: o número encolhe, não vaza.
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text('$q',
+                        key: Key('contador_${g}_valor'),
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
+                  ),
                 ),
                 IconButton.filled(
                   key: Key('contador_${g}_mais'),

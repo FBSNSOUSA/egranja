@@ -26,6 +26,7 @@ import '../../providers/pesagens_provider.dart';
 import '../../widgets/ave_rapida_tile.dart';
 import '../../widgets/lote_contexto_header.dart';
 import '../../widgets/pesagem_painel.dart';
+import '../../widgets/registro_form_layout.dart' show SecaoRecolhivel;
 
 /// Como a pesagem é feita. Um modo por vez (DOM-018: pesos em gramas).
 /// "Por lote" vem primeiro e é o padrão: é o jeito mais usado no galpão.
@@ -100,6 +101,12 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
   String? _aveErro;
   String? _erroSalvar;
   DateTime _data = DateTime.now();
+
+  /// Celular: "Data, idade e tara" recolhido (o caso comum não rola).
+  bool _opcoesAbertas = false;
+
+  /// Rolagem da coluna única do celular.
+  final _listaCelular = ScrollController();
 
   // Idade programada da ficha (D115): sugerida pela idade; o usuário troca ou limpa.
   int? _idadeProgramada;
@@ -201,6 +208,7 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
 
   @override
   void dispose() {
+    _listaCelular.dispose();
     _saveTimer?.cancel();
     if (_padraoTimer?.isActive ?? false) {
       _padraoTimer!.cancel();
@@ -381,6 +389,16 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
       _modo = novo;
     });
     _scheduleSave();
+    // Celular: o seletor fica abaixo da entrada; ao trocar, volta ao topo
+    // para a entrada do novo modo aparecer (ave a ave já com o cursor).
+    if (_listaCelular.hasClients) {
+      _listaCelular.jumpTo(0);
+    }
+    if (novo == ModoPesagem.aveAAve) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _aveFocus.requestFocus();
+      });
+    }
   }
 
   // ── Ave a ave ────────────────────────────────────────────────────────
@@ -669,12 +687,7 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
 
     final cabecalho = LoteContextoHeader(loteId: widget.loteId, data: _data);
 
-    final entrada = <Widget>[
-      if (somenteLeitura) ...[
-        const _AvisoSomenteLeitura(),
-        const SizedBox(height: GranjexEspaco.md),
-      ],
-      DatePickerField(
+    final campoData = DatePickerField(
         key: const Key('pesagem_data'),
         label: 'Data da pesagem',
         value: _data,
@@ -685,9 +698,8 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
           setState(() => _data = date);
           _scheduleSave();
         },
-      ),
-      const SizedBox(height: GranjexEspaco.lg),
-      _SeletorIdadeProgramada(
+      );
+    final idadeProgramada = _SeletorIdadeProgramada(
         perfil: _perfil(lote),
         selecionada: _idadeProgramadaEfetiva(lote),
         sugerida: !_idadeEditada,
@@ -696,13 +708,23 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
           _idadeProgramada = v;
           _idadeEditada = true;
         }),
-      ),
+      );
+    final seletorModo = _SeletorModo(
+      modo: _modo,
+      habilitado: !somenteLeitura,
+      onChanged: _trocarModo,
+    );
+
+    final entrada = <Widget>[
+      if (somenteLeitura) ...[
+        const _AvisoSomenteLeitura(),
+        const SizedBox(height: GranjexEspaco.md),
+      ],
+      campoData,
       const SizedBox(height: GranjexEspaco.lg),
-      _SeletorModo(
-        modo: _modo,
-        habilitado: !somenteLeitura,
-        onChanged: _trocarModo,
-      ),
+      idadeProgramada,
+      const SizedBox(height: GranjexEspaco.lg),
+      seletorModo,
     ];
 
     return LayoutBuilder(builder: (context, c) {
@@ -713,6 +735,7 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
         painelCompacto: painel(compacto: true),
         lote: lote,
         padraoG: ctx.padraoG,
+        comPadrao: largo,
       );
       final rodape = _Rodape(
         salvando: state.isSaving,
@@ -731,14 +754,41 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
             Expanded(
               child: Form(
                 key: _formKey,
+                // Celular: o peso primeiro (focado), o modo logo abaixo e
+                // data, idade da ficha e tara recolhidas. Zero rolagem no
+                // caso comum (um grupo, por lote).
                 child: ListView(
-                  padding: const EdgeInsets.all(GranjexEspaco.lg),
+                  key: const Key('pesagem_lista'),
+                  controller: _listaCelular,
+                  padding: const EdgeInsets.fromLTRB(
+                      GranjexEspaco.lg, GranjexEspaco.md, GranjexEspaco.lg, GranjexEspaco.xl),
                   children: [
-                    cabecalho,
-                    const SizedBox(height: GranjexEspaco.lg),
-                    ...entrada,
-                    const SizedBox(height: GranjexEspaco.lg),
+                    LoteContextoHeader(loteId: widget.loteId, data: _data, compacto: true),
+                    const SizedBox(height: GranjexEspaco.md),
+                    if (somenteLeitura) ...[
+                      const _AvisoSomenteLeitura(),
+                      const SizedBox(height: GranjexEspaco.md),
+                    ],
                     ...conteudoModo,
+                    const SizedBox(height: GranjexEspaco.lg),
+                    seletorModo,
+                    const SizedBox(height: GranjexEspaco.lg),
+                    SecaoRecolhivel(
+                      chave: 'pesagem_opcoes',
+                      titulo: _modo == ModoPesagem.porLote ? 'Data, idade da ficha e tara' : 'Data e idade da ficha',
+                      resumo: _resumoOpcoes(lote),
+                      aberta: _opcoesAbertas,
+                      onAlternar: () => setState(() => _opcoesAbertas = !_opcoesAbertas),
+                      filhos: [
+                        campoData,
+                        const SizedBox(height: GranjexEspaco.lg),
+                        idadeProgramada,
+                        if (_modo == ModoPesagem.porLote) ...[
+                          const SizedBox(height: GranjexEspaco.lg),
+                          _padraoPorLote(somenteLeitura),
+                        ],
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -809,6 +859,27 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
     });
   }
 
+  /// O que vale em "Data, idade da ficha e tara", sem precisar abrir.
+  String _resumoOpcoes(Lote? lote) {
+    final hoje = DateTime.now();
+    final ehHoje = _data.year == hoje.year && _data.month == hoje.month && _data.day == hoje.day;
+    final idade = _idadeProgramadaEfetiva(lote);
+    return [
+      ehHoje ? 'Hoje' : '${_data.day.toString().padLeft(2, '0')}/${_data.month.toString().padLeft(2, '0')}',
+      idade == null ? 'fora do plano' : 'ficha $idade dias',
+      if (_modo == ModoPesagem.porLote) _taraG > 0 ? 'tara ${NumberUtils.formatInt(_taraG)} g' : 'sem tara',
+      if (_modo == ModoPesagem.porLote && _avesPadrao > 0) '$_avesPadrao aves por grupo',
+    ].join(' · ');
+  }
+
+  Widget _padraoPorLote(bool somenteLeitura) => _PadraoPorLote(
+        taraController: _taraController,
+        avesController: _avesPadraoController,
+        habilitado: !somenteLeitura,
+        onTaraChanged: () => _padraoMudou(),
+        onAvesChanged: () => _padraoMudou(aves: true),
+      );
+
   String _rotuloSalvar(ResumoPesagem r) {
     if (_modo == ModoPesagem.balanca || !r.temDados) return 'Salvar pesagem';
     final n = NumberUtils.formatInt(r.aves);
@@ -821,6 +892,7 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
     required Widget painelCompacto,
     required Lote? lote,
     double? padraoG,
+    bool comPadrao = true,
   }) {
     switch (_modo) {
       case ModoPesagem.aveAAve:
@@ -835,18 +907,10 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
         ];
       case ModoPesagem.porLote:
         return [
-          if (!largo) ...[
-            painelCompacto,
-            const SizedBox(height: GranjexEspaco.lg),
+          if (comPadrao) ...[
+            _padraoPorLote(somenteLeitura),
+            const SizedBox(height: GranjexEspaco.md),
           ],
-          _PadraoPorLote(
-            taraController: _taraController,
-            avesController: _avesPadraoController,
-            habilitado: !somenteLeitura,
-            onTaraChanged: () => _padraoMudou(),
-            onAvesChanged: () => _padraoMudou(aves: true),
-          ),
-          const SizedBox(height: GranjexEspaco.md),
           for (var i = 0; i < _grupos.length; i++)
             _GrupoWidget(
               key: ObjectKey(_grupos[i]),
@@ -855,6 +919,8 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
               taraG: _taraG,
               canRemove: _grupos.length > 1,
               habilitado: !somenteLeitura,
+              // Abre pronto para digitar o peso do primeiro grupo.
+              autofocusPeso: i == 0 && !somenteLeitura && _grupos.length == 1 && _grupos[0].pesoG == 0,
               onRemove: () => _removerGrupo(i),
               onChanged: () {
                 setState(() => _erroSalvar = null);
@@ -871,6 +937,12 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
               label: const Text('Adicionar grupo'),
             ),
           ),
+          // No celular o resumo vem depois dos grupos (o peso fica no topo) e
+          // só quando há peso: vazio, o rodapé já diz o que falta.
+          if (!largo && _temGrupos) ...[
+            const SizedBox(height: GranjexEspaco.md),
+            painelCompacto,
+          ],
         ];
       case ModoPesagem.balanca:
         return [
@@ -1383,8 +1455,9 @@ class _Rodape extends StatelessWidget {
                     ],
                   ),
                 ),
-              SizedBox(
-                height: 64,
+              // Altura mínima (não fixa): com fonte grande o rótulo quebra.
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 64),
                 child: FilledButton.icon(
                   key: const Key('pesagem_salvar'),
                   onPressed: (!habilitado || salvando || dica != null) ? null : onSalvar,
@@ -1416,6 +1489,7 @@ class _Rodape extends StatelessWidget {
                     !habilitado
                         ? 'Somente leitura'
                         : (salvando ? 'Salvando…' : rotulo),
+                    textAlign: TextAlign.center,
                   ),
                 ),
               ),
@@ -1576,10 +1650,12 @@ class _GrupoWidget extends StatelessWidget {
     required this.habilitado,
     required this.onRemove,
     required this.onChanged,
+    this.autofocusPeso = false,
   });
 
   final int index;
   final _GrupoData grupo;
+  final bool autofocusPeso;
 
   /// Tara descontada do peso da balança (0 = sem tara).
   final double taraG;
@@ -1606,15 +1682,21 @@ class _GrupoWidget extends StatelessWidget {
         children: [
           Row(
             children: [
+              // Wrap: com fonte grande a média desce para a linha de baixo.
               Expanded(
-                child: Text('Grupo ${index + 1}',
-                    style: theme.textTheme.titleMedium),
+                child: Wrap(
+                  spacing: GranjexEspaco.md,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text('Grupo ${index + 1}', style: theme.textTheme.titleMedium),
+                    if (media > 0)
+                      Text('Média ${NumberUtils.formatInt(media)} g',
+                          key: Key('pesagem_grupo_${index}_media'),
+                          style: theme.textTheme.titleSmall
+                              ?.copyWith(color: theme.colorScheme.primary)),
+                  ],
+                ),
               ),
-              if (media > 0)
-                Text('Média ${NumberUtils.formatInt(media)} g',
-                    key: Key('pesagem_grupo_${index}_media'),
-                    style: theme.textTheme.titleSmall
-                        ?.copyWith(color: theme.colorScheme.primary)),
               if (canRemove)
                 IconButton(
                   constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
@@ -1658,6 +1740,8 @@ class _GrupoWidget extends StatelessWidget {
                     controller: grupo.pesoController,
                     disabled: !habilitado,
                     required: true,
+                    autofocus: autofocusPeso,
+                    style: theme.textTheme.headlineSmall,
                     onChanged: (_) => onChanged(),
                     validator: (v) {
                       final base = Validators.decimal(grouped: true, unit: 'g')(v);
@@ -1672,10 +1756,12 @@ class _GrupoWidget extends StatelessWidget {
                       return null;
                     },
                   );
-              if (c.maxWidth < 420) {
+              // Celular (ou fonte grande): o peso em cima, que é o que se
+              // digita; as aves já vêm do padrão.
+              if (c.maxWidth < 420 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0)) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [aves, const SizedBox(height: GranjexEspaco.md), peso],
+                  children: [peso, const SizedBox(height: GranjexEspaco.md), aves],
                 );
               }
               return Row(

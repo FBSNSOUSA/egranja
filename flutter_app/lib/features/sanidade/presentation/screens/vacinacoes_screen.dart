@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:egranja_flutter/core/theme/app_colors.dart';
+import 'package:egranja_flutter/core/widgets/area_segura.dart';
 import 'package:egranja_flutter/core/widgets/dropdown_field.dart';
 import 'package:egranja_flutter/core/widgets/empty_state.dart';
 import 'package:egranja_flutter/core/widgets/loading_skeleton.dart';
@@ -94,9 +95,7 @@ class _VacinacoesScreenState extends ConsumerState<VacinacoesScreen> {
           ],
         ),
         if (_selectedLoteId.isNotEmpty)
-          Positioned(
-            right: 16,
-            bottom: 16,
+          FabPosicionado(
             child: FABMenu(
               actions: [
                 FABAction(

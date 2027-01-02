@@ -65,7 +65,7 @@ class _TarefasState extends ConsumerState<TarefasConteudo> {
     final r = await showModalBottomSheet<Map<String, dynamic>>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => _TarefaForm(granjaId: widget.granjaId),
+      builder: (_) => SafeArea(top: false, child: _TarefaForm(granjaId: widget.granjaId)),
     );
     if (r == null) return;
     final repo = ref.read(syncedRecordsProvider);

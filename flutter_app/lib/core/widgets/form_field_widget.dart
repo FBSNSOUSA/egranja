@@ -33,6 +33,8 @@ class FormFieldWidget extends StatelessWidget {
     this.textInputAction,
     this.onFieldSubmitted,
     this.inputFormatters,
+    this.autofocus = false,
+    this.style,
   });
 
   /// Rotulo do campo.
@@ -104,6 +106,12 @@ class FormFieldWidget extends StatelessWidget {
   /// Formatadores de entrada (ex.: [NumericInput.decimal] para pt-BR).
   final List<TextInputFormatter>? inputFormatters;
 
+  /// Abre o formulário com o cursor neste campo (e o teclado aberto).
+  final bool autofocus;
+
+  /// Estilo do texto digitado (ex.: número grande no peso da pesagem).
+  final TextStyle? style;
+
   @override
   Widget build(BuildContext context) {
     final displayLabel = required ? '$label *' : label;
@@ -121,6 +129,8 @@ class FormFieldWidget extends StatelessWidget {
         maxLines: multiline ? numberOfLines : 1,
         minLines: multiline ? numberOfLines : 1,
         focusNode: focusNode,
+        autofocus: autofocus,
+        style: style,
         textInputAction: textInputAction,
         onFieldSubmitted: onFieldSubmitted,
         validator: validator,

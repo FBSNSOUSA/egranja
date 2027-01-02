@@ -89,6 +89,7 @@ class LoteContextoHeader extends ConsumerWidget {
     required this.loteId,
     DateTime? data,
     this.mostrarPadrao = true,
+    this.compacto = false,
   }) : _data = data;
 
   final String loteId;
@@ -98,12 +99,17 @@ class LoteContextoHeader extends ConsumerWidget {
   /// só a identificação e a idade.
   final bool mostrarPadrao;
 
+  /// Faixa de uma linha (galpão e idade), para o formulário começar logo
+  /// pelo campo a digitar.
+  final bool compacto;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return LoteContextoView(
       lote: loteParaContexto(ref, loteId),
       data: _data ?? DateTime.now(),
       mostrarPadrao: mostrarPadrao,
+      compacto: compacto,
     );
   }
 }
@@ -115,11 +121,13 @@ class LoteContextoView extends StatelessWidget {
     required this.lote,
     required this.data,
     this.mostrarPadrao = true,
+    this.compacto = false,
   });
 
   final Lote? lote;
   final DateTime data;
   final bool mostrarPadrao;
+  final bool compacto;
 
   @override
   Widget build(BuildContext context) {
@@ -139,6 +147,10 @@ class LoteContextoView extends StatelessWidget {
     if (detalhes.isNotEmpty) semantica.write(', ${detalhes.join(', ')}');
     if (idade != null && idade >= 0) {
       semantica.write(', ${NumberUtils.formatInt(idade)} ${idade == 1 ? 'dia' : 'dias'} de idade');
+    }
+
+    if (compacto) {
+      return _faixaCompacta(theme, titulo, idade, ctx, semantica.toString());
     }
 
     return Semantics(
@@ -193,6 +205,73 @@ class LoteContextoView extends StatelessWidget {
               const SizedBox(height: GranjexEspaco.sm),
               _LinhaPadrao(ctx: ctx),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+extension on LoteContextoView {
+  /// Uma linha: galpão à esquerda, idade à direita; na pesagem, o peso
+  /// esperado logo abaixo. Com fonte grande o nome quebra em até 2 linhas.
+  Widget _faixaCompacta(ThemeData theme, String titulo, int? idade, ContextoPadrao ctx, String semantica) {
+    final padrao = mostrarPadrao ? ctx.padraoG : null;
+    return Semantics(
+      container: true,
+      label: padrao == null ? semantica : '$semantica, peso esperado ${NumberUtils.formatInt(padrao)} gramas',
+      excludeSemantics: true,
+      child: Container(
+        key: const Key('lote_contexto_header'),
+        padding: const EdgeInsets.symmetric(horizontal: GranjexEspaco.md, vertical: GranjexEspaco.sm),
+        decoration: BoxDecoration(
+          color: GranjexCores.verdeBroto,
+          borderRadius: BorderRadius.circular(GranjexEspaco.raioMedio),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.home_work_outlined, size: 20, color: GranjexCores.verdeCampo),
+                const SizedBox(width: GranjexEspaco.sm),
+                Expanded(
+                  child: Text(
+                    lote == null ? 'Carregando o lote…' : titulo,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleMedium?.copyWith(color: GranjexCores.verdeMata),
+                  ),
+                ),
+                if (idade != null && idade >= 0) ...[
+                  const SizedBox(width: GranjexEspaco.sm),
+                  Text(
+                    '${NumberUtils.formatInt(idade)} ${idade == 1 ? 'dia' : 'dias'}',
+                    key: const Key('lote_contexto_idade'),
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: GranjexCores.verdeMata,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            if (padrao != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 2, left: 28),
+                child: Text.rich(
+                  key: const Key('lote_contexto_padrao'),
+                  TextSpan(children: [
+                    const TextSpan(text: 'Esperado nesta idade: '),
+                    TextSpan(
+                      text: '${NumberUtils.formatInt(padrao)} g',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ]),
+                  style: theme.textTheme.bodyMedium?.copyWith(color: GranjexCores.verdeMata),
+                ),
+              ),
           ],
         ),
       ),

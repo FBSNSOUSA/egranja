@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import 'package:egranja_flutter/core/router/route_names.dart';
 import 'package:egranja_flutter/core/theme/app_colors.dart';
+import 'package:egranja_flutter/core/widgets/area_segura.dart';
 import 'package:egranja_flutter/core/widgets/empty_state.dart';
 import 'package:egranja_flutter/core/widgets/error_widget.dart' as ew;
 import 'package:egranja_flutter/core/widgets/loading_skeleton.dart'
@@ -38,10 +39,8 @@ class _GranjaListScreenState extends ConsumerState<GranjaListScreen> {
     return Stack(
       children: [
         _buildBody(state),
-        Positioned(
-          right: 16,
-          bottom: 16,
-          child: FloatingActionButton.extended(
+        FabPosicionado(
+            child: FloatingActionButton.extended(
             onPressed: () => context.goNamed(RouteNames.granjaForm),
             icon: const Icon(Icons.add),
             label: const Text('Nova granja'),

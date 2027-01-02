@@ -146,7 +146,11 @@ void main() {
       await pumpTela(tester, const NovaMortalidadeScreen(loteId: 'lote-1', detalhado: true));
       expect(find.byKey(const Key('mortalidade_tipo_baixa')), findsOneWidget);
       expect(find.byKey(const Key('contador_natural')), findsNothing);
-      await tocar(tester, 'mortalidade_modo'); // segue no detalhado: o toque cai no segmento selecionado
+      expect(find.byKey(const Key('mortalidade_quantidade')), findsOneWidget);
+      // O link abaixo da data alterna entre detalhado e os contadores.
+      await tocar(tester, 'mortalidade_modo');
+      expect(find.byKey(const Key('contador_natural')), findsOneWidget);
+      await tocar(tester, 'mortalidade_modo');
       expect(find.byKey(const Key('mortalidade_quantidade')), findsOneWidget);
       await finish(tester);
     });
@@ -156,6 +160,8 @@ void main() {
     testWidgets('entre criadores pede o parceiro; fábrica pede o tipo e aceita a NF', (tester) async {
       await gravarLote(tester);
       await pumpTela(tester, const NovoRecebimentoScreen(loteId: 'lote-1'));
+      // NF, origem e observação ficam em "Mais detalhes".
+      await tocar(tester, 'recebimento_mais_detalhes');
 
       expect(find.byKey(const Key('recebimento_nf_numero')), findsOneWidget);
       expect(find.byKey(const Key('recebimento_parceiro')), findsNothing);
@@ -185,6 +191,8 @@ void main() {
     testWidgets('recebimento da fábrica sem tipo não salva', (tester) async {
       await gravarLote(tester);
       await pumpTela(tester, const NovoRecebimentoScreen(loteId: 'lote-1'));
+      // NF, origem e observação ficam em "Mais detalhes".
+      await tocar(tester, 'recebimento_mais_detalhes');
       await tester.enterText(find.byKey(const Key('recebimento_quantidade')), '12000');
       await tester.enterText(find.byKey(const Key('recebimento_nf_numero')), '004512');
       await tocar(tester, 'recebimento_salvar');

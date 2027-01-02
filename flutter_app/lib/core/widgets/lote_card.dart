@@ -170,20 +170,20 @@ class LoteCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
+                    // Nome e selo na mesma linha quando cabem; com fonte grande
+                    // (ou nome longo) o selo desce para a linha de baixo em vez
+                    // de espremer o nome ou vazar o cartão.
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: GranjexEspaco.sm,
+                      runSpacing: GranjexEspaco.xs,
                       children: [
-                        Expanded(
-                          child: Text(
-                            data.galpaoNome,
-                            style: theme.textTheme.titleLarge,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                        Text(
+                          data.galpaoNome,
+                          style: theme.textTheme.titleLarge,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        const SizedBox(width: GranjexEspaco.sm),
-                        // Selo curto sempre numa linha; o nome do galpão cede
-                        // (reticências) se faltar espaço.
                         if (estado != null)
                           EstadoSelo(estado: estado, compacto: true, texto: seloCurto(estado))
                         else
@@ -369,7 +369,9 @@ class _SeloFinalizado extends StatelessWidget {
         children: [
           const Icon(Icons.flag_outlined, size: 16, color: GranjexCores.cinzaTexto),
           const SizedBox(width: GranjexEspaco.xs),
-          Text('Finalizado', style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600)),
+          Flexible(
+            child: Text('Finalizado', style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600)),
+          ),
         ],
       ),
     );

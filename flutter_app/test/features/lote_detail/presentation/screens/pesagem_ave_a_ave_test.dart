@@ -76,6 +76,7 @@ void main() {
     bool somenteLeitura = false,
     List<Override> extras = const [],
     ModoPesagem modo = ModoPesagem.aveAAve,
+    bool opcoes = false,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -106,7 +107,14 @@ void main() {
     await tester.pumpAndSettle();
     // "Por lote" é o padrão; os testes ave a ave escolhem o modo.
     if (modo != ModoPesagem.porLote && !somenteLeitura) {
+      await tester.ensureVisible(find.byKey(Key('pesagem_modo_${modo.name}')));
       await tester.tap(find.byKey(Key('pesagem_modo_${modo.name}')));
+      await tester.pumpAndSettle();
+    }
+    // Celular: data, idade da ficha e tara ficam recolhidas.
+    if (opcoes) {
+      await tester.ensureVisible(find.byKey(const Key('pesagem_opcoes')));
+      await tester.tap(find.byKey(const Key('pesagem_opcoes')));
       await tester.pumpAndSettle();
     }
   }
@@ -303,7 +311,7 @@ void main() {
 
   testWidgets('por lote: tara e aves por pesagem ficam guardadas e a tara é descontada',
       (tester) async {
-    await pump(tester, modo: ModoPesagem.porLote);
+    await pump(tester, modo: ModoPesagem.porLote, opcoes: true);
     expect(find.byKey(const Key('pesagem_padrao')), findsOneWidget);
 
     await tester.enterText(find.byKey(const Key('pesagem_tara')), '1200');
@@ -343,7 +351,9 @@ void main() {
   testWidgets('por lote: a próxima pesagem (de qualquer lote) já abre com o padrão guardado',
       (tester) async {
     padrao.valor = const PesagemPadrao(taraG: 1200, avesPorPesagem: 12);
-    await pump(tester, modo: ModoPesagem.porLote);
+    await pump(tester, modo: ModoPesagem.porLote, opcoes: true);
+    // O resumo da seção recolhida já mostra o padrão guardado.
+    expect(find.textContaining('tara 1.200 g'), findsOneWidget);
     expect(find.descendant(of: find.byKey(const Key('pesagem_tara')), matching: find.text('1.200')),
         findsOneWidget);
     expect(find.descendant(of: find.byKey(const Key('pesagem_aves_padrao')), matching: find.text('12')),
@@ -455,8 +465,8 @@ void main() {
     await pump(tester);
     expect(find.byKey(const Key('lote_contexto_header')), findsOneWidget);
     expect(find.text('Galpão 3'), findsOneWidget);
-    expect(find.text('35'), findsOneWidget, reason: 'idade em dias');
-    expect(find.text('Cobb 500 · curva mista'), findsOneWidget);
+    expect(find.text('35 dias'), findsOneWidget, reason: 'idade em dias');
+    expect(find.byKey(const Key('lote_contexto_padrao')), findsOneWidget, reason: 'peso esperado pela curva');
 
     await adicionar(tester, '2000');
     await adicionar(tester, '2200');
@@ -471,7 +481,7 @@ void main() {
   });
 
   testWidgets('somente leitura: campos e salvar desabilitados', (tester) async {
-    await pump(tester, somenteLeitura: true);
+    await pump(tester, somenteLeitura: true, opcoes: true);
     expect(find.byKey(const Key('pesagem_somente_leitura')), findsOneWidget);
     // Abre em "Por lote" (o padrão), com tudo desabilitado.
     for (final k in ['pesagem_tara', 'pesagem_aves_padrao', 'pesagem_grupo_0_peso']) {
@@ -544,7 +554,7 @@ void main() {
 
   testWidgets('por lote: sugere a idade programada pela idade do lote e envia junto', (tester) async {
     await gravarLote(tester); // 35 dias, sem perfil nem abate previsto: perfil pesado
-    await pump(tester, modo: ModoPesagem.porLote);
+    await pump(tester, modo: ModoPesagem.porLote, opcoes: true);
     expect(find.text('Idade programada da ficha (perfil pesado)'), findsOneWidget);
     final chip = tester.widget<ChoiceChip>(find.byKey(const Key('idade_programada_35')));
     expect(chip.selected, isTrue);
@@ -557,7 +567,7 @@ void main() {
 
   testWidgets('por lote: trocar a idade ou marcar fora do plano', (tester) async {
     await gravarLote(tester);
-    await pump(tester, modo: ModoPesagem.porLote);
+    await pump(tester, modo: ModoPesagem.porLote, opcoes: true);
     await tester.tap(find.byKey(const Key('idade_programada_nenhuma')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('idade_programada_sugerida')), findsNothing);

@@ -3,11 +3,14 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'package:egranja_flutter/core/theme/granjex_tokens.dart';
+import 'package:egranja_flutter/core/widgets/area_segura.dart';
 import 'lote_contexto_header.dart';
 
 /// Esqueleto dos formulários de registro diário (mortalidade, ração, água,
-/// recebimento, finalização): cabeçalho do lote no topo, coluna única
-/// centralizada (até 640 px no desktop) e o botão de salvar no fim.
+/// recebimento, finalização): faixa do lote (uma linha) no topo, coluna
+/// única centralizada (até 640 px no desktop) e o botão de salvar FIXO no
+/// rodapé, sempre visível e acima da barra de navegação do Android (também
+/// com o teclado aberto).
 class RegistroFormLayout extends StatelessWidget {
   const RegistroFormLayout({
     super.key,
@@ -16,6 +19,7 @@ class RegistroFormLayout extends StatelessWidget {
     required this.data,
     required this.campos,
     required this.botao,
+    this.cabecalhoCompleto = false,
   });
 
   final GlobalKey<FormState> formKey;
@@ -26,25 +30,112 @@ class RegistroFormLayout extends StatelessWidget {
   final List<Widget> campos;
   final Widget botao;
 
+  /// Cartão completo do lote (linhagem, alojamento) em vez da faixa curta.
+  final bool cabecalhoCompleto;
+
   @override
   Widget build(BuildContext context) {
     return Form(
       key: formKey,
-      child: LayoutBuilder(builder: (context, c) {
-        final lateral = math.max(
-            GranjexEspaco.lg, (c.maxWidth - GranjexEspaco.larguraFormulario) / 2);
-        return ListView(
-          padding: EdgeInsets.fromLTRB(
-              lateral, GranjexEspaco.lg, lateral, GranjexEspaco.xxl),
-          children: [
-            LoteContextoHeader(loteId: loteId, data: data, mostrarPadrao: false),
-            const SizedBox(height: GranjexEspaco.xl),
-            ...campos,
-            const SizedBox(height: GranjexEspaco.xl),
-            botao,
-          ],
-        );
-      }),
+      child: Column(
+        children: [
+          Expanded(
+            child: LayoutBuilder(builder: (context, c) {
+              final lateral = math.max(
+                  GranjexEspaco.lg, (c.maxWidth - GranjexEspaco.larguraFormulario) / 2);
+              return ListView(
+                key: const Key('registro_form_lista'),
+                padding: EdgeInsets.fromLTRB(
+                    lateral, GranjexEspaco.md, lateral, GranjexEspaco.xl),
+                children: [
+                  LoteContextoHeader(
+                    loteId: loteId,
+                    data: data,
+                    mostrarPadrao: false,
+                    compacto: !cabecalhoCompleto,
+                  ),
+                  const SizedBox(height: GranjexEspaco.lg),
+                  ...campos,
+                ],
+              );
+            }),
+          ),
+          RodapeFixo(child: botao),
+        ],
+      ),
+    );
+  }
+}
+
+/// Seção recolhível dos formulários ("Mais detalhes", "Data e opções"):
+/// o que o produtor usa todo dia fica à vista; o resto, a um toque. O
+/// [resumo] diz o que está valendo sem precisar abrir.
+class SecaoRecolhivel extends StatelessWidget {
+  const SecaoRecolhivel({
+    super.key,
+    required this.chave,
+    required this.titulo,
+    required this.aberta,
+    required this.onAlternar,
+    required this.filhos,
+    this.resumo,
+  });
+
+  /// Prefixo das chaves: `<chave>` no botão de abrir/fechar.
+  final String chave;
+  final String titulo;
+  final String? resumo;
+  final bool aberta;
+  final VoidCallback onAlternar;
+  final List<Widget> filhos;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          button: true,
+          expanded: aberta,
+          child: Material(
+            color: GranjexCores.branco,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(GranjexEspaco.raioMedio),
+              side: const BorderSide(color: GranjexCores.linha),
+            ),
+            child: InkWell(
+              key: Key(chave),
+              borderRadius: BorderRadius.circular(GranjexEspaco.raioMedio),
+              onTap: onAlternar,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 56),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: GranjexEspaco.md, vertical: GranjexEspaco.sm),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(titulo, style: theme.textTheme.titleSmall?.copyWith(color: GranjexCores.verdeMata)),
+                            if (resumo != null && resumo!.isNotEmpty)
+                              Text(resumo!, style: theme.textTheme.bodySmall, maxLines: 3, overflow: TextOverflow.ellipsis),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: GranjexEspaco.sm),
+                      Icon(aberta ? Icons.expand_less : Icons.expand_more, color: GranjexCores.verdeCampo),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (aberta) ...[const SizedBox(height: GranjexEspaco.lg), ...filhos],
+      ],
     );
   }
 }
@@ -71,9 +162,10 @@ class BotaoSalvarRegistro extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      height: 56,
+    // Altura mínima (não fixa): com fonte grande o rótulo quebra em duas
+    // linhas em vez de ser cortado.
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: double.infinity, minHeight: 56),
       child: FilledButton.icon(
         onPressed: salvando ? null : onPressed,
         icon: salvando
@@ -84,7 +176,7 @@ class BotaoSalvarRegistro extends StatelessWidget {
                     strokeWidth: 2, color: GranjexCores.branco),
               )
             : Icon(icone),
-        label: Text(salvando ? rotuloSalvando : rotulo),
+        label: Text(salvando ? rotuloSalvando : rotulo, textAlign: TextAlign.center),
       ),
     );
   }

@@ -53,12 +53,23 @@ class _EGranjaAppState extends ConsumerState<EGranjaApp> {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      builder: AppConfig.disableAnimations
-          ? (context, child) => MediaQuery(
-                data: MediaQuery.of(context).copyWith(disableAnimations: true),
-                child: child ?? const SizedBox.shrink(),
-              )
-          : null,
+      builder: (context, child) {
+        var mq = MediaQuery.of(context);
+        if (AppConfig.disableAnimations) mq = mq.copyWith(disableAnimations: true);
+        // Fonte do sistema: respeitada (nunca travada em 1.0), com teto em
+        // [kEscalaTextoMaxima]. Acima disso, num celular de 360–390 dp, os
+        // números grandes e os botões de uma linha perdem mais do que ganham.
+        // As telas do produtor são testadas também em 2.0 (sem o teto).
+        final escala = AppConfig.escalaTextoDebug;
+        if (escala != null) mq = mq.copyWith(textScaler: TextScaler.linear(escala));
+        return MediaQuery(
+          data: mq,
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: kEscalaTextoMaxima,
+            child: child ?? const SizedBox.shrink(),
+          ),
+        );
+      },
     );
   }
 }

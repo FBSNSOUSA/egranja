@@ -48,10 +48,12 @@ class GraficoMortalidade extends StatelessWidget {
                     color: AppColors.danger.withAlpha(180),
                   ),
                   const SizedBox(width: 8),
-                  Text(
-                    'Mortalidade',
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
+                  Expanded(
+                    child: Text(
+                      'Mortalidade',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],
@@ -87,8 +89,9 @@ class GraficoMortalidade extends StatelessWidget {
   }
 
   Widget _buildEmptyState(ThemeData theme) {
-    return SizedBox(
-      height: 160,
+    // Altura mínima (não fixa): com fonte grande o texto não é cortado.
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 160),
       child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -109,6 +112,7 @@ class GraficoMortalidade extends StatelessWidget {
             const SizedBox(height: 12),
             Text(
               'Sem dados de mortalidade',
+              textAlign: TextAlign.center,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -255,8 +259,10 @@ class GraficoMortalidade extends StatelessWidget {
   }
 
   Widget _buildLegend(ThemeData theme) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+    // Wrap: com fonte grande a legenda quebra em duas linhas.
+    return Wrap(
+      alignment: WrapAlignment.center,
+      runSpacing: 4,
       children: [
         _LegendItem(
           color: AppColors.danger.withAlpha(180),
@@ -300,9 +306,11 @@ class _LegendItem extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 4),
-        Text(
-          label,
-          style: Theme.of(context).textTheme.labelSmall,
+        Flexible(
+          child: Text(
+            label,
+            style: Theme.of(context).textTheme.labelSmall,
+          ),
         ),
       ],
     );

@@ -332,3 +332,51 @@ class GradeLotes extends StatelessWidget {
     return GradeResponsiva(key: const Key('grade_lotes'), larguraMinima: 330, maximoColunas: 3, children: cards);
   }
 }
+
+/// Celular: no lugar do resumo do dia, só um aviso quando há registros
+/// ainda no aparelho (toque abre a lista). Sem pendência, nada aparece.
+class FaixaParaEnviar extends ConsumerWidget {
+  const FaixaParaEnviar({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sync = ref.watch(syncProvider);
+    final n = sync.unsentCount;
+    if (n == 0) return const SizedBox.shrink();
+    final estado = sync.rejectedCount > 0 ? GranjexEstado.critico : GranjexEstado.info;
+    final texto = sync.rejectedCount > 0
+        ? '${NumberUtils.formatInt(sync.rejectedCount)} ${NumberUtils.pluralizar(sync.rejectedCount, 'registro precisa', 'registros precisam')} de atenção'
+        : '${NumberUtils.formatInt(n)} ${NumberUtils.pluralizar(n, 'registro', 'registros')} para enviar quando houver sinal';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: GranjexEspaco.lg),
+      child: Material(
+        key: const Key('home_para_enviar'),
+        color: estado.fundo,
+        borderRadius: BorderRadius.circular(GranjexEspaco.raioMedio),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(GranjexEspaco.raioMedio),
+          onTap: () => showPendenciasSheet(context),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: GranjexEspaco.md, vertical: GranjexEspaco.sm),
+              child: Row(
+                children: [
+                  Icon(sync.rejectedCount > 0 ? estado.icone : Icons.cloud_upload_outlined, color: estado.cor),
+                  const SizedBox(width: GranjexEspaco.sm),
+                  Expanded(
+                    child: Text(
+                      texto,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: estado.cor, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  Icon(Icons.chevron_right, color: estado.cor),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

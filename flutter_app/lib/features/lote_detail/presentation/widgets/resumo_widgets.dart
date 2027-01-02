@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:egranja_flutter/core/router/route_names.dart';
+import 'package:egranja_flutter/core/widgets/acoes_diarias.dart';
 import 'package:egranja_flutter/core/theme/granjex_tokens.dart';
 import 'package:egranja_flutter/core/utils/number_utils.dart';
 import 'package:egranja_flutter/core/widgets/grade_responsiva.dart';
@@ -263,6 +264,30 @@ class AcoesRegistroLote extends StatelessWidget {
                 ),
               ),
           ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Visão simples do produtor: as três ações do dia em botões grandes
+/// (receber ração, pesagem, mortalidade). Consumo, água e foto de anotação
+/// ficam no botão + de ações rápidas.
+class AcoesDiariasLote extends StatelessWidget {
+  const AcoesDiariasLote({super.key, required this.loteId});
+
+  final String loteId;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      key: const Key('acoes_registro'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const TituloSecao('Registrar hoje'),
+        BotoesAcoesDiarias(
+          prefixoChave: 'acao_registrar',
+          onAcao: (a) => context.pushNamed(a.rota, pathParameters: {'loteId': loteId}),
         ),
       ],
     );

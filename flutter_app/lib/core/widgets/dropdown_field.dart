@@ -86,11 +86,15 @@ class DropdownField extends StatelessWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
-      builder: (ctx) => _DropdownBottomSheet(
-        label: label,
-        options: options,
-        selectedValue: value,
-        searchable: searchable,
+      // useSafeArea cuida só do topo: a barra de navegação fica com o SafeArea.
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: _DropdownBottomSheet(
+          label: label,
+          options: options,
+          selectedValue: value,
+          searchable: searchable,
+        ),
       ),
     );
 

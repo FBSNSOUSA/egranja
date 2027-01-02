@@ -84,10 +84,13 @@ class GradeResponsiva extends StatelessWidget {
 
 /// Título curto de seção (Barlow), com ação opcional à direita.
 class TituloSecao extends StatelessWidget {
-  const TituloSecao(this.texto, {super.key, this.trailing});
+  const TituloSecao(this.texto, {super.key, this.trailing, this.subtitulo});
 
   final String texto;
   final Widget? trailing;
+
+  /// Linha curta abaixo do título (ex.: o lote das ações do dia).
+  final String? subtitulo;
 
   @override
   Widget build(BuildContext context) {
@@ -97,7 +100,15 @@ class TituloSecao extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Semantics(header: true, child: Text(texto, style: theme.textTheme.titleLarge)),
+            child: subtitulo == null
+                ? Semantics(header: true, child: Text(texto, style: theme.textTheme.titleLarge))
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Semantics(header: true, child: Text(texto, style: theme.textTheme.titleLarge)),
+                      Text(subtitulo!, style: theme.textTheme.bodyMedium?.copyWith(color: GranjexCores.cinzaTexto)),
+                    ],
+                  ),
           ),
           ?trailing,
         ],
