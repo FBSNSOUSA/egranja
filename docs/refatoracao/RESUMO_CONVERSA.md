@@ -145,3 +145,17 @@ Falta:
 2. Prints do início, do detalhe do lote e do + aberto (e2e `17-telas-produtor-simples.spec.ts` com `E2E_WORKERS=1`, ou estender `test/screenshots/produtor_simples_screenshots_test.dart`) e revisar com fonte normal e grande.
 3. Mortalidade com fonte grande: 4º contador colado no rodapé; explicar "ficha 21 dias" x "20 dias" na pesagem.
 4. Fechar o commit wip, publicar (deploy) e gerar APK novo.
+
+## Continuação (2027-01-02, tarde)
+
+- Cabeçalho do lote compacto para o produtor no celular (4c4782e): 3 linhas com fonte grande; Resumo sem o + flutuante, trocado por "Outros registros".
+- Push feito, backup banco-20270102-1001, servidor atualizado para 4c4782e (site, app e /health = 200).
+- APK atual: `C:\Users\fbdsn\Documents\granjex-apk\granjex-2027-01-02b.apk` (aponta para https://app.granjex.com.br/api/v1). APKs antigos apagados. Ainda não testado em celular real.
+
+### Próximo tema: primeiro uso do produtor novo (onboarding)
+
+Diagnóstico (código atual):
+- Não existe tour, tela de boas-vindas nem assistente de primeiros passos.
+- Produtor recém-cadastrado cai no início com "Nenhum lote ativo → Novo lote". O assistente de alojamento pede um galpão, mas a lista vem vazia e não há aviso nem atalho para cadastrar granja/galpão (`novo_lote_screen.dart`, dropdown de galpão).
+- A lista de granjas tem estado vazio ("Cadastre sua primeira granja"), mas o produtor não é levado até ela.
+- Proposta em discussão: assistente "Começar" (granja → galpão → lote, telas curtas) que aparece enquanto faltar algum passo; dicas curtas de 1 vez nas 3 ações do dia; lote de demonstração opcional; ajuda por WhatsApp. Aguardando decisão do usuário.
