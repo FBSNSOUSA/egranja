@@ -11,7 +11,11 @@ import 'package:egranja_flutter/core/widgets/acoes_diarias.dart';
 import 'package:egranja_flutter/core/widgets/grade_responsiva.dart';
 import 'package:egranja_flutter/core/widgets/lote_card.dart';
 import 'package:egranja_flutter/core/widgets/offline_indicator.dart';
+import 'package:egranja_flutter/features/ajuda/data/primeiro_uso_store.dart';
+import 'package:egranja_flutter/features/ajuda/presentation/tour_screen.dart';
 import 'package:egranja_flutter/features/auth/presentation/providers/auth_provider.dart';
+import 'package:egranja_flutter/features/home/presentation/primeiros_passos/assistente_comecar_card.dart';
+import 'package:egranja_flutter/features/home/presentation/primeiros_passos/primeiros_passos.dart';
 import 'package:egranja_flutter/features/home/domain/entities/lote.dart';
 import 'package:egranja_flutter/features/home/presentation/providers/home_provider.dart';
 import 'package:egranja_flutter/features/home/presentation/widgets/home_widgets.dart';
@@ -46,6 +50,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       if (mounted) ref.read(homeProvider.notifier).fetchLotes();
     });
     _scrollController.addListener(_onScroll);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _tourNaPrimeiraVez());
+  }
+
+  /// Tour de boas-vindas uma vez só, no primeiro acesso do produtor (D143).
+  Future<void> _tourNaPrimeiraVez() async {
+    if (!mounted || ref.read(authNotifierProvider).user?.tipo != 'produtor') return;
+    final visto = await ref.read(primeiroUsoStoreProvider).visto(MarcaPrimeiroUso.tour);
+    if (!visto && mounted) await abrirTour(context);
   }
 
   @override
@@ -115,6 +127,32 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             child: AppErrorWidget(message: state.error!, onRetry: () => ref.read(homeProvider.notifier).fetchLotes()),
           ),
         ],
+      );
+    }
+
+    // Primeiro uso (D143): enquanto falta granja, galpão ou o 1º lote, o
+    // cartão "Vamos começar" entra no lugar do "Nenhum lote ativo".
+    final progresso = state.lotesAtivos.isEmpty && podeCriarLote
+        ? ref.watch(progressoPrimeiroUsoProvider).valueOrNull
+        : null;
+    if (progresso != null && !progresso.completo) {
+      return SingleChildScrollView(
+        padding: _padding,
+        child: LarguraConteudo(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              cabecalho,
+              const SizedBox(height: GranjexEspaco.md),
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: GranjexEspaco.larguraFormulario),
+                  child: AssistenteComecarCard(progresso: progresso),
+                ),
+              ),
+            ],
+          ),
+        ),
       );
     }
 

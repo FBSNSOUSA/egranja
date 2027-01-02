@@ -10,6 +10,8 @@ import 'package:egranja_flutter/core/utils/whatsapp_utils.dart';
 import 'package:egranja_flutter/core/widgets/date_picker_field.dart';
 import 'package:egranja_flutter/core/widgets/dropdown_field.dart';
 import 'package:egranja_flutter/core/widgets/form_field_widget.dart';
+import 'package:egranja_flutter/features/ajuda/data/primeiro_uso_store.dart';
+import 'package:egranja_flutter/features/ajuda/presentation/dica_primeira_vez.dart';
 import 'package:egranja_flutter/features/config/presentation/providers/whatsapp_config_provider.dart';
 import 'package:egranja_flutter/features/lote_detail/domain/entities/mortalidade.dart';
 import 'package:egranja_flutter/features/lote_detail/domain/ficha_mortalidade.dart';
@@ -242,6 +244,10 @@ class _NovaMortalidadeScreenState extends ConsumerState<NovaMortalidadeScreen> {
       loteId: widget.loteId,
       data: _data,
       campos: [
+        const DicaPrimeiraVez(
+          marca: MarcaPrimeiroUso.dicaMortalidade,
+          texto: 'Toque no + uma vez para cada ave morta de hoje. Depois, no botão verde embaixo.',
+        ),
         // Rápido: os 4 contadores logo no topo; data (hoje) e o modo
         // detalhado, abaixo.
         if (_rapido) ..._camposRapido(theme, vivas) else ..._camposDetalhado(theme, vivas),

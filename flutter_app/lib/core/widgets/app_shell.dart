@@ -71,12 +71,28 @@ class AppShell extends ConsumerWidget {
     RouteNames.iotConfig, RouteNames.iotDashboard, RouteNames.linhaDoTempo,
     RouteNames.mapaGalpoes, RouteNames.medicamentos, RouteNames.meuPlano,
     RouteNames.notasFiscais, RouteNames.notificacoes, RouteNames.novoLote,
-    RouteNames.painel, RouteNames.patrocinios, RouteNames.pragas,
+    RouteNames.organizacao, RouteNames.painel, RouteNames.patrocinios, RouteNames.pragas,
     RouteNames.privacidade, RouteNames.produtores, RouteNames.registroVoz,
     RouteNames.relatorios, RouteNames.romaneio, RouteNames.simulador,
     RouteNames.tarefas, RouteNames.terminaisAdmin, RouteNames.trilhaAuditoria,
     RouteNames.vacinacoes, RouteNames.vacinasProgramadas, RouteNames.visitantes,
   };
+
+  /// Há tela empilhada (push) sobre a atual? Lido do endereço, não do
+  /// Navigator: durante o build do shell o Navigator interno ainda guarda a
+  /// pilha anterior, e `GoRouter.canPop()` dizia "sim" ao voltar para uma
+  /// tela raiz — a seta tomava o lugar do menu (☰) até o próximo rebuild.
+  static bool temTelaEmpilhada(RouteMatchList configuracao) {
+    bool procura(List<RouteMatchBase> matches) {
+      for (final m in matches) {
+        if (m is ImperativeRouteMatch) return true;
+        if (m is ShellRouteMatch && procura(m.matches)) return true;
+      }
+      return false;
+    }
+
+    return procura(configuracao.matches);
+  }
 
   /// Endereço da tela-pai: o prefixo mais longo do caminho atual que é rota
   /// do app (`/lotes/7/pesagem` → `/lotes/7`; `/lotes/7` → `/`).
@@ -237,7 +253,8 @@ class AppShell extends ConsumerWidget {
     String? pai;
     try {
       final router = GoRouter.of(context);
-      podeVoltar = router.canPop();
+      podeVoltar =
+          temTelaEmpilhada(router.routerDelegate.currentConfiguration);
       if (!podeVoltar && !_raizes.contains(routeName)) {
         pai = rotaPai(router);
       }
@@ -704,6 +721,15 @@ class _AppDrawer extends ConsumerWidget {
             icon: Icons.chat_outlined,
             label: 'Mensagens',
             onTap: () => _navigate(context, RouteNames.chatList),
+          ),
+          // Ajuda (D143): tela fora do shell, empilhada (seta de voltar própria).
+          _DrawerItem(
+            icon: Icons.help_outline,
+            label: 'Ajuda',
+            onTap: () {
+              Navigator.of(context).pop(); // fecha drawer
+              context.pushNamed(RouteNames.ajuda);
+            },
           ),
 
           const Divider(),

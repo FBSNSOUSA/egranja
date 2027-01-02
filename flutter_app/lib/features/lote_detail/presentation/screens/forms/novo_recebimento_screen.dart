@@ -9,6 +9,8 @@ import 'package:egranja_flutter/core/utils/validators.dart';
 import 'package:egranja_flutter/core/widgets/date_picker_field.dart';
 import 'package:egranja_flutter/core/widgets/dropdown_field.dart';
 import 'package:egranja_flutter/core/widgets/form_field_widget.dart';
+import 'package:egranja_flutter/features/ajuda/data/primeiro_uso_store.dart';
+import 'package:egranja_flutter/features/ajuda/presentation/dica_primeira_vez.dart';
 import 'package:egranja_flutter/features/lote_detail/domain/entities/racao.dart';
 import '../../providers/lote_detail_provider.dart';
 import '../../providers/racao_provider.dart';
@@ -152,6 +154,10 @@ class _NovoRecebimentoScreenState extends ConsumerState<NovoRecebimentoScreen> {
       loteId: widget.loteId,
       data: _dataRecebimento,
       campos: [
+        const DicaPrimeiraVez(
+          marca: MarcaPrimeiroUso.dicaRacao,
+          texto: 'Digite os quilos da nota, escolha o tipo e toque em Salvar recebimento.',
+        ),
         // O do dia a dia primeiro: quanto chegou e de que fase. Nota fiscal,
         // origem e observação ficam em "Mais detalhes".
         FormFieldWidget(

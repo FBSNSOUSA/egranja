@@ -137,4 +137,9 @@ class RouteNames {
   static const String adminAssinaturas = 'admin-assinaturas';
   static const String adminOrganizacoes = 'admin-organizacoes';
   static const String adminCobranca = 'admin-cobranca';
+
+  // ── Ajuda e primeiro uso (D143) ─────────────────────────────────────
+  static const String ajuda = 'ajuda';
+  static const String manual = 'manual';
+  static const String primeirosPassos = 'primeiros-passos';
 }

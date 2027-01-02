@@ -16,6 +16,8 @@ import 'package:egranja_flutter/core/utils/whatsapp_utils.dart';
 import 'package:egranja_flutter/core/widgets/date_picker_field.dart';
 import 'package:egranja_flutter/core/widgets/escrita_guard.dart';
 import 'package:egranja_flutter/core/widgets/form_field_widget.dart';
+import 'package:egranja_flutter/features/ajuda/data/primeiro_uso_store.dart';
+import 'package:egranja_flutter/features/ajuda/presentation/dica_primeira_vez.dart';
 import 'package:egranja_flutter/features/config/presentation/providers/whatsapp_config_provider.dart';
 import 'package:egranja_flutter/features/lote_detail/domain/entities/lote.dart';
 import 'package:egranja_flutter/features/lote_detail/domain/plano_pesagem.dart';
@@ -666,6 +668,11 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
 
   // ── Construção ───────────────────────────────────────────────────────
 
+  static const _dica = DicaPrimeiraVez(
+    marca: MarcaPrimeiroUso.dicaPesagem,
+    texto: 'Pese um grupo de aves, digite o peso e quantas são. Depois, toque em Salvar pesagem.',
+  );
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(pesagensProvider(widget.loteId));
@@ -716,6 +723,7 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
     );
 
     final entrada = <Widget>[
+      if (!somenteLeitura) _dica,
       if (somenteLeitura) ...[
         const _AvisoSomenteLeitura(),
         const SizedBox(height: GranjexEspaco.md),
@@ -770,6 +778,8 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
                       const SizedBox(height: GranjexEspaco.md),
                     ],
                     ...conteudoModo,
+                    // Dica abaixo do 1º grupo: o campo focado não sai do lugar.
+                    if (!somenteLeitura) ...[const SizedBox(height: GranjexEspaco.md), _dica],
                     const SizedBox(height: GranjexEspaco.lg),
                     seletorModo,
                     const SizedBox(height: GranjexEspaco.lg),

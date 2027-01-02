@@ -6,6 +6,9 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import 'package:egranja_flutter/core/di/providers.dart';
+import 'package:egranja_flutter/core/router/route_names.dart';
+import 'package:egranja_flutter/core/theme/granjex_tokens.dart';
+import 'package:egranja_flutter/features/home/presentation/primeiros_passos/primeiros_passos.dart';
 import 'package:egranja_flutter/core/sync/sync_entities.dart';
 import 'package:egranja_flutter/core/sync/synced_records.dart';
 import 'package:egranja_flutter/core/theme/app_colors.dart';
@@ -351,6 +354,7 @@ class _NovoLoteScreenState extends ConsumerState<NovoLoteScreen> {
     return [
       galpoes.when(
         data: (lista) {
+          if (lista.isEmpty) return const _SemGalpao();
           if (_galpaoId == null && lista.length == 1) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (mounted && _galpaoId == null) setState(() => _galpaoId = lista.first.id);
@@ -846,6 +850,62 @@ class _Subtitulo extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 8),
         child: Text(texto, style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
       );
+}
+
+/// Sem galpão não há lote (D143): no lugar da lista vazia, o que falta e o
+/// botão que leva aos primeiros passos (granja e galpão, uma pergunta por
+/// tela). Quem não tem granja cadastra a granja antes.
+class _SemGalpao extends ConsumerWidget {
+  const _SemGalpao();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final temGranja = ref.watch(progressoPrimeiroUsoProvider).valueOrNull?.temGranja ?? true;
+    return Container(
+      key: const Key('aloj_sem_galpao'),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: GranjexCores.infoFundo,
+        borderRadius: BorderRadius.circular(GranjexEspaco.raioMedio),
+        border: Border.all(color: GranjexCores.info),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(Icons.info_outline, color: GranjexCores.info),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  temGranja ? 'Você ainda não tem galpão cadastrado' : 'Você ainda não tem granja nem galpão',
+                  style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            temGranja
+                ? 'O lote fica dentro de um galpão. Cadastre o galpão primeiro: só o nome e quantas aves cabem.'
+                : 'O lote fica dentro de um galpão, e o galpão dentro da granja. '
+                    'Cadastre a granja primeiro: só o nome e a cidade.',
+            style: theme.textTheme.bodyLarge,
+          ),
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            key: Key(temGranja ? 'aloj_cadastrar_galpao' : 'aloj_cadastrar_granja'),
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),
+            onPressed: () => context.pushNamed(RouteNames.primeirosPassos),
+            icon: const Icon(Icons.add),
+            label: Text(temGranja ? 'Cadastrar galpão' : 'Cadastrar granja'),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _AvisoOffline extends StatelessWidget {

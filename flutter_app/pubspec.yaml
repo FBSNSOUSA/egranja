@@ -97,6 +97,8 @@ flutter:
     - assets/brand/
     - assets/fonts/OFL-Barlow.txt
     - assets/fonts/OFL-Inter.txt
+    # Manual de uso (D143), copia de docs/manual/MANUAL_DO_PRODUTOR.md.
+    - assets/manual/
 
   # Fontes embutidas (o app funciona sem internet; nada de google_fonts).
   # Barlow (titulos) e Inter (texto), SIL Open Font License 1.1:

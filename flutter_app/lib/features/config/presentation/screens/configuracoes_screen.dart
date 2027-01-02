@@ -356,6 +356,16 @@ class _ConfiguracoesScreenState extends ConsumerState<ConfiguracoesScreen> {
                   valor: '1.0.0',
                 ),
                 const Divider(height: 16),
+                // Ajuda (D143): tour, manual e contato.
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    key: const Key('config_ajuda'),
+                    onPressed: () => context.pushNamed(RouteNames.ajuda),
+                    icon: const Icon(Icons.help_outline),
+                    label: const Text('Ajuda e manual de uso'),
+                  ),
+                ),
                 Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton.icon(

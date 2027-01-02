@@ -79,6 +79,7 @@ import '../../features/privacidade/presentation/screens/meus_dados_screen.dart';
 import '../../features/operacional/operacional_routes.dart';
 import '../../features/operacional/presentation/screens/foto_anotacao_screen.dart';
 import '../../features/conta/conta_routes.dart';
+import '../../features/ajuda/ajuda_routes.dart';
 import '../../features/terminal/terminal_routes.dart';
 import '../widgets/app_shell.dart';
 import '../widgets/splash_screen.dart';
@@ -182,6 +183,9 @@ final goRouterProvider = Provider<GoRouter>((ref) {
 
       // ── Convite do técnico (público, fora do shell) ──────────────────
       ...contaRoutesPublicas(),
+
+      // ── Ajuda, manual e primeiros passos (D143): fora do shell ──────
+      ...ajudaRoutes(),
 
       // ── App Shell (Scaffold + Drawer) ────────────────────────────────
       ShellRoute(
