@@ -322,3 +322,54 @@ func TestFotoAnotacao_PaginasDaFichaEGTA(t *testing.T) {
 	}
 	assert.Len(t, grupos, 4)
 }
+
+// D144: o formulario pede a leitura com tipo_esperado.
+func TestFotoAnotacao_TipoEsperado(t *testing.T) {
+	e := newEnv(t, devIA)
+	uid := e.seed.Usuarios[seed.Produtor1.Email]
+	require.NoError(t, e.srv.Consentimentos().Definir(context.Background(), uid, consentimento.AudioImagem, true, "v1"))
+	require.NoError(t, e.srv.Consentimentos().Definir(context.Background(), uid, consentimento.IAExterna, true, "v1"))
+	lote := s(e.seed.LoteAtivoA)
+
+	assert.Equal(t, http.StatusUnprocessableEntity,
+		e.doFoto(atorA, lote, pngDocumento(""), map[string]string{"tipo_esperado": "gta"}).Code, "so os 3 formularios")
+
+	d := expect(t, e.doFoto(atorA, lote, pngDocumento("racao"), map[string]string{"tipo_esperado": "recebimento_racao"}), http.StatusOK).data(t)
+	assert.Equal(t, "recebimento_racao", d["tipo"])
+	assert.Equal(t, "recebimento_racao", d["tipo_esperado"])
+	assert.Equal(t, true, d["legivel"])
+	assert.Equal(t, false, d["tipo_diferente"])
+
+	// Nota de racao no formulario de mortalidade: outro tipo, nada para preencher.
+	d = expect(t, e.doFoto(atorA, lote, pngDocumento("racao"), map[string]string{"tipo_esperado": "mortalidade"}), http.StatusOK).data(t)
+	assert.Equal(t, "mortalidade", d["tipo"])
+	assert.Equal(t, false, d["legivel"])
+	assert.Equal(t, true, d["tipo_diferente"])
+	assert.Contains(t, d["aviso"], "não parece ser de mortalidade")
+
+	// Sem tipo_esperado: como antes.
+	d = expect(t, e.doFoto(atorA, lote, pngDocumento("racao"), nil), http.StatusOK).data(t)
+	assert.Equal(t, "recebimento_racao", d["tipo"])
+	assert.Equal(t, false, d["tipo_diferente"])
+	_, tem := d["tipo_esperado"]
+	assert.False(t, tem)
+}
+
+// D144: a folha com muitas caixas chega inteira ao formulario de pesagem.
+func TestFotoAnotacao_PesagemEmCaixas(t *testing.T) {
+	e := newEnv(t, devIA)
+	uid := e.seed.Usuarios[seed.Produtor1.Email]
+	require.NoError(t, e.srv.Consentimentos().Definir(context.Background(), uid, consentimento.AudioImagem, true, "v1"))
+	require.NoError(t, e.srv.Consentimentos().Definir(context.Background(), uid, consentimento.IAExterna, true, "v1"))
+	img := image.NewGray(image.Rect(0, 0, mock.LarguraPesagemLoteSimulada, 10))
+	var b bytes.Buffer
+	require.NoError(t, png.Encode(&b, img))
+	d := expect(t, e.doFoto(atorA, s(e.seed.LoteAtivoA), b.Bytes(), map[string]string{"tipo_esperado": "pesagem"}), http.StatusOK).data(t)
+	assert.Equal(t, "pesagem", d["tipo"])
+	p := d["pesagem"].(map[string]interface{})
+	assert.Len(t, p["grupos"], 12)
+	assert.EqualValues(t, 1200, p["tara_g"])
+	assert.EqualValues(t, 10, p["aves_por_grupo"])
+	g := p["grupos"].([]interface{})[0].(map[string]interface{})
+	assert.EqualValues(t, 25400, g["peso_total_g"])
+}

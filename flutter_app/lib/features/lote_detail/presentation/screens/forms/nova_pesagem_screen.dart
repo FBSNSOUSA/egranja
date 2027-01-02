@@ -21,6 +21,8 @@ import 'package:egranja_flutter/features/ajuda/presentation/dica_primeira_vez.da
 import 'package:egranja_flutter/features/config/presentation/providers/whatsapp_config_provider.dart';
 import 'package:egranja_flutter/features/lote_detail/domain/entities/lote.dart';
 import 'package:egranja_flutter/features/lote_detail/domain/plano_pesagem.dart';
+import 'package:egranja_flutter/features/operacional/domain/foto_anotacao.dart';
+import 'package:egranja_flutter/features/operacional/presentation/widgets/preencher_com_foto.dart';
 import '../../providers/balanca_provider.dart';
 import '../../providers/lote_detail_provider.dart';
 import '../../providers/pesagem_padrao_provider.dart';
@@ -28,7 +30,7 @@ import '../../providers/pesagens_provider.dart';
 import '../../widgets/ave_rapida_tile.dart';
 import '../../widgets/lote_contexto_header.dart';
 import '../../widgets/pesagem_painel.dart';
-import '../../widgets/registro_form_layout.dart' show SecaoRecolhivel;
+import '../../widgets/registro_form_layout.dart' show SecaoRecolhivel, dataIso;
 
 /// Como a pesagem é feita. Um modo por vez (DOM-018: pesos em gramas).
 /// "Por lote" vem primeiro e é o padrão: é o jeito mais usado no galpão.
@@ -389,6 +391,10 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
       _aveErro = null;
       _erroSalvar = null;
       _modo = novo;
+      _avesConfira = {};
+      _leituraFoto = null;
+      _padraoLidoFoto = false;
+      _dataLidaFoto = false;
     });
     _scheduleSave();
     // Celular: o seletor fica abaixo da entrada; ao trocar, volta ao topo
@@ -448,12 +454,21 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
 
   void _desfazerUltima() {
     if (_aves.isEmpty) return;
-    setState(() => _aves.removeLast());
+    setState(() {
+      _aves.removeLast();
+      _avesConfira = {for (final j in _avesConfira) if (j < _aves.length) j};
+    });
     _scheduleSave();
   }
 
   void _removerAve(int index) {
-    setState(() => _aves.removeAt(index));
+    setState(() {
+      _aves.removeAt(index);
+      _avesConfira = {
+        for (final j in _avesConfira)
+          if (j < index) j else if (j > index) j - 1,
+      };
+    });
     _scheduleSave();
   }
 
@@ -467,7 +482,10 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
       ),
     );
     if (novo == null || !mounted) return;
-    setState(() => _aves[index] = novo);
+    setState(() {
+      _aves[index] = novo;
+      _avesConfira = {..._avesConfira}..remove(index);
+    });
     _scheduleSave();
   }
 
@@ -483,6 +501,7 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
       _aves
         ..clear()
         ..addAll(validos);
+      _avesConfira = {};
       _erroSalvar = null;
     });
     _scheduleSave();
@@ -512,6 +531,128 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
     });
     _scheduleSave();
   }
+
+  // ── Preencher com foto (D144) ────────────────────────────────────────
+
+  LeituraDoFormulario? _leituraFoto;
+
+  /// Aves (ave a ave) que a IA leu com dúvida, pelo índice em [_aves].
+  Set<int> _avesConfira = {};
+
+  /// A tara ou as aves por pesagem vieram escritas na folha.
+  bool _padraoLidoFoto = false;
+  bool _dataLidaFoto = false;
+  String _resumoFoto = '';
+  String? _outrosFoto;
+
+  /// Uma folha costuma ter muitas pesagens: todas entram na lista (cada
+  /// caixa vira um grupo; cada ave avulsa, uma ave). A tara e as aves por
+  /// pesagem atuais ficam, a não ser que a folha traga outras.
+  Future<void> _preencherComFoto() async {
+    final l = await lerFotoParaFormulario(context, ref,
+        loteId: widget.loteId, tipo: TipoDocumento.pesagem, dataIso: dataIso(_data));
+    if (l == null || !mounted) return;
+    final p = l.leitura.pesagem;
+    if (!p.temDados) return;
+    if (_hasData) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          key: const Key('pesagem_foto_substituir'),
+          title: const Text('Usar as pesagens da foto?'),
+          content: Text('${_descricaoDados()} No lugar, entram as pesagens lidas da foto.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Manter o que digitei')),
+            FilledButton(
+              key: const Key('pesagem_foto_substituir_confirmar'),
+              style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Usar a foto'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+    }
+    final data = dataDaFoto(p.data);
+    final padraoLido = p.grupos.isNotEmpty && (p.taraG > 0 || p.avesPorGrupo > 0);
+    setState(() {
+      _leituraFoto = l;
+      _erroSalvar = null;
+      _dataLidaFoto = data != null;
+      if (data != null) _data = data;
+      for (final g in _grupos) {
+        g.dispose();
+      }
+      _grupos.clear();
+      _aves.clear();
+      _avesConfira = {};
+      _aveController.clear();
+      _aveErro = null;
+      _padraoLidoFoto = padraoLido;
+      if (p.grupos.isNotEmpty) {
+        _modo = ModoPesagem.porLote;
+        if (p.taraG > 0) {
+          _taraController.text = NumberUtils.formatGroupedInput(p.taraG, maxDecimals: 1);
+        }
+        if (p.avesPorGrupo > 0) {
+          _avesPadraoController.text = '${p.avesPorGrupo}';
+          _avesUltimo = p.avesPorGrupo;
+        }
+        for (final g in p.grupos) {
+          final q = g.quantidade > 0 ? g.quantidade : _avesPadrao;
+          // O campo é o peso na balança: o escrito na folha ou, se a folha
+          // só traz a média, a média vezes as aves mais a tara.
+          final peso = g.pesoTotalG > 0 ? g.pesoTotalG : (q > 0 ? g.pesoMedioG * q + _taraG : 0.0);
+          _grupos.add(_GrupoData()
+            ..quantidadeController.text = q > 0 ? '$q' : ''
+            ..pesoController.text = peso > 0 ? NumberUtils.formatGroupedInput(peso, maxDecimals: 1) : ''
+            ..lidoFoto = true
+            ..confiraFoto = g.confira || q == 0 || peso <= 0);
+        }
+        final n = p.grupos.length;
+        _resumoFoto = n == 1 ? '1 pesagem lida.' : '${NumberUtils.formatInt(n)} pesagens lidas.';
+        final avulsas = p.pesosG.length;
+        _outrosFoto = avulsas == 0
+            ? null
+            : 'A foto também tem ${NumberUtils.formatInt(avulsas)} '
+                '${avulsas == 1 ? 'peso de ave avulsa' : 'pesos de aves avulsas'}.';
+      } else {
+        _modo = ModoPesagem.aveAAve;
+        _grupos.add(_novoGrupo());
+        _aves.addAll(p.pesosG);
+        _avesConfira = {for (final i in p.pesosConfira) if (i >= 0 && i < p.pesosG.length) i};
+        final n = p.pesosG.length;
+        _resumoFoto = n == 1 ? '1 pesagem lida (ave a ave).' : '${NumberUtils.formatInt(n)} pesagens lidas (ave a ave).';
+        _outrosFoto = null;
+      }
+    });
+    if (padraoLido) {
+      _padraoTimer?.cancel();
+      _padraoStore.salvar(PesagemPadrao(taraG: _taraG, avesPorPesagem: _avesPadrao));
+    }
+    if (_listaCelular.hasClients) _listaCelular.jumpTo(0);
+    _scheduleSave();
+  }
+
+  /// Quantos valores lidos pedem conferência.
+  int get _duvidasFoto => _modo == ModoPesagem.porLote
+      ? _grupos.where((g) => g.lidoFoto && g.confiraFoto).length
+      : _avesConfira.length;
+
+  List<Widget> _blocoFoto(bool somenteLeitura) => [
+        if (!somenteLeitura) BotaoPreencherComFoto(onPressed: _preencherComFoto),
+        if (_leituraFoto != null) ...[
+          AvisoFotoPreenchida(
+            lido: _resumoFoto,
+            duvidas: _duvidasFoto,
+            outros: _outrosFoto,
+            onVerTodos: () => abrirFotoCompleta(context, widget.loteId, _leituraFoto!),
+            onFechar: () => setState(() => _leituraFoto = null),
+          ),
+          const SizedBox(height: GranjexEspaco.md),
+        ],
+      ];
 
   // ── Salvar ───────────────────────────────────────────────────────────
 
@@ -694,7 +835,10 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
 
     final cabecalho = LoteContextoHeader(loteId: widget.loteId, data: _data);
 
-    final campoData = DatePickerField(
+    final campoData = DestaqueFoto(
+      campo: 'pesagem_data',
+      ativo: _dataLidaFoto,
+      child: DatePickerField(
         key: const Key('pesagem_data'),
         label: 'Data da pesagem',
         value: _data,
@@ -705,7 +849,8 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
           setState(() => _data = date);
           _scheduleSave();
         },
-      );
+      ),
+    );
     final idadeProgramada = _SeletorIdadeProgramada(
         perfil: _perfil(lote),
         selecionada: _idadeProgramadaEfetiva(lote),
@@ -723,6 +868,7 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
     );
 
     final entrada = <Widget>[
+      ..._blocoFoto(somenteLeitura),
       if (!somenteLeitura) _dica,
       if (somenteLeitura) ...[
         const _AvisoSomenteLeitura(),
@@ -773,6 +919,7 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
                   children: [
                     LoteContextoHeader(loteId: widget.loteId, data: _data, compacto: true),
                     const SizedBox(height: GranjexEspaco.md),
+                    ..._blocoFoto(somenteLeitura),
                     if (somenteLeitura) ...[
                       const _AvisoSomenteLeitura(),
                       const SizedBox(height: GranjexEspaco.md),
@@ -882,12 +1029,16 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
     ].join(' · ');
   }
 
-  Widget _padraoPorLote(bool somenteLeitura) => _PadraoPorLote(
-        taraController: _taraController,
-        avesController: _avesPadraoController,
-        habilitado: !somenteLeitura,
-        onTaraChanged: () => _padraoMudou(),
-        onAvesChanged: () => _padraoMudou(aves: true),
+  Widget _padraoPorLote(bool somenteLeitura) => DestaqueFoto(
+        campo: 'pesagem_padrao',
+        ativo: _padraoLidoFoto,
+        child: _PadraoPorLote(
+          taraController: _taraController,
+          avesController: _avesPadraoController,
+          habilitado: !somenteLeitura,
+          onTaraChanged: () => _padraoMudou(),
+          onAvesChanged: () => _padraoMudou(aves: true),
+        ),
       );
 
   String _rotuloSalvar(ResumoPesagem r) {
@@ -922,8 +1073,13 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
             const SizedBox(height: GranjexEspaco.md),
           ],
           for (var i = 0; i < _grupos.length; i++)
-            _GrupoWidget(
+            DestaqueFoto(
               key: ObjectKey(_grupos[i]),
+              campo: 'pesagem_grupo_$i',
+              ativo: _grupos[i].lidoFoto,
+              confira: _grupos[i].confiraFoto,
+              rotuloLido: false,
+              child: _GrupoWidget(
               index: i,
               grupo: _grupos[i],
               taraG: _taraG,
@@ -936,7 +1092,7 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
                 setState(() => _erroSalvar = null);
                 _scheduleSave();
               },
-            ),
+            )),
           Align(
             alignment: Alignment.centerLeft,
             child: OutlinedButton.icon(
@@ -1145,15 +1301,20 @@ class _NovaPesagemScreenState extends ConsumerState<NovaPesagemScreen> {
             children: [
               // Mais recente primeiro: a ave que acabou de entrar fica à vista.
               for (var i = n - 1; i >= 0; i--)
-                AveRapidaTile(
+                DestaqueFoto(
                   key: ValueKey('ave_$i'),
+                  campo: 'pesagem_ave_$i',
+                  ativo: _avesConfira.contains(i),
+                  confira: true,
+                  compacto: true,
+                  child: AveRapidaTile(
                   posicao: i + 1,
                   pesoG: _aves[i],
                   faixa: faixa(_aves[i]),
                   habilitado: !somenteLeitura,
                   onEdit: () => _editarAve(i),
                   onRemove: () => _removerAve(i),
-                ),
+                )),
             ],
           ),
           if (n >= 2) ...[
@@ -1548,6 +1709,10 @@ class _GrupoData {
   final quantidadeController = TextEditingController();
   final pesoController = TextEditingController();
 
+  /// Veio da foto (D144); [confiraFoto]: a IA teve dúvida ou faltou algo.
+  bool lidoFoto = false;
+  bool confiraFoto = false;
+
   int get quantidade => NumberUtils.parseInt(quantidadeController.text) ?? 0;
   /// Peso lido na balança (com a tara, se houver).
   double get pesoG => NumberUtils.parseGrouped(pesoController.text) ?? 0;
@@ -1654,7 +1819,6 @@ class _PadraoPorLote extends StatelessWidget {
 
 class _GrupoWidget extends StatelessWidget {
   const _GrupoWidget({
-    super.key,
     required this.index,
     required this.grupo,
     required this.taraG,

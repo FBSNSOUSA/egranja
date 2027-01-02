@@ -15,6 +15,8 @@ import 'package:egranja_flutter/features/ajuda/presentation/dica_primeira_vez.da
 import 'package:egranja_flutter/features/config/presentation/providers/whatsapp_config_provider.dart';
 import 'package:egranja_flutter/features/lote_detail/domain/entities/mortalidade.dart';
 import 'package:egranja_flutter/features/lote_detail/domain/ficha_mortalidade.dart';
+import 'package:egranja_flutter/features/operacional/domain/foto_anotacao.dart';
+import 'package:egranja_flutter/features/operacional/presentation/widgets/preencher_com_foto.dart';
 import 'package:egranja_flutter/features/sanidade/domain/entities/sanidade_models.dart';
 import 'package:egranja_flutter/features/sanidade/presentation/providers/sanidade_p2e_provider.dart';
 import '../../providers/lote_detail_provider.dart';
@@ -63,6 +65,74 @@ class _NovaMortalidadeScreenState extends ConsumerState<NovaMortalidadeScreen> {
 
   /// Dia cujos contadores já foram lidos dos registros (para reabrir e editar).
   String? _diaCarregado;
+
+  // ── Preencher com foto (D144) ──
+  LeituraDoFormulario? _leituraFoto;
+
+  /// Contadores preenchidos pela foto e os que a IA leu com dúvida.
+  Set<String> _lidosFoto = const {};
+  Set<String> _confiraFoto = const {};
+  String _resumoFoto = '';
+  String? _outrosFoto;
+
+  Future<void> _preencherComFoto() async {
+    final l = await lerFotoParaFormulario(context, ref,
+        loteId: widget.loteId, tipo: TipoDocumento.mortalidade, dataIso: dataIso(_data));
+    if (l == null || !mounted) return;
+    final linhas = l.leitura.mortalidades;
+    if (linhas.isEmpty) return;
+    final dia = escolherDiaDaFoto([for (final m in linhas) m.data], dataIso(_data));
+    final doDia = [for (final m in linhas) if (dia == null || m.data.startsWith(dia)) m];
+    final causas = ref.read(causasMortalidadeProvider).valueOrNull ?? const <CausaMortalidade>[];
+    final contadores = {for (final g in GrupoFicha.ordem) g: ContadorBaixa(grupo: g)};
+    final causasLidas = <String, Set<String>>{};
+    final lidos = <String>{};
+    final confira = <String>{};
+    for (final m in doDia) {
+      final g = GrupoFicha.ordem.contains(m.grupo)
+          ? m.grupo!
+          : (m.tipoBaixa == 'eliminado' ? GrupoFicha.outros : GrupoFicha.natural);
+      contadores[g] = contadores[g]!.copyWith(quantidade: contadores[g]!.quantidade + m.quantidade);
+      causasLidas.putIfAbsent(g, () => {}).add(m.causa);
+      lidos.add(g);
+      if (m.confira.isNotEmpty) confira.add(g);
+      if (m.confira.contains('data')) confira.add('data');
+    }
+    // Causa detalhada só quando o papel traz uma só, da lista do contador.
+    for (final e in causasLidas.entries) {
+      final c = e.value.length == 1 ? e.value.first : null;
+      if (c != null && c != GrupoFicha.causaPadrao(e.key) && _causasDoGrupo(e.key, causas).any((x) => x.codigo == c)) {
+        contadores[e.key] = contadores[e.key]!.copyWith(causa: c);
+      }
+    }
+    final data = dia == null ? null : dataDaFoto(dia);
+    final outrosDias = {for (final m in linhas) if (m.data.length >= 10 && m.data.substring(0, 10) != dia) m.data.substring(0, 10)};
+    setState(() {
+      _leituraFoto = l;
+      _rapido = true;
+      if (data != null) {
+        _data = data;
+        lidos.add('data');
+      }
+      _contadores = contadores;
+      // Os contadores da foto valem para o dia (não relê os já gravados).
+      _diaCarregado = dataIso(_data);
+      _lidosFoto = lidos;
+      _confiraFoto = confira;
+      final total = contadores.values.fold<int>(0, (s, c) => s + c.quantidade);
+      _resumoFoto = '${NumberUtils.formatInt(total)} '
+          '${NumberUtils.pluralizar(total, 'ave lida', 'aves lidas')} · ${_diaCurto(_data)}';
+      final n = outrosDias.length;
+      _outrosFoto = n == 0 ? null : (n == 1 ? 'A foto tem mais 1 dia.' : 'A foto tem mais $n dias.');
+    });
+  }
+
+  Widget _destaque(String campo, Widget child) => DestaqueFoto(
+        campo: 'mortalidade_$campo',
+        ativo: _lidosFoto.contains(campo) || _confiraFoto.contains(campo),
+        confira: _confiraFoto.contains(campo),
+        child: child,
+      );
 
   @override
   void initState() {
@@ -248,11 +318,22 @@ class _NovaMortalidadeScreenState extends ConsumerState<NovaMortalidadeScreen> {
           marca: MarcaPrimeiroUso.dicaMortalidade,
           texto: 'Toque no + uma vez para cada ave morta de hoje. Depois, no botão verde embaixo.',
         ),
+        BotaoPreencherComFoto(onPressed: _preencherComFoto),
+        if (_leituraFoto != null) ...[
+          AvisoFotoPreenchida(
+            lido: _resumoFoto,
+            duvidas: _confiraFoto.length,
+            outros: _outrosFoto,
+            onVerTodos: () => abrirFotoCompleta(context, widget.loteId, _leituraFoto!),
+            onFechar: () => setState(() => _leituraFoto = null),
+          ),
+          const SizedBox(height: GranjexEspaco.sm),
+        ],
         // Rápido: os 4 contadores logo no topo; data (hoje) e o modo
         // detalhado, abaixo.
         if (_rapido) ..._camposRapido(theme, vivas) else ..._camposDetalhado(theme, vivas),
         kEspacoCampos,
-        DatePickerField(
+        _destaque('data', DatePickerField(
           key: const Key('mortalidade_data'),
           label: 'Data',
           value: _data,
@@ -260,9 +341,10 @@ class _NovaMortalidadeScreenState extends ConsumerState<NovaMortalidadeScreen> {
           maximumDate: DateTime.now(),
           onChange: (date) => setState(() {
             _data = date;
-            _diaCarregado = null;
+            // Com a foto, os contadores lidos seguem para a data escolhida.
+            _diaCarregado = _leituraFoto != null ? dataIso(date) : null;
           }),
-        ),
+        )),
         const SizedBox(height: GranjexEspaco.sm),
         Align(
           alignment: Alignment.centerLeft,
@@ -377,12 +459,12 @@ class _NovaMortalidadeScreenState extends ConsumerState<NovaMortalidadeScreen> {
       ),
       const SizedBox(height: GranjexEspaco.sm),
       for (final g in GrupoFicha.ordem) ...[
-        ContadorBaixaCard(
+        _destaque(g, ContadorBaixaCard(
           key: Key('contador_$g'),
           contador: _contadores[g]!,
           causas: g == GrupoFicha.locomotor ? const [] : _causasDoGrupo(g, causas),
           onChanged: (c) => setState(() => _contadores = {..._contadores, g: c}),
-        ),
+        )),
         const SizedBox(height: GranjexEspaco.sm),
       ],
       const SizedBox(height: GranjexEspaco.sm),
@@ -399,6 +481,16 @@ class _NovaMortalidadeScreenState extends ConsumerState<NovaMortalidadeScreen> {
         ),
     ];
   }
+}
+
+/// "hoje", "ontem" ou dd/mm (aviso curto da foto, D144).
+String _diaCurto(DateTime d) {
+  final hoje = DateTime.now();
+  final dia = DateTime(d.year, d.month, d.day);
+  final diff = DateTime(hoje.year, hoje.month, hoje.day).difference(dia).inDays;
+  if (diff == 0) return 'hoje';
+  if (diff == 1) return 'ontem';
+  return '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}';
 }
 
 /// Fonte do sistema acima de 1,25: a tela de mortalidade compacta os textos.

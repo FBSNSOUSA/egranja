@@ -42,16 +42,20 @@ List<String> _textos(dynamic v) => [for (final e in (v as List?) ?? const []) '$
 double _num(dynamic v) => v is num ? v.toDouble() : 0;
 
 /// Grupo de aves pesadas juntas (quantidade e peso médio em gramas).
+/// [quantidade] 0 = a folha não diz quantas aves; [pesoTotalG] é o peso do
+/// grupo como escrito (com a tara, se a caixa foi pesada junto), D144.
 class GrupoLido {
-  const GrupoLido({required this.quantidade, required this.pesoMedioG, this.confira = false});
+  const GrupoLido({required this.quantidade, required this.pesoMedioG, this.pesoTotalG = 0, this.confira = false});
 
   final int quantidade;
   final double pesoMedioG;
+  final double pesoTotalG;
   final bool confira;
 
   factory GrupoLido.fromJson(Map<String, dynamic> j) => GrupoLido(
         quantidade: _num(j['quantidade']).round(),
         pesoMedioG: _num(j['peso_medio_g']),
+        pesoTotalG: _num(j['peso_total_g']),
         confira: j['confira'] == true,
       );
 }
@@ -63,11 +67,17 @@ class PesagemLida {
     this.pesosG = const [],
     this.pesosConfira = const {},
     this.grupos = const [],
+    this.taraG = 0,
+    this.avesPorGrupo = 0,
     this.confira = const {},
   });
 
   final String data;
   final List<double> pesosG;
+
+  /// Tara e aves por caixa, quando escritas na folha (0 = não escritas).
+  final double taraG;
+  final int avesPorGrupo;
 
   /// Índices de [pesosG] que a IA leu com dúvida ou fora da faixa.
   final Set<int> pesosConfira;
@@ -83,6 +93,8 @@ class PesagemLida {
       pesosG: [for (final p in (j['pesos_g'] as List?) ?? const []) _num(p)],
       pesosConfira: {for (final i in (j['pesos_confira'] as List?) ?? const []) _num(i).toInt()},
       grupos: [for (final g in (j['grupos'] as List?) ?? const []) GrupoLido.fromJson((g as Map).cast<String, dynamic>())],
+      taraG: _num(j['tara_g']),
+      avesPorGrupo: _num(j['aves_por_grupo']).round(),
       confira: _textos(j['confira']).toSet(),
     );
   }
@@ -178,7 +190,13 @@ class LeituraFoto {
     this.medicamentos = const [],
     this.visitas = const [],
     this.orientacoes = const [],
+    this.tipoEsperado,
+    this.tipoDiferente = false,
   });
+
+  /// D144: o formulário que pediu a leitura e se a foto é de outro tipo.
+  final String? tipoEsperado;
+  final bool tipoDiferente;
 
   /// `PLAN_AGR_9014` (ficha da integradora), `e-GTA` ou vazio.
   final String modelo;
@@ -247,6 +265,8 @@ class LeituraFoto {
       ],
       midiaId: (j['midia_id'] as String?)?.isEmpty ?? true ? null : j['midia_id'] as String,
       aviso: '${j['aviso'] ?? ''}',
+      tipoEsperado: _textoOuNulo(j['tipo_esperado']),
+      tipoDiferente: j['tipo_diferente'] == true,
     );
   }
 }

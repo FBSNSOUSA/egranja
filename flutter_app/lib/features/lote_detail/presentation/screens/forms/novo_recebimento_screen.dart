@@ -12,6 +12,8 @@ import 'package:egranja_flutter/core/widgets/form_field_widget.dart';
 import 'package:egranja_flutter/features/ajuda/data/primeiro_uso_store.dart';
 import 'package:egranja_flutter/features/ajuda/presentation/dica_primeira_vez.dart';
 import 'package:egranja_flutter/features/lote_detail/domain/entities/racao.dart';
+import 'package:egranja_flutter/features/operacional/domain/foto_anotacao.dart';
+import 'package:egranja_flutter/features/operacional/presentation/widgets/preencher_com_foto.dart';
 import '../../providers/lote_detail_provider.dart';
 import '../../providers/racao_provider.dart';
 import '../../widgets/registro_form_layout.dart';
@@ -57,6 +59,74 @@ class _NovoRecebimentoScreenState extends ConsumerState<NovoRecebimentoScreen> {
   /// "Mais detalhes" aberto (NF, origem, observação). Começa aberto quando
   /// a tela já chega com outro movimento escolhido.
   late bool _maisDetalhes = widget.movimentoInicial != null && widget.movimentoInicial != MovimentoRacao.recebimentoFabrica;
+
+  // ── Preencher com foto (D144) ──
+  LeituraDoFormulario? _leituraFoto;
+
+  /// Campos preenchidos pela foto e os que a IA leu com dúvida.
+  Set<String> _lidosFoto = const {};
+  Set<String> _confiraFoto = const {};
+  String? _outrosFoto;
+
+  Future<void> _preencherComFoto() async {
+    final l = await lerFotoParaFormulario(context, ref,
+        loteId: widget.loteId, tipo: TipoDocumento.recebimento, dataIso: dataIso(_dataRecebimento));
+    if (l == null || !mounted) return;
+    final recs = l.leitura.recebimentos;
+    if (recs.isEmpty) return;
+    final dia = escolherDiaDaFoto([for (final r in recs) r.dataRecebimento], dataIso(_dataRecebimento));
+    final r = recs.firstWhere((r) => dia != null && r.dataRecebimento.startsWith(dia), orElse: () => recs.first);
+    final data = dataDaFoto(r.dataRecebimento);
+    final tipoValido = _tiposRacao.any((o) => o.value == r.tipoRacaoNome);
+    final lidos = <String>{
+      'quantidade',
+      if (tipoValido) 'tipo',
+      if (data != null) 'data',
+      if (r.numeroNota.isNotEmpty) 'nf',
+      if (r.fornecedor.isNotEmpty) 'fornecedor',
+      if (r.loteRacao.isNotEmpty) 'lote',
+    };
+    const campos = {
+      'quantidade_kg': 'quantidade',
+      'tipo_racao_nome': 'tipo',
+      'data_recebimento': 'data',
+      'numero_nota': 'nf',
+      'fornecedor': 'fornecedor',
+      'lote_racao': 'lote',
+    };
+    setState(() {
+      _leituraFoto = l;
+      _movimento = MovimentoRacao.recebimentoFabrica;
+      _quantidadeController.text = NumberUtils.formatGroupedInput(r.quantidadeKg, maxDecimals: 2);
+      if (tipoValido) {
+        _tipoRacao = r.tipoRacaoNome;
+        _erroTipo = null;
+      }
+      if (data != null) _dataRecebimento = data;
+      if (r.numeroNota.isNotEmpty) _nfController.text = r.numeroNota;
+      if (r.fornecedor.isNotEmpty) _fornecedorController.text = r.fornecedor;
+      if (r.loteRacao.isNotEmpty) _loteRacaoController.text = r.loteRacao;
+      if (lidos.length > 3 || r.numeroNota.isNotEmpty) _maisDetalhes = true;
+      _lidosFoto = lidos;
+      // Tipo não reconhecido: fica em branco e pede conferência.
+      _confiraFoto = {
+        for (final c in r.confira)
+          if (campos[c] != null) campos[c]!,
+        if (!tipoValido) 'tipo',
+      };
+      final outras = recs.length - 1;
+      _outrosFoto = outras <= 0
+          ? null
+          : (outras == 1 ? 'A foto tem mais 1 nota.' : 'A foto tem mais $outras notas.');
+    });
+  }
+
+  Widget _destaque(String campo, Widget child) => DestaqueFoto(
+        campo: 'recebimento_$campo',
+        ativo: _lidosFoto.contains(campo) || _confiraFoto.contains(campo),
+        confira: _confiraFoto.contains(campo),
+        child: child,
+      );
 
   /// O que está valendo em "Mais detalhes", para conferir sem abrir.
   String _resumoDetalhes() {
@@ -158,9 +228,20 @@ class _NovoRecebimentoScreenState extends ConsumerState<NovoRecebimentoScreen> {
           marca: MarcaPrimeiroUso.dicaRacao,
           texto: 'Digite os quilos da nota, escolha o tipo e toque em Salvar recebimento.',
         ),
+        BotaoPreencherComFoto(onPressed: _preencherComFoto),
+        if (_leituraFoto != null) ...[
+          AvisoFotoPreenchida(
+            lido: 'Nota de ração lida.',
+            duvidas: _confiraFoto.length,
+            outros: _outrosFoto,
+            onVerTodos: () => abrirFotoCompleta(context, widget.loteId, _leituraFoto!),
+            onFechar: () => setState(() => _leituraFoto = null),
+          ),
+          kEspacoCampos,
+        ],
         // O do dia a dia primeiro: quanto chegou e de que fase. Nota fiscal,
         // origem e observação ficam em "Mais detalhes".
-        FormFieldWidget(
+        _destaque('quantidade', FormFieldWidget(
           key: const Key('recebimento_quantidade'),
           label: _rotuloQuantidade,
           placeholder: 'Ex.: 12.000',
@@ -173,9 +254,9 @@ class _NovoRecebimentoScreenState extends ConsumerState<NovoRecebimentoScreen> {
           autofocus: true,
           style: theme.textTheme.headlineSmall,
           validator: Validators.decimal(grouped: true, unit: 'kg'),
-        ),
+        )),
         kEspacoCampos,
-        DropdownField(
+        _destaque('tipo', DropdownField(
           key: const Key('recebimento_tipo_racao'),
           label: _exigeTipo ? 'Tipo de ração' : 'Tipo de ração (opcional)',
           value: _tipoRacao,
@@ -186,17 +267,17 @@ class _NovoRecebimentoScreenState extends ConsumerState<NovoRecebimentoScreen> {
             _tipoRacao = option.value;
             _erroTipo = null;
           }),
-        ),
+        )),
         _erro(_erroTipo, 'recebimento_tipo_erro'),
         kEspacoCampos,
-        DatePickerField(
+        _destaque('data', DatePickerField(
           key: const Key('recebimento_data'),
           label: _rotuloData,
           value: _dataRecebimento,
           required: true,
           maximumDate: DateTime.now(),
           onChange: (date) => setState(() => _dataRecebimento = date),
-        ),
+        )),
         kEspacoCampos,
         SecaoRecolhivel(
           chave: 'recebimento_mais_detalhes',
@@ -229,13 +310,13 @@ class _NovoRecebimentoScreenState extends ConsumerState<NovoRecebimentoScreen> {
               kEspacoCampos,
               // Nº e série lado a lado só com folga (fonte grande empilha).
               LayoutBuilder(builder: (context, c) {
-                final nf = FormFieldWidget(
+                final nf = _destaque('nf', FormFieldWidget(
                   key: const Key('recebimento_nf_numero'),
                   label: 'Nº da nota fiscal',
                   placeholder: 'Ex.: 004512',
                   keyboardType: TextInputType.number,
                   controller: _nfController,
-                );
+                ));
                 final serie = FormFieldWidget(
                   key: const Key('recebimento_nf_serie'),
                   label: 'Série',
@@ -255,19 +336,19 @@ class _NovoRecebimentoScreenState extends ConsumerState<NovoRecebimentoScreen> {
                 ]);
               }),
               kEspacoCampos,
-              FormFieldWidget(
+              _destaque('fornecedor', FormFieldWidget(
                 key: const Key('recebimento_fornecedor'),
                 label: 'Fornecedor (opcional)',
                 placeholder: 'Ex.: fábrica da integradora',
                 controller: _fornecedorController,
-              ),
+              )),
               kEspacoCampos,
-              FormFieldWidget(
+              _destaque('lote', FormFieldWidget(
                 key: const Key('recebimento_lote_racao'),
                 label: 'Lote da ração (opcional)',
                 placeholder: 'Número impresso no saco ou na nota',
                 controller: _loteRacaoController,
-              ),
+              )),
             ],
             if (_entreCriadores) ...[
               kEspacoCampos,

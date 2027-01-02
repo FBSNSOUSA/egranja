@@ -27,7 +27,7 @@ class _FakeApi implements OperacionalApi {
 
   @override
   Future<Map<String, dynamic>> lerFotoAnotacao(String loteId,
-          {required Uint8List bytes, String contentType = 'image/jpeg', String nome = 'anotacao.jpg', String? data}) async =>
+          {required Uint8List bytes, String contentType = 'image/jpeg', String nome = 'anotacao.jpg', String? data, String? tipoEsperado}) async =>
       leitura;
 
   @override

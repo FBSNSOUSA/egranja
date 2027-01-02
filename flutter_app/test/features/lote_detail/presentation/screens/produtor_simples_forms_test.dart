@@ -228,7 +228,8 @@ void main() {
       // Visível sem rolar: acima do rodapé do Salvar.
       final rodape = tester.getRect(find.byKey(const Key('pesagem_salvar')));
       expect(tester.getRect(peso).bottom, lessThan(rodape.top));
-      expect(tester.getRect(peso).top, lessThan(260), reason: 'o peso é o primeiro campo');
+      // D144: só o "Preencher com foto" (48 dp) fica acima do peso.
+      expect(tester.getRect(peso).top, lessThan(320), reason: 'o peso é o primeiro campo');
       // O peso vem antes das aves do grupo.
       expect(
         tester.getRect(peso).top,
@@ -288,7 +289,8 @@ void main() {
       await gravarLote(tester);
       await abrir(tester, const NovaMortalidadeScreen(loteId: 'lote-1'));
       final natural = tester.getRect(find.byKey(const Key('contador_natural')));
-      expect(natural.top, lessThan(260), reason: 'contadores logo abaixo da faixa do lote');
+      // D144: só o "Preencher com foto" (48 dp) fica entre a faixa e os contadores.
+      expect(natural.top, lessThan(320), reason: 'contadores logo abaixo da faixa do lote');
       expect(find.byKey(const Key('contador_natural_mais')).hitTestable(), findsOneWidget);
       // Data abaixo dos contadores.
       expect(

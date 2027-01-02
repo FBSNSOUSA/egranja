@@ -135,6 +135,7 @@ const (
 	LarguraMedicamentoSimulada       = 18
 	LarguraAvaliacaoSimulada         = 19
 	LarguraGradeMortalidadeSimulada  = 20
+	LarguraPesagemLoteSimulada       = 21
 )
 const (
 	DocPesagemSimulada = `{"tipo":"pesagem","certeza_tipo":"alta","legivel":true,` +
@@ -194,6 +195,8 @@ func documentoSimulado(req ai.ChatRequest) (string, bool) {
 		return DocMedicamentoSimulado, true
 	case LarguraAvaliacaoSimulada:
 		return DocAvaliacaoSimulada, true
+	case LarguraPesagemLoteSimulada:
+		return DocPesagemLoteSimulada, true
 	case LarguraGradeMortalidadeSimulada:
 		return DocGradeMortalidadeSimulada, true
 	}
@@ -270,3 +273,12 @@ const (
 		`{"semana":1,"dia":3,"tipo":"refugo_caquetico","quantidade":31},{"semana":1,"dia":4,"tipo":"locomotor","quantidade":2,"causa":"ascite"},` +
 		`{"semana":1,"dia":5,"tipo":"outros","quantidade":1}]}`
 )
+
+// DocPesagemLoteSimulada e uma folha de pesagem em caixa (D144): doze caixas
+// de 10 aves com a tara de 1,2 kg escrita no topo; a setima esta borrada.
+const DocPesagemLoteSimulada = `{"tipo":"pesagem","certeza_tipo":"alta","legivel":true,` +
+	`"texto":"Pesagem caixa - tara 1200 - 10 aves: 25400 25100 24800 25900 26200 24500 2?800 25600 25000 24900 25300 25700",` +
+	`"pesagem":{"data":"hoje","unidade":"g","tara":1200,"aves_por_grupo":10,"pesos":[],"grupos":[` +
+	`{"peso_total":25400},{"peso_total":25100},{"peso_total":24800},{"peso_total":25900},{"peso_total":26200},{"peso_total":24500},` +
+	`{"peso_total":25800,"duvidoso":true},{"peso_total":25600},{"peso_total":25000},{"peso_total":24900},{"peso_total":25300},{"peso_total":25700}],"duvidosos":[]},` +
+	`"mortalidades":[],"recebimentos":[]}`

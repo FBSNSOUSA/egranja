@@ -331,7 +331,11 @@ class AppTheme {
       chipTheme: const ChipThemeData(
         backgroundColor: AppColors.surface,
         selectedColor: GranjexCores.verdeBroto,
+        // Família explícita, como no diálogo: sem ela o rótulo do chip caía
+        // na fonte do sistema em vez da Inter.
         labelStyle: TextStyle(
+          fontFamily: GranjexFontes.texto,
+          fontFamilyFallback: GranjexFontes.fallback,
           fontSize: 14,
           fontWeight: FontWeight.w600,
           color: AppColors.textPrimary,

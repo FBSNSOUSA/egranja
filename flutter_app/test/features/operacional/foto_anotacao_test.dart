@@ -32,7 +32,7 @@ class FakeApi implements OperacionalApi {
 
   @override
   Future<Map<String, dynamic>> lerFotoAnotacao(String loteId,
-      {required Uint8List bytes, String contentType = 'image/jpeg', String nome = 'anotacao.jpg', String? data}) async {
+      {required Uint8List bytes, String contentType = 'image/jpeg', String nome = 'anotacao.jpg', String? data, String? tipoEsperado}) async {
     leituras++;
     if (erro != null) throw erro!;
     return leitura;
@@ -109,7 +109,7 @@ void main() {
   });
   tearDown(() => db.close());
 
-  Future<void> pump(WidgetTester tester, {Size tamanho = const Size(900, 2600)}) async {
+  Future<void> pump(WidgetTester tester, {Size tamanho = const Size(900, 2600), LeituraInicialFoto? inicial}) async {
     tester.view.physicalSize = tamanho;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -125,7 +125,7 @@ void main() {
               CausaMortalidade(codigo: 'Refugo', nome: 'Refugo', grupoFicha: 'refugo_caquetico', tiposAceitos: 'eliminado'),
             ]),
       ],
-      child: const MaterialApp(home: Scaffold(body: FotoAnotacaoConteudo(loteId: 'L1'))),
+      child: MaterialApp(home: Scaffold(body: FotoAnotacaoConteudo(loteId: 'L1', inicial: inicial))),
     ));
     await tester.pumpAndSettle();
   }
@@ -194,6 +194,22 @@ void main() {
     expect(p.single['lote_id'], 'L1');
     expect(p.single['data'], _hoje());
     expect(api.confirmadas, ['m1'], reason: 'a foto vira comprovante ao salvar');
+    await finish(tester);
+  });
+
+  // D144: "Conferir tudo na foto de anotação" no formulário abre a tela já
+  // na conferência, com a leitura feita (não lê de novo).
+  testWidgets('leitura vinda do formulário abre direto na conferência', (tester) async {
+    final leitura = LeituraFoto.fromJson(_base(TipoDocumento.pesagem)
+      ..['pesagem'] = {'data': _hoje(), 'pesos_g': _pesos, 'pesos_confira': [6], 'grupos': [], 'confira': []});
+    await pump(tester,
+        inicial: LeituraInicialFoto(
+            foto: FotoEscolhida(bytes: Uint8List.fromList([137, 80, 78, 71]), mime: 'image/png', nome: 'f.png'),
+            leitura: leitura));
+    expect(api.leituras, 0);
+    expect(seletor.chamadas, 0);
+    expect(find.byKey(const Key('foto_peso_7')), findsOneWidget);
+    expect(find.byKey(const Key('foto_peso_confira_6')), findsOneWidget);
     await finish(tester);
   });
 

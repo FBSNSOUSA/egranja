@@ -73,7 +73,7 @@ func TestInterpretarLeitura_PesosEmKgEForaDeFaixa(t *testing.T) {
 	assert.Equal(t, []float64{2450, 2380, 9000, 2510}, l.Pesagem.PesosG)
 	assert.Equal(t, []int{1, 2}, l.Pesagem.PesosConfira)
 	require.Len(t, l.Pesagem.Grupos, 1)
-	assert.Equal(t, GrupoLido{Quantidade: 10, PesoMedioG: 2400}, l.Pesagem.Grupos[0])
+	assert.Equal(t, GrupoLido{Quantidade: 10, PesoMedioG: 2400, PesoTotalG: 24000}, l.Pesagem.Grupos[0])
 
 	kg := `{"tipo":"pesagem","certeza_tipo":"alta","pesagem":{"unidade":"kg","pesos":[2.45,2.5]}}`
 	l, err = InterpretarLeituraIA(kg, refTeste, causasFoto)
@@ -279,4 +279,77 @@ func TestSanitizarImagem_Limites(t *testing.T) {
 
 	_, _, err = SanitizarImagemDocumento(append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, 40)...))
 	assert.Error(t, err, "PNG corrompido")
+}
+
+// D144: leitura pedida por um formulario fica restrita ao tipo esperado.
+func TestInterpretarLeitura_TipoEsperado(t *testing.T) {
+	ref := refTeste
+	ref.TipoEsperado = DocMortalidade
+	// O papel certo: segue igual, com o tipo ecoado.
+	l, err := InterpretarLeituraIA(mock.DocMortalidadeSimulada, ref, causasFoto)
+	require.NoError(t, err)
+	assert.Equal(t, DocMortalidade, l.Tipo)
+	assert.Equal(t, DocMortalidade, l.TipoEsperado)
+	assert.True(t, l.Legivel)
+	assert.False(t, l.TipoDiferente)
+	assert.Len(t, l.Mortalidades, 2)
+
+	// A IA disse pesagem, mas ha linhas de mortalidade: fica mortalidade, a conferir.
+	l, err = InterpretarLeituraIA(`{"tipo":"pesagem","certeza_tipo":"alta","pesagem":{"pesos":[2400]},"mortalidades":[{"data":"hoje","quantidade":4}]}`, ref, causasFoto)
+	require.NoError(t, err)
+	assert.Equal(t, DocMortalidade, l.Tipo)
+	assert.True(t, l.TipoConfira)
+	assert.True(t, l.Legivel)
+
+	// Papel de outro tipo (nota de racao): nao serve ao formulario.
+	l, err = InterpretarLeituraIA(mock.DocRacaoSimulada, ref, causasFoto)
+	require.NoError(t, err)
+	assert.Equal(t, DocMortalidade, l.Tipo)
+	assert.False(t, l.Legivel)
+	assert.True(t, l.TipoDiferente)
+	assert.Empty(t, l.Mortalidades)
+
+	// Ilegivel: nao e "outro tipo".
+	l, err = InterpretarLeituraIA(mock.DocIlegivelSimulado, ref, causasFoto)
+	require.NoError(t, err)
+	assert.False(t, l.Legivel)
+	assert.False(t, l.TipoDiferente)
+
+	// Sem tipo esperado: o comportamento de antes.
+	l, err = InterpretarLeituraIA(mock.DocRacaoSimulada, refTeste, causasFoto)
+	require.NoError(t, err)
+	assert.Equal(t, DocRecebimento, l.Tipo)
+	assert.True(t, l.Legivel)
+	assert.Empty(t, l.TipoEsperado)
+}
+
+// D144: a folha de pesagem em caixa traz todas as caixas, com tara e aves.
+func TestInterpretarLeitura_PesagemEmCaixas(t *testing.T) {
+	l, err := InterpretarLeituraIA(mock.DocPesagemLoteSimulada, refTeste, causasFoto)
+	require.NoError(t, err)
+	assert.Equal(t, DocPesagem, l.Tipo)
+	assert.True(t, l.Legivel)
+	assert.Equal(t, 1200.0, l.Pesagem.TaraG)
+	assert.Equal(t, 10, l.Pesagem.AvesPorGrupo)
+	require.Len(t, l.Pesagem.Grupos, 12, "todas as caixas, nao so a media")
+	assert.Equal(t, GrupoLido{Quantidade: 10, PesoTotalG: 25400, PesoMedioG: 2420}, l.Pesagem.Grupos[0])
+	assert.True(t, l.Pesagem.Grupos[6].Confira)
+	assert.False(t, l.Pesagem.Grupos[5].Confira)
+
+	// Sem aves por caixa nem tara: o peso da caixa vem assim mesmo (sem media);
+	// "24,5" numa folha sem unidade e kg (a conferir).
+	l, err = InterpretarLeituraIA(`{"tipo":"pesagem","certeza_tipo":"alta","pesagem":{"grupos":[{"peso_total":24500},{"peso_total":"24,5"},{"quantidade":10,"peso_total":24000}]}}`, refTeste, causasFoto)
+	require.NoError(t, err)
+	require.Len(t, l.Pesagem.Grupos, 3)
+	assert.Equal(t, GrupoLido{PesoTotalG: 24500}, l.Pesagem.Grupos[0])
+	assert.Equal(t, GrupoLido{PesoTotalG: 24500, Confira: true}, l.Pesagem.Grupos[1])
+	assert.Equal(t, GrupoLido{Quantidade: 10, PesoTotalG: 24000, PesoMedioG: 2400}, l.Pesagem.Grupos[2])
+	assert.Zero(t, l.Pesagem.TaraG)
+
+	// Peso menor que a tara: a conferir, sem media.
+	l, err = InterpretarLeituraIA(`{"tipo":"pesagem","pesagem":{"tara":1200,"grupos":[{"quantidade":10,"peso_total":900}]}}`, refTeste, causasFoto)
+	require.NoError(t, err)
+	require.Len(t, l.Pesagem.Grupos, 1)
+	assert.True(t, l.Pesagem.Grupos[0].Confira)
+	assert.Zero(t, l.Pesagem.Grupos[0].PesoMedioG)
 }

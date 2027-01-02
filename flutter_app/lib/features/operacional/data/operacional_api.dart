@@ -144,13 +144,19 @@ class OperacionalApi {
   /// Envia a foto de uma anotação ou ficha e devolve a leitura da IA. Não
   /// grava registros: a foto fica como mídia pendente até [confirmarMidia].
   Future<Json> lerFotoAnotacao(String loteId,
-      {required Uint8List bytes, String contentType = 'image/jpeg', String nome = 'anotacao.jpg', String? data}) async {
+      {required Uint8List bytes,
+      String contentType = 'image/jpeg',
+      String nome = 'anotacao.jpg',
+      String? data,
+      String? tipoEsperado}) async {
     try {
       final r = await _api.dio.post<dynamic>(
         '/lotes/$loteId/foto-anotacao/propostas',
         data: FormData.fromMap({
           'imagem': MultipartFile.fromBytes(bytes, filename: nome, contentType: DioMediaType.parse(contentType)),
           'data': ?data,
+          // D144: o formulário pede só o tipo dele (pesagem, mortalidade ou ração).
+          'tipo_esperado': ?tipoEsperado,
         }),
         options: Options(contentType: 'multipart/form-data', sendTimeout: const Duration(seconds: 90), receiveTimeout: const Duration(seconds: 90)),
       );

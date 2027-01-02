@@ -93,13 +93,22 @@ Future<bool> garantirConsentimentosFoto(BuildContext context, WidgetRef ref) => 
 
 /// Foto de anotação (D101): fotografe a folha de pesagem, a anotação de
 /// mortalidade ou a nota de ração; a IA lê, você confere e só então salva.
+/// Foto já lida num formulário (D144): a tela abre direto na conferência.
+class LeituraInicialFoto {
+  const LeituraInicialFoto({required this.foto, required this.leitura});
+
+  final FotoEscolhida foto;
+  final LeituraFoto leitura;
+}
+
 class FotoAnotacaoScreen extends StatelessWidget {
-  const FotoAnotacaoScreen({super.key, required this.loteId});
+  const FotoAnotacaoScreen({super.key, required this.loteId, this.inicial});
 
   final String loteId;
+  final LeituraInicialFoto? inicial;
 
   @override
-  Widget build(BuildContext context) => FotoAnotacaoConteudo(loteId: loteId);
+  Widget build(BuildContext context) => FotoAnotacaoConteudo(loteId: loteId, inicial: inicial);
 }
 
 enum _Fase { escolher, lendo, conferir }
@@ -225,9 +234,12 @@ class _VisitaEdit {
 }
 
 class FotoAnotacaoConteudo extends ConsumerStatefulWidget {
-  const FotoAnotacaoConteudo({super.key, required this.loteId});
+  const FotoAnotacaoConteudo({super.key, required this.loteId, this.inicial});
 
   final String loteId;
+
+  /// Leitura feita num formulário (D144): abre já na conferência.
+  final LeituraInicialFoto? inicial;
 
   @override
   ConsumerState<FotoAnotacaoConteudo> createState() => _FotoAnotacaoState();
@@ -261,6 +273,18 @@ class _FotoAnotacaoState extends ConsumerState<FotoAnotacaoConteudo> {
   final List<_FichaEdit> _orientacoes = [];
 
   List<_FichaEdit> _registros(String tipo) => _fichas.putIfAbsent(tipo, () => []);
+
+  @override
+  void initState() {
+    super.initState();
+    final inicial = widget.inicial;
+    if (inicial != null) {
+      _foto = inicial.foto;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _carregar(inicial.leitura);
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -381,7 +405,8 @@ class _FotoAnotacaoState extends ConsumerState<FotoAnotacaoConteudo> {
       _pesos.add(_PesoEdit(l.pesagem.pesosG[i], confira: l.pesagem.pesosConfira.contains(i)));
     }
     for (final g in l.pesagem.grupos) {
-      _grupos.add(_GrupoEdit(quantidade: g.quantidade, medio: g.pesoMedioG, confira: g.confira));
+      // Sem quantidade na folha (D144) não há média: fica para conferir.
+      _grupos.add(_GrupoEdit(quantidade: g.quantidade, medio: g.pesoMedioG, confira: g.confira || g.quantidade == 0));
     }
     for (final m in l.mortalidades) {
       _mortes.add(_MortEdit(

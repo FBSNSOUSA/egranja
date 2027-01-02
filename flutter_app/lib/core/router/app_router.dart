@@ -290,6 +290,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
                 nivel: NivelEscrita.registro,
                 child: FotoAnotacaoScreen(
                   loteId: state.pathParameters['loteId']!,
+                  inicial: state.extra is LeituraInicialFoto ? state.extra! as LeituraInicialFoto : null,
                 ),
               ),
             ),
