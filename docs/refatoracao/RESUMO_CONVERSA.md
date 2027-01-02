@@ -1,6 +1,6 @@
 # Resumo da conversa: refatoração eGranja → Granjex
 
-Registro do trabalho feito com o Claude Code na branch `refactor/egranja-v2` (até 2026-12-14). Detalhes técnicos estão em `RELATORIO_FINAL.md`, as decisões em `DECISOES.md` e as contas de teste em `CREDENCIAIS_TESTE.md`.
+Registro do trabalho feito com o Claude Code na branch `refactor/egranja-v2` (até 2027-01-02). Detalhes técnicos estão em `RELATORIO_FINAL.md`, as decisões em `DECISOES.md` e as contas de teste em `CREDENCIAIS_TESTE.md`.
 
 ## Objetivo
 
@@ -102,3 +102,38 @@ Contas `@granjex.dev`: veja `CREDENCIAIS_TESTE.md` (só para desenvolvimento).
 - A tara e as aves por pesagem ficam por aparelho; a foto de anotação não desconta tara.
 - `TestSyncRecebimentoRacaoPorNomeDoTipo` falha entre 00:00 e 03:00 UTC (fuso).
 - Chave do sandbox do Asaas no `.env` e escolha do provedor de SMTP de produção.
+
+## Continuação (2026-12-29 a 2027-01-02)
+
+### Produção na nuvem (Oracle Cloud, Always Free)
+- VM `granjex` em São Paulo (sa-saopaulo-1): VM.Standard.A1.Flex, **1 OCPU / 6 GB** (ARM), Ubuntu 24.04, disco 100 GB, IP **137.131.173.138**, acesso `ssh -i ~/.ssh/id_ed25519_egranja_vps ubuntu@137.131.173.138`. Conta OCI `fbdsneto` (Pay As You Go; só recursos grátis). CLI da OCI via Docker (`~/.oci/oci.sh`, config em `~/.oci/`, fora do repositório).
+- DNS no Registro.br (modo avançado): registros A de `granjex.com.br`, `www`, `app`, `midia`, `push` → 137.131.173.138. HTTPS automático (Caddy).
+- Deploy: `SERVIDOR=ubuntu@137.131.173.138 sh scripts/servidor/deploy.sh` (envia o HEAD commitado + `~/.granjex/producao.env`; migrations rodam sozinhas; recria site/caddy/mosquitto). Backup diário 03:30 no servidor (14 dias); backup manual: `sudo /opt/granjex/bin/backup.sh`. `APP_ENV=staging` (cobrança de teste).
+- Admin da plataforma: `fbds.neto@gmail.com`. **SMTP não configurado** (convites saem como link para WhatsApp). IA: provedor Google Gemini (chave no banco).
+- Última versão publicada: `7e316a1` (31/12). Commits posteriores ainda **não** estão no servidor.
+
+### Fichas da integradora (fotos de 30/12, Seara/JBS) — Ondas A a C2 (D102–D139)
+Alojamento com origens/recebimento/GTA de entrada; mortalidade nos 4 tipos da ficha e grade semanal; ração com NF, movimentos e balanço; pesagem programada; água/hidrômetro, cloro+pH, medicamentos, produtos químicos, aba Ambiente; visita técnica (19 itens), orientações, fechamento/ciências; **PDF "Ficha do lote" (4 páginas)** com identidade Granjex (D140) em todos os PDFs; completude da ficha e alerta; foto de anotação com novos tipos. Revisão visual por prints em `docs/refatoracao/telas-granjex/fichas/`.
+
+### Dados reais carregados em produção (31/12)
+- Cooperativa **JBS** (gestor: técnico Gustavo). Técnico **Gustavo Borges Batista** — login `gustavo@jbs.com.br` (senha provisória passada ao usuário; trocar no 1º acesso).
+- Cooperada **Maria de Lourdes do Nascimento Sousa** — login `fazendasaofrancisco.jacui@gmail.com`, convite (link) para ela criar a senha, válido até 14/01/2027.
+- Granja Sítio Bicudos (Jacuí/MG), Aviário 1, **lote 2609** (alojamento 10/12/2026; chegada 11/12 02:30): 5 origens (18.640), recebimento, 14 vacinas, e-GTA PR 167292 AF, mortalidade semanas 1–3, 3 pesagens, 3 visitas + 7 orientações. Script: scratchpad `carga-sitio-bicudos.mjs` (não versionado).
+- A conferir: mortalidade natural da semana 1 (lido 271, papel diz 239); uniformidade/aspecto "RG6" ficaram em branco.
+
+### APK
+`C:\Users\fbdsn\Documents\granjex-apk\granjex-2026-12-31.apk` (aponta para https://app.granjex.com.br; assinado com chave de debug). Gerar de novo: `cd flutter_app && flutter build apk --release --dart-define=API_BASE_URL=https://app.granjex.com.br/api/v1`.
+
+### Primeiro uso real (02/01/2027) — retorno negativo e trabalho em andamento
+Produtor achou o app confuso: telas com informação demais; usa no dia a dia só **receber ração, pesagem e mortalidade**; pesagem exige rolar até o peso; **botão + atrás da barra do Android**; **fonte grande do celular embola botões e rótulos**; chat de IA "parece demo".
+- **Feito (commit `50ca7f1`, não publicado):** IA/chat corrigido — Gemini 3 cortava as respostas pelo "raciocínio" (agora mínimo; limites 8192 tokens/45 s via migration 001150); assistente com memória e dados dos últimos 7 dias; erros claros; atalho "Assistente de IA" em Mensagens; IA de campo escondida do produtor (D141).
+- **Em andamento (ver commit `wip:` mais recente):** simplificação para o produtor — áreas seguras do Android (FAB/Salvar), início com 3 ações grandes, formulários que abrem no campo principal, menos densidade, suporte a fonte grande (textScaler até 2.0) com testes; prints em `docs/refatoracao/telas-granjex/produtor-simples/`.
+
+### Próximos passos
+1. Terminar e revisar (prints celular + fonte grande) a simplificação do produtor.
+2. Publicar no servidor (deploy) e gerar APK novo; testar com o produtor.
+3. Escolher serviço de e-mail (SMTP) e configurar SPF/DKIM.
+4. Segurança do servidor: fail2ban, desligar rpcbind, bloquear root por SSH; backups fora do servidor.
+5. Chave de assinatura própria do APK (para Play Store).
+6. Técnico sem tela para editar e-mail do cooperado e nº do aviário depois do cadastro.
+7. Validar com a integradora/veterinário as regras assumidas (D104, D111, D113, D116, faixas de conforto/pH/cloro, limiares do recebimento, alerta de 7 dias).
