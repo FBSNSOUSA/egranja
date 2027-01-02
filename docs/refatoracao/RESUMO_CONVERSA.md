@@ -137,3 +137,11 @@ Produtor achou o app confuso: telas com informação demais; usa no dia a dia s�
 5. Chave de assinatura própria do APK (para Play Store).
 6. Técnico sem tela para editar e-mail do cooperado e nº do aviário depois do cadastro.
 7. Validar com a integradora/veterinário as regras assumidas (D104, D111, D113, D116, faixas de conforto/pH/cloro, limiares do recebimento, alerta de 7 dias).
+
+### Retomada da simplificação do produtor (commit `f6128bb`, wip, D142)
+Pronto: áreas seguras (AppShell, `core/widgets/area_segura.dart`), início com 3 ações (`core/widgets/acoes_diarias.dart`), formulários de pesagem/mortalidade/ração abrindo no campo principal com Salvar fixo, detalhe do lote enxuto para produtor no celular (`utils/visao_produtor.dart`), teto de fonte 1,6 (`kEscalaTextoMaxima`). analyze limpo; `test/features/lote_detail` 198/198. Prints por teste de widget em `docs/refatoracao/telas-granjex/produtor-simples/` (pesagem, mortalidade, receber ração, normal e fonte grande).
+Falta:
+1. `flutter test --no-pub -j 1 test/features/home`; depois `test/core/navigation/router_navigation_test.dart test/core/widgets/lote_card_test.dart` (um por vez).
+2. Prints do início, do detalhe do lote e do + aberto (e2e `17-telas-produtor-simples.spec.ts` com `E2E_WORKERS=1`, ou estender `test/screenshots/produtor_simples_screenshots_test.dart`) e revisar com fonte normal e grande.
+3. Mortalidade com fonte grande: 4º contador colado no rodapé; explicar "ficha 21 dias" x "20 dias" na pesagem.
+4. Fechar o commit wip, publicar (deploy) e gerar APK novo.
